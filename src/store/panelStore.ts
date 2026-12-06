@@ -18,7 +18,6 @@ import { create } from "zustand";
 
 export type PanelName =
   | "queue"
-  | "history"
   | "settings"
   | "sleepTimer"
   | "search"
@@ -48,9 +47,7 @@ export type PanelName =
   | "fingerprintScanner"
   | "libraryHealth"
   | "professionalTools"
-  | "instantMix"
   | "smartMixSession"
-  | "smartRandom"
   | "emotionMatrix"
   | "aiSettings"
   | "aiAgent"
@@ -63,7 +60,6 @@ export type PanelName =
 
 export const PANEL_NAMES: readonly PanelName[] = [
   "queue",
-  "history",
   "settings",
   "sleepTimer",
   "search",
@@ -93,9 +89,7 @@ export const PANEL_NAMES: readonly PanelName[] = [
   "fingerprintScanner",
   "libraryHealth",
   "professionalTools",
-  "instantMix",
   "smartMixSession",
-  "smartRandom",
   "emotionMatrix",
   "aiSettings",
   "aiAgent",
@@ -106,6 +100,25 @@ export const PANEL_NAMES: readonly PanelName[] = [
   "accountCenter",
   "dataManager",
 ];
+
+/**
+ * PR-4（2026-12）合并重复面板后下线的旧面板名 → 合并后的面板。
+ * 面板开合不落盘，旧名只可能来自代码调用（含外部脚本 / 手势命令等动态字符串），
+ * 动作层统一经 resolvePanelName 映射，传旧名不报错、打开的是合并后的面板。
+ */
+export const LEGACY_PANEL_ALIASES = {
+  history: "listeningHistory",
+  instantMix: "smartMixSession",
+  smartRandom: "smartMixSession",
+} as const satisfies Record<string, PanelName>;
+
+export type LegacyPanelName = keyof typeof LEGACY_PANEL_ALIASES;
+
+export function resolvePanelName(name: PanelName | LegacyPanelName): PanelName {
+  return Object.prototype.hasOwnProperty.call(LEGACY_PANEL_ALIASES, name)
+    ? LEGACY_PANEL_ALIASES[name as LegacyPanelName]
+    : (name as PanelName);
+}
 
 /** 全屏面板：互斥打开，且打开时会关闭全屏歌词（壳域，见文件头）。 */
 export const FULLSCREEN_PANELS: readonly PanelName[] = [
@@ -131,11 +144,11 @@ export function createDefaultPanels(): Record<PanelName, boolean> {
 
 interface PanelState {
   panels: Record<PanelName, boolean>;
-  openPanel: (name: PanelName) => void;
-  closePanel: (name: PanelName) => void;
-  togglePanel: (name: PanelName) => void;
+  openPanel: (name: PanelName | LegacyPanelName) => void;
+  closePanel: (name: PanelName | LegacyPanelName) => void;
+  togglePanel: (name: PanelName | LegacyPanelName) => void;
   closeAllPanels: () => void;
-  isPanelOpen: (name: PanelName) => boolean;
+  isPanelOpen: (name: PanelName | LegacyPanelName) => boolean;
   /** shelf3D 兼容别名：与 openPanel("shelf3D") 等价（旧 uiStore API）。 */
   openShelf3D: () => void;
   closeShelf3D: () => void;
@@ -145,8 +158,9 @@ interface PanelState {
 
 export const usePanelStore = create<PanelState>()((set, get) => ({
   panels: createDefaultPanels(),
-  openPanel: (name) =>
+  openPanel: (requested) =>
     set((state) => {
+      const name = resolvePanelName(requested);
       const next = { ...state.panels };
       if (isFullscreenPanel(name)) {
         FULLSCREEN_PANELS.forEach((panelName) => {
@@ -156,8 +170,10 @@ export const usePanelStore = create<PanelState>()((set, get) => ({
       next[name] = true;
       return { panels: next };
     }),
-  closePanel: (name) => set((state) => ({ panels: { ...state.panels, [name]: false } })),
-  togglePanel: (name) => {
+  closePanel: (requested) =>
+    set((state) => ({ panels: { ...state.panels, [resolvePanelName(requested)]: false } })),
+  togglePanel: (requested) => {
+    const name = resolvePanelName(requested);
     if (get().panels[name]) {
       get().closePanel(name);
     } else {
@@ -165,7 +181,7 @@ export const usePanelStore = create<PanelState>()((set, get) => ({
     }
   },
   closeAllPanels: () => set({ panels: createDefaultPanels() }),
-  isPanelOpen: (name) => get().panels[name],
+  isPanelOpen: (name) => get().panels[resolvePanelName(name)],
   openShelf3D: () => get().openPanel("shelf3D"),
   closeShelf3D: () => get().closePanel("shelf3D"),
   toggleShelf3D: () => get().togglePanel("shelf3D"),

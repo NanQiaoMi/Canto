@@ -91,7 +91,7 @@ export const DNAJournal: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
             <div className="flex items-center gap-2 mb-1">
               <Activity className="w-3 h-3 text-indigo-400 animate-pulse" />
               <span className="text-[10px] font-black tracking-[0.5em] text-white/80 uppercase">
-                听觉基因解构报告
+                听歌报告
               </span>
             </div>
             <span className="text-[10px] font-medium tracking-[0.2em] text-white/20 uppercase italic">

@@ -2,18 +2,21 @@
 
 import React, { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { BarChart3, Clock, Music, TrendingUp, User, X } from "lucide-react";
+import { BarChart3, Clock, History, Music, TrendingUp, User, X } from "lucide-react";
 import { useListeningHistory } from "@/hooks/useListeningHistory";
 import { useAudioStore } from "@/store/audioStore";
 import { useStatsAchievementsStore } from "@/store/statsAchievementsStore";
 import { summarizeListeningStats } from "@/utils/listeningInsights";
 import type { Song } from "@/types/song";
+import { RecentPlaysTab } from "./RecentPlaysTab";
 
 interface ListeningHistoryProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
+/** PR-4：听歌记录 = 最近播放（原 HistoryPanel）+ 排行（原 Listening Rankings）。 */
+type RecordTab = "recent" | "rankings";
 type ViewMode = "songs" | "artists";
 type TimePeriod = "week" | "month";
 type SongBoard = "hot" | "replay";
@@ -23,6 +26,7 @@ export const ListeningHistory: React.FC<ListeningHistoryProps> = ({ isOpen, onCl
   const playQueue = useAudioStore((state) => state.playQueue);
   const listeningStats = useStatsAchievementsStore((state) => state.listeningStats);
 
+  const [tab, setTab] = useState<RecordTab>("recent");
   const [viewMode, setViewMode] = useState<ViewMode>("songs");
   const [timePeriod, setTimePeriod] = useState<TimePeriod>("week");
   const [songBoard, setSongBoard] = useState<SongBoard>("hot");
@@ -78,169 +82,190 @@ export const ListeningHistory: React.FC<ListeningHistoryProps> = ({ isOpen, onCl
         <div className="flex items-center justify-between border-b border-white/10 p-6">
           <div className="flex items-center gap-3">
             <TrendingUp className="h-6 w-6 text-white/80" />
-            <h2 className="text-2xl font-semibold text-white">Listening Rankings</h2>
+            <h2 className="text-2xl font-semibold text-white">听歌记录</h2>
           </div>
           <button
             onClick={onClose}
             className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
-            aria-label="Close rankings"
+            aria-label="关闭听歌记录"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="flex border-b border-white/10">
-          <ModeButton active={viewMode === "songs"} onClick={() => setViewMode("songs")}>
-            <Music className="h-4 w-4" /> Songs
+        <div className="flex border-b border-white/10" role="tablist">
+          <ModeButton active={tab === "recent"} onClick={() => setTab("recent")}>
+            <History className="h-4 w-4" /> 最近播放
           </ModeButton>
-          <ModeButton active={viewMode === "artists"} onClick={() => setViewMode("artists")}>
-            <User className="h-4 w-4" /> Artists
+          <ModeButton active={tab === "rankings"} onClick={() => setTab("rankings")}>
+            <BarChart3 className="h-4 w-4" /> 排行
           </ModeButton>
         </div>
 
-        <div className="space-y-3 border-b border-white/10 p-4">
-          <div className="flex gap-2">
-            <FilterButton active={timePeriod === "week"} onClick={() => setTimePeriod("week")}>
-              This week
-            </FilterButton>
-            <FilterButton active={timePeriod === "month"} onClick={() => setTimePeriod("month")}>
-              This month
-            </FilterButton>
+        {tab === "recent" ? (
+          <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
+            <RecentPlaysTab />
           </div>
+        ) : (
+          <>
+            <div className="space-y-3 border-b border-white/10 p-4">
+              <div className="flex gap-2">
+                <SubFilterButton active={viewMode === "songs"} onClick={() => setViewMode("songs")}>
+                  <Music className="mr-1 inline h-3.5 w-3.5" />
+                  歌曲
+                </SubFilterButton>
+                <SubFilterButton
+                  active={viewMode === "artists"}
+                  onClick={() => setViewMode("artists")}
+                >
+                  <User className="mr-1 inline h-3.5 w-3.5" />
+                  歌手
+                </SubFilterButton>
+              </div>
+              <div className="flex gap-2">
+                <FilterButton active={timePeriod === "week"} onClick={() => setTimePeriod("week")}>
+                  本周
+                </FilterButton>
+                <FilterButton
+                  active={timePeriod === "month"}
+                  onClick={() => setTimePeriod("month")}
+                >
+                  本月
+                </FilterButton>
+              </div>
 
-          {viewMode === "songs" && (
-            <div className="flex gap-2">
-              <SubFilterButton active={songBoard === "hot"} onClick={() => setSongBoard("hot")}>
-                Hot
-              </SubFilterButton>
-              <SubFilterButton
-                active={songBoard === "replay"}
-                onClick={() => setSongBoard("replay")}
-              >
-                Replay
-              </SubFilterButton>
+              {viewMode === "songs" && (
+                <div className="flex gap-2">
+                  <SubFilterButton active={songBoard === "hot"} onClick={() => setSongBoard("hot")}>
+                    热度
+                  </SubFilterButton>
+                  <SubFilterButton
+                    active={songBoard === "replay"}
+                    onClick={() => setSongBoard("replay")}
+                  >
+                    循环
+                  </SubFilterButton>
+                </div>
+              )}
+
+              <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                <div className="text-[11px] text-white/35">近期口味</div>
+                <p className="mt-2 text-sm leading-relaxed text-white/70">
+                  听歌习惯：<span className="text-white">{summary.dominantPeriod}</span>；常听流派：
+                  <span className="text-white">
+                    {summary.dominantGenres.join(" / ") || "数据不足"}
+                  </span>
+                  ；整体活跃度
+                  <span className="text-white">
+                    {summary.trend === "rising"
+                      ? "上升"
+                      : summary.trend === "cooling"
+                        ? "下降"
+                        : "平稳"}
+                  </span>
+                  。
+                </p>
+              </div>
             </div>
-          )}
 
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-            <div className="text-[11px] uppercase tracking-[0.25em] text-white/35">
-              Recent taste
+            <div className="min-h-0 flex-1 overflow-y-auto p-4 custom-scrollbar">
+              <AnimatePresence mode="wait">
+                {viewMode === "songs" ? (
+                  <motion.div
+                    key="songs"
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 20 }}
+                    className="space-y-2"
+                  >
+                    {songRanking.length === 0 ? (
+                      <EmptyState
+                        icon={<BarChart3 className="mx-auto mb-3 h-12 w-12 opacity-50" />}
+                        title="还没有听歌记录"
+                        detail="播放音乐后会在这里生成排行。"
+                      />
+                    ) : (
+                      songRanking.map((record, index) => (
+                        <motion.div
+                          key={record.songId}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: index * 0.05 }}
+                          onClick={() => handlePlaySong(record.song, index)}
+                          className="group flex cursor-pointer items-center gap-4 rounded-xl bg-white/5 p-3 transition-colors hover:bg-white/10"
+                        >
+                          <RankBadge index={index} />
+                          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-gradient-to-br from-purple-500/30 to-pink-500/30">
+                            <Music className="h-6 w-6 text-white/60" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <h4 className="truncate font-medium text-white">{record.song.title}</h4>
+                            <p className="truncate text-sm text-white/60">{record.song.artist}</p>
+                          </div>
+                          <div className="text-right">
+                            <div className="font-medium text-purple-400">
+                              {timePeriod === "week" ? record.weekPlayCount : record.monthPlayCount}{" "}
+                              次
+                            </div>
+                            <div className="flex items-center gap-1 text-xs text-white/40">
+                              <Clock className="h-3 w-3" />
+                              {formatDuration(record.totalListenTime)}
+                            </div>
+                            <div className="mt-1 text-[11px] text-white/30">
+                              {songBoard === "replay" ? "收听时长最长" : "播放次数最多"}
+                            </div>
+                          </div>
+                        </motion.div>
+                      ))
+                    )}
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key="artists"
+                    initial={{ opacity: 0, x: 20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -20 }}
+                    className="space-y-2"
+                  >
+                    {artistRanking.length === 0 ? (
+                      <EmptyState
+                        icon={<User className="mx-auto mb-3 h-12 w-12 opacity-50" />}
+                        title="还没有歌手数据"
+                        detail="播放音乐后会累计歌手统计。"
+                      />
+                    ) : (
+                      artistRanking.map((artist, index) => (
+                        <motion.div
+                          key={artist.artist}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: index * 0.05 }}
+                          className="flex items-center gap-4 rounded-xl bg-white/5 p-3 transition-colors hover:bg-white/10"
+                        >
+                          <RankBadge index={index} />
+                          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-purple-500/30 to-pink-500/30">
+                            <User className="h-6 w-6 text-white/60" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <h4 className="truncate font-medium text-white">{artist.artist}</h4>
+                            <p className="text-sm text-white/60">{artist.songs.size} 首</p>
+                          </div>
+                          <div className="text-right">
+                            <div className="font-medium text-purple-400">{artist.playCount} 次</div>
+                            <div className="flex items-center gap-1 text-xs text-white/40">
+                              <Clock className="h-3 w-3" />
+                              {formatDuration(artist.totalListenTime)}
+                            </div>
+                          </div>
+                        </motion.div>
+                      ))
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
-            <p className="mt-2 text-sm leading-relaxed text-white/70">
-              Your recent listening leans toward{" "}
-              <span className="text-white">{summary.dominantPeriod}</span>. Top genres:{" "}
-              <span className="text-white">
-                {summary.dominantGenres.join(" / ") || "not enough data"}
-              </span>
-              . Overall activity is
-              <span className="text-white">
-                {summary.trend === "rising"
-                  ? " rising"
-                  : summary.trend === "cooling"
-                    ? " cooling"
-                    : " steady"}
-              </span>
-              .
-            </p>
-          </div>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto p-4 custom-scrollbar">
-          <AnimatePresence mode="wait">
-            {viewMode === "songs" ? (
-              <motion.div
-                key="songs"
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 20 }}
-                className="space-y-2"
-              >
-                {songRanking.length === 0 ? (
-                  <EmptyState
-                    icon={<BarChart3 className="mx-auto mb-3 h-12 w-12 opacity-50" />}
-                    title="No listening records yet"
-                    detail="Start playing music to build your rankings."
-                  />
-                ) : (
-                  songRanking.map((record, index) => (
-                    <motion.div
-                      key={record.songId}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: index * 0.05 }}
-                      onClick={() => handlePlaySong(record.song, index)}
-                      className="group flex cursor-pointer items-center gap-4 rounded-xl bg-white/5 p-3 transition-colors hover:bg-white/10"
-                    >
-                      <RankBadge index={index} />
-                      <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-gradient-to-br from-purple-500/30 to-pink-500/30">
-                        <Music className="h-6 w-6 text-white/60" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <h4 className="truncate font-medium text-white">{record.song.title}</h4>
-                        <p className="truncate text-sm text-white/60">{record.song.artist}</p>
-                      </div>
-                      <div className="text-right">
-                        <div className="font-medium text-purple-400">
-                          {timePeriod === "week" ? record.weekPlayCount : record.monthPlayCount}{" "}
-                          plays
-                        </div>
-                        <div className="flex items-center gap-1 text-xs text-white/40">
-                          <Clock className="h-3 w-3" />
-                          {formatDuration(record.totalListenTime)}
-                        </div>
-                        <div className="mt-1 text-[11px] text-white/30">
-                          {songBoard === "replay" ? "High replay" : "Recently popular"}
-                        </div>
-                      </div>
-                    </motion.div>
-                  ))
-                )}
-              </motion.div>
-            ) : (
-              <motion.div
-                key="artists"
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -20 }}
-                className="space-y-2"
-              >
-                {artistRanking.length === 0 ? (
-                  <EmptyState
-                    icon={<User className="mx-auto mb-3 h-12 w-12 opacity-50" />}
-                    title="No artist data yet"
-                    detail="Play music to accumulate artist stats."
-                  />
-                ) : (
-                  artistRanking.map((artist, index) => (
-                    <motion.div
-                      key={artist.artist}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: index * 0.05 }}
-                      className="flex items-center gap-4 rounded-xl bg-white/5 p-3 transition-colors hover:bg-white/10"
-                    >
-                      <RankBadge index={index} />
-                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-purple-500/30 to-pink-500/30">
-                        <User className="h-6 w-6 text-white/60" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <h4 className="truncate font-medium text-white">{artist.artist}</h4>
-                        <p className="text-sm text-white/60">{artist.songs.size} songs</p>
-                      </div>
-                      <div className="text-right">
-                        <div className="font-medium text-purple-400">{artist.playCount} plays</div>
-                        <div className="flex items-center gap-1 text-xs text-white/40">
-                          <Clock className="h-3 w-3" />
-                          {formatDuration(artist.totalListenTime)}
-                        </div>
-                      </div>
-                    </motion.div>
-                  ))
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+          </>
+        )}
       </motion.div>
     </motion.div>
   );
@@ -257,6 +282,8 @@ function ModeButton({
 }) {
   return (
     <button
+      role="tab"
+      aria-selected={active}
       onClick={onClick}
       className={`flex flex-1 items-center justify-center gap-2 px-4 py-3 transition-colors ${
         active

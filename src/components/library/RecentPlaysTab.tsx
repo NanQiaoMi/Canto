@@ -9,19 +9,17 @@ import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
 import { useUIStore } from "@/store/uiStore";
 import { formatTime } from "@/utils/formatTime";
-import { GlassDrawer } from "@/components/shared/Glass";
 import {
   resolveHistoryPlaybackSong,
   resolvePlayableHistorySongs,
 } from "@/lib/history/historyPlayback";
 import { hasPlayableAudioSource } from "@/lib/audio/playableAudioSource";
 
-interface HistoryPanelProps {
-  isOpen: boolean;
-  onClose: () => void;
-}
-
-export const HistoryPanel: React.FC<HistoryPanelProps> = ({ isOpen, onClose }) => {
+/**
+ * 「听歌记录」面板的「最近播放」页签（PR-4 由原 HistoryPanel 抽出，行为不变）：
+ * 按日期分组的 queueStore.history，支持单曲播放 / 加入队列 / 整天重播 / 清空。
+ */
+export const RecentPlaysTab: React.FC = () => {
   const history = useQueueStore((state) => state.history);
   const clearHistory = useQueueStore((state) => state.clearHistory);
   const addToQueue = useQueueStore((state) => state.addToQueue);
@@ -84,25 +82,10 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({ isOpen, onClose }) =
   };
 
   return (
-    <GlassDrawer
-      isOpen={isOpen}
-      onClose={onClose}
-      title="播放历史"
-      height="half"
-      headerRight={
-        history.length > 0 ? (
-          <button
-            onClick={clearHistory}
-            className="text-white/50 hover:text-white text-[13px] transition-colors"
-          >
-            清空
-          </button>
-        ) : undefined
-      }
-    >
+    <div>
       {/* Date Filter */}
       {dates.length > 0 && (
-        <div className="flex gap-1.5 px-5 py-3 overflow-x-auto">
+        <div className="flex items-center gap-1.5 px-5 py-3 overflow-x-auto">
           <button
             onClick={() => setSelectedDate(null)}
             className={`px-3 py-1.5 rounded-full text-[12px] whitespace-nowrap transition-colors ${
@@ -126,6 +109,12 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({ isOpen, onClose }) =
               {date}
             </button>
           ))}
+          <button
+            onClick={clearHistory}
+            className="ml-auto pl-3 text-white/50 hover:text-white text-[13px] whitespace-nowrap transition-colors"
+          >
+            清空
+          </button>
         </div>
       )}
 
@@ -228,6 +217,6 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({ isOpen, onClose }) =
           </div>
         )}
       </div>
-    </GlassDrawer>
+    </div>
   );
 };

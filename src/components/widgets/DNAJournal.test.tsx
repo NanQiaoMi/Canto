@@ -92,7 +92,7 @@ describe("DNAJournal", () => {
       root.render(<DNAJournal />);
     });
 
-    expect(container.textContent).toContain("听觉基因解构报告");
+    expect(container.textContent).toContain("听歌报告");
     expect(container.textContent).toContain("暂未建立神经连接");
     expect(container.textContent).toContain("开启初始化协议 (重新同步)");
 

@@ -1,7 +1,14 @@
 // S6-6b panelStore: 面板开合语义（open/close/toggle/closeAll）、PANEL_NAMES 注册表与
 // 全屏面板互斥。跨 store 的兼容转发与持久化格式在 uiStore.facade.test.ts。
 import { beforeEach, describe, expect, it } from "vitest";
-import { createDefaultPanels, FULLSCREEN_PANELS, PANEL_NAMES, usePanelStore } from "./panelStore";
+import {
+  createDefaultPanels,
+  FULLSCREEN_PANELS,
+  LEGACY_PANEL_ALIASES,
+  PANEL_NAMES,
+  resolvePanelName,
+  usePanelStore,
+} from "./panelStore";
 
 const initialPanelState = usePanelStore.getInitialState();
 
@@ -66,12 +73,36 @@ describe("panelStore (S6-6b)", () => {
   it("registers every panel exactly once with a closed default", () => {
     const defaults = createDefaultPanels();
 
-    expect(PANEL_NAMES).toHaveLength(43);
+    expect(PANEL_NAMES).toHaveLength(40);
     expect(new Set(PANEL_NAMES).size).toBe(PANEL_NAMES.length);
     expect(Object.keys(defaults).sort()).toEqual([...PANEL_NAMES].sort());
     expect(Object.values(defaults).every((isOpen) => !isOpen)).toBe(true);
     expect(FULLSCREEN_PANELS.every((name) => PANEL_NAMES.includes(name))).toBe(true);
     expect(usePanelStore.getState().panels).toEqual(defaults);
+  });
+
+  it("maps panel names retired by the PR-4 merge onto the merged panels", () => {
+    expect(resolvePanelName("history")).toBe("listeningHistory");
+    expect(resolvePanelName("instantMix")).toBe("smartMixSession");
+    expect(resolvePanelName("smartRandom")).toBe("smartMixSession");
+    expect(resolvePanelName("queue")).toBe("queue");
+    for (const [legacy, target] of Object.entries(LEGACY_PANEL_ALIASES)) {
+      expect(PANEL_NAMES).not.toContain(legacy);
+      expect(PANEL_NAMES).toContain(target);
+    }
+
+    const store = usePanelStore.getState();
+    store.openPanel("history");
+    expect(usePanelStore.getState().panels.listeningHistory).toBe(true);
+    expect(store.isPanelOpen("history")).toBe(true);
+    expect(Object.keys(usePanelStore.getState().panels)).not.toContain("history");
+    store.closePanel("history");
+    expect(usePanelStore.getState().panels.listeningHistory).toBe(false);
+
+    store.togglePanel("instantMix");
+    expect(usePanelStore.getState().panels.smartMixSession).toBe(true);
+    store.togglePanel("smartRandom");
+    expect(usePanelStore.getState().panels.smartMixSession).toBe(false);
   });
 
   it("keeps the shelf3D aliases equivalent to the panel actions", () => {
