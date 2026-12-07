@@ -22,6 +22,8 @@ export interface Song {
   format?: string;
   bpm?: number;
   key?: string;
+  /** 搜索聚合时挂载的同曲目备用在线音源（仅运行时展示，不落盘）。 */
+  alternateSources?: Song[];
 }
 
 export interface Playlist {

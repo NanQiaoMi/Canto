@@ -16,6 +16,14 @@ const mocks = vi.hoisted(() => ({
   prevSong: vi.fn(),
   setVolume: vi.fn(),
   setSleepTimer: vi.fn(),
+  playlistSongs: [] as Array<{
+    id: string;
+    title: string;
+    artist: string;
+    duration: number;
+    source: string;
+    cover?: string;
+  }>,
 }));
 
 type MockImageProps = ImgHTMLAttributes<HTMLImageElement> & {
@@ -118,7 +126,8 @@ vi.mock("framer-motion", async () => {
 });
 
 vi.mock("@/store/playlistStore", () => ({
-  usePlaylistStore: (selector: (state: { songs: never[] }) => unknown) => selector({ songs: [] }),
+  usePlaylistStore: (selector: (state: { songs: typeof mocks.playlistSongs }) => unknown) =>
+    selector({ songs: mocks.playlistSongs }),
 }));
 
 vi.mock("@/store/audioStore", () => ({
@@ -180,6 +189,7 @@ describe("SearchPanel", () => {
       get: () => SEARCH_VIEWPORT_HEIGHT,
     });
     removeSpeechRecognition();
+    mocks.playlistSongs = [];
     vi.spyOn(window, "alert").mockImplementation(() => undefined);
     useSearchStore.setState(useSearchStore.getInitialState(), true);
     container = document.createElement("div");
@@ -369,5 +379,126 @@ describe("SearchPanel", () => {
     expect(playedIndex).toBe(5);
     expect(playedList[5].id).toBe("song-5");
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not re-trigger debounced search when songs array updates in the background (S4)", async () => {
+    vi.useFakeTimers();
+    const searchSpy = vi.fn();
+    useSearchStore.setState({ query: "晴天", search: searchSpy });
+
+    const { SearchPanel } = await import("./SearchPanel");
+
+    await act(async () => {
+      root.render(<SearchPanel isOpen={true} onClose={() => undefined} />);
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(350);
+    });
+    expect(searchSpy).toHaveBeenCalledTimes(1);
+
+    // Simulate background cover backfill updating songs array reference
+    mocks.playlistSongs = [
+      {
+        id: "loc-1",
+        title: "晴天",
+        artist: "周杰伦",
+        duration: 269,
+        source: "local",
+        cover: "new",
+      },
+    ];
+    await act(async () => {
+      root.render(<SearchPanel isOpen={true} onClose={() => undefined} />);
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(400);
+    });
+
+    expect(searchSpy).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it("renders per-provider status and triggers retryOnlineSearch when Retry is clicked (S2)", async () => {
+    const retrySpy = vi.fn();
+    useSearchStore.setState({
+      query: "晴天",
+      providerStatuses: [
+        { source: "netease", label: "网易云", state: "ok", count: 5 },
+        { source: "qq", label: "QQ 音乐", state: "timeout", count: 0, error: "请求超时" },
+      ],
+      retryOnlineSearch: retrySpy,
+    });
+
+    const { SearchPanel } = await import("./SearchPanel");
+    await act(async () => {
+      root.render(<SearchPanel isOpen={true} onClose={() => undefined} />);
+    });
+
+    const bar = container.querySelector('[data-testid="search-provider-status"]');
+    expect(bar).not.toBeNull();
+    expect(bar?.textContent).toContain("网易云 5 条");
+    expect(bar?.textContent).toContain("QQ 音乐 超时");
+
+    const retryBtn = Array.from(bar?.querySelectorAll("button") ?? []).find((b) =>
+      b.textContent?.includes("重试")
+    );
+    expect(retryBtn).toBeDefined();
+    await act(async () => {
+      retryBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(retrySpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("expands and plays alternate online sources for deduplicated tracks (S3)", async () => {
+    mocks.playQueue.mockClear();
+    const altSong = {
+      id: "ne-qt",
+      title: "晴天",
+      artist: "周杰伦",
+      duration: 269,
+      source: "netease",
+    };
+    useSearchStore.setState({
+      query: "晴天",
+      results: [
+        {
+          id: "loc-qt",
+          title: "晴天",
+          artist: "周杰伦",
+          duration: 269,
+          source: "local",
+          alternateSources: [altSong],
+        },
+      ],
+      totalResults: 1,
+    });
+
+    const { SearchPanel } = await import("./SearchPanel");
+    await act(async () => {
+      root.render(<SearchPanel isOpen={true} onClose={() => undefined} />);
+    });
+
+    const altToggle = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("+1 备用源")
+    );
+    expect(altToggle).toBeDefined();
+
+    await act(async () => {
+      altToggle?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+
+    const drawer = container.querySelector('[data-testid="search-alternate-sources"]');
+    expect(drawer).not.toBeNull();
+    expect(drawer?.textContent).toContain("《晴天》备用音源");
+
+    const neteaseBtn = Array.from(drawer?.querySelectorAll("button") ?? []).find((b) =>
+      b.textContent?.includes("网易云")
+    );
+    expect(neteaseBtn).toBeDefined();
+    await act(async () => {
+      neteaseBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+
+    expect(mocks.playQueue).toHaveBeenCalledWith([altSong], 0);
   });
 });

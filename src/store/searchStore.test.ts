@@ -1,5 +1,8 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { useSearchStore } from "./searchStore";
+import { multiSourceResolver } from "@/services/MultiSourceResolver";
+import { initialSegmented } from "./search/helpers";
+import type { SearchProviderError } from "@/lib/search/onlineSearch";
 
 const mockSongs = [
   {
@@ -273,5 +276,166 @@ describe("searchStore", () => {
       "/clear",
       "/queue b",
     ]);
+  });
+});
+
+describe("searchStore online search (S1-S4)", () => {
+  beforeEach(() => {
+    useSearchStore.setState(useSearchStore.getInitialState(), true);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("preserves online results even when title/artist do not contain the literal query substring (S1)", async () => {
+    vi.spyOn(multiSourceResolver, "searchOnlineMusicSegmented").mockResolvedValue({
+      ...initialSegmented,
+      netease: [
+        {
+          id: "ne-1",
+          title: "晴天",
+          artist: "周杰伦",
+          duration: 269,
+          source: "netease",
+        },
+      ],
+      all: [
+        {
+          id: "ne-1",
+          title: "晴天",
+          artist: "周杰伦",
+          duration: 269,
+          source: "netease",
+        },
+      ],
+      providerStatuses: [{ source: "netease", label: "网易云", state: "ok", count: 1 }],
+    });
+
+    useSearchStore.getState().setQuery("Jay Chou");
+    useSearchStore.getState().search([]);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const state = useSearchStore.getState();
+    expect(state.results.map((s) => s.id)).toEqual(["ne-1"]);
+    expect(state.providerStatuses).toEqual([
+      { source: "netease", label: "网易云", state: "ok", count: 1 },
+    ]);
+  });
+
+  it("merges local and online duplicates into one row with alternateSources (S3)", async () => {
+    const localSong = {
+      id: "loc-qt",
+      title: "晴天",
+      artist: "周杰伦",
+      duration: 269,
+      source: "local",
+    };
+    const onlineDup = {
+      id: "ne-qt",
+      title: "晴天",
+      artist: "周杰伦",
+      duration: 269,
+      source: "netease",
+    };
+    vi.spyOn(multiSourceResolver, "searchOnlineMusicSegmented").mockResolvedValue({
+      ...initialSegmented,
+      netease: [onlineDup],
+      all: [onlineDup],
+      providerStatuses: [{ source: "netease", label: "网易云", state: "ok", count: 1 }],
+    });
+
+    useSearchStore.getState().setQuery("晴天");
+    useSearchStore.getState().search([localSong]);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const state = useSearchStore.getState();
+    expect(state.results).toHaveLength(1);
+    expect(state.results[0].id).toBe("loc-qt");
+    expect(state.results[0].alternateSources?.map((s) => s.id)).toEqual(["ne-qt"]);
+  });
+
+  it("records providerStatuses and onlineSearchError on failure and retries with forceRefresh (S2)", async () => {
+    const err: SearchProviderError = new Error("All enabled music search providers failed");
+    err.providerStatuses = [
+      { source: "netease", label: "网易云", state: "failed", count: 0, error: "HTTP 503" },
+      { source: "qq", label: "QQ 音乐", state: "timeout", count: 0, error: "请求超时" },
+    ];
+    const spy = vi
+      .spyOn(multiSourceResolver, "searchOnlineMusicSegmented")
+      .mockRejectedValueOnce(err)
+      .mockResolvedValueOnce({
+        ...initialSegmented,
+        netease: [
+          { id: "ne-ok", title: "晴天", artist: "周杰伦", duration: 269, source: "netease" },
+        ],
+        all: [{ id: "ne-ok", title: "晴天", artist: "周杰伦", duration: 269, source: "netease" }],
+        providerStatuses: [{ source: "netease", label: "网易云", state: "ok", count: 1 }],
+      });
+
+    useSearchStore.getState().setQuery("晴天");
+    useSearchStore.getState().search([]);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(useSearchStore.getState().onlineSearchError).toBe("在线音源检索失败，请重试");
+    expect(useSearchStore.getState().providerStatuses).toHaveLength(2);
+    expect(useSearchStore.getState().isSearching).toBe(false);
+
+    useSearchStore.getState().retryOnlineSearch();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(spy).toHaveBeenLastCalledWith("晴天", expect.objectContaining({ forceRefresh: true }));
+    expect(useSearchStore.getState().onlineSearchError).toBeNull();
+    expect(useSearchStore.getState().results.map((s) => s.id)).toEqual(["ne-ok"]);
+  });
+
+  it("aborts an in-flight search when a new search starts and ignores stale results (S4)", async () => {
+    let resolveFirst!: (val: typeof initialSegmented) => void;
+    const signals: AbortSignal[] = [];
+
+    vi.spyOn(multiSourceResolver, "searchOnlineMusicSegmented")
+      .mockImplementationOnce((_kw, opts) => {
+        if (opts?.signal) signals.push(opts.signal);
+        return new Promise((res) => {
+          resolveFirst = res;
+        });
+      })
+      .mockImplementationOnce(async (_kw, opts) => {
+        if (opts?.signal) signals.push(opts.signal);
+        return {
+          ...initialSegmented,
+          netease: [
+            { id: "new-1", title: "新歌", artist: "歌手", duration: 200, source: "netease" },
+          ],
+          all: [{ id: "new-1", title: "新歌", artist: "歌手", duration: 200, source: "netease" }],
+          providerStatuses: [{ source: "netease", label: "网易云", state: "ok", count: 1 }],
+        };
+      });
+
+    useSearchStore.getState().setQuery("旧歌");
+    useSearchStore.getState().search([]);
+    expect(signals[0]?.aborted).toBe(false);
+
+    useSearchStore.getState().setQuery("新歌");
+    useSearchStore.getState().search([]);
+    expect(signals[0]?.aborted).toBe(true);
+    expect(signals[1]?.aborted).toBe(false);
+
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // Late resolution of first request must not overwrite newer search
+    resolveFirst({
+      ...initialSegmented,
+      netease: [{ id: "old-1", title: "旧歌", artist: "歌手", duration: 200, source: "netease" }],
+      all: [{ id: "old-1", title: "旧歌", artist: "歌手", duration: 200, source: "netease" }],
+    });
+    await Promise.resolve();
+
+    expect(useSearchStore.getState().results.map((s) => s.id)).toEqual(["new-1"]);
   });
 });

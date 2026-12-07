@@ -1,12 +1,20 @@
 import { create } from "zustand";
 import { Song } from "@/types/song";
 import { multiSourceResolver, SegmentedSearchResults } from "@/services/MultiSourceResolver";
+import { isAbortError } from "@/lib/playback/requestCoordinator";
+import {
+  abortOnlineSearchRequest,
+  beginOnlineSearchRequest,
+  extractProviderStatusesFromError,
+  isCurrentOnlineSearch,
+  type SearchProviderStatus,
+} from "@/lib/search/onlineSearch";
 import {
   MAX_RECENT_SEARCHES,
   MAX_SEARCH_HISTORY,
+  computeTabPagedResults,
   defaultFilters,
   filterAndPageSongs,
-  getSongsForSourceTab,
   initialSegmented,
 } from "./search/helpers";
 import type { Filters, FilterType, SearchType, SourceTabType } from "./search/helpers";
@@ -19,6 +27,8 @@ interface SearchState {
   activeSourceTab: SourceTabType;
   results: Song[];
   segmentedResults: SegmentedSearchResults;
+  providerStatuses: SearchProviderStatus[];
+  onlineSearchError: string | null;
   recentSearches: string[];
   isSearching: boolean;
   isVoiceSearch: boolean;
@@ -34,7 +44,8 @@ interface SearchState {
   setQuery: (query: string) => void;
   setSearchType: (type: SearchType) => void;
   setActiveSourceTab: (tab: SourceTabType) => void;
-  search: (songs: Song[]) => void;
+  search: (songs: Song[], options?: { forceRefresh?: boolean }) => void;
+  retryOnlineSearch: () => void;
   clearSearch: () => void;
   addRecentSearch: (query: string) => void;
   clearRecentSearches: () => void;
@@ -58,6 +69,8 @@ export const useSearchStore = create<SearchState>((set, get) => ({
   activeSourceTab: "all",
   results: [],
   segmentedResults: initialSegmented,
+  providerStatuses: [],
+  onlineSearchError: null,
   recentSearches: [],
   isSearching: false,
   isVoiceSearch: false,
@@ -82,35 +95,31 @@ export const useSearchStore = create<SearchState>((set, get) => ({
 
   setActiveSourceTab: (activeSourceTab) => {
     set({ activeSourceTab, page: 1 });
-    const { query, searchType, filters, pageSize, segmentedResults, lastSearchSongs } = get();
-    const targetSongs = getSongsForSourceTab(activeSourceTab, segmentedResults, lastSearchSongs);
-    const { paged, total } = filterAndPageSongs(
-      targetSongs,
-      query,
-      searchType,
-      filters,
+    const s = get();
+    const { paged, total } = computeTabPagedResults(
+      activeSourceTab,
+      s.segmentedResults,
+      s.lastSearchSongs,
+      s.query,
+      s.searchType,
+      s.filters,
       1,
-      pageSize
+      s.pageSize
     );
     set({ results: paged, totalResults: total });
   },
 
-  search: (songs) => {
-    const {
-      query,
-      searchType,
-      filters,
-      page,
-      pageSize,
-      lastSearchSongs,
-      activeSourceTab: _activeSourceTab,
-    } = get();
+  search: (songs, options) => {
+    const { query, searchType, filters, page, pageSize, lastSearchSongs } = get();
     const localCorpus = songs && songs.length > 0 ? songs : lastSearchSongs;
 
     if (!query.trim()) {
+      abortOnlineSearchRequest();
       set({
         results: [],
         segmentedResults: initialSegmented,
+        providerStatuses: [],
+        onlineSearchError: null,
         isSearching: false,
         totalResults: 0,
         lastSearchSongs: localCorpus,
@@ -133,6 +142,7 @@ export const useSearchStore = create<SearchState>((set, get) => ({
       results: localPaged,
       totalResults: localTotal,
       isSearching: false,
+      onlineSearchError: null,
       lastSearchSongs: localCorpus,
     });
 
@@ -140,60 +150,68 @@ export const useSearchStore = create<SearchState>((set, get) => ({
       get().addRecentSearch(query);
     }
 
-    // 2. 浏览器环境下异步拉取全网多源独立结果并融合
     if (typeof window !== "undefined") {
-      set({ isSearching: true });
+      const controller = beginOnlineSearchRequest();
+      set({ isSearching: true, onlineSearchError: null });
       multiSourceResolver
-        .searchOnlineMusicSegmented(query)
+        .searchOnlineMusicSegmented(query, {
+          signal: controller.signal,
+          forceRefresh: options?.forceRefresh,
+        })
         .then((seg) => {
-          if (get().query !== query) return;
-
-          const currentTab = get().activeSourceTab;
-          let targetSongs: Song[] = [];
-          if (currentTab === "all") {
-            const combinedMap = new Map<string, Song>();
-            localCorpus.forEach((s) => {
-              const k = `${s.title}-${s.artist}-${s.source || "local"}`.toLowerCase();
-              combinedMap.set(k, s);
-            });
-            seg.all.forEach((s) => {
-              const k = `${s.title}-${s.artist}-${s.source || "online"}`.toLowerCase();
-              if (!combinedMap.has(k)) {
-                combinedMap.set(k, s);
-              }
-            });
-            targetSongs = Array.from(combinedMap.values());
-          } else {
-            targetSongs = getSongsForSourceTab(currentTab, seg, localCorpus);
-          }
-
-          const { paged: newPaged, total: newTotal } = filterAndPageSongs(
-            targetSongs,
+          if (!isCurrentOnlineSearch(controller) || get().query !== query) return;
+          const s = get();
+          const { paged: newPaged, total: newTotal } = computeTabPagedResults(
+            s.activeSourceTab,
+            seg,
+            localCorpus,
             query,
-            get().searchType,
-            get().filters,
-            get().page,
-            get().pageSize
+            s.searchType,
+            s.filters,
+            s.page,
+            s.pageSize
           );
 
           set({
             results: newPaged,
             segmentedResults: seg,
+            providerStatuses: seg.providerStatuses ?? [],
+            onlineSearchError: null,
             totalResults: newTotal,
             isSearching: false,
           });
         })
-        .catch(() => {
-          set({ isSearching: false });
+        .catch((err: unknown) => {
+          if (
+            controller.signal.aborted ||
+            isAbortError(err) ||
+            !isCurrentOnlineSearch(controller)
+          ) {
+            return;
+          }
+          set({
+            isSearching: false,
+            providerStatuses: extractProviderStatusesFromError(err),
+            onlineSearchError: "在线音源检索失败，请重试",
+          });
         });
     }
   },
 
+  retryOnlineSearch: () => {
+    const { query, lastSearchSongs, search } = get();
+    if (!query.trim()) return;
+    search(lastSearchSongs, { forceRefresh: true });
+  },
+
   clearSearch: () => {
+    abortOnlineSearchRequest();
     set({
       query: "",
       results: [],
       segmentedResults: initialSegmented,
+      providerStatuses: [],
+      onlineSearchError: null,
       isSearching: false,
       totalResults: 0,
       page: 1,
@@ -204,7 +222,6 @@ export const useSearchStore = create<SearchState>((set, get) => ({
   addRecentSearch: (searchQuery) => {
     const trimmed = searchQuery.trim();
     if (!trimmed) return;
-
     set((state) => {
       const filtered = state.recentSearches.filter(
         (item) => item.toLowerCase() !== trimmed.toLowerCase()
@@ -215,39 +232,27 @@ export const useSearchStore = create<SearchState>((set, get) => ({
     });
   },
 
-  clearRecentSearches: () => {
-    set({ recentSearches: [] });
-  },
-
+  clearRecentSearches: () => set({ recentSearches: [] }),
   setIsVoiceSearch: (isVoiceSearch) => set({ isVoiceSearch }),
-
-  removeRecentSearch: (query) => {
+  removeRecentSearch: (query) =>
     set((state) => ({
       recentSearches: state.recentSearches.filter(
         (item) => item.toLowerCase() !== query.toLowerCase()
       ),
-    }));
-  },
+    })),
 
   setPage: (page) => {
     set({ page });
-    const {
-      activeSourceTab,
-      segmentedResults,
-      lastSearchSongs,
-      query,
-      searchType,
-      filters,
-      pageSize,
-    } = get();
-    const targetSongs = getSongsForSourceTab(activeSourceTab, segmentedResults, lastSearchSongs);
-    const { paged, total } = filterAndPageSongs(
-      targetSongs,
-      query,
-      searchType,
-      filters,
+    const s = get();
+    const { paged, total } = computeTabPagedResults(
+      s.activeSourceTab,
+      s.segmentedResults,
+      s.lastSearchSongs,
+      s.query,
+      s.searchType,
+      s.filters,
       page,
-      pageSize
+      s.pageSize
     );
     set({ results: paged, totalResults: total });
   },
@@ -259,66 +264,46 @@ export const useSearchStore = create<SearchState>((set, get) => ({
   },
 
   setFilterType: (type) => {
-    set((state) => ({
-      filters: { ...state.filters, type },
-      page: 1,
-    }));
-    const { activeSourceTab, setActiveSourceTab } = get();
-    setActiveSourceTab(activeSourceTab);
+    set((state) => ({ filters: { ...state.filters, type }, page: 1 }));
+    get().setActiveSourceTab(get().activeSourceTab);
   },
 
   setDurationRange: (range) => {
-    set((state) => ({
-      filters: { ...state.filters, durationRange: range },
-      page: 1,
-    }));
-    const { activeSourceTab, setActiveSourceTab } = get();
-    setActiveSourceTab(activeSourceTab);
+    set((state) => ({ filters: { ...state.filters, durationRange: range }, page: 1 }));
+    get().setActiveSourceTab(get().activeSourceTab);
   },
 
   setSourceFilter: (source) => {
-    set((state) => ({
-      filters: { ...state.filters, source },
-      page: 1,
-    }));
-    const { search, lastSearchSongs } = get();
-    search(lastSearchSongs);
+    set((state) => ({ filters: { ...state.filters, source }, page: 1 }));
+    get().search(get().lastSearchSongs);
   },
 
   clearFilters: () => {
     set({ filters: { ...defaultFilters }, page: 1 });
-    const { activeSourceTab, setActiveSourceTab } = get();
-    setActiveSourceTab(activeSourceTab);
+    get().setActiveSourceTab(get().activeSourceTab);
   },
 
   addToHistory: (query) => {
     if (!query.trim()) return;
-
     set((state) => {
       const filtered = state.searchHistory.filter(
         (item) => item.toLowerCase() !== query.toLowerCase()
       );
-      return {
-        searchHistory: [query, ...filtered].slice(0, MAX_SEARCH_HISTORY),
-      };
+      return { searchHistory: [query, ...filtered].slice(0, MAX_SEARCH_HISTORY) };
     });
   },
 
-  clearHistory: () => {
-    set({ searchHistory: [] });
-  },
+  clearHistory: () => set({ searchHistory: [] }),
 
   addRecentCommand: (command) => {
     const trimmed = command.trim();
     if (!trimmed) return;
-
-    set((state) => {
-      const nextCommands = [
-        trimmed,
-        ...state.recentCommands.filter((item) => item !== trimmed),
-      ].slice(0, 5);
-      return { recentCommands: nextCommands };
-    });
+    set((state) => ({
+      recentCommands: [trimmed, ...state.recentCommands.filter((item) => item !== trimmed)].slice(
+        0,
+        5
+      ),
+    }));
   },
 
   setCommandFeedback: (commandFeedback) => set({ commandFeedback }),

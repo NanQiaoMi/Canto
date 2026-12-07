@@ -30,7 +30,8 @@ import { VirtualList, type VirtualListHandle } from "@/components/shared/Glass/V
 import { featureFlags } from "@/lib/perf/featureFlags";
 import { parseSearchCommand } from "@/lib/search/commandRouter";
 import { executeSearchCommand } from "@/lib/search/commandExecutor";
-import { Settings2, Sliders, Check } from "lucide-react";
+import { abortOnlineSearchRequest, SEARCH_PROVIDER_LABELS } from "@/lib/search/onlineSearch";
+import { Settings2, Sliders, Check, RotateCw } from "lucide-react";
 
 interface SpeechRecognitionLike {
   lang: string;
@@ -138,6 +139,8 @@ interface SearchResultRowProps {
   onPlay: (song: Song) => void;
   onAddNext: (e: React.MouseEvent, song: Song) => void;
   onAddToQueue: (e: React.MouseEvent, song: Song) => void;
+  onToggleAlternates?: (song: Song) => void;
+  isAlternatesExpanded?: boolean;
 }
 
 /** One search result row; memoized so scrolling only renders the visible window (S4-6a). */
@@ -147,7 +150,10 @@ const SearchResultRow = memo(function SearchResultRow({
   onPlay,
   onAddNext,
   onAddToQueue,
+  onToggleAlternates,
+  isAlternatesExpanded = false,
 }: SearchResultRowProps) {
+  const altCount = song.alternateSources?.length ?? 0;
   return (
     <div
       data-search-index={index}
@@ -182,6 +188,24 @@ const SearchResultRow = memo(function SearchResultRow({
       <div className="text-[11px] text-white/40 font-mono tabular-nums shrink-0 mr-1">
         {formatDuration(song.duration)}
       </div>
+
+      {altCount > 0 && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleAlternates?.(song);
+          }}
+          className={`px-2 py-0.5 rounded-control border text-caption transition-colors shrink-0 ${
+            isAlternatesExpanded
+              ? "bg-emphasis text-emphasis-contrast border-emphasis"
+              : "bg-surface-content text-fg-secondary border-line hover:text-fg"
+          }`}
+          title="查看同曲目在线备用音源"
+        >
+          +{altCount} 备用源
+        </button>
+      )}
 
       <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
         <button
@@ -219,6 +243,9 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
   const searchHistory = useSearchStore((state) => state.searchHistory);
   const recentCommands = useSearchStore((state) => state.recentCommands);
   const commandFeedback = useSearchStore((state) => state.commandFeedback);
+  const providerStatuses = useSearchStore((state) => state.providerStatuses);
+  const onlineSearchError = useSearchStore((state) => state.onlineSearchError);
+  const retryOnlineSearch = useSearchStore((state) => state.retryOnlineSearch);
   const setQuery = useSearchStore((state) => state.setQuery);
   const setSearchType = useSearchStore((state) => state.setSearchType);
   const setActiveSourceTab = useSearchStore((state) => state.setActiveSourceTab);
@@ -240,6 +267,10 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
   const toggleSource = useSourceConfigStore((state) => state.toggleSource);
   const openManagementModal = useSourceConfigStore((state) => state.openManagementModal);
   const songs = usePlaylistStore(selectSongs);
+  const songsRef = useRef(songs);
+  useEffect(() => {
+    songsRef.current = songs;
+  }, [songs]);
   const addToQueue = useQueueStore((state) => state.addToQueue);
   const insertNext = useQueueStore((state) => state.insertNext);
   const clearQueue = useQueueStore((state) => state.clearQueue);
@@ -259,6 +290,7 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
   const [voiceFeedback, setVoiceFeedback] = useState<string | null>(null);
   const [_isInputFocused, setIsInputFocused] = useState(false);
   const [showSourceQuickToggle, setShowSourceQuickToggle] = useState(false);
+  const [expandedAltSongKey, setExpandedAltSongKey] = useState<string | null>(null);
 
   const enabledSources = useMemo(() => {
     return Object.values(sourceMatrix).filter((s) => s.enabled);
@@ -344,15 +376,17 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
     }
   }, [isOpen]);
 
-  // Debounced search
+  // Debounced search (不依赖 songs，避免后台封面回填反复触发在线搜索)
   useEffect(() => {
     const timeoutId = setTimeout(() => {
       if (query) {
-        search(songs);
+        search(songsRef.current);
       }
     }, 300);
     return () => clearTimeout(timeoutId);
-  }, [query, searchType, filters, songs, search]);
+  }, [query, searchType, filters, search]);
+
+  useEffect(() => () => abortOnlineSearchRequest(), []);
 
   const handleVoiceSearch = useCallback(() => {
     if (!("webkitSpeechRecognition" in window) && !("SpeechRecognition" in window)) {
@@ -380,7 +414,7 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
     recognition.onresult = (event) => {
       const transcript = event.results[0][0].transcript;
       setQuery(transcript);
-      search(songs);
+      search(songsRef.current);
       setVoiceFeedback(null);
       setIsListening(false);
       setIsVoiceSearch(false);
@@ -404,7 +438,7 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
       setIsListening(false);
       setIsVoiceSearch(false);
     }
-  }, [search, setIsVoiceSearch, setQuery, songs]);
+  }, [search, setIsVoiceSearch, setQuery]);
 
   const handlePlayAllResults = useCallback(() => {
     if (results.length > 0) {
@@ -417,7 +451,11 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
     (song: Song) => {
       const currentList = results.length > 0 ? results : [song];
       const idx = currentList.findIndex((s) => s.id === song.id);
-      playQueue(currentList, idx >= 0 ? idx : 0);
+      if (idx >= 0) {
+        playQueue(currentList, idx);
+      } else {
+        playQueue([song], 0);
+      }
       onClose();
     },
     [results, playQueue, onClose]
@@ -442,9 +480,9 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
   const handleRecentSearchClick = useCallback(
     (searchQuery: string) => {
       setQuery(searchQuery);
-      search(songs);
+      search(songsRef.current);
     },
-    [search, setQuery, songs]
+    [search, setQuery]
   );
 
   // A new result set starts at the top; the handle is null when the flag is off.
@@ -453,38 +491,53 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
     resultListRef.current?.scrollToTop();
   }, [query, page, activeSourceTab, results]);
 
+  const handleToggleAlternates = useCallback((song: Song) => {
+    const key = `${song.source}:${song.id}`;
+    setExpandedAltSongKey((prev) => (prev === key ? null : key));
+  }, []);
+
+  const expandedAltSong = useMemo(() => {
+    if (!expandedAltSongKey) return null;
+    return results.find((s) => `${s.source}:${s.id}` === expandedAltSongKey) ?? null;
+  }, [expandedAltSongKey, results]);
+
   const renderResultRow = useCallback(
-    (song: Song, index: number) => (
-      <SearchResultRow
-        key={getResultKey(song, index)}
-        song={song}
-        index={index}
-        onPlay={handlePlaySong}
-        onAddNext={handleAddNext}
-        onAddToQueue={handleAddToQueue}
-      />
-    ),
-    [handlePlaySong, handleAddNext, handleAddToQueue]
+    (song: Song, index: number) => {
+      const key = `${song.source}:${song.id}`;
+      return (
+        <SearchResultRow
+          key={getResultKey(song, index)}
+          song={song}
+          index={index}
+          onPlay={handlePlaySong}
+          onAddNext={handleAddNext}
+          onAddToQueue={handleAddToQueue}
+          onToggleAlternates={handleToggleAlternates}
+          isAlternatesExpanded={expandedAltSongKey === key}
+        />
+      );
+    },
+    [handlePlaySong, handleAddNext, handleAddToQueue, handleToggleAlternates, expandedAltSongKey]
   );
 
   const _handleHistoryClick = useCallback(
     (historyQuery: string) => {
       setQuery(historyQuery);
-      search(songs);
+      search(songsRef.current);
     },
-    [search, setQuery, songs]
+    [search, setQuery]
   );
 
   const runCommand = useCallback(
     (commandText: string) => {
       const parsed = parseSearchCommand(commandText);
       if (!parsed) {
-        search(songs);
+        search(songsRef.current);
         return;
       }
 
       executeSearchCommand(parsed, {
-        songs,
+        songs: songsRef.current,
         setQuery,
         search,
         addRecentCommand,
@@ -516,7 +569,6 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
       setSleepTimer,
       setVolume,
       shuffleQueue,
-      songs,
     ]
   );
 
@@ -554,6 +606,8 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
     Boolean(query) ||
     Boolean(voiceFeedback) ||
     Boolean(commandFeedback) ||
+    Boolean(onlineSearchError) ||
+    providerStatuses.length > 0 ||
     isSearching ||
     results.length > 0 ||
     recentSearches.length > 0 ||
@@ -819,6 +873,114 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
                       ) : (
                         <span className="text-emerald-300/80">{commandFeedback}</span>
                       )}
+                    </div>
+                  )}
+
+                  {/* Per-provider Online Search Status (S2) */}
+                  {Boolean(query) &&
+                    (providerStatuses.length > 0 || Boolean(onlineSearchError)) &&
+                    (() => {
+                      const attempted = providerStatuses.filter((p) => p.state !== "unconfigured");
+                      const unconfiguredCount = providerStatuses.filter(
+                        (p) => p.state === "unconfigured"
+                      ).length;
+                      const hasFailure =
+                        Boolean(onlineSearchError) ||
+                        attempted.some((p) => p.state === "failed" || p.state === "timeout");
+
+                      return (
+                        <div
+                          data-testid="search-provider-status"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-line bg-surface-content px-2.5 py-1.5 text-caption text-fg-secondary"
+                        >
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                            {attempted.map((p) => (
+                              <span
+                                key={p.source}
+                                className={
+                                  p.state === "failed"
+                                    ? "text-danger"
+                                    : p.state === "timeout"
+                                      ? "text-warning"
+                                      : "text-fg"
+                                }
+                              >
+                                {p.label}{" "}
+                                {p.state === "ok"
+                                  ? `${p.count} 条`
+                                  : p.state === "timeout"
+                                    ? "超时"
+                                    : "失败"}
+                              </span>
+                            ))}
+                            {attempted.length === 0 && onlineSearchError && (
+                              <span className="text-danger">{onlineSearchError}</span>
+                            )}
+                            {attempted.length === 0 &&
+                              !onlineSearchError &&
+                              unconfiguredCount > 0 &&
+                              !isSearching && (
+                                <span className="text-fg-tertiary">在线音源未配置</span>
+                              )}
+                            {attempted.length > 0 && unconfiguredCount > 0 && (
+                              <span className="text-fg-tertiary">
+                                未配置 {unconfiguredCount} 个
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            {attempted.length === 0 && unconfiguredCount > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => openManagementModal()}
+                                className="rounded-control border border-line px-2 py-0.5 text-caption text-fg hover:bg-white/[0.06]"
+                              >
+                                配置音源
+                              </button>
+                            )}
+                            {hasFailure && (
+                              <button
+                                type="button"
+                                onClick={retryOnlineSearch}
+                                className="inline-flex items-center gap-1 rounded-control border border-line px-2 py-0.5 text-caption text-fg hover:bg-white/[0.06]"
+                              >
+                                <RotateCw className="w-3 h-3" />
+                                <span>重试</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                  {/* Alternate Online Sources Drawer (S3) */}
+                  {expandedAltSong && expandedAltSong.alternateSources && (
+                    <div
+                      data-testid="search-alternate-sources"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-line bg-surface-content px-2.5 py-2 text-caption"
+                    >
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-fg-secondary">
+                          《{expandedAltSong.title}》备用音源：
+                        </span>
+                        {expandedAltSong.alternateSources.map((alt, idx) => (
+                          <button
+                            key={`${alt.source}-${alt.id}-${idx}`}
+                            type="button"
+                            onClick={() => handlePlaySong(alt)}
+                            className="rounded-control border border-line px-2 py-0.5 text-caption text-fg hover:bg-white/[0.06]"
+                          >
+                            {SEARCH_PROVIDER_LABELS[alt.source] || alt.source}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedAltSongKey(null)}
+                        className="text-caption text-fg-tertiary hover:text-fg"
+                      >
+                        收起
+                      </button>
                     </div>
                   )}
 
