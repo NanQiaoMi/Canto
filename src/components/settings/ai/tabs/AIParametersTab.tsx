@@ -73,7 +73,7 @@ export const AIParametersTab: React.FC<AIParametersTabProps> = ({ config, onUpda
           <div className="flex justify-between text-[10px] text-white/30 font-mono">
             <span>0.0 (最确定/严谨)</span>
             <span>1.0 (平衡标准)</span>
-            <span>2.0 (极致天马行空)</span>
+            <span>2.0 (最高发散度)</span>
           </div>
         </div>
 

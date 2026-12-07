@@ -12,7 +12,7 @@ export const MusicLibrarySyncProvider: React.FC = () => {
   useEffect(() => {
     if (hasSongs) {
       if (hasInvalidData()) {
-        console.log("🔍 发现无效数据，开始同步清理...");
+        console.log("发现无效数据，开始同步清理...");
         syncAllData();
       }
     }

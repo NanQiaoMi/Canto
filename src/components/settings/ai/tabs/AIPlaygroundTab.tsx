@@ -319,7 +319,7 @@ export const AIPlaygroundTab: React.FC<AIPlaygroundTabProps> = ({ config }) => {
 
           {diagnostics.advice && (
             <p className="text-[11px] text-white/70 leading-relaxed pl-5 border-l border-white/10 ml-2">
-              💡 {diagnostics.advice}
+              建议：{diagnostics.advice}
             </p>
           )}
         </motion.div>

@@ -74,9 +74,9 @@ export const OfflineDownloadsTab: React.FC = () => {
     setExportFeedback(`正在导出「${song.title}」至系统本地文件...`);
     const ok = await exportSongAsFile(song);
     if (ok) {
-      setExportFeedback(`✅ 成功导出「${song.title}」！`);
+      setExportFeedback(`已导出「${song.title}」`);
     } else {
-      setExportFeedback(`❌ 导出失败，请检查文件权限。`);
+      setExportFeedback("导出失败，请检查文件权限");
     }
     setTimeout(() => setExportFeedback(null), 3000);
   };

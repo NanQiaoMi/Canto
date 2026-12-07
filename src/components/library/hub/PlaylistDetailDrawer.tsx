@@ -171,7 +171,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
       }
     } catch (err) {
       console.warn("[PlaylistDetailMaster] Failed to load playlist tracks:", err);
-      showNotice("⚠️ 部分曲目解析受限，已载入可访问内容。");
+      showNotice("部分曲目解析受限，已载入可访问内容");
     } finally {
       setIsLoading(false);
       setLoadingProgress("");
@@ -301,14 +301,14 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
   const handlePlayAll = () => {
     if (filteredTracks.length > 0) {
       playQueue(filteredTracks, 0);
-      showNotice(`▶ 开始播放歌单《${playlist?.name}》(${filteredTracks.length}首)`);
+      showNotice(`正在播放歌单《${playlist?.name}》（${filteredTracks.length} 首）`);
     }
   };
 
   const handlePlaySongAtIndex = (song: Song, index: number) => {
     // 将整张歌单设置为队列并定位到该歌曲开始播放
     playQueue(filteredTracks, index);
-    showNotice(`▶ 播放《${song.title}》· ${song.artist}`);
+    showNotice(`正在播放《${song.title}》· ${song.artist}`);
   };
 
   // 存为本地歌单
@@ -328,7 +328,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
       const next = [newPl, ...list];
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       importSongs(tracks);
-      showNotice(`⭐ 已将《${playlist.name}》创建为本地歌单，可在【歌单编排】中随时管理！`);
+      showNotice(`已将《${playlist.name}》创建为本地歌单`);
     } catch {
       showNotice("导入歌单异常，请重试");
     }
@@ -356,9 +356,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
       const next = [newPl, ...list];
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       importSongs(toDownload);
-      showNotice(
-        `📥 已提交 ${toDownload.length} 首歌曲至离线下载队列，可在【离线下载】中查看进度！`
-      );
+      showNotice(`已提交 ${toDownload.length} 首歌曲至离线下载队列`);
     } catch {
       showNotice(`已提交 ${toDownload.length} 首歌曲下载任务`);
     }
@@ -369,7 +367,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
     const selected = tracks.filter((t) => selectedIds.has(t.id));
     if (selected.length === 0) return;
     selected.forEach((s) => addToQueue(s));
-    showNotice(`➕ 已将选中的 ${selected.length} 首歌曲追加到播放队列末尾！`);
+    showNotice(`已将选中的 ${selected.length} 首歌曲加入播放队列末尾`);
   };
 
   // 批量收藏
@@ -383,7 +381,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
         addedCount++;
       }
     });
-    showNotice(`❤️ 已将选中的 ${selected.length} 首歌曲加入【我的收藏】(${addedCount}首新收录)！`);
+    showNotice(`已将选中的 ${selected.length} 首歌曲加入我的收藏（新增 ${addedCount} 首）`);
   };
 
   const formatDuration = (seconds?: number): string => {
@@ -528,7 +526,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                     <span className="text-xs text-white/40 font-mono">ID: {playlist.id}</span>
                     {playlistStats.hiresCount > 0 && (
                       <span className="px-2 py-0.5 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold">
-                        💎 包含 {playlistStats.hiresCount} 首母带高解析
+                        含 {playlistStats.hiresCount} 首高解析
                       </span>
                     )}
                   </div>
@@ -888,7 +886,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   addToNext(song);
-                                  showNotice(`➕ 已将《${song.title}》设为下一首播放`);
+                                  showNotice(`已将《${song.title}》设为下一首播放`);
                                 }}
                                 className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white/70 hover:text-white transition-colors"
                                 title="下一首播放"
@@ -901,7 +899,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   addBatchDownloads([song], "lossless");
-                                  showNotice(`📥 开始离线缓存《${song.title}》`);
+                                  showNotice(`开始离线缓存《${song.title}》`);
                                 }}
                                 disabled={isOffline}
                                 className="p-1.5 rounded-lg bg-white/10 hover:bg-cyan-500 hover:text-black text-white/70 transition-colors disabled:opacity-30"

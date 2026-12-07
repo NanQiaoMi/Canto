@@ -53,9 +53,9 @@ export const HealthStorageTab: React.FC = () => {
     setIsScanningDedup(false);
 
     if (duplicates.length > 0) {
-      setFeedback(`🔍 扫描完成，共发现 ${duplicates.length} 组重复曲目！`);
+      setFeedback(`扫描完成，发现 ${duplicates.length} 组重复曲目`);
     } else {
-      setFeedback("✅ 曲库非常干净，未发现任何重复曲目！");
+      setFeedback("扫描完成，未发现重复曲目");
     }
     setTimeout(() => setFeedback(null), 3000);
   };
@@ -92,7 +92,7 @@ export const HealthStorageTab: React.FC = () => {
     setDedupGroups([]);
     refreshAnalytics(songs.filter((song) => !duplicateIdsToRemove.has(String(song.id))));
 
-    setFeedback(`🎉 成功智能去重，移除了 ${duplicateIdsToRemove.size} 首冗余曲目！`);
+    setFeedback(`已去重，移除 ${duplicateIdsToRemove.size} 首重复曲目`);
     setTimeout(() => setFeedback(null), 3500);
   };
 
@@ -102,7 +102,7 @@ export const HealthStorageTab: React.FC = () => {
     setFeedback("正在发起全网多源比对，自动替补失效与试听曲目...");
     await new Promise((r) => setTimeout(r, 2000));
     setIsAutoHealing(false);
-    setFeedback("✅ 智能自愈巡检完成，已将所有云端曲目关联到最优可用音源通道！");
+    setFeedback("巡检完成，已检查并更新云端曲目可用音源");
     setTimeout(() => setFeedback(null), 3500);
   };
 
@@ -112,9 +112,9 @@ export const HealthStorageTab: React.FC = () => {
     try {
       await clearAllOffline();
       await refreshAnalytics(songs);
-      setFeedback("✅ 成功清理全部临时离线缓存！");
+      setFeedback("已清理全部临时离线缓存");
     } catch {
-      setFeedback("❌ 清理缓存失败。");
+      setFeedback("清理缓存失败");
     } finally {
       setIsCleaning(false);
       setTimeout(() => setFeedback(null), 3000);
@@ -358,10 +358,10 @@ export const HealthStorageTab: React.FC = () => {
                 a.download = `mimimusic-backup-${Date.now()}.json`;
                 a.click();
                 URL.revokeObjectURL(url);
-                setFeedback("📦 成功导出全量应用配置与状态备份！");
+                setFeedback("已导出应用配置与状态备份");
                 setTimeout(() => setFeedback(null), 3000);
               } catch {
-                setFeedback("❌ 备份导出失败");
+                setFeedback("备份导出失败");
               }
             }}
             className="w-full sm:w-auto px-4 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] text-white border border-white/[0.12] text-xs font-semibold transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
@@ -375,7 +375,7 @@ export const HealthStorageTab: React.FC = () => {
             onClick={() => {
               if (
                 window.confirm(
-                  "⚠️ 确定要重置应用状态缓存吗？\n该操作将清除视图设置与搜索缓存，但不会删除您已下载的离线音乐文件。"
+                  "确定要重置应用状态缓存吗？\n该操作将清除视图设置与搜索缓存，但不会删除已下载的离线音乐文件。"
                 )
               ) {
                 try {
@@ -385,12 +385,12 @@ export const HealthStorageTab: React.FC = () => {
                     localStorage.setItem("mimimusic_offline_downloads", keepOffline);
                   }
                   sessionStorage.clear();
-                  setFeedback("🔄 应用状态已安全重置，即将刷新页面生效...");
+                  setFeedback("应用状态已重置，即将刷新页面...");
                   setTimeout(() => {
                     window.location.reload();
                   }, 1200);
                 } catch {
-                  setFeedback("❌ 重置失败");
+                  setFeedback("重置失败");
                 }
               }
             }}

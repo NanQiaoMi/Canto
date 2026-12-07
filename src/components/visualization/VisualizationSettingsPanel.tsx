@@ -91,12 +91,12 @@ export function VisualizationSettingsPanel({ isOpen, onClose }: VisualizationSet
     cinematicOrientalInk: "千里江山",
     cinematicSilkAurora: "流金丝绸",
     spatialMesh: "流光幻境",
-    cyberpunkParticles: "神经之网",
+    cyberpunkParticles: "粒子网",
     organicFluid: "生命流体",
     auroraWave: "极光幻影",
     spectrumRing: "频谱奇点",
     nebulaField: "星海漫游",
-    vinylGroove: "量子空间",
+    vinylGroove: "唱片纹",
     cyberMatrix: "赛博矩阵",
     prismPulse: "棱镜脉冲",
     cinematicLyricDrift: "温光浮字",
@@ -358,7 +358,7 @@ export function VisualizationSettingsPanel({ isOpen, onClose }: VisualizationSet
                   onChange={(v) => updateEffectSettings("cyberpunkParticles", { particleCount: v })}
                 />
                 <SettingSlider
-                  label="神经元尺寸"
+                  label="粒子大小"
                   value={effectSettings.cyberpunkParticles.particleSize}
                   min={0.5}
                   max={6.0}
@@ -406,7 +406,7 @@ export function VisualizationSettingsPanel({ isOpen, onClose }: VisualizationSet
                   onChange={(v) => updateEffectSettings("cyberpunkParticles", { bokehAmount: v })}
                 />
                 <SettingSlider
-                  label="量子辉光强度"
+                  label="辉光强度"
                   value={effectSettings.cyberpunkParticles.glowIntensity}
                   min={0.0}
                   max={3.0}

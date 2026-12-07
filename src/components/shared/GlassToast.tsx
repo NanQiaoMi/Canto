@@ -4,91 +4,8 @@ import React, { useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useToastStore, type ToastMessage } from "@/store/toastStore";
 import { usePlayerStore } from "@/store/playerStore";
+import { parseToastMessage, type ToastKind } from "@/lib/toast/toastFormat";
 import { CheckCircle2, XCircle, AlertTriangle, X, Sparkles, Music } from "lucide-react";
-
-interface ParsedMessage {
-  isPlayback: boolean;
-  tag?: string;
-  title: string;
-  subtitle?: string;
-  cover?: string;
-}
-
-function parseToastMessage(rawMessage: string): ParsedMessage {
-  if (!rawMessage) return { isPlayback: false, title: "" };
-
-  const trimmed = rawMessage.trim();
-
-  // 1. 识别“正在播放 / 播放”类通知
-  if (
-    trimmed.startsWith("▶ 正在播放") ||
-    trimmed.startsWith("▶ 播放") ||
-    trimmed.startsWith("正在播放:") ||
-    trimmed.startsWith("正在播放：")
-  ) {
-    const clean = trimmed.replace(/^[▶\s]*(正在播放|播放)[：:\s]*/, "").trim();
-
-    // 匹配 《歌名》 · 歌手 / 专辑 结构
-    const bookMatch = clean.match(/^《([^》]+)》(.*)$/);
-    if (bookMatch) {
-      const songTitle = bookMatch[1].trim();
-      const rest = bookMatch[2].replace(/^[\s·•-]+/, "").trim();
-      return {
-        isPlayback: true,
-        tag: "正在播放",
-        title: songTitle,
-        subtitle: rest || undefined,
-      };
-    }
-
-    // 匹配 歌名 - 歌手 或 歌名 · 歌手
-    const splitMatch = clean.split(/[·•]/);
-    if (splitMatch.length >= 2) {
-      return {
-        isPlayback: true,
-        tag: "正在播放",
-        title: splitMatch[0].trim(),
-        subtitle: splitMatch.slice(1).join(" · ").trim(),
-      };
-    }
-
-    return {
-      isPlayback: true,
-      tag: "正在播放",
-      title: clean,
-    };
-  }
-
-  // 2. 识别其它功能标签
-  if (trimmed.startsWith("📥") || trimmed.includes("下载") || trimmed.includes("离线")) {
-    return {
-      isPlayback: false,
-      tag: "离线中枢",
-      title: trimmed.replace(/^📥\s*/, ""),
-    };
-  }
-
-  if (trimmed.startsWith("⭐") || trimmed.includes("本地歌单") || trimmed.includes("歌单编排")) {
-    return {
-      isPlayback: false,
-      tag: "歌单资产",
-      title: trimmed.replace(/^⭐\s*/, ""),
-    };
-  }
-
-  if (trimmed.startsWith("❤️") || trimmed.includes("收藏") || trimmed.includes("喜欢")) {
-    return {
-      isPlayback: false,
-      tag: "曲目收藏",
-      title: trimmed.replace(/^❤️\s*/, ""),
-    };
-  }
-
-  return {
-    isPlayback: false,
-    title: trimmed,
-  };
-}
 
 const ToastLeadingElement: React.FC<{
   type: ToastMessage["type"];
@@ -141,7 +58,10 @@ const ToastItem: React.FC<{ toast: ToastMessage }> = ({ toast }) => {
   // S6-4: 身份字段 currentSong 只订阅 playerStore 一处（hook 数量恒定）
   const currentSong = usePlayerStore((state) => state.currentSong);
 
-  const parsed = useMemo(() => parseToastMessage(toast.message), [toast.message]);
+  const parsed = useMemo(
+    () => parseToastMessage(toast.message, toast.kind),
+    [toast.message, toast.kind]
+  );
   const durationSec = (toast.duration || 3000) / 1000;
 
   // 优先匹配当前歌曲封面
@@ -245,9 +165,10 @@ export const useGlassToast = () => {
     showToast: (
       message: string,
       type: "success" | "error" | "warning" | "info" = "info",
-      duration?: number
+      duration?: number,
+      options?: { kind?: ToastKind }
     ) => {
-      showToast(message, type, duration);
+      showToast(message, type, duration, options);
     },
   };
 };

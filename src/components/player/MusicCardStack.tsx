@@ -544,7 +544,7 @@ export const MusicCardStack: React.FC = () => {
                             className="px-3 py-1 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/[0.12] text-[11px] font-medium text-white/90 hover:text-white backdrop-blur-md transition-all active:scale-95 flex items-center gap-1.5 shadow-sm group/btn"
                             title="双击卡片或点击此按钮进入全屏沉浸播放器详情页"
                           >
-                            <span className="text-[11px] tracking-tight">↗ 详情舞台</span>
+                            <span className="text-[11px] tracking-tight">查看详情</span>
                           </button>
 
                           {isPlayingThis && (

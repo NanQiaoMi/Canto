@@ -95,7 +95,7 @@ export const DNAJournal: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
               </span>
             </div>
             <span className="text-[10px] font-medium tracking-[0.2em] text-white/20 uppercase italic">
-              神经身份日志
+              听歌报告
             </span>
           </div>
           <div className="flex gap-2">
@@ -144,7 +144,7 @@ export const DNAJournal: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
               </div>
               <div className="text-center space-y-2">
                 <div className="text-[10px] font-black tracking-[0.6em] text-white/40 uppercase">
-                  解码神经信号...
+                  正在统计听歌记录...
                 </div>
                 <div className="text-[8px] font-mono text-white/20 uppercase tracking-widest italic">
                   Aesthetic DNA Matrix Initialization
@@ -158,7 +158,7 @@ export const DNAJournal: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
               </div>
               <div className="space-y-4">
                 <div className="text-sm font-black text-white/40 uppercase tracking-[0.3em] italic">
-                  暂未建立神经连接
+                  暂无听歌记录
                 </div>
                 <button
                   onClick={handleGenerate}
@@ -192,7 +192,7 @@ export const DNAJournal: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
                 <div className="flex items-center gap-3 opacity-40">
                   <BrainCircuit className="w-4 h-4 text-indigo-400" />
                   <span className="text-[9px] font-black tracking-[0.4em] uppercase text-white/60">
-                    深度解构 / 神经分析
+                    听歌分布
                   </span>
                 </div>
                 <p className="text-[13px] text-white/50 leading-relaxed font-medium italic selection:bg-indigo-500/30 pl-1">
@@ -228,7 +228,7 @@ export const DNAJournal: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
             <div className="flex items-center gap-2.5">
               <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
               <span className="text-[9px] font-black tracking-[0.4em] uppercase text-white/20 italic">
-                神经身份协议 v1.0
+                听歌统计
               </span>
             </div>
             {dnaJournal && (

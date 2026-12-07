@@ -266,7 +266,7 @@ export const AudioSourceManagerModal: React.FC<AudioSourceManagerModalProps> = (
             analyzedAt: Date.now(),
           });
           if (showToast) {
-            showToast(`🎯 Tap 节拍已校准为 ${calculatedBPM} BPM`, "info");
+            showToast(`Tap 节拍已校准为 ${calculatedBPM} BPM`, "info");
           }
         }
       }
@@ -318,10 +318,7 @@ export const AudioSourceManagerModal: React.FC<AudioSourceManagerModalProps> = (
     setPlayerIsPlaying(true);
 
     if (showToast) {
-      showToast(
-        `✨ 已无缝切换为「${cand.name || cand.source.toUpperCase()}」高清无损源`,
-        "success"
-      );
+      showToast(`已切换为「${cand.name || cand.source.toUpperCase()}」无损音源`, "success");
     }
   };
 
@@ -330,7 +327,7 @@ export const AudioSourceManagerModal: React.FC<AudioSourceManagerModalProps> = (
     if (!currentSong || isSearchingBetter) return;
     setIsSearchingBetter(true);
     if (showToast) {
-      showToast("🔍 正在全网检索最高规格 Hi-Res / 24-bit 无损母带...", "info");
+      showToast("正在检索 Hi-Res / 24-bit 无损音源...", "info");
     }
 
     try {
@@ -354,7 +351,7 @@ export const AudioSourceManagerModal: React.FC<AudioSourceManagerModalProps> = (
         setAudioIsPlaying(true);
         setPlayerIsPlaying(true);
         if (showToast) {
-          showToast(`🎉 成功为您匹配并升级到最高品质母带！`, "success");
+          showToast("已切换到最高品质音源", "success");
         }
       }
     } catch {
@@ -1111,7 +1108,7 @@ export const AudioSourceManagerModal: React.FC<AudioSourceManagerModalProps> = (
             onClick={() => {
               resetSourceSettings();
               if (showToast) {
-                showToast("✨ 已恢复最佳无损音源策略与标准节拍灵敏度", "info");
+                showToast("已恢复默认音源策略与节拍灵敏度", "info");
               }
             }}
             className="flex items-center gap-2 text-[14px] text-[#86868b] hover:text-white transition-colors active:scale-95"
