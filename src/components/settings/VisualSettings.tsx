@@ -53,7 +53,7 @@ const visualModes = [
 const performancePresetMeta: Record<string, { title: string; subtitle: string; desc: string }> = {
   cinematic: {
     title: "电影画质",
-    subtitle: "60 FPS · 极致细节",
+    subtitle: "60 FPS · 高清细节",
     desc: "全粒子流场地貌、光晕泛光与高动态空间运镜后处理",
   },
   balanced: {

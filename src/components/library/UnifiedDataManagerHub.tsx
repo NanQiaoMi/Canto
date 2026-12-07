@@ -106,8 +106,8 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
 
   const navTabs = [
     { id: "dashboard", label: "全景看板", icon: LayoutDashboard, badge: null },
-    { id: "lx_search", label: "全网聚搜", icon: Sparkles, badge: isAnyLoggedIn ? "✦" : "🔒" },
-    { id: "cloud", label: "云端曲库", icon: Cloud, badge: isAnyLoggedIn ? "☁" : "🔒" },
+    { id: "lx_search", label: "全网聚搜", icon: Sparkles, badge: isAnyLoggedIn ? null : "未登录" },
+    { id: "cloud", label: "云端曲库", icon: Cloud, badge: isAnyLoggedIn ? null : "未登录" },
     {
       id: "downloads",
       label: "离线下载",

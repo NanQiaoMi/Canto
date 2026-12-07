@@ -402,7 +402,7 @@ function getOrCreateCardTexture(
     "600 19px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  const btnText = item.type === "playlist" ? "▶ 播放歌单 · 点击详情" : "PLAY / 播放";
+  const btnText = item.type === "playlist" ? "播放歌单 · 查看详情" : "播放";
   ctx.fillText(btnText, w / 2, btnY + btnH / 2);
   ctx.restore();
 

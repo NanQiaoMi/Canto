@@ -265,9 +265,7 @@ export const DataDashboardTab: React.FC<DataDashboardTabProps> = ({
           />
 
           <div className="flex items-center justify-between text-[11px] text-white/60 mt-3 p-2.5 rounded-2xl bg-white/[0.04] border border-white/[0.08]">
-            <span>
-              ✨ 想寻找更多未收录高解析母带？可使用全新「全网聚搜」探索落雪特供源与六大平台。
-            </span>
+            <span>需要查找曲库外歌曲时，可在「全网聚搜」中检索在线音源。</span>
             <button
               onClick={() => onNavigateTab("lx_search")}
               className="px-3 py-1 rounded-xl bg-white text-black font-semibold hover:bg-white/90 transition-all shrink-0 ml-2 shadow-sm active:scale-95"

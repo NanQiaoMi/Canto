@@ -166,7 +166,7 @@ const defaultPresets: VisualizationPreset[] = [
   },
   {
     id: "preset-astro-synapse",
-    name: "量子突触中枢 (Quantum Synapse)",
+    name: "粒子网",
     effect: "cyberpunkParticles",
     settings: {
       particleCount: 800,

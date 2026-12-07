@@ -117,10 +117,10 @@ export const CloudAssetsTab: React.FC = () => {
       if (fetchUserPlaylists) {
         await fetchUserPlaylists();
       }
-      setSyncFeedback("✅ 全平台云端曲库资产同步完成！");
+      setSyncFeedback("云端歌单与曲库同步完成");
       setTimeout(() => setSyncFeedback(null), 3500);
     } catch {
-      setSyncFeedback("⚠️ 部分平台同步超时，已保留本地缓存。");
+      setSyncFeedback("部分平台同步超时，已保留本地缓存");
       setTimeout(() => setSyncFeedback(null), 4000);
     } finally {
       setIsSyncing(false);
@@ -304,7 +304,7 @@ export const CloudAssetsTab: React.FC = () => {
                       type="button"
                       onClick={async (e) => {
                         e.stopPropagation();
-                        setSyncFeedback(`⏳ 正在拉取「${pl.name}」全部曲目详情...`);
+                        setSyncFeedback(`正在获取「${pl.name}」曲目列表...`);
                         let tracks = await fetchAllPlaylistTracks(pl.id, pl.source);
                         if (!tracks || tracks.length === 0) {
                           const res = await fetch(
@@ -318,7 +318,7 @@ export const CloudAssetsTab: React.FC = () => {
                         if (tracks && tracks.length > 0) {
                           addBatchDownloads(tracks);
                           setSyncFeedback(
-                            `🚀 已将「${pl.name}」全部 ${tracks.length} 首歌曲加入离线下载队列！`
+                            `已将「${pl.name}」全部 ${tracks.length} 首歌曲加入离线下载队列`
                           );
                           setTimeout(() => setSyncFeedback(null), 3500);
                         }
@@ -333,7 +333,7 @@ export const CloudAssetsTab: React.FC = () => {
                       type="button"
                       onClick={async (e) => {
                         e.stopPropagation();
-                        setSyncFeedback(`⏳ 正在准备播放「${pl.name}」...`);
+                        setSyncFeedback(`正在加载「${pl.name}」曲目...`);
                         let tracks = await fetchAllPlaylistTracks(pl.id, pl.source);
                         if (!tracks || tracks.length === 0) {
                           const res = await fetch(
@@ -346,7 +346,7 @@ export const CloudAssetsTab: React.FC = () => {
                         }
                         if (tracks && tracks.length > 0) {
                           playQueue(tracks, 0);
-                          setSyncFeedback(`▶ 开始播放歌单《${pl.name}》(${tracks.length}首)`);
+                          setSyncFeedback(`正在播放歌单《${pl.name}》（${tracks.length} 首）`);
                           setTimeout(() => setSyncFeedback(null), 3000);
                         }
                       }}

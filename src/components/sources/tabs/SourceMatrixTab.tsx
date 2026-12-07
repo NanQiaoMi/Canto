@@ -278,7 +278,6 @@ export function SourceMatrixTab({
                   : "text-white/60 hover:text-white"
               }`}
             >
-              <span>⚡</span>
               <span>通道一：全网智能聚合竞速</span>
             </button>
             <button
@@ -290,7 +289,6 @@ export function SourceMatrixTab({
                   : "text-white/60 hover:text-white"
               }`}
             >
-              <span>📜</span>
               <span>通道二：纯粹落雪音源专属</span>
             </button>
           </div>

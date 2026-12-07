@@ -141,7 +141,7 @@ export function ProfessionalToolsPanel({
       id: "ai-settings" as ToolSection,
       name: "AI 设置",
       icon: <Bot className="w-6 h-6 text-cyan-400" />,
-      description: "神经渲染模型与本地 API 管控",
+      description: "AI 模型与本地接口设置",
       enabled: true,
       action: () => {
         onClose();
@@ -273,7 +273,7 @@ export function ProfessionalToolsPanel({
                 </motion.div>
                 <h3 className="text-xl font-bold text-white mb-2 tracking-tight">专业模式未启用</h3>
                 <p className="text-white/50 max-w-sm leading-relaxed">
-                  解锁极致音频处理能力。请在系统设置中开启专业模式以访问所有高级工具与微服务。
+                  在系统设置中开启专业模式后，可使用以下音频处理与曲库维护工具。
                 </p>
               </motion.div>
             ) : (

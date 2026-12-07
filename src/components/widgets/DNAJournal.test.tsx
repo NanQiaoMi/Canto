@@ -93,7 +93,7 @@ describe("DNAJournal", () => {
     });
 
     expect(container.textContent).toContain("听歌报告");
-    expect(container.textContent).toContain("暂未建立神经连接");
+    expect(container.textContent).toContain("暂无听歌记录");
     expect(container.textContent).toContain("开启初始化协议 (重新同步)");
 
     const generateButton = Array.from(container.querySelectorAll("button")).find((button) =>

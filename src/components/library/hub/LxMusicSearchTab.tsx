@@ -104,7 +104,7 @@ const SOURCE_TABS: {
   {
     id: "lx_custom",
     label: "落雪母带",
-    symbol: "⚡",
+    symbol: "◎",
     dotColor: "bg-purple-400",
     activeBorder: "border-white/30 shadow-white/5",
     badgeStyle: "bg-white/[0.12] text-white border-white/20",
@@ -398,7 +398,7 @@ export const LxMusicSearchTab: React.FC = () => {
       invalidatePendingSearch();
       setSearchError(null);
       const tabLabel = SOURCE_TABS.find((t) => t.id === activeTab)?.label || "该平台";
-      showToast(`🔒 【${tabLabel}】尚未登录，请先登录开启链路`);
+      showToast(`「${tabLabel}」尚未登录，请先登录`);
       if (activeTab !== "all" && activeTab !== "lx_custom") {
         setActivePlatform(activeTab as PlatformType);
       }
@@ -655,7 +655,6 @@ export const LxMusicSearchTab: React.FC = () => {
     if (song.title.includes("24bit") || song.format === "flac") {
       return (
         <span className="px-1.5 py-0.5 text-[10px] rounded-md bg-white/[0.12] text-white/90 border border-white/[0.20] shadow-sm flex items-center gap-1 font-medium">
-          <span>💎</span>
           <span>高解析</span>
         </span>
       );
@@ -792,7 +791,7 @@ export const LxMusicSearchTab: React.FC = () => {
 
           {/* 右侧功能组：解析通道模式 & 歌曲/歌单切换 & 音质过滤 */}
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3 w-full xl:w-auto justify-start xl:justify-end">
-            {/* 🚀 解析链路通道选择器：全网智能聚合 vs 纯落雪音源 */}
+            {/* 解析链路通道选择器：全网聚合 vs 纯落雪音源 */}
             <div className="flex items-center bg-black/40 border border-white/[0.08] p-1 rounded-2xl">
               <button
                 type="button"
@@ -807,7 +806,6 @@ export const LxMusicSearchTab: React.FC = () => {
                 }`}
                 title="通道一：本地母带直连 + 落雪自定义脚本并发竞速抢答，速度最快，自动容灾兜底"
               >
-                <span>⚡</span>
                 <span>智能聚合竞速</span>
               </button>
               <button
@@ -823,7 +821,6 @@ export const LxMusicSearchTab: React.FC = () => {
                 }`}
                 title="通道二：100% 仅调用已启用的落雪自定义音源脚本解析，免 VIP 验证，纯净无外部依赖"
               >
-                <span>📜</span>
                 <span>纯落雪音源</span>
               </button>
             </div>
@@ -875,7 +872,7 @@ export const LxMusicSearchTab: React.FC = () => {
                           : "hover:text-white"
                       }`}
                     >
-                      {q === "all" ? "全部" : q === "24bit" ? "💎 高解析" : "✦ 无损"}
+                      {q === "all" ? "全部" : q === "24bit" ? "高解析" : "无损"}
                     </button>
                   ))}
                 </div>

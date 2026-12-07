@@ -206,7 +206,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
     setDismissedSongIds(new Set());
     setPinnedExplanationId(null);
     refreshRecommendation();
-    showToast("✨ 已为您发掘新一批推荐曲目", "success", 2000);
+    showToast("已刷新推荐曲目", "success", 2000);
     setTimeout(() => setIsRefreshing(false), 800);
   }, [refreshRecommendation, showToast]);
 
@@ -214,13 +214,13 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
     if (switchMode) {
       switchMode(mode);
     }
-    showToast(`🎯 已切入「${mode.name}」模式`, "success", 2000);
+    showToast(`已切换到「${mode.name}」模式`, "success", 2000);
   };
 
   const handlePlayAll = () => {
     if (displayedSongs.length > 0) {
       playQueue(displayedSongs, 0);
-      showToast(`▶ 开始播放每日推荐（共 ${displayedSongs.length} 首）`, "success", 2500);
+      showToast(`正在播放每日推荐（共 ${displayedSongs.length} 首）`, "success", 2500);
     }
   };
 
@@ -273,7 +273,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
       };
       list.unshift(newPlaylist);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-      showToast(`✨ 已成功转存为歌单《${playlistTitle}》`, "success", 2500);
+      showToast(`已保存为歌单《${playlistTitle}》`, "success", 2500);
     } catch {
       showToast("转存歌单失败，请重试", "error", 2000);
     }

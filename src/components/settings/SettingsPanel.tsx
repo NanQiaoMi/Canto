@@ -142,7 +142,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   <Activity className="w-3.5 h-3.5" />
                 </div>
                 <div>
-                  <div className="text-[13px] font-medium text-white">暗场粒子歌词舞台</div>
+                  <div className="text-[13px] font-medium text-white">全屏可视化</div>
                   <div className="text-[10px] text-[#86868b]">3D 粒子流场与发光歌词</div>
                 </div>
               </div>

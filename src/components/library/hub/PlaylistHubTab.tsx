@@ -74,7 +74,7 @@ export const PlaylistHubTab: React.FC = () => {
       if (!exists) {
         list.splice(1, 0, {
           id: "offline-downloads-vault",
-          title: "📥 离线下载曲库",
+          title: "离线下载曲库",
           cover:
             offlineSongs[0]?.cover && offlineSongs[0]?.cover !== "/default-cover.svg"
               ? offlineSongs[0].cover
@@ -204,7 +204,7 @@ export const PlaylistHubTab: React.FC = () => {
     createPlaylist(newPlaylistName.trim());
     setNewPlaylistName("");
     setShowCreateModal(false);
-    setActionFeedback("✅ 成功创建新歌单！");
+    setActionFeedback("已创建新歌单");
     setTimeout(() => setActionFeedback(null), 2500);
   };
 
@@ -227,7 +227,7 @@ export const PlaylistHubTab: React.FC = () => {
     const targetSongs = filteredSongs.filter((s: Song) => selectedSongIds.has(String(s.id)));
     if (targetSongs.length === 0) return;
     addBatchDownloads(targetSongs);
-    setActionFeedback(`🚀 已将选中的 ${targetSongs.length} 首歌曲加入离线下载队列！`);
+    setActionFeedback(`已将选中的 ${targetSongs.length} 首歌曲加入离线下载队列`);
     setSelectedSongIds(new Set());
     setTimeout(() => setActionFeedback(null), 3000);
   };
@@ -250,7 +250,7 @@ export const PlaylistHubTab: React.FC = () => {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    setActionFeedback("✅ 成功导出 M3U8 播放列表文件！");
+    setActionFeedback("已导出 M3U8 播放列表文件");
     setTimeout(() => setActionFeedback(null), 2500);
   };
 
@@ -270,7 +270,7 @@ export const PlaylistHubTab: React.FC = () => {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    setActionFeedback("✅ 成功导出 CSV 歌单清单！");
+    setActionFeedback("已导出 CSV 歌单清单");
     setTimeout(() => setActionFeedback(null), 2500);
   };
 
@@ -427,9 +427,7 @@ export const PlaylistHubTab: React.FC = () => {
                     onClick={() => {
                       if (playlistSongs.length > 0) {
                         addBatchDownloads(playlistSongs);
-                        setActionFeedback(
-                          `🚀 正在批量下载整张歌单 (${playlistSongs.length} 首)...`
-                        );
+                        setActionFeedback(`正在批量下载歌单（共 ${playlistSongs.length} 首）`);
                         setTimeout(() => setActionFeedback(null), 3000);
                       }
                     }}
