@@ -103,7 +103,7 @@ export function HeaderToolbar() {
             className={`h-[36px] rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] shadow-sm flex items-center transition-all active:scale-[0.98] group shrink-0 ${
               isVeryNarrow ? "w-9 justify-center px-0" : "px-3 gap-1.5"
             }`}
-            title="全网多音源矩阵与扩展管理中心"
+            title="音源"
           >
             {!isVeryNarrow && (
               <div className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse shrink-0" />
