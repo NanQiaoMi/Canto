@@ -15,6 +15,7 @@
  * owner 是 uiShellStore（fullscreenSurface，S6-8a 收敛为枚举），副作用写那里。
  */
 import { create } from "zustand";
+import { resolvePanelName, type PanelNameInput } from "@/lib/panels/panelAliases";
 
 export type PanelName =
   | "queue"
@@ -101,25 +102,6 @@ export const PANEL_NAMES: readonly PanelName[] = [
   "dataManager",
 ];
 
-/**
- * PR-4（2026-12）合并重复面板后下线的旧面板名 → 合并后的面板。
- * 面板开合不落盘，旧名只可能来自代码调用（含外部脚本 / 手势命令等动态字符串），
- * 动作层统一经 resolvePanelName 映射，传旧名不报错、打开的是合并后的面板。
- */
-export const LEGACY_PANEL_ALIASES = {
-  history: "listeningHistory",
-  instantMix: "smartMixSession",
-  smartRandom: "smartMixSession",
-} as const satisfies Record<string, PanelName>;
-
-export type LegacyPanelName = keyof typeof LEGACY_PANEL_ALIASES;
-
-export function resolvePanelName(name: PanelName | LegacyPanelName): PanelName {
-  return Object.prototype.hasOwnProperty.call(LEGACY_PANEL_ALIASES, name)
-    ? LEGACY_PANEL_ALIASES[name as LegacyPanelName]
-    : (name as PanelName);
-}
-
 /** 全屏面板：互斥打开，且打开时会关闭全屏歌词（壳域，见文件头）。 */
 export const FULLSCREEN_PANELS: readonly PanelName[] = [
   "emotionMatrix",
@@ -144,11 +126,11 @@ export function createDefaultPanels(): Record<PanelName, boolean> {
 
 interface PanelState {
   panels: Record<PanelName, boolean>;
-  openPanel: (name: PanelName | LegacyPanelName) => void;
-  closePanel: (name: PanelName | LegacyPanelName) => void;
-  togglePanel: (name: PanelName | LegacyPanelName) => void;
+  openPanel: (name: PanelNameInput) => void;
+  closePanel: (name: PanelNameInput) => void;
+  togglePanel: (name: PanelNameInput) => void;
   closeAllPanels: () => void;
-  isPanelOpen: (name: PanelName | LegacyPanelName) => boolean;
+  isPanelOpen: (name: PanelNameInput) => boolean;
   /** shelf3D 兼容别名：与 openPanel("shelf3D") 等价（旧 uiStore API）。 */
   openShelf3D: () => void;
   closeShelf3D: () => void;

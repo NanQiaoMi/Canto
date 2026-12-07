@@ -16,12 +16,7 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import { createSafeStorage } from "@/lib/storage/safeStorage";
 import { ThemeColors, defaultColors } from "@/utils/colorExtractor";
 import { useToastStore, type ToastMessage } from "@/store/toastStore";
-import {
-  FULLSCREEN_PANELS,
-  usePanelStore,
-  type LegacyPanelName,
-  type PanelName,
-} from "@/store/panelStore";
+import { FULLSCREEN_PANELS, usePanelStore, type PanelName } from "@/store/panelStore";
 import { useUiShellStore, type ViewType } from "@/store/uiShellStore";
 import { useThemeStore, type ThemeMode } from "@/store/themeStore";
 
@@ -55,15 +50,15 @@ interface UIState {
   /** @deprecated since S6-6b. panels.shelf3D 的兼容镜像，读取请用 usePanelStore。 */
   isShelf3DOpen: boolean;
   /** @deprecated since S6-6b. 用 usePanelStore.getState().openPanel(name)。 */
-  openPanel: (name: PanelName | LegacyPanelName) => void;
+  openPanel: (name: PanelName) => void;
   /** @deprecated since S6-6b. 用 usePanelStore.getState().closePanel(name)。 */
-  closePanel: (name: PanelName | LegacyPanelName) => void;
+  closePanel: (name: PanelName) => void;
   /** @deprecated since S6-6b. 用 usePanelStore.getState().togglePanel(name)。 */
-  togglePanel: (name: PanelName | LegacyPanelName) => void;
+  togglePanel: (name: PanelName) => void;
   /** @deprecated since S6-6b. 用 usePanelStore.getState().closeAllPanels()。 */
   closeAllPanels: () => void;
   /** @deprecated since S6-6b. 用 usePanelStore.getState().isPanelOpen(name)。 */
-  isPanelOpen: (name: PanelName | LegacyPanelName) => boolean;
+  isPanelOpen: (name: PanelName) => boolean;
   /** @deprecated since S6-6b. 用 usePanelStore.getState().openShelf3D() 等别名。 */
   openShelf3D: () => void;
   closeShelf3D: () => void;

@@ -1,14 +1,8 @@
 // S6-6b panelStore: 面板开合语义（open/close/toggle/closeAll）、PANEL_NAMES 注册表与
 // 全屏面板互斥。跨 store 的兼容转发与持久化格式在 uiStore.facade.test.ts。
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  createDefaultPanels,
-  FULLSCREEN_PANELS,
-  LEGACY_PANEL_ALIASES,
-  PANEL_NAMES,
-  resolvePanelName,
-  usePanelStore,
-} from "./panelStore";
+import { LEGACY_PANEL_ALIASES, resolvePanelName } from "@/lib/panels/panelAliases";
+import { createDefaultPanels, FULLSCREEN_PANELS, PANEL_NAMES, usePanelStore } from "./panelStore";
 
 const initialPanelState = usePanelStore.getInitialState();
 
