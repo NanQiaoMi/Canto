@@ -364,4 +364,33 @@ describe("MultiSourceResolver.searchOnlineMusicSegmented provider failures", () 
 
     nowSpy.mockRestore();
   }, 15000);
+
+  it("populates per-provider statuses and supports AbortSignal without caching aborted searches (S2/S4)", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes("/api/search?")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ songs: [{ id: "1", name: "晴天", artist: "周杰伦" }] }),
+        } as Response;
+      }
+      return { ok: false, status: 503, json: async () => ({}) } as Response;
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await resolver.searchOnlineMusicSegmented("status-check-2026");
+    expect(res.providerStatuses).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ source: "netease", state: "ok", count: 1 }),
+        expect.objectContaining({ source: "qq", state: "failed", count: 0 }),
+        expect.objectContaining({ source: "kugou", state: "unconfigured", count: 0 }),
+      ])
+    );
+
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      resolver.searchOnlineMusicSegmented("aborted-search-2026", { signal: controller.signal })
+    ).rejects.toMatchObject({ name: "AbortError" });
+  });
 });

@@ -6,6 +6,12 @@ import { SongResult } from "@/types/aiAgent";
 import { firstUsable, takeWithin } from "@/lib/resolve/urlRace";
 import { TtlLruCache, type TtlLruCacheStats } from "@/lib/cache/TtlLruCache";
 import { isAbortError } from "@/lib/playback/requestCoordinator";
+import {
+  SEARCH_PROVIDER_LABELS,
+  type SearchProviderError,
+  type SearchProviderStatus,
+} from "@/lib/search/onlineSearch";
+import type { MusicSourceId } from "@/types/sourceConfig";
 import { fetchJson } from "@/services/http/client";
 import {
   resolverRegistry,
@@ -72,6 +78,7 @@ export interface SegmentedSearchResults {
   local: Song[];
   lx_custom: Song[];
   all: Song[];
+  providerStatuses?: SearchProviderStatus[];
 }
 
 export const HOT_SEARCH_TAGS = [
@@ -655,7 +662,14 @@ export class MultiSourceResolver {
   /**
    * 全网分平台在线歌曲深度并发搜索 (仅向已登录平台与已启用洛雪脚本派发请求)
    */
-  public async searchOnlineMusicSegmented(keywords: string): Promise<SegmentedSearchResults> {
+  public async searchOnlineMusicSegmented(
+    keywords: string,
+    options?: { signal?: AbortSignal; forceRefresh?: boolean }
+  ): Promise<SegmentedSearchResults> {
+    if (options?.signal?.aborted) {
+      throw new DOMException("The operation was aborted", "AbortError");
+    }
+
     if (!keywords || !keywords.trim()) {
       return {
         netease: [],
@@ -666,20 +680,43 @@ export class MultiSourceResolver {
         local: [],
         lx_custom: [],
         all: [],
+        providerStatuses: [],
       };
     }
 
     const trimmed = keywords.trim();
     const cacheKey = trimmed.toLowerCase();
-    const cached = MultiSourceResolver.searchCache.get(cacheKey);
-    if (cached) {
-      return cached;
+    if (!options?.forceRefresh) {
+      const cached = MultiSourceResolver.searchCache.get(cacheKey);
+      if (cached) {
+        return cached;
+      }
     }
 
     const kw = encodeURIComponent(trimmed);
     const sourceConfigs = typeof window !== "undefined" ? getSourceConfigSnapshot().sources : null;
 
-    const endpoints: { key: string; url: string; headers: Record<string, string> }[] = [];
+    const providerOrder: MusicSourceId[] = [
+      "netease",
+      "qq",
+      "kugou",
+      "kuwo",
+      "qishui",
+      "lx_custom",
+    ];
+    const statusMap = new Map<MusicSourceId, SearchProviderStatus>(
+      providerOrder.map((src) => [
+        src,
+        {
+          source: src,
+          label: SEARCH_PROVIDER_LABELS[src] || src,
+          state: "unconfigured",
+          count: 0,
+        },
+      ])
+    );
+
+    const endpoints: { key: MusicSourceId; url: string; headers: Record<string, string> }[] = [];
     if (isPlatformLoggedIn("netease") && sourceConfigs?.netease?.enabled !== false) {
       const base = sourceConfigs?.netease?.customApiBase || getApiBase();
       endpoints.push({
@@ -734,19 +771,55 @@ export class MultiSourceResolver {
 
     let attemptedProviderCount = 0;
     let successfulProviderCount = 0;
+    const setStatus = (
+      source: MusicSourceId,
+      state: SearchProviderStatus["state"],
+      count: number,
+      error?: string
+    ) => {
+      statusMap.set(source, {
+        source,
+        label: SEARCH_PROVIDER_LABELS[source] || source,
+        state,
+        count,
+        ...(error ? { error } : {}),
+      });
+    };
+
     const fetchTasks = endpoints.map(async (ep) => {
       attemptedProviderCount += 1;
       try {
-        const r = await fetchJson<any>(ep.url, { timeoutMs: 2800, headers: ep.headers });
-        if (r.status === 401) {
-          handle401Response(ep.key, 401);
+        const r = await fetchJson<any>(ep.url, {
+          timeoutMs: 2800,
+          headers: ep.headers,
+          signal: options?.signal,
+        });
+        if (r.error === "aborted" || options?.signal?.aborted) {
           return { key: ep.key, songs: [] };
         }
-        if (!r.ok) return { key: ep.key, songs: [] };
+        if (r.status === 401) {
+          handle401Response(ep.key, 401);
+          setStatus(ep.key, "failed", 0, "登录已失效");
+          return { key: ep.key, songs: [] };
+        }
+        if (r.error === "timeout") {
+          setStatus(ep.key, "timeout", 0, "请求超时");
+          return { key: ep.key, songs: [] };
+        }
+        if (!r.ok) {
+          setStatus(ep.key, "failed", 0, r.status ? `HTTP ${r.status}` : "请求失败");
+          return { key: ep.key, songs: [] };
+        }
         const data = r.data;
+        const songs = Array.isArray(data?.songs) ? data.songs : [];
         successfulProviderCount += 1;
-        return { key: ep.key, songs: Array.isArray(data?.songs) ? data.songs : [] };
-      } catch {
+        setStatus(ep.key, "ok", songs.length);
+        return { key: ep.key, songs };
+      } catch (err) {
+        if (options?.signal?.aborted || isAbortError(err)) {
+          return { key: ep.key, songs: [] };
+        }
+        setStatus(ep.key, "failed", 0, "网络错误");
         return { key: ep.key, songs: [] };
       }
     });
@@ -759,7 +832,7 @@ export class MultiSourceResolver {
       : true;
 
     const lxTask = async () => {
-      if (!isLxEnabled) return { key: "lx_custom", songs: [] };
+      if (!isLxEnabled) return { key: "lx_custom" as MusicSourceId, songs: [] };
       attemptedProviderCount += 1;
       try {
         const lxScripts = typeof window !== "undefined" ? getSourceConfigSnapshot().lxScripts : [];
@@ -775,15 +848,27 @@ export class MultiSourceResolver {
         };
         const lxSongs = await LXRunner.search(activeScript, keywords.trim(), 1, 100);
         successfulProviderCount += 1;
-        return { key: "lx_custom", songs: lxSongs };
-      } catch {
-        return { key: "lx_custom", songs: [] };
+        setStatus("lx_custom", "ok", lxSongs.length);
+        return { key: "lx_custom" as MusicSourceId, songs: lxSongs };
+      } catch (err) {
+        if (options?.signal?.aborted || isAbortError(err)) {
+          return { key: "lx_custom" as MusicSourceId, songs: [] };
+        }
+        setStatus("lx_custom", "failed", 0, "脚本检索失败");
+        return { key: "lx_custom" as MusicSourceId, songs: [] };
       }
     };
 
     const responses = await Promise.allSettled([...fetchTasks, lxTask()]);
+    if (options?.signal?.aborted) {
+      throw new DOMException("The operation was aborted", "AbortError");
+    }
+
+    const providerStatuses = providerOrder.map((src) => statusMap.get(src)!);
     if (attemptedProviderCount > 0 && successfulProviderCount === 0) {
-      throw new Error("All enabled music search providers failed");
+      const error: SearchProviderError = new Error("All enabled music search providers failed");
+      error.providerStatuses = providerStatuses;
+      throw error;
     }
 
     const seen = new Set<string>();
@@ -824,6 +909,11 @@ export class MultiSourceResolver {
           }
         });
 
+        const currentStatus = statusMap.get(key);
+        if (currentStatus?.state === "ok") {
+          setStatus(key, "ok", normalized.length);
+        }
+
         if (key === "netease") results.netease = normalized;
         else if (key === "qq") results.qq = normalized;
         else if (key === "kugou") results.kugou = normalized;
@@ -832,6 +922,8 @@ export class MultiSourceResolver {
         else if (key === "lx_custom") results.lx_custom = normalized;
       }
     });
+
+    results.providerStatuses = providerOrder.map((src) => statusMap.get(src)!);
 
     // 空结果不缓存：保留旧行为，避免把一次失败搜索固化 20 分钟。
     if (results.all.length > 0) {
@@ -938,7 +1030,7 @@ export class MultiSourceResolver {
     const segmented = await this.searchOnlineMusicSegmented(keywords);
     const allCandidates: Song[] = [];
 
-    const channels: (keyof SegmentedSearchResults)[] = [
+    const channels = [
       "netease",
       "qq",
       "kuwo",
@@ -946,7 +1038,7 @@ export class MultiSourceResolver {
       "lx_custom",
       "local",
       "qishui",
-    ];
+    ] as const satisfies readonly (keyof Omit<SegmentedSearchResults, "providerStatuses">)[];
     channels.forEach((ch) => {
       if (Array.isArray(segmented[ch])) {
         allCandidates.push(...segmented[ch]);
