@@ -100,6 +100,8 @@ jobs:
       # the baseline is regenerated and approved.
       - name: Docs facts
         run: node scripts/check-docs-facts.mjs
+      - name: Design surface audit summary
+        run: node scripts/design/audit-surface.mjs >> "$GITHUB_STEP_SUMMARY"
 
   # Single branch-protection check: all three parallel verify jobs must succeed.
   quality-gate:

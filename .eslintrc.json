@@ -42,6 +42,18 @@
       "rules": {
         "no-lib-service-getstate": "error"
       }
+    },
+    {
+      "files": ["src/components/**/*.tsx"],
+      "excludedFiles": [
+        "**/*.test.tsx",
+        "**/*.spec.tsx",
+        "**/__tests__/**",
+        "src/components/layout/splash/**"
+      ],
+      "rules": {
+        "no-surface-violations": "warn"
+      }
     }
   ]
 }
