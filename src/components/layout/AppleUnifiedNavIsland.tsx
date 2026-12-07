@@ -17,10 +17,7 @@ import {
   Disc3,
   Sparkles,
   Waves,
-  Palette,
-  Music,
   FileText,
-  Edit3,
   Heart,
   ListOrdered,
   Dna,
@@ -31,12 +28,16 @@ import {
   Settings,
   MoreHorizontal,
   Shuffle,
+  Moon,
+  SlidersHorizontal,
+  Archive,
+  Compass,
+  ArrowRightLeft,
 } from "lucide-react";
 import { usePanelStore, type PanelName } from "@/store/panelStore";
 import { useUiShellStore } from "@/store/uiShellStore";
 import { useToastStore } from "@/store/toastStore";
 import { useGestureSettingsStore } from "@/store/gestureSettingsStore";
-import { useVisualizationStore } from "@/store/visualizationStore";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { HEADER_COMPACT_QUERY } from "@/components/layout/headerBreakpoints";
 
@@ -101,7 +102,6 @@ export function AppleUnifiedNavIsland({
   const toggleFullscreen = useUiShellStore((state) => state.toggleFullscreen);
   const setCurrentView = useUiShellStore((state) => state.setCurrentView);
   const setIsNavMenuOpen = useUiShellStore((state) => state.setIsNavMenuOpen);
-  const setVisualizationEffect = useVisualizationStore((state) => state.setCurrentEffect);
   const storeSearchOpen = usePanelStore((state) => Boolean(state.panels?.search));
   // S6-6a：toast 事实在 toastStore，导航岛只订阅长度而不随 uiStore 整店变化重渲染。
   const storeHasToast = useToastStore((state) => state.toasts.length > 0);
@@ -129,142 +129,115 @@ export function AppleUnifiedNavIsland({
     }
   }, [isSearchOpen, activeHubId]);
 
-  // 1. 四大核心 Hub 配置
+  // 1. 四大核心 Hub 配置（短名词 ≤4 字、不重复、功能与目标一致）
   const hubs: NavHubConfig[] = [
     {
       id: "source-stage",
-      label: "音源与舞台",
+      label: "舞台",
       accentColor: "rgba(0, 113, 227, 0.7)",
       icon: <Radio className="w-4 h-4 text-[#2997ff]" />,
       items: [
         {
           id: "audioSourceManager",
-          label: "多源解析与降级",
+          label: "音源",
           icon: <Radio className="w-4 h-4 text-[#0071e3]" />,
           action: () => openPanel("audioSourceManager"),
-          desc: "Hi-Res / 无损母带直通切换",
+          desc: "解析通道与降级切换",
         },
         {
           id: "shelf3D",
-          label: "3D 空间唱片架",
+          label: "唱片架",
           icon: <Disc3 className="w-4 h-4 text-cyan-400" />,
           action: () => openPanel("shelf3D"),
-          desc: "物理惯性 3D 旋转唱片架",
-        },
-        {
-          id: "kineticStage",
-          label: "暗场粒子歌词舞台",
-          icon: <Sparkles className="w-4 h-4 text-purple-400" />,
-          action: () => {
-            setVisualizationEffect("cyberpunkParticles");
-            setCurrentView("visualization");
-          },
-          desc: "赛博粒子流转与声波共振",
+          desc: "3D 封面浏览",
         },
         {
           id: "v8Visualizer",
-          label: "全屏声学可视化",
+          label: "可视化",
           icon: <Waves className="w-4 h-4 text-blue-400" />,
           action: () => setCurrentView("visualization"),
-          desc: "沉浸式动态粒子与音波场",
-        },
-        {
-          id: "auroraBackdrop",
-          label: "极光声学流体",
-          icon: <Palette className="w-4 h-4 text-emerald-400" />,
-          action: () => {
-            setVisualizationEffect("auroraWave");
-            setCurrentView("visualization");
-          },
-          desc: "极光波浪与声学色彩弥散",
+          desc: "全屏音频可视化",
         },
       ],
     },
     {
       id: "lyrics-typography",
-      label: "歌词与排版",
+      label: "歌词",
       accentColor: "rgba(41, 151, 255, 0.7)",
       icon: <Type className="w-4 h-4 text-[#2997ff]" />,
       items: [
         {
-          id: "lyricsTypography",
-          label: "排版与字阶系统",
+          id: "lyricSettings",
+          label: "歌词设置",
           icon: <Type className="w-4 h-4 text-cyan-400" />,
           action: () => openPanel("lyricSettings"),
-          desc: "Apple 动态卡诺字阶与行高",
-        },
-        {
-          id: "lyricsKaraoke",
-          label: "逐字卡拉OK光芒",
-          icon: <Music className="w-4 h-4 text-amber-400" />,
-          action: () => openPanel("lyricSettings"),
-          desc: "流光粒子发光与音节微动",
+          desc: "排版、逐字与偏移",
         },
         {
           id: "lyricsCardExport",
-          label: "高定歌词卡片海报",
+          label: "歌词海报",
           icon: <FileText className="w-4 h-4 text-emerald-400" />,
           action: () => openPanel("share"),
-          desc: "4K 玻璃质感金句导出",
-        },
-        {
-          id: "lyricsOffsetEditor",
-          label: "毫秒级轴偏移微调",
-          icon: <Edit3 className="w-4 h-4 text-indigo-400" />,
-          action: () => openPanel("lyricSettings"),
-          desc: "精准对齐人声起止点",
+          desc: "导出歌词图片",
         },
       ],
     },
     {
       id: "library-discovery",
-      label: "曲库与发现",
+      label: "发现",
       accentColor: "rgba(52, 199, 89, 0.7)",
       icon: <Database className="w-4 h-4 text-emerald-400" />,
       items: [
         {
-          id: "accountCenter",
-          label: "我的云音乐",
-          icon: <Heart className="w-4 h-4 text-rose-400" />,
-          action: () => openPanel("accountCenter"),
-          desc: "网易云 / QQ / 酷狗个人歌单",
-        },
-        {
           id: "libraryManager",
-          label: "音乐库管理器",
+          label: "曲库",
           icon: <Database className="w-4 h-4 text-emerald-400" />,
           action: () => {
             router.push("/data-manager");
           },
-          desc: "全库索引与批量管理",
+          desc: "导入与管理歌曲",
         },
         {
-          id: "smartPlaylists",
-          label: "智能播放列表",
-          icon: <ListOrdered className="w-4 h-4 text-cyan-400" />,
-          action: () => openPanel("smartPlaylist"),
-          desc: "BPM 与情感流派智能聚类",
+          id: "accountCenter",
+          label: "云账号",
+          icon: <Heart className="w-4 h-4 text-rose-400" />,
+          action: () => openPanel("accountCenter"),
+          desc: "多平台个人歌单",
         },
         {
           id: "dailyRecommend",
           label: "每日推荐",
           icon: <Sparkles className="w-4 h-4 text-amber-400" />,
           action: () => openPanel("dailyRecommendation"),
-          desc: "AI 每日精选懂你所爱",
+          desc: "按听歌记录推荐",
+        },
+        {
+          id: "smartPlaylists",
+          label: "智能歌单",
+          icon: <ListOrdered className="w-4 h-4 text-cyan-400" />,
+          action: () => openPanel("smartPlaylist"),
+          desc: "按规则自动分组",
         },
         {
           id: "smartMix",
           label: "智能混音",
           icon: <Shuffle className="w-4 h-4 text-fuchsia-400" />,
           action: () => openPanel("smartMixSession"),
-          desc: "按种子曲或随机生成一组",
+          desc: "按种子或随机生成",
+        },
+        {
+          id: "emotionMatrix",
+          label: "情感矩阵",
+          icon: <Compass className="w-4 h-4 text-cyan-400" />,
+          action: () => openPanel("emotionMatrix"),
+          desc: "二维情绪分布",
         },
         {
           id: "musicTasteRadar",
           label: "听歌报告",
           icon: <Dna className="w-4 h-4 text-purple-400" />,
           action: () => openPanel("dnaJournal"),
-          desc: "音乐口味雷达图与日记",
+          desc: "听歌统计与口味",
         },
         {
           id: "listeningHistory",
@@ -277,39 +250,117 @@ export function AppleUnifiedNavIsland({
     },
     {
       id: "pro-tools",
-      label: "专业与工具",
+      label: "工具",
       accentColor: "rgba(175, 82, 222, 0.7)",
       icon: <Wrench className="w-4 h-4 text-purple-400" />,
       items: [
         {
           id: "studioEQ",
-          label: "10段 专业均衡器",
+          label: "均衡器",
           icon: <Activity className="w-4 h-4 text-amber-400" />,
           action: () => openPanel("eq"),
-          desc: "31Hz ~ 16kHz 录音室调音",
+          desc: "10 段频段调节",
         },
         {
-          id: "spatialAudioLab",
-          label: "空间音频与混响室",
-          icon: <Disc3 className="w-4 h-4 text-purple-400" />,
+          id: "crossfadeMixer",
+          label: "交叉淡入",
+          icon: <SlidersHorizontal className="w-4 h-4 text-cyan-400" />,
+          action: () => openPanel("crossfadeMixer"),
+          desc: "切歌过渡与节拍",
+        },
+        {
+          id: "sleepTimer",
+          label: "睡眠定时",
+          icon: <Moon className="w-4 h-4 text-indigo-400" />,
+          action: () => openPanel("sleepTimer"),
+          desc: "定时停止播放",
+        },
+        {
+          id: "formatConverter",
+          label: "格式转换",
+          icon: <ArrowRightLeft className="w-4 h-4 text-purple-400" />,
           action: () => openPanel("formatConverter"),
-          desc: "7.1.4 沉浸声场与动态头部追踪",
+          desc: "音频格式转码",
         },
         {
           id: "ringtoneCutter",
-          label: "音频剪辑与高潮截取",
+          label: "音频剪辑",
           icon: <Scissors className="w-4 h-4 text-rose-400" />,
           action: () => openPanel("trackCutter"),
-          desc: "精准微秒淡入淡出导出",
+          desc: "片段截取与导出",
         },
         {
           id: "offlineStorage",
-          label: "本地离线空间与缓存",
+          label: "离线缓存",
           icon: <HardDrive className="w-4 h-4 text-blue-400" />,
           action: () => openPanel("offlineCache"),
-          desc: "高保真音频离线包管理",
+          desc: "本地缓存管理",
+        },
+        {
+          id: "backupRestore",
+          label: "备份恢复",
+          icon: <Archive className="w-4 h-4 text-emerald-400" />,
+          action: () => openPanel("backupRestore"),
+          desc: "导出与恢复配置",
+        },
+        {
+          id: "professionalTools",
+          label: "专业工具",
+          icon: <Wrench className="w-4 h-4 text-white/80" />,
+          action: () => openPanel("professionalTools"),
+          desc: "指纹、DSD 与曲库检查",
         },
       ],
+    },
+  ];
+
+  // 2. 统一快捷动作清单（宽屏内联与窄屏溢出菜单共用同一份配置，消除重复入口）
+  const quickActions: Array<{
+    id: string;
+    title: string;
+    active?: boolean;
+    panelPrefetch?: PanelName;
+    onClick: () => void;
+    menuIcon: React.ReactNode;
+    inlineIcon: React.ReactNode;
+  }> = [
+    {
+      id: "fullscreen",
+      title: isFullscreen ? "退出全屏" : "全屏沉浸",
+      onClick: toggleFullscreen,
+      menuIcon: isFullscreen ? (
+        <Minimize2 className="w-4 h-4" />
+      ) : (
+        <Maximize2 className="w-4 h-4" />
+      ),
+      inlineIcon: isFullscreen ? (
+        <Minimize2 className="w-3.5 h-3.5" />
+      ) : (
+        <Maximize2 className="w-3.5 h-3.5" />
+      ),
+    },
+    {
+      id: "gesture",
+      title: isGestureEnabled ? "关闭隔空手势" : "隔空手势控制",
+      active: isGestureEnabled,
+      onClick: toggleGestureEnabled,
+      menuIcon: <Hand className="w-4 h-4" />,
+      inlineIcon: <Hand className="w-3.5 h-3.5" />,
+    },
+    {
+      id: "keyboardShortcuts",
+      title: "键盘快捷键",
+      onClick: () => openPanel("keyboardShortcuts"),
+      menuIcon: <Keyboard className="w-4 h-4" />,
+      inlineIcon: <Keyboard className="w-3.5 h-3.5" />,
+    },
+    {
+      id: "settings",
+      title: "偏好设置",
+      panelPrefetch: "settings",
+      onClick: () => openPanel("settings"),
+      menuIcon: <Settings className="w-4 h-4" />,
+      inlineIcon: <Settings className="w-3.5 h-3.5" />,
     },
   ];
 
@@ -539,106 +590,41 @@ export function AppleUnifiedNavIsland({
               </button>
               {moreOpen && (
                 <div className="absolute right-0 top-full mt-2 w-52 rounded-2xl bg-[#16161a]/95 backdrop-blur-xl border border-white/10 shadow-2xl overflow-hidden z-50 py-1">
-                  <QuickActionMenuItem
-                    title={isFullscreen ? "退出全屏" : "全屏沉浸"}
-                    onClick={() => {
-                      toggleFullscreen();
-                      setMoreOpen(false);
-                    }}
-                  >
-                    {isFullscreen ? (
-                      <Minimize2 className="w-4 h-4" />
-                    ) : (
-                      <Maximize2 className="w-4 h-4" />
-                    )}
-                  </QuickActionMenuItem>
-                  <QuickActionMenuItem
-                    title={isGestureEnabled ? "关闭隔空手势" : "开启隔空手势"}
-                    active={isGestureEnabled}
-                    onClick={() => {
-                      toggleGestureEnabled();
-                      setMoreOpen(false);
-                    }}
-                  >
-                    <Hand className="w-4 h-4" />
-                  </QuickActionMenuItem>
-                  <QuickActionMenuItem
-                    title="手势设置"
-                    onClick={() => {
-                      openPanel("gestureSettings");
-                      setMoreOpen(false);
-                    }}
-                  >
-                    <Settings className="w-4 h-4" />
-                  </QuickActionMenuItem>
-                  <QuickActionMenuItem
-                    title="键盘快捷键"
-                    onClick={() => {
-                      openPanel("keyboardShortcuts");
-                      setMoreOpen(false);
-                    }}
-                  >
-                    <Keyboard className="w-4 h-4" />
-                  </QuickActionMenuItem>
-                  <QuickActionMenuItem
-                    title="偏好设置"
-                    panelPrefetch="settings"
-                    onClick={() => {
-                      openPanel("settings");
-                      setMoreOpen(false);
-                    }}
-                  >
-                    <Settings className="w-4 h-4" />
-                  </QuickActionMenuItem>
+                  {quickActions.map((action) => (
+                    <QuickActionMenuItem
+                      key={action.id}
+                      title={action.title}
+                      active={action.active}
+                      panelPrefetch={action.panelPrefetch}
+                      onClick={() => {
+                        action.onClick();
+                        setMoreOpen(false);
+                      }}
+                    >
+                      {action.menuIcon}
+                    </QuickActionMenuItem>
+                  ))}
                 </div>
               )}
             </div>
           ) : (
             <>
-              <button
-                type="button"
-                onClick={toggleFullscreen}
-                className="w-7 h-7 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/[0.12] transition-all hover:scale-105 active:scale-95"
-                title={isFullscreen ? "退出全屏" : "全屏沉浸"}
-              >
-                {isFullscreen ? (
-                  <Minimize2 className="w-3.5 h-3.5" />
-                ) : (
-                  <Maximize2 className="w-3.5 h-3.5" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={toggleGestureEnabled}
-                className={`w-7 h-7 rounded-full flex items-center justify-center transition-all hover:scale-105 active:scale-95 ${
-                  isGestureEnabled
-                    ? "bg-[#0071e3]/30 text-[#2997ff] border border-[#0071e3]/40"
-                    : "text-white/60 hover:text-white hover:bg-white/[0.12]"
-                }`}
-                title="隔空手势控制"
-              >
-                <Hand className="w-3.5 h-3.5" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => openPanel("keyboardShortcuts")}
-                className="w-7 h-7 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/[0.12] transition-all hover:scale-105 active:scale-95"
-                title="键盘快捷键"
-              >
-                <Keyboard className="w-3.5 h-3.5" />
-              </button>
-
-              <button
-                type="button"
-                data-panel-prefetch="settings"
-                onClick={() => openPanel("settings")}
-                className="w-7 h-7 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/[0.12] transition-all hover:scale-105 active:scale-95"
-                title="偏好设置"
-              >
-                <Settings className="w-3.5 h-3.5" />
-              </button>
+              {quickActions.map((action) => (
+                <button
+                  key={action.id}
+                  type="button"
+                  data-panel-prefetch={action.panelPrefetch}
+                  onClick={action.onClick}
+                  className={`w-7 h-7 rounded-full flex items-center justify-center transition-all hover:scale-105 active:scale-95 ${
+                    action.active
+                      ? "bg-[#0071e3]/30 text-[#2997ff] border border-[#0071e3]/40"
+                      : "text-white/60 hover:text-white hover:bg-white/[0.12]"
+                  }`}
+                  title={action.title}
+                >
+                  {action.inlineIcon}
+                </button>
+              ))}
             </>
           )}
         </div>

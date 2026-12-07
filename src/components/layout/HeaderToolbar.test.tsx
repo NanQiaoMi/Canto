@@ -153,7 +153,7 @@ describe("HeaderToolbar", () => {
       expect(html).not.toContain(">管理曲库<");
       expect(html).not.toContain(">音源管理<");
       expect(html).toContain('title="导入与管理曲库"');
-      expect(html).toContain('title="全网多音源矩阵与扩展管理中心"');
+      expect(html).toContain('title="音源"');
     });
   });
 
