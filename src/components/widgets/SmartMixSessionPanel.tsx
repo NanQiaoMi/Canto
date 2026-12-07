@@ -4,12 +4,14 @@ import React from "react";
 import { motion } from "framer-motion";
 import { X } from "lucide-react";
 import { SmartMixSessionCard } from "./SmartMixSessionCard";
+import { QuickMixRow } from "./QuickMixRow";
 
 interface SmartMixSessionPanelProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
+/** 智能混音（PR-4：合并原 灵感瞬间 / 智能偏好矩阵，旧面板名映射到这里）。 */
 export function SmartMixSessionPanel({ isOpen, onClose }: SmartMixSessionPanelProps) {
   if (!isOpen) return null;
 
@@ -29,11 +31,12 @@ export function SmartMixSessionPanel({ isOpen, onClose }: SmartMixSessionPanelPr
           type="button"
           onClick={onClose}
           className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/35 text-white/70 transition-colors hover:bg-black/55 hover:text-white"
-          aria-label="Close smart mix session"
+          aria-label="关闭智能混音"
         >
           <X className="h-5 w-5" />
         </button>
         <SmartMixSessionCard />
+        <QuickMixRow onPlayed={onClose} />
       </motion.div>
     </div>
   );

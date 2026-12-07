@@ -245,3 +245,45 @@ PR 说明写清背景、变更、验证输出、风险与回滚，并附「另�
 | 开屏与应用内反差 | **接受反差，开屏不动**（PR #9 保持纸色构成主义）。                                                     |
 | PR 节奏          | 同意：同阶段按顺序，不同阶段可并行。                                                                   |
 | R3 在线补候选    | **同意，默认开启**，设置里可关闭；在线候选标注来源。                                                   |
+
+---
+
+## 9. 进度与后续（2026-12-07 更新）
+
+### 9.1 已完成
+
+| PR    | GitHub | 状态                                                                              |
+| ----- | ------ | --------------------------------------------------------------------------------- |
+| PR-0  | #10    | 已合并                                                                            |
+| PR-1  | #11    | 已合并                                                                            |
+| PR-2  | #12    | 已合并                                                                            |
+| PR-3  | #13    | 已合并                                                                            |
+| PR-6  | #14    | 已合并（与阶段 2 并行先行）                                                       |
+| PR-4  | #15    | 进行中：功能完成；首轮 CI 因 store 行数门禁失败，已修（见 9.3），等 CI 全绿后合并 |
+| PR #7 | #7     | 已合并（空闲暂停装饰动画，§6 风险表里的前置条件已满足）                           |
+| PR #9 | #9     | 已合并（开屏不动，§8 决定）                                                       |
+
+### 9.2 下一步（按依赖排序）
+
+1. **合并 PR-4（#15）**：CI 全绿后合并。
+2. **PR-5 导航重排**（依赖 PR-4）。PR-4 实测发现下列面板**至今没有任何 UI 入口**，PR-5 需逐个决定「给入口 / 并入别处 / 删除」，并在 PR 里给入口对照表：
+   `listeningJournal`、`statsAchievements`、`sleepTimer`、`backupRestore`、`crossfadeMixer`（以 PR-5 开工时 `rg openPanel` 的实际结果为准）。
+3. **可立即并行**（PR-6 已合并，彼此无文件冲突）：
+   - PR-7 `feat/eslint-surface-rules`（§3.9 规则，warning + 白名单上线）
+   - PR-8 `refactor/copy-pass`（文案统一 + GlassToast 显式 `kind`）
+   - 阶段 4 中互相独立的 PR-9（搜索在线结果）、PR-11（音源管理合并）、PR-14（BPM Worker）、PR-16（推荐新鲜度）
+4. PR-12 曲库中心依赖 PR-4，PR-4 合并后可开工；PR-10、PR-13、PR-15 分别等 PR-9、PR-12、PR-14。
+5. 阶段 5 换皮（PR-17…20）等 PR-7 合并；阶段 6 核心视图每个都先交改版说明获确认。
+
+### 9.3 本地检查补充（PR-4 踩坑记录）
+
+§4 的四条命令之外，提交前还要跑：
+
+```bash
+node scripts/check-store-budgets.mjs   # src/store 每个文件行数只降不升；新文件 ≤ 400 行
+npx vitest run scripts                 # scripts/ 下的门禁自测（--dir src 不会覆盖）
+```
+
+- `src/store` 下的文件有行数上限（`perf/store-line-baseline.json`），只能减不能增。需要加逻辑时放进新文件（PR-4 的旧面板名映射就放在 `src/lib/panels/panelAliases.ts`），不要改大基线。store 之间的运行时依赖边同样只降不升（`storeGraph.contract.test.ts`），新逻辑放 `src/lib` 而不是 `src/store` 下的新文件。
+- 单独 lint 几个文件时必须带 `--rulesdir eslint-rules`，否则会报 `no-whole-store` 规则找不到。
+- vitest 要加 `--dir src`，避免扫到 `.claude/worktrees/` 里另一个 worktree 的测试。

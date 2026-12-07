@@ -12,8 +12,6 @@ import type { PanelKeepAlive } from "@/components/shared/panelLifecycle";
 // ─── Module Factories (Extracted for prefetching) ─────────────────
 const FACTORIES = {
   queue: () => import("@/components/player/QueuePanel").then((m) => ({ default: m.QueuePanel })),
-  history: () =>
-    import("@/components/library/HistoryPanel").then((m) => ({ default: m.HistoryPanel })),
   settings: () =>
     import("@/components/settings/SettingsPanel").then((m) => ({ default: m.SettingsPanel })),
   sleepTimer: () =>
@@ -93,14 +91,10 @@ const FACTORIES = {
     import("@/components/library/LibraryHealthPanel").then((m) => ({
       default: m.LibraryHealthPanel,
     })),
-  instantMix: () =>
-    import("@/components/widgets/InstantMix").then((m) => ({ default: m.InstantMix })),
   smartMixSession: () =>
     import("@/components/widgets/SmartMixSessionPanel").then((m) => ({
       default: m.SmartMixSessionPanel,
     })),
-  smartRandom: () =>
-    import("@/components/shared/SmartRandomModal").then((m) => ({ default: m.SmartRandomModal })),
   dnaJournal: () =>
     import("@/components/widgets/DNAJournal").then((m) => ({ default: m.DNAJournal })),
   emotionMatrix: () => import("@/components/emotion/EmotionMatrixView"),
@@ -136,7 +130,6 @@ export { FACTORIES };
  */
 export const KEEPALIVE_CONFIG = {
   queue: "lru",
-  history: "lru",
   settings: "lru",
   sleepTimer: "lru",
   search: "lru",
@@ -166,9 +159,7 @@ export const KEEPALIVE_CONFIG = {
   crossfadeMixer: "never",
   fingerprintScanner: "never",
   libraryHealth: "never",
-  instantMix: "lru",
   smartMixSession: "lru",
-  smartRandom: "lru",
   dnaJournal: "lru",
   emotionMatrix: "lru",
   aiSettings: "lru",
@@ -277,12 +268,6 @@ export function PanelOrchestrator() {
           isOpen={panels.queue}
           onClose={() => closePanel("queue")}
           component={PANEL_COMPONENTS.queue}
-        />
-        <LazyPanel
-          name="history"
-          isOpen={panels.history}
-          onClose={() => closePanel("history")}
-          component={PANEL_COMPONENTS.history}
         />
         <LazyPanel
           name="settings"
@@ -499,23 +484,10 @@ export function PanelOrchestrator() {
 
         {/* Mix and intelligence */}
         <LazyPanel
-          name="instantMix"
-          isOpen={panels.instantMix}
-          onClose={() => closePanel("instantMix")}
-          component={PANEL_COMPONENTS.instantMix}
-        />
-        <LazyPanel
           name="smartMixSession"
           isOpen={panels.smartMixSession}
           onClose={() => closePanel("smartMixSession")}
           component={PANEL_COMPONENTS.smartMixSession}
-        />
-        <LazyPanel
-          name="smartRandom"
-          isOpen={panels.smartRandom}
-          onClose={() => closePanel("smartRandom")}
-          component={PANEL_COMPONENTS.smartRandom}
-          extraProps={{ currentSong: undefined }}
         />
         <LazyPanel
           name="dnaJournal"

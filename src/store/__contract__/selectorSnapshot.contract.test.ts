@@ -58,7 +58,7 @@ const PROBES: readonly Probe[] = [
     prepare: () => usePanelStore.getState().openPanel("queue"),
     read: () => usePanelStore.getState().panels,
     touch: () => useUIStore.getState().setCurrentView("player"),
-    bump: () => usePanelStore.getState().openPanel("history"),
+    bump: () => usePanelStore.getState().openPanel("listeningHistory"),
   },
   {
     name: "visual customTheme slice",

@@ -30,6 +30,7 @@ import {
   HardDrive,
   Settings,
   MoreHorizontal,
+  Shuffle,
 } from "lucide-react";
 import { usePanelStore, type PanelName } from "@/store/panelStore";
 import { useUiShellStore } from "@/store/uiShellStore";
@@ -252,18 +253,25 @@ export function AppleUnifiedNavIsland({
           desc: "AI 每日精选懂你所爱",
         },
         {
+          id: "smartMix",
+          label: "智能混音",
+          icon: <Shuffle className="w-4 h-4 text-fuchsia-400" />,
+          action: () => openPanel("smartMixSession"),
+          desc: "按种子曲或随机生成一组",
+        },
+        {
           id: "musicTasteRadar",
-          label: "听歌基因",
+          label: "听歌报告",
           icon: <Dna className="w-4 h-4 text-purple-400" />,
           action: () => openPanel("dnaJournal"),
           desc: "音乐口味雷达图与日记",
         },
         {
           id: "listeningHistory",
-          label: "听歌历史",
+          label: "听歌记录",
           icon: <TrendingUp className="w-4 h-4 text-blue-400" />,
           action: () => openPanel("listeningHistory"),
-          desc: "近期播放足迹与统计",
+          desc: "最近播放与排行",
         },
       ],
     },
