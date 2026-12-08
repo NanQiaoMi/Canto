@@ -1,0 +1,172 @@
+import React, { act } from "react";
+import type { ImgHTMLAttributes } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { usePlaylistStore } from "@/store/playlistStore";
+import { LibrarySongsTab } from "./LibrarySongsTab";
+
+const mocks = vi.hoisted(() => ({
+  playQueue: vi.fn(),
+  insertNext: vi.fn(),
+}));
+
+type MockImageProps = ImgHTMLAttributes<HTMLImageElement> & { fill?: boolean };
+
+vi.mock("next/image", () => ({
+  default: ({ fill: _fill, ...props }: MockImageProps) => <img {...props} />,
+}));
+
+vi.mock("framer-motion", () => ({
+  motion: new Proxy(
+    {},
+    {
+      get:
+        () =>
+        ({
+          children,
+          whileHover: _whileHover,
+          whileTap: _whileTap,
+          initial: _initial,
+          animate: _animate,
+          exit: _exit,
+          ...props
+        }: Record<string, unknown> & { children?: React.ReactNode }) =>
+          React.createElement("div", props, children),
+    }
+  ),
+}));
+
+vi.mock("@/store/audioStore", () => ({
+  useAudioStore: (selector: (s: { playQueue: typeof mocks.playQueue }) => unknown) =>
+    selector({ playQueue: mocks.playQueue }),
+}));
+
+vi.mock("@/store/queueStore", () => ({
+  useQueueStore: (selector: (s: { insertNext: typeof mocks.insertNext }) => unknown) =>
+    selector({ insertNext: mocks.insertNext }),
+}));
+
+vi.mock("./LxMusicSearchTab", () => ({
+  LxMusicSearchTab: () => <div data-testid="lx-search-tab">Online Search View</div>,
+}));
+
+describe("LibrarySongsTab", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    mocks.playQueue.mockClear();
+    mocks.insertNext.mockClear();
+    usePlaylistStore.setState({
+      songs: [
+        {
+          id: "loc-1",
+          title: "本地晴天",
+          artist: "周杰伦",
+          album: "叶惠美",
+          cover: "https://example.com/cover.jpg",
+          duration: 269,
+          source: "local",
+        },
+        {
+          id: "net-2",
+          title: "稻香",
+          artist: "周杰伦",
+          album: "魔杰座",
+          duration: 223,
+          source: "netease",
+        },
+      ],
+    });
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(async () => {
+    await act(async () => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
+  it("filters library songs and supports play, next-up, edit, delete, and online sub-view toggle", async () => {
+    const onChangeSubView = vi.fn();
+    const onGoToImport = vi.fn();
+
+    await act(async () => {
+      root.render(
+        <LibrarySongsTab
+          subView="library"
+          onChangeSubView={onChangeSubView}
+          onGoToImport={onGoToImport}
+        />
+      );
+    });
+
+    expect(container.textContent).toContain("本地晴天");
+    expect(container.textContent).toContain("稻香");
+
+    const localFilterBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent === "本地"
+    );
+    await act(async () => {
+      localFilterBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(container.textContent).toContain("本地晴天");
+    expect(container.textContent).not.toContain("稻香");
+
+    const playBtn = container.querySelector('button[title="播放"]');
+    await act(async () => {
+      playBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(mocks.playQueue).toHaveBeenCalledTimes(1);
+    expect(mocks.playQueue.mock.calls[0][1]).toBe(0);
+
+    const nextBtn = container.querySelector('button[title="下一首"]');
+    await act(async () => {
+      nextBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(mocks.insertNext).toHaveBeenCalledTimes(1);
+
+    const editBtn = container.querySelector('button[title="编辑"]');
+    await act(async () => {
+      editBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(container.querySelector('[role="dialog"][aria-label="编辑歌曲信息"]')).not.toBeNull();
+
+    const saveEditBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("保存")
+    );
+    expect(saveEditBtn).toBeDefined();
+    await act(async () => {
+      saveEditBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(container.querySelector('[role="status"]')?.textContent).toContain("已更新");
+
+    const deleteBtn = container.querySelector('button[title="删除"]');
+    await act(async () => {
+      deleteBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(usePlaylistStore.getState().songs.some((s) => s.id === "loc-1")).toBe(false);
+
+    const onlineTabBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("全网搜歌")
+    );
+    await act(async () => {
+      onlineTabBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(onChangeSubView).toHaveBeenCalledWith("online");
+
+    await act(async () => {
+      root.render(
+        <LibrarySongsTab
+          subView="online"
+          onChangeSubView={onChangeSubView}
+          onGoToImport={onGoToImport}
+        />
+      );
+    });
+    expect(container.querySelector('[data-testid="lx-search-tab"]')).not.toBeNull();
+  });
+});

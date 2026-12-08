@@ -40,10 +40,6 @@ const FACTORIES = {
     import("@/components/widgets/DailyRecommendation").then((m) => ({
       default: m.DailyRecommendation,
     })),
-  libraryManager: () =>
-    import("@/components/library/LibraryManagerPanel").then((m) => ({
-      default: m.LibraryManagerPanel,
-    })),
   smartPlaylist: () =>
     import("@/components/library/SmartPlaylistPanel").then((m) => ({
       default: m.SmartPlaylistPanel,
@@ -103,10 +99,6 @@ const FACTORIES = {
     import("@/components/ai-agent/AIAgentPanel").then((m) => ({ default: m.AIAgentPanel })),
   shelf3D: () =>
     import("@/components/library/Shelf3DView").then((m) => ({ default: m.Shelf3DView })),
-  cloudMusic: () =>
-    import("@/components/library/CloudMusicPanel").then((m) => ({
-      default: m.CloudMusicPanel,
-    })),
   accountCenter: () =>
     import("@/components/account/MultiPlatformAccountModal").then((m) => ({
       default: m.MultiPlatformAccountModal,
@@ -138,7 +130,6 @@ export const KEEPALIVE_CONFIG = {
   listeningHistory: "lru",
   listeningJournal: "lru",
   dailyRecommendation: "lru",
-  libraryManager: "lru",
   smartPlaylist: "lru",
   offlineCache: "lru",
   share: "lru",
@@ -161,7 +152,6 @@ export const KEEPALIVE_CONFIG = {
   aiSettings: "lru",
   aiAgent: "lru",
   shelf3D: "always",
-  cloudMusic: "lru",
   accountCenter: "lru",
   dataManager: "never",
 } as const satisfies Record<PanelName, PanelKeepAlive>;
@@ -355,12 +345,6 @@ export function PanelOrchestrator() {
           component={PANEL_COMPONENTS.dailyRecommendation}
         />
         <LazyPanel
-          name="libraryManager"
-          isOpen={panels.libraryManager}
-          onClose={() => closePanel("libraryManager")}
-          component={PANEL_COMPONENTS.libraryManager}
-        />
-        <LazyPanel
           name="smartPlaylist"
           isOpen={panels.smartPlaylist}
           onClose={() => closePanel("smartPlaylist")}
@@ -518,12 +502,6 @@ export function PanelOrchestrator() {
           onClose={() => closePanel("shelf3D")}
           component={PANEL_COMPONENTS.shelf3D}
           keepAlive={KEEPALIVE_CONFIG.shelf3D}
-        />
-        <LazyPanel
-          name="cloudMusic"
-          isOpen={panels.cloudMusic}
-          onClose={() => closePanel("cloudMusic")}
-          component={PANEL_COMPONENTS.cloudMusic}
         />
         <LazyPanel
           name="accountCenter"

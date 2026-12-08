@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { createSafeStorage, sanitizeSongForStorage } from "@/lib/storage/safeStorage";
 import { Song } from "@/types/song";
+import type { OnlinePlaylistResult } from "@/app/api/playlist/search/route";
 
 export type HubTabKey =
   | "dashboard"
@@ -10,6 +11,7 @@ export type HubTabKey =
   | "downloads"
   | "playlists"
   | "local"
+  | "songs"
   | "health_storage";
 
 export type SearchSourceTab = "all" | "kuwo" | "kugou" | "qq" | "netease" | "migu" | "lx_custom";
@@ -17,9 +19,6 @@ export type SearchMode = "songs" | "playlists";
 export type QualityFilter = "all" | "24bit" | "flac";
 export type SortField = "index" | "title" | "artist" | "album" | "duration";
 export type SortOrder = "asc" | "desc";
-
-import { OnlinePlaylistResult } from "@/app/api/playlist/search/route";
-
 export type { OnlinePlaylistResult };
 
 interface DataManagerState {
@@ -58,7 +57,7 @@ interface DataManagerState {
 export const useDataManagerStore = create<DataManagerState>()(
   persist(
     (set) => ({
-      activeHubTab: "dashboard",
+      activeHubTab: "songs",
       setActiveHubTab: (tab) => set({ activeHubTab: tab }),
 
       keyword: "周杰伦",

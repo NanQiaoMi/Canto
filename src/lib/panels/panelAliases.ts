@@ -10,6 +10,8 @@ export const LEGACY_PANEL_ALIASES = {
   history: "listeningHistory",
   instantMix: "smartMixSession",
   smartRandom: "smartMixSession",
+  libraryManager: "dataManager",
+  cloudMusic: "dataManager",
 } as const satisfies Record<string, PanelName>;
 
 export type LegacyPanelName = keyof typeof LEGACY_PANEL_ALIASES;
