@@ -93,8 +93,8 @@ export const SPLASH_STEPS = [
   { id: "type", label: "TYPE", at: ACT_TYPE.letters.at },
 ] as const;
 
-/** 完整构图出现后再静止半拍；退场从这里开始 */
-export const SPLASH_TOTAL_HALF_BEATS = 12;
+/** 完整构图出现后再静止 3 个半拍（约 800ms）；退场从这里开始 */
+export const SPLASH_TOTAL_HALF_BEATS = 14;
 
 /** 同会话重复刷新的短版：直接从「锁定」开始 */
 export const SPLASH_SHORT_SKIP_HALF_BEATS = ACT_LOCK.stars.at;

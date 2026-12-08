@@ -60,6 +60,7 @@ export const SPLASH_ROOT_VARS = vars({
   "--ox-wide": `${columnEdgeVw(SPLASH_LAYOUT.originColumn)}vw`,
   "--wm-x-wide": `${columnEdgeVw(SPLASH_LAYOUT.wordmarkColumn)}vw`,
   "--s-wide": `clamp(${SPLASH_LAYOUT.emblem.minPx}px, min(${SPLASH_LAYOUT.emblem.maxVw}vw, ${SPLASH_LAYOUT.emblem.maxVh}vh), ${SPLASH_LAYOUT.emblem.maxPx}px)`,
+  "--wm-size-wide": `min(calc(var(--s) * ${SPLASH_LAYOUT.wordmark.emblemRatio}), ${SPLASH_LAYOUT.wordmark.maxVw}vw)`,
   "--bar-len": SPLASH_BAR_POSE.length,
   "--bar-thick": SPLASH_BAR_POSE.thickness,
   "--bar-underline": SPLASH_BAR_POSE.underlineLength,

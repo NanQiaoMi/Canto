@@ -25,7 +25,9 @@ export const SPLASH_LAYOUT = {
   /** 字标左对齐于第 6 条栏线（即版心中线） */
   wordmarkColumn: 6,
   /** 宽屏下徽标边长 = clamp(minPx, min(maxVw, maxVh), maxPx) */
-  emblem: { maxVw: 34, maxVh: 46, minPx: 180, maxPx: 420 },
+  emblem: { maxVw: 30, maxVh: 44, minPx: 170, maxPx: 380 },
+  /** 宽屏下字标字号 = min(s * emblemRatio, maxVw)，确保 CANTO 落在 6vw..94vw 内 */
+  wordmark: { emblemRatio: 0.25, maxVw: 7.2 },
   /** 小于该宽度时回退为上下居中构图 */
   narrowMaxWidthPx: 767,
 } as const;
