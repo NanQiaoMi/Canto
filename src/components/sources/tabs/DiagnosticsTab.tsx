@@ -5,6 +5,7 @@ import { SingleSourceConfig } from "@/types/sourceConfig";
 import { useSourceConfigStore } from "@/store/sourceConfigStore";
 import { ErrorBanner } from "@/components/ui/settings";
 import { EmptyState, LoadingSkeleton } from "@/components/shared/Glass";
+import { CircuitBreakerSection } from "./CircuitBreakerSection";
 
 interface DiagnosticsTabProps {
   sourceList: SingleSourceConfig[];
@@ -169,6 +170,7 @@ export function DiagnosticsTab({
                 })}
               </div>
             )}
+            <CircuitBreakerSection />
           </>
         )}
       </div>

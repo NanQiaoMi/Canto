@@ -8,8 +8,8 @@ describe("PanelOrchestrator keepAlive config", () => {
   it("covers every panel registered in panelStore and every factory exactly once", () => {
     expect(Object.keys(KEEPALIVE_CONFIG).sort()).toEqual([...PANEL_NAMES].sort());
     expect(Object.keys(KEEPALIVE_CONFIG).sort()).toEqual(Object.keys(FACTORIES).sort());
-    expect(Object.keys(FACTORIES)).toHaveLength(40);
-    expect(configEntries).toHaveLength(40);
+    expect(Object.keys(FACTORIES)).toHaveLength(39);
+    expect(configEntries).toHaveLength(39);
   });
 
   it("keeps the three expensive panels on the always tier", () => {
@@ -23,7 +23,6 @@ describe("PanelOrchestrator keepAlive config", () => {
     const always = configEntries.filter(([, tier]) => tier === "always").map(([name]) => name);
 
     expect(never.sort()).toEqual([
-      "audioSourceManager",
       "crossfadeMixer",
       "dataManager",
       "dsdConverter",
