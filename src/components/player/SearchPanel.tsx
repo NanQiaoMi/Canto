@@ -7,16 +7,15 @@ import {
   X,
   Mic,
   Clock,
-  TrendingUp,
   Music,
   User,
   Disc,
   Loader2,
   Play,
   Settings2,
-  Sliders,
   Check,
 } from "lucide-react";
+import { Button, surfaceClassName } from "@/components/ui/base";
 import { useSearchStore, SearchType, FilterType, SourceTabType } from "@/store/searchStore";
 import { useSourceConfigStore } from "@/store/sourceConfigStore";
 import { usePlaylistStore } from "@/store/playlistStore";
@@ -137,11 +136,10 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
   }, [sourceMatrix]);
 
   const dynamicSourceTabs = useMemo(() => {
-    const tabs: { key: SourceTabType; label: string; dotColor: string; count: number }[] = [
+    const tabs: { key: SourceTabType; label: string; count: number }[] = [
       {
         key: "all",
         label: "全网聚合",
-        dotColor: "bg-blue-400",
         count: segmentedResults.all.length || totalResults,
       },
     ];
@@ -159,7 +157,6 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
       tabs.push({
         key: src.id,
         label: src.name,
-        dotColor: src.dotColor,
         count,
       });
     });
@@ -430,26 +427,25 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
           data-testid="top-search-drawer-container"
           className="fixed top-3 left-1/2 -translate-x-1/2 w-[92vw] max-w-[540px] z-[100] pointer-events-none select-none"
         >
-          {/* Floating Compact Dynamic Island Pill */}
+          {/* Floating Search Panel */}
           <motion.div
             ref={containerRef}
             data-testid="top-search-drawer"
-            initial={{ y: -50, opacity: 0, scale: 0.96 }}
+            role="dialog"
+            aria-label="搜索"
+            initial={{ y: -40, opacity: 0, scale: 0.97 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: -50, opacity: 0, scale: 0.96 }}
+            exit={{ y: -40, opacity: 0, scale: 0.97 }}
             transition={{ type: "spring", stiffness: 420, damping: 32 }}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
             onPointerEnter={handleMouseEnter}
             onPointerLeave={handleMouseLeave}
-            className="w-full flex flex-col rounded-2xl border border-white/15 bg-[#0a0c16]/95 backdrop-blur-2xl shadow-[0_16px_50px_rgba(0,0,0,0.85),0_0_0_1px_rgba(255,255,255,0.08)] pointer-events-auto overflow-hidden"
+            className={`${surfaceClassName("float")} w-full flex flex-col pointer-events-auto overflow-hidden text-fg`}
           >
-            {/* Top Micro Accent Glow */}
-            <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-white/35 to-transparent shrink-0" />
-
             {/* Input Bar */}
-            <div className="flex items-center px-3 py-2 gap-2">
-              <Search className="w-4 h-4 text-white/50 shrink-0 ml-1" />
+            <div className="flex items-center px-3 py-2 gap-1.5">
+              <Search className="w-4 h-4 text-fg-tertiary shrink-0 ml-1" />
               <input
                 ref={inputRef}
                 type="text"
@@ -464,83 +460,75 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
                   }
                 }}
                 placeholder="搜索歌曲、歌手、专辑..."
-                className="flex-1 bg-transparent px-2 py-1 text-xs text-white placeholder-white/40 focus:outline-none"
+                aria-label="搜索歌曲、歌手、专辑"
+                className="flex-1 bg-transparent px-2 py-1 text-body text-fg placeholder:text-fg-tertiary focus:outline-none"
               />
               {query && (
                 <button
+                  type="button"
                   onClick={() => {
                     setQuery("");
                     clearSearch();
                   }}
-                  className="w-5 h-5 rounded-full bg-white/10 flex items-center justify-center text-white/50 hover:text-white transition-colors"
+                  aria-label="清空"
+                  className="w-6 h-6 rounded-control hover:bg-white/[0.08] flex items-center justify-center text-fg-tertiary hover:text-fg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60"
                   title="清空"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3.5 h-3.5" />
                 </button>
               )}
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
+              <button
+                type="button"
                 onClick={handleVoiceSearch}
-                className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${
+                aria-label={isListening ? "正在聆听" : "语音搜索"}
+                className={`w-7 h-7 rounded-control flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                   isListening
-                    ? "bg-red-500/20 text-red-400 border border-red-500/30"
-                    : "text-white/60 hover:bg-white/10 hover:text-white"
+                    ? "bg-white/[0.08] text-danger border border-line"
+                    : "text-fg-secondary hover:bg-white/[0.06] hover:text-fg"
                 }`}
                 title={isListening ? "正在聆听..." : "语音搜索"}
               >
-                {isListening ? (
-                  <motion.div
-                    animate={{ scale: [1, 1.2, 1] }}
-                    transition={{ repeat: Infinity, duration: 0.5 }}
-                  >
-                    <Mic className="w-3.5 h-3.5" />
-                  </motion.div>
-                ) : (
-                  <Mic className="w-3.5 h-3.5" />
-                )}
-              </motion.button>
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
+                <Mic className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
                 onClick={() => setShowSourceQuickToggle((v) => !v)}
-                className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                aria-label="音源快速配置与管理"
+                aria-expanded={showSourceQuickToggle}
+                className={`w-7 h-7 rounded-control flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                   showSourceQuickToggle
-                    ? "bg-cyan-500/20 text-cyan-400 border border-cyan-500/30"
-                    : "text-white/60 hover:bg-white/10 hover:text-white"
+                    ? "bg-emphasis text-emphasis-contrast"
+                    : "text-fg-secondary hover:bg-white/[0.06] hover:text-fg"
                 }`}
                 title="音源快速配置与管理"
               >
                 <Settings2 className="w-3.5 h-3.5" />
-              </motion.button>
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
+              </button>
+              <button
+                type="button"
                 onClick={onClose}
-                className="w-7 h-7 rounded-lg flex items-center justify-center text-white/50 hover:bg-white/10 hover:text-white transition-colors"
+                aria-label="关闭"
+                className="w-7 h-7 rounded-control flex items-center justify-center text-fg-tertiary hover:bg-white/[0.06] hover:text-fg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60"
                 title="关闭 (Esc)"
               >
                 <X className="w-3.5 h-3.5" />
-              </motion.button>
+              </button>
             </div>
 
-            {/* Quick Source Toggle Dropdown Popover */}
+            {/* Quick Source Toggle Popover */}
             {showSourceQuickToggle && (
-              <div className="px-3.5 py-3 bg-[#0d101d] border-t border-b border-white/10 flex flex-col gap-2 shrink-0">
+              <div className="px-3.5 py-3 bg-surface-content border-t border-b border-line flex flex-col gap-2 shrink-0">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-white flex items-center gap-1.5">
-                    <Sliders className="w-3 h-3 text-cyan-400" />
-                    音源即时开闭
-                  </span>
+                  <span className="text-caption font-semibold text-fg">音源开关</span>
                   <button
                     type="button"
                     onClick={() => {
                       setShowSourceQuickToggle(false);
                       openManagementModal();
                     }}
-                    className="text-[10px] text-cyan-400 hover:text-cyan-300 font-medium transition-colors cursor-pointer"
+                    className="text-caption text-fg-secondary hover:text-fg font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 rounded-control px-1"
                   >
-                    进入完整管理中心 →
+                    音源管理 →
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -548,16 +536,16 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
                     <button
                       key={src.id}
                       type="button"
+                      aria-pressed={src.enabled}
                       onClick={() => toggleSource(src.id)}
-                      className={`px-2 py-1 rounded-lg text-[11px] font-medium transition-all flex items-center gap-1.5 border cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-control text-caption font-medium transition-colors flex items-center gap-1.5 border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                         src.enabled
-                          ? "bg-white/15 text-white border-white/20 shadow-sm"
-                          : "bg-white/5 text-white/40 border-transparent opacity-60"
+                          ? "bg-emphasis text-emphasis-contrast border-emphasis"
+                          : "bg-white/[0.04] text-fg-tertiary border-line hover:text-fg"
                       }`}
                     >
-                      <span className={`w-1.5 h-1.5 rounded-full ${src.dotColor}`} />
                       <span>{src.badgeName}</span>
-                      {src.enabled && <Check className="w-2.5 h-2.5 text-cyan-400" />}
+                      {src.enabled && <Check className="w-3 h-3" />}
                     </button>
                   ))}
                 </div>
@@ -566,10 +554,10 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
 
             {/* Dropdown Body: Only renders when searching or has content */}
             {hasDropdownContent && (
-              <div className="flex flex-col border-t border-white/10 overflow-hidden">
-                {/* Search Type Filters & Dropdowns Header (Fixed, not clipped) */}
+              <div className="flex flex-col border-t border-line overflow-hidden">
+                {/* Search Type Filters & Dropdowns Header */}
                 <div
-                  className="flex items-center justify-between gap-2 px-3.5 py-2 bg-white/[0.03] border-b border-white/[0.08] shrink-0 overflow-x-auto no-scrollbar scrollbar-hide"
+                  className="flex items-center justify-between gap-2 px-3.5 py-2 bg-surface-content/60 border-b border-line shrink-0 overflow-x-auto no-scrollbar scrollbar-hide"
                   style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
                   onWheel={(e) => {
                     if (e.deltaY !== 0) {
@@ -581,11 +569,13 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
                     {SEARCH_TYPES.map((type) => (
                       <button
                         key={type.value}
+                        type="button"
+                        aria-pressed={searchType === type.value}
                         onClick={() => setSearchType(type.value)}
-                        className={`px-2.5 py-1 rounded-full text-xs transition-all flex items-center gap-1 cursor-pointer select-none ${
+                        className={`px-2.5 py-1 rounded-control text-caption transition-colors flex items-center gap-1 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                           searchType === type.value
-                            ? "bg-white text-black font-medium shadow-sm"
-                            : "bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"
+                            ? "bg-emphasis text-emphasis-contrast font-semibold"
+                            : "bg-white/[0.04] text-fg-secondary hover:bg-white/[0.08] hover:text-fg"
                         }`}
                       >
                         <type.icon className="w-3 h-3" />
@@ -596,21 +586,23 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
 
                   <div className="flex items-center gap-1.5 shrink-0">
                     <select
+                      aria-label="筛选字段"
                       value={filters.type}
                       onChange={(e) => setFilterType(e.target.value as FilterType)}
-                      className="bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg px-2 py-1 text-[11px] text-white/80 focus:outline-none cursor-pointer transition-colors"
+                      className="bg-surface-content hover:bg-white/[0.06] border border-line rounded-control px-2 py-1 text-caption text-fg-secondary focus:outline-none focus:border-emphasis/60 cursor-pointer transition-colors"
                     >
                       {FILTER_OPTIONS.map((opt) => (
                         <option
                           key={opt.value}
                           value={opt.value}
-                          className="bg-[#0f111a] text-white"
+                          className="bg-surface-base text-fg"
                         >
                           {opt.label}
                         </option>
                       ))}
                     </select>
                     <select
+                      aria-label="时长筛选"
                       value={selectedDuration}
                       onChange={(e) => {
                         const option = durationOptions.find(
@@ -618,13 +610,13 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
                         );
                         setDurationRange(option?.range ?? null);
                       }}
-                      className="bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg px-2 py-1 text-[11px] text-white/80 focus:outline-none cursor-pointer transition-colors"
+                      className="bg-surface-content hover:bg-white/[0.06] border border-line rounded-control px-2 py-1 text-caption text-fg-secondary focus:outline-none focus:border-emphasis/60 cursor-pointer transition-colors"
                     >
                       {durationOptions.map((opt) => (
                         <option
                           key={opt.value}
                           value={opt.value}
-                          className="bg-[#0f111a] text-white"
+                          className="bg-surface-base text-fg"
                         >
                           {opt.label}
                         </option>
@@ -636,7 +628,7 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
                 {/* Multi-source Dynamic Tabs Bar */}
                 {Boolean(query) && (
                   <div
-                    className="flex items-center gap-1.5 px-3.5 py-2 bg-black/20 border-b border-white/[0.06] overflow-x-auto no-scrollbar scrollbar-hide shrink-0 select-none"
+                    className="flex items-center gap-1.5 px-3.5 py-2 bg-surface-base/40 border-b border-line overflow-x-auto no-scrollbar scrollbar-hide shrink-0 select-none"
                     style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
                     onWheel={(e) => {
                       if (e.deltaY !== 0) {
@@ -644,7 +636,7 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
                       }
                     }}
                   >
-                    <span className="text-[10px] text-white/40 uppercase font-mono tracking-wider mr-0.5 shrink-0 select-none">
+                    <span className="text-caption text-fg-tertiary mr-0.5 shrink-0 select-none">
                       音源:
                     </span>
                     {dynamicSourceTabs.map((tab) => {
@@ -654,17 +646,17 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
                         <button
                           key={tab.key}
                           type="button"
+                          aria-pressed={isSelected}
                           onClick={() => setActiveSourceTab(tab.key)}
-                          className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all flex items-center gap-1.5 shrink-0 cursor-pointer select-none ${
+                          className={`px-2.5 py-1 rounded-control text-caption transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer select-none border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                             isSelected
-                              ? "bg-white/20 text-white border border-white/30 shadow-[0_0_12px_rgba(255,255,255,0.12)]"
-                              : "bg-white/[0.04] text-white/60 hover:bg-white/10 hover:text-white border border-white/5"
+                              ? "bg-emphasis text-emphasis-contrast font-semibold border-emphasis"
+                              : "bg-white/[0.04] text-fg-secondary hover:bg-white/[0.08] hover:text-fg border-line"
                           }`}
                         >
-                          <span className={`w-1.5 h-1.5 rounded-full ${tab.dotColor}`} />
                           <span>{tab.label}</span>
                           {tab.count > 0 && (
-                            <span className="text-[10px] opacity-60 font-mono">({tab.count})</span>
+                            <span className="text-caption opacity-70 font-mono">({tab.count})</span>
                           )}
                         </button>
                       );
@@ -676,11 +668,11 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
                 <div className="max-h-[48vh] overflow-y-auto custom-scrollbar flex flex-col p-2.5 gap-2">
                   {/* Feedback */}
                   {(voiceFeedback || commandFeedback) && (
-                    <div className="text-[11px] px-1">
+                    <div className="text-caption px-1">
                       {voiceFeedback ? (
-                        <span className="text-yellow-300/90">{voiceFeedback}</span>
+                        <span className="text-warning">{voiceFeedback}</span>
                       ) : (
-                        <span className="text-emerald-300/80">{commandFeedback}</span>
+                        <span className="text-fg-secondary">{commandFeedback}</span>
                       )}
                     </div>
                   )}
@@ -699,14 +691,15 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
                   {/* History and Commands when no query */}
                   {!query && recentSearches.length > 0 && (
                     <div className="flex flex-col gap-1.5 pt-1">
-                      <div className="flex items-center justify-between text-[11px] text-white/40 px-1">
+                      <div className="flex items-center justify-between text-caption text-fg-tertiary px-1">
                         <span className="flex items-center gap-1">
                           <Clock className="w-3 h-3" />
                           最近搜索
                         </span>
                         <button
+                          type="button"
                           onClick={clearRecentSearches}
-                          className="hover:text-white/70 transition-colors"
+                          className="hover:text-fg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 rounded-control px-1"
                         >
                           清空
                         </button>
@@ -715,17 +708,26 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
                         {recentSearches.map((s, idx) => (
                           <span
                             key={idx}
-                            onClick={() => handleRecentSearchClick(s)}
-                            className="px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/10 text-white/70 text-xs cursor-pointer flex items-center gap-1 transition-colors"
+                            className="inline-flex items-center gap-1 rounded-control bg-surface-content border border-line text-fg-secondary hover:text-fg text-caption transition-colors overflow-hidden"
                           >
-                            {s}
-                            <X
-                              className="w-3 h-3 hover:text-white"
+                            <button
+                              type="button"
+                              onClick={() => handleRecentSearchClick(s)}
+                              className="px-2 py-0.5 hover:bg-white/[0.06] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emphasis/60"
+                            >
+                              {s}
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`移除搜索记录 ${s}`}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 removeRecentSearch(s);
                               }}
-                            />
+                              className="pr-1.5 py-0.5 text-fg-tertiary hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emphasis/60"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
                           </span>
                         ))}
                       </div>
@@ -735,13 +737,13 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
                   {/* Loading state */}
                   {isSearching && (
                     <div className="py-6 flex items-center justify-center">
-                      <Loader2 className="w-5 h-5 text-white/50 animate-spin" />
+                      <Loader2 className="w-5 h-5 text-fg-tertiary animate-spin" />
                     </div>
                   )}
 
                   {/* Empty State */}
                   {query && !isSearching && results.length === 0 && (
-                    <div className="py-5 text-center text-xs text-white/40">
+                    <div className="py-5 text-center text-body text-fg-tertiary">
                       未找到与 “{query}” 相关的音乐
                     </div>
                   )}
@@ -749,20 +751,17 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
                   {/* Results List */}
                   {results.length > 0 && (
                     <div className="flex flex-col gap-1 pt-1">
-                      <div className="flex items-center justify-between text-[11px] text-white/40 px-1 py-0.5">
-                        <span className="flex items-center gap-1">
-                          <TrendingUp className="w-3 h-3 text-emerald-400" />
-                          搜索结果 ({totalResults})
-                        </span>
-                        <button
-                          type="button"
+                      <div className="flex items-center justify-between text-caption text-fg-tertiary px-1 py-0.5">
+                        <span>搜索结果 ({totalResults})</span>
+                        <Button
+                          variant="primary"
+                          size="sm"
                           onClick={handlePlayAllResults}
-                          className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium transition-colors flex items-center gap-1 cursor-pointer active:scale-95"
+                          icon={<Play className="w-3 h-3 fill-current" />}
                           title="播放全部搜索结果并加入播放列表"
                         >
-                          <Play className="w-3 h-3 fill-white" />
                           播放全部
-                        </button>
+                        </Button>
                       </div>
                       <SearchResultsList
                         variant="compact"
@@ -776,24 +775,26 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
 
                       {/* Pagination if multiple pages */}
                       {totalPages > 1 && (
-                        <div className="flex items-center justify-center gap-3 pt-2 mt-1 border-t border-white/10">
-                          <button
+                        <div className="flex items-center justify-center gap-3 pt-2 mt-1 border-t border-line">
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             disabled={page <= 1}
                             onClick={() => setPage(page - 1)}
-                            className="px-2.5 py-0.5 rounded text-xs bg-white/10 text-white/70 hover:bg-white/20 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                           >
                             上一页
-                          </button>
-                          <span className="text-[11px] text-white/40">
+                          </Button>
+                          <span className="text-caption text-fg-tertiary font-mono">
                             {page} / {totalPages}
                           </span>
-                          <button
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             disabled={page >= totalPages}
                             onClick={() => setPage(page + 1)}
-                            className="px-2.5 py-0.5 rounded text-xs bg-white/10 text-white/70 hover:bg-white/20 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                           >
                             下一页
-                          </button>
+                          </Button>
                         </div>
                       )}
                     </div>

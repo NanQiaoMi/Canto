@@ -9,7 +9,6 @@ import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
 import { useUserAccountStore } from "@/store/userAccountStore";
 import {
-  LayoutDashboard,
   Cloud,
   Download,
   FolderHeart,
@@ -21,14 +20,21 @@ import {
   HardDrive,
 } from "lucide-react";
 
+import {
+  LIBRARY_HUB_TAB_DEFS,
+  resolveLibraryHubTab,
+  type CanonicalLibraryTab,
+  type SongsSubView,
+  type StorageSubView,
+} from "@/lib/library/hubTabs";
 import { DataDashboardTab } from "./hub/DataDashboardTab";
-import { LxMusicSearchTab } from "./hub/LxMusicSearchTab";
+import { LibrarySongsTab } from "./hub/LibrarySongsTab";
 import { CloudAssetsTab } from "./hub/CloudAssetsTab";
 import { OfflineDownloadsTab } from "./hub/OfflineDownloadsTab";
 import { PlaylistHubTab } from "./hub/PlaylistHubTab";
+import { SavedMixPlaylistsSection } from "./hub/SavedMixPlaylistsSection";
 import { HealthStorageTab } from "./hub/HealthStorageTab";
 import { LocalMusicManager } from "./LocalMusicManager";
-import { Sparkles } from "lucide-react";
 
 import { useDataManagerStore, HubTabKey } from "@/store/useDataManagerStore";
 
@@ -37,12 +43,22 @@ export type { HubTabKey };
 interface UnifiedDataManagerHubProps {
   initialTab?: HubTabKey;
   isStandalonePage?: boolean;
+  isOpen?: boolean;
   onClose?: () => void;
 }
 
+const TAB_ICONS: Record<CanonicalLibraryTab, React.ComponentType<{ className?: string }>> = {
+  local: HardDriveDownload,
+  songs: Music2,
+  playlists: FolderHeart,
+  cloud: Cloud,
+  health_storage: ShieldCheck,
+};
+
 export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
-  initialTab = "dashboard",
+  initialTab = "songs",
   isStandalonePage = false,
+  isOpen = true,
   onClose,
 }) => {
   const setCurrentView = useUiShellStore((state) => state.setCurrentView);
@@ -72,27 +88,81 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
     )
   );
 
-  const activeTab = activeHubTab || initialTab;
-  const [visitedTabs, setVisitedTabs] = useState<Set<HubTabKey>>(new Set([activeTab]));
-  const shouldRenderTab = (tab: HubTabKey) => visitedTabs.has(tab) || activeTab === tab;
+  const resolved = resolveLibraryHubTab(activeHubTab || initialTab);
+  const activeTab = resolved.tab;
+  const [lastSongsSubView, setLastSongsSubView] = useState<SongsSubView>(
+    () => resolved.songsSubView ?? "library"
+  );
+  const [lastStorageSubView, setLastStorageSubView] = useState<StorageSubView>(
+    () => resolved.storageSubView ?? "overview"
+  );
+  const songsSubView = resolved.songsSubView ?? lastSongsSubView;
+  const storageSubView = resolved.storageSubView ?? lastStorageSubView;
 
-  const handleSelectTab = (tab: HubTabKey) => {
-    setActiveHubTab(tab);
+  const [visitedTabs, setVisitedTabs] = useState<Set<CanonicalLibraryTab>>(new Set([activeTab]));
+  const shouldRenderTab = (tab: CanonicalLibraryTab) => visitedTabs.has(tab) || activeTab === tab;
+
+  const persistSongsSubView = (view: SongsSubView) => {
+    setLastSongsSubView(view);
+    setActiveHubTab(view === "online" ? "lx_search" : "songs");
+  };
+
+  const persistStorageSubView = (view: StorageSubView) => {
+    setLastStorageSubView(view);
+    setActiveHubTab(
+      view === "overview" ? "dashboard" : view === "downloads" ? "downloads" : "health_storage"
+    );
+  };
+
+  const handleSelectTab = (tab: HubTabKey | CanonicalLibraryTab) => {
+    const next = resolveLibraryHubTab(tab);
+    const currentSongsSubView = resolved.songsSubView ?? lastSongsSubView;
+    const currentStorageSubView = resolved.storageSubView ?? lastStorageSubView;
+    const targetSongsSubView =
+      tab === "songs" ? currentSongsSubView : (next.songsSubView ?? currentSongsSubView);
+    const targetStorageSubView =
+      tab === "health_storage"
+        ? currentStorageSubView
+        : (next.storageSubView ?? currentStorageSubView);
+
+    if (targetSongsSubView !== lastSongsSubView) {
+      setLastSongsSubView(targetSongsSubView);
+    }
+    if (targetStorageSubView !== lastStorageSubView) {
+      setLastStorageSubView(targetStorageSubView);
+    }
+
+    if (tab === "songs") {
+      setActiveHubTab(targetSongsSubView === "online" ? "lx_search" : "songs");
+    } else if (tab === "health_storage") {
+      setActiveHubTab(
+        targetStorageSubView === "overview"
+          ? "dashboard"
+          : targetStorageSubView === "downloads"
+            ? "downloads"
+            : "health_storage"
+      );
+    } else {
+      setActiveHubTab(tab as HubTabKey);
+    }
+
     setVisitedTabs((prev) => {
-      if (prev.has(activeTab) && prev.has(tab)) return prev;
-      const next = new Set(prev);
-      next.add(activeTab);
-      next.add(tab);
-      return next;
+      if (prev.has(activeTab) && prev.has(next.tab)) return prev;
+      const updated = new Set(prev);
+      updated.add(activeTab);
+      updated.add(next.tab);
+      return updated;
     });
   };
 
   useEffect(() => {
+    if (!isOpen) return;
     refreshAnalytics(songs);
-  }, [songs, refreshAnalytics]);
+  }, [isOpen, songs, refreshAnalytics]);
 
   // Keyboard shortcut ESC to exit
   useEffect(() => {
+    if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (onClose) onClose();
@@ -102,27 +172,22 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, isStandalonePage, setCurrentView, closePanel]);
+  }, [isOpen, onClose, isStandalonePage, setCurrentView, closePanel]);
 
-  const navTabs = [
-    { id: "dashboard", label: "全景看板", icon: LayoutDashboard, badge: null },
-    { id: "lx_search", label: "全网聚搜", icon: Sparkles, badge: isAnyLoggedIn ? null : "未登录" },
-    { id: "cloud", label: "云端曲库", icon: Cloud, badge: isAnyLoggedIn ? null : "未登录" },
-    {
-      id: "downloads",
-      label: "离线下载",
-      icon: Download,
-      badge: activeCount > 0 ? `${activeCount}` : null,
-    },
-    { id: "playlists", label: "歌单编排", icon: FolderHeart, badge: null },
-    {
-      id: "local",
-      label: "本地导入",
-      icon: HardDriveDownload,
-      badge: `${storageDetails.localMusicCount}`,
-    },
-    { id: "health_storage", label: "存储体检", icon: ShieldCheck, badge: null },
-  ];
+  if (!isOpen) return null;
+
+  const navTabs = LIBRARY_HUB_TAB_DEFS.map((def) => {
+    let badge: string | null = null;
+    if (def.id === "local") badge = `${storageDetails.localMusicCount}`;
+    else if (def.id === "songs") badge = `${songs.length}`;
+    else if (def.id === "cloud") badge = isAnyLoggedIn ? null : "未登录";
+    else if (def.id === "health_storage") badge = activeCount > 0 ? `${activeCount}` : null;
+    return {
+      ...def,
+      icon: TAB_ICONS[def.id],
+      badge,
+    };
+  });
 
   const handleClose = () => {
     if (onClose) onClose();
@@ -131,15 +196,12 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
   };
 
   return (
-    <div className="relative w-full h-full min-h-screen min-w-0 bg-[#07080c] text-white flex flex-col overflow-hidden font-sans select-none">
-      {/* 顶部环境流光渐变背景 (极简深空微光漫反射，彻底告别刺眼杂色) */}
-      <div className="fixed inset-0 pointer-events-none z-0">
-        <div className="absolute top-[-10%] left-[20%] w-[600px] h-[600px] rounded-full bg-white/[0.03] blur-[150px]" />
-        <div className="absolute top-[30%] right-[10%] w-[500px] h-[500px] rounded-full bg-white/[0.02] blur-[160px]" />
-        <div className="absolute bottom-[-10%] left-[40%] w-[600px] h-[600px] rounded-full bg-white/[0.015] blur-[180px]" />
-      </div>
-
-      {/* ── 顶部 Apple Liquid Glass 悬浮主导航栏 ── */}
+    <div
+      className={`w-full h-full min-h-screen min-w-0 bg-[#07080c] text-white flex flex-col overflow-hidden font-sans select-none ${
+        isStandalonePage ? "relative" : "fixed inset-0 z-50"
+      }`}
+    >
+      {/* ── 顶部主导航栏 ── */}
       <header className="relative z-30 flex min-w-0 items-center justify-between gap-2 px-4 md:px-8 py-3.5 bg-[#090a0f]/80 border-b border-white/[0.08] backdrop-blur-[40px] shadow-[0_4px_30px_rgba(0,0,0,0.4)] shrink-0">
         {/* 左侧：返回主页 & 标题 */}
         <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -157,30 +219,17 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
               <Music2 className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              {/* 标题不能换行：中文可在任意两字之间断行，一旦被挤窄就会变成一列竖排的
-                  单字（2026-09-30 在 1024px 实测到过），故锁 nowrap。 */}
               <h2 className="text-sm font-bold text-white tracking-tight flex min-w-0 items-center gap-1.5 leading-tight whitespace-nowrap">
-                <span className="min-w-0 truncate">资料库资产管理中枢</span>
-                <span className="shrink-0 text-[9px] px-1.5 py-0.5 rounded-full bg-white/[0.06] text-white/70 border border-white/[0.10] font-medium">
-                  ✦ 全景中枢
-                </span>
+                <span className="min-w-0 truncate">曲库</span>
               </h2>
-              <p className="hidden min-[460px]:block text-[10px] text-white/40 leading-none mt-0.5 truncate">
-                全景数据看板 · 云端曲库 · 多任务离线下载 · 歌单编排 · 存储体检
+              <p className="hidden min-[460px]:block text-caption text-fg-tertiary leading-none mt-0.5 truncate">
+                导入 · 歌曲 · 歌单 · 云端 · 存储
               </p>
             </div>
           </div>
         </div>
 
-        {/* 中间：7 大分类 Tab Pills (纯 CSS GPU 零重排超快响应)
-
-            断点用实测宽度而不是 lg(1024)：这行三块加起来，左 396 + Pills 798 + 右 123
-            + 左右内边距 64 = **1381px** 才放得下（2026-09-30 在 1600px 视口量得）。
-            Pills 内是 whitespace-nowrap，flex 的 min-width:auto 让它不肯收缩，
-            于是在 1024~1380 之间它会把右侧状态胶囊直接顶出视口——而页面是
-            overflow-x:hidden，既不出现滚动条也不报错，只是被悄悄裁掉一段。
-            所以这条 Pill 行只在真的放得下时才进顶栏，其余宽度交给下面那行横向滚动的
-            二级 Tab（那套布局本来就有，1024 以下一直在用）。 */}
+        {/* 中间：5 大分类 Tab Pills */}
         <div className="hidden min-[1400px]:flex items-center gap-1 p-1 rounded-2xl bg-black/40 border border-white/[0.08] shadow-inner backdrop-blur-md">
           {navTabs.map((tab) => {
             const Icon = tab.icon;
@@ -189,7 +238,7 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => handleSelectTab(tab.id as HubTabKey)}
+                onClick={() => handleSelectTab(tab.id)}
                 className={`relative flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-xl transition-all duration-150 cursor-pointer whitespace-nowrap select-none active:scale-95 ${
                   isActive
                     ? "bg-white/[0.14] text-white font-bold border border-white/[0.20] shadow-[0_4px_16px_rgba(255,255,255,0.08),inset_0_1px_1px_rgba(255,255,255,0.25)] backdrop-blur-md"
@@ -202,7 +251,7 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
                 <span>{tab.label}</span>
                 {tab.badge && (
                   <span
-                    className={`text-[9px] font-mono px-1 rounded-full border font-bold transition-all ${
+                    className={`text-caption font-mono px-1.5 rounded-full border font-medium transition-all ${
                       isActive
                         ? "bg-white text-black border-white"
                         : "bg-white/[0.08] text-white/70 border-white/[0.15]"
@@ -236,10 +285,10 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
         </div>
       </header>
 
-      {/* 二级分类 Tab：顶栏那行 Pill 放不下时（<1400px）由它接管，横向可滚动 */}
+      {/* 二级分类 Tab：顶栏 Pill 放不下时（<1400px）横向滚动接管 */}
       <div
         role="navigation"
-        aria-label="资料库分区"
+        aria-label="曲库分区"
         className="flex min-w-0 min-[1400px]:hidden overflow-x-auto px-4 py-2 bg-black/40 border-b border-white/[0.08] gap-1.5 shrink-0 custom-scrollbar z-20"
       >
         {navTabs.map((tab) => {
@@ -249,7 +298,7 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
             <button
               key={tab.id}
               type="button"
-              onClick={() => handleSelectTab(tab.id as HubTabKey)}
+              onClick={() => handleSelectTab(tab.id)}
               className={`relative flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl whitespace-nowrap cursor-pointer transition-all duration-150 active:scale-95 ${
                 isActive
                   ? "bg-white/[0.15] text-white font-bold border border-white/[0.20] shadow-sm"
@@ -263,34 +312,47 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
         })}
       </div>
 
-      {/* ── 核心工作区主视口 (Keep-Alive 瞬态热切换与 120fps 满帧性能) ── */}
+      {/* ── 核心工作区主视口 ── */}
       <main
-        aria-label="资料库资产工作区"
+        aria-label="曲库工作区"
         className={`relative z-10 flex-1 min-w-0 overflow-x-hidden overflow-y-auto p-4 md:p-6 w-full max-w-[1720px] mx-auto custom-scrollbar ${
           isStandalonePage ? "pb-32 md:pb-32" : "pb-4 md:pb-6"
         }`}
       >
-        {shouldRenderTab("dashboard") && (
+        {shouldRenderTab("local") && (
           <div
             className={`w-full transition-opacity duration-150 transform-gpu ${
-              activeTab === "dashboard"
-                ? "block opacity-100"
-                : "hidden opacity-0 pointer-events-none"
+              activeTab === "local" ? "block opacity-100" : "hidden opacity-0 pointer-events-none"
             }`}
           >
-            <DataDashboardTab onNavigateTab={(tab) => handleSelectTab(tab as HubTabKey)} />
+            <LocalMusicManager />
           </div>
         )}
 
-        {shouldRenderTab("lx_search") && (
+        {shouldRenderTab("songs") && (
           <div
             className={`w-full transition-opacity duration-150 transform-gpu ${
-              activeTab === "lx_search"
+              activeTab === "songs" ? "block opacity-100" : "hidden opacity-0 pointer-events-none"
+            }`}
+          >
+            <LibrarySongsTab
+              subView={songsSubView}
+              onChangeSubView={persistSongsSubView}
+              onGoToImport={() => handleSelectTab("local")}
+            />
+          </div>
+        )}
+
+        {shouldRenderTab("playlists") && (
+          <div
+            className={`w-full space-y-6 transition-opacity duration-150 transform-gpu ${
+              activeTab === "playlists"
                 ? "block opacity-100"
                 : "hidden opacity-0 pointer-events-none"
             }`}
           >
-            <LxMusicSearchTab />
+            <PlaylistHubTab />
+            <SavedMixPlaylistsSection />
           </div>
         )}
 
@@ -304,51 +366,42 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
           </div>
         )}
 
-        {shouldRenderTab("downloads") && (
-          <div
-            className={`w-full transition-opacity duration-150 transform-gpu ${
-              activeTab === "downloads"
-                ? "block opacity-100"
-                : "hidden opacity-0 pointer-events-none"
-            }`}
-          >
-            <OfflineDownloadsTab />
-          </div>
-        )}
-
-        {shouldRenderTab("playlists") && (
-          <div
-            className={`w-full transition-opacity duration-150 transform-gpu ${
-              activeTab === "playlists"
-                ? "block opacity-100"
-                : "hidden opacity-0 pointer-events-none"
-            }`}
-          >
-            <PlaylistHubTab />
-          </div>
-        )}
-
-        {shouldRenderTab("local") && (
-          <div
-            className={`w-full transition-opacity duration-150 transform-gpu ${
-              activeTab === "local" ? "block opacity-100" : "hidden opacity-0 pointer-events-none"
-            }`}
-          >
-            <div className="space-y-4">
-              <LocalMusicManager />
-            </div>
-          </div>
-        )}
-
         {shouldRenderTab("health_storage") && (
           <div
-            className={`w-full transition-opacity duration-150 transform-gpu ${
+            className={`w-full space-y-4 transition-opacity duration-150 transform-gpu ${
               activeTab === "health_storage"
                 ? "block opacity-100"
                 : "hidden opacity-0 pointer-events-none"
             }`}
           >
-            <HealthStorageTab />
+            <div className="inline-flex items-center gap-1 rounded-card border border-line bg-surface-content p-1">
+              {(
+                [
+                  ["overview", "总览"],
+                  ["downloads", "离线下载"],
+                  ["health", "存储体检"],
+                ] as const
+              ).map(([view, label]) => (
+                <button
+                  key={view}
+                  type="button"
+                  onClick={() => persistStorageSubView(view)}
+                  className={`rounded-control px-3 py-1.5 text-caption font-medium transition-colors ${
+                    storageSubView === view
+                      ? "bg-emphasis text-emphasis-contrast"
+                      : "text-fg-secondary hover:text-fg"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {storageSubView === "overview" && (
+              <DataDashboardTab onNavigateTab={(tab) => handleSelectTab(tab as HubTabKey)} />
+            )}
+            {storageSubView === "downloads" && <OfflineDownloadsTab />}
+            {storageSubView === "health" && <HealthStorageTab />}
           </div>
         )}
       </main>

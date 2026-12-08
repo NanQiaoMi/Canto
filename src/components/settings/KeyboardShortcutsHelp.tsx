@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import { motion } from "framer-motion";
-import { X, Keyboard } from "lucide-react";
+import { X } from "lucide-react";
+import { Button, surfaceClassName } from "@/components/ui/base";
 import { useKeyboardShortcutsStore } from "@/store/keyboardShortcutsStore";
 
 interface KeyboardShortcutsHelpProps {
@@ -16,6 +17,18 @@ export const KeyboardShortcutsHelp: React.FC<KeyboardShortcutsHelpProps> = ({
 }) => {
   const defaults = useKeyboardShortcutsStore((state) => state.defaults);
   const getBinding = useKeyboardShortcutsStore((state) => state.getBinding);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -32,28 +45,29 @@ export const KeyboardShortcutsHelp: React.FC<KeyboardShortcutsHelpProps> = ({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
       onClick={onClose}
     >
       <motion.div
-        initial={{ scale: 0.9, opacity: 0 }}
+        role="dialog"
+        aria-modal="true"
+        aria-label="键盘快捷键"
+        initial={{ scale: 0.96, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
-        exit={{ scale: 0.95, opacity: 0 }}
-        transition={{ type: "spring", damping: 25, stiffness: 300 }}
+        exit={{ scale: 0.96, opacity: 0 }}
+        transition={{ type: "spring", damping: 28, stiffness: 320 }}
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-2xl bg-white/10 backdrop-blur-2xl rounded-3xl border border-white/20 shadow-2xl overflow-hidden"
+        className={`${surfaceClassName("float")} relative w-full max-w-2xl overflow-hidden text-fg`}
       >
-        <div className="flex items-center justify-between p-6 border-b border-white/10">
-          <div className="flex items-center gap-3">
-            <Keyboard className="w-6 h-6 text-white/80" />
-            <h2 className="text-white text-2xl font-semibold">键盘快捷键</h2>
-          </div>
-          <button
+        <div className="flex items-center justify-between px-6 py-4 border-b border-line">
+          <h2 className="text-title font-semibold text-fg">键盘快捷键</h2>
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={onClose}
-            className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+            aria-label="关闭"
+            icon={<X className="w-4 h-4" />}
+          />
         </div>
 
         <div className="p-6 space-y-6 max-h-[60vh] overflow-y-auto custom-scrollbar min-h-0">
@@ -62,17 +76,17 @@ export const KeyboardShortcutsHelp: React.FC<KeyboardShortcutsHelpProps> = ({
             if (catShortcuts.length === 0) return null;
             return (
               <div key={cat}>
-                <h3 className="text-white/60 font-medium mb-3 text-sm uppercase tracking-wider">
+                <h3 className="text-caption font-semibold text-fg-tertiary mb-3 uppercase tracking-wider">
                   {cat}
                 </h3>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {catShortcuts.map((shortcut) => (
                     <div
                       key={shortcut.key}
-                      className="flex items-center justify-between py-2 px-3 bg-white/5 rounded-lg"
+                      className="flex items-center justify-between py-2 px-3 bg-surface-content border border-line rounded-card"
                     >
-                      <span className="text-white/80 text-sm">{shortcut.action}</span>
-                      <kbd className="px-2 py-1 bg-white/10 rounded text-white text-xs font-mono">
+                      <span className="text-body text-fg-secondary">{shortcut.action}</span>
+                      <kbd className="px-2 py-0.5 bg-white/[0.06] border border-line rounded-control text-fg text-caption font-mono shrink-0">
                         {shortcut.key}
                       </kbd>
                     </div>
@@ -83,8 +97,8 @@ export const KeyboardShortcutsHelp: React.FC<KeyboardShortcutsHelpProps> = ({
           })}
         </div>
 
-        <div className="p-4 border-t border-white/10 bg-white/5">
-          <p className="text-white/40 text-xs text-center">按住 Shift 键可进行大幅度调节</p>
+        <div className="px-6 py-3 border-t border-line">
+          <p className="text-fg-tertiary text-caption text-center">按住 Shift 键可进行大幅度调节</p>
         </div>
       </motion.div>
     </motion.div>

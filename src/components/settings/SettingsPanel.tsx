@@ -1,13 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
-import { motion } from "framer-motion";
+import React, { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { usePanelStore } from "@/store/panelStore";
 import { useRecommendationStore } from "@/store/recommendationStore";
 import { useUiShellStore } from "@/store/uiShellStore";
-import { GlassPanel } from "@/components/shared/Glass";
+import { Button, surfaceClassName } from "@/components/ui/base";
 import {
   Activity,
   Sliders,
@@ -19,6 +19,7 @@ import {
   Search,
   Hand,
   Keyboard,
+  X,
 } from "lucide-react";
 
 interface SettingsPanelProps {
@@ -65,395 +66,442 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const [autoPause, setAutoPause] = useState(false);
   const [settingsSearch, setSettingsSearch] = useState("");
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
   const speedOptions = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
   const hasSearch = settingsSearch.trim().length > 0;
   const matchesSetting = (keywords: string) =>
     !hasSearch || keywords.toLowerCase().includes(settingsSearch.trim().toLowerCase());
 
   return (
-    <GlassPanel
-      position="left"
-      size="sm"
-      isOpen={isOpen}
-      onClose={onClose}
-      title="系统偏好设置"
-      footer={
-        <div className="flex flex-col items-center gap-0.5 opacity-40 py-2">
-          <div className="flex items-center gap-1.5">
-            <span className="text-white font-semibold tracking-tight text-[11px]">
-              MIMI Music Player
-            </span>
-            <span className="w-1 h-1 rounded-full bg-white/40" />
-            <span className="text-white/80 font-mono text-[10px]">v0.2 Pro</span>
-          </div>
-          <p className="text-[9px] text-[#86868b] tracking-wider uppercase">
-            Apple High-Res Audio Engine
-          </p>
-        </div>
-      }
-    >
-      <div className="p-4 space-y-5 text-left font-sans antialiased text-[#f5f5f7]">
-        {/* 搜索栏 (Apple Style Search Bar) */}
-        <div className="relative">
-          <Search className="w-3.5 h-3.5 text-[#86868b] absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            value={settingsSearch}
-            onChange={(e) => setSettingsSearch(e.target.value)}
-            placeholder="搜索设置、音效与功能..."
-            className="w-full rounded-xl border border-white/[0.08] bg-white/[0.04] pl-8 pr-3 py-2 text-[12px] text-white outline-none placeholder:text-[#86868b] focus:border-[#0071e3] transition-colors"
+    <AnimatePresence>
+      {isOpen && (
+        <>
+          <motion.div
+            className="fixed inset-0 bg-black/50 z-40"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
           />
-        </div>
 
-        {/* 1. 快捷工具与空间舞台 */}
-        <div
-          className={`space-y-2 ${
-            matchesSetting(
-              "tools professional visual abloop lyrics 工具 专业 可视化 循环 歌词 舞台 唱片架"
-            )
-              ? ""
-              : "hidden"
-          }`}
-        >
-          <span className="text-[11px] font-semibold text-[#86868b] uppercase tracking-wider px-1">
-            空间与专业工具
-          </span>
-          <div className="rounded-2xl bg-white/[0.04] border border-white/[0.06] divide-y divide-white/[0.04] overflow-hidden">
-            <button
-              onClick={() => {
-                onClose();
-                openPanel("shelf3D");
-              }}
-              className="w-full flex items-center justify-between p-3 hover:bg-white/[0.03] transition-colors text-left group"
-            >
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0">
-                  <Disc3 className="w-3.5 h-3.5" />
-                </div>
-                <div>
-                  <div className="text-[13px] font-medium text-white">3D 空间唱片架</div>
-                  <div className="text-[10px] text-[#86868b]">物理惯性旋转浏览</div>
-                </div>
-              </div>
-              <ChevronRight className="w-3.5 h-3.5 text-[#86868b] group-hover:text-white transition-colors" />
-            </button>
-
-            <button
-              onClick={() => {
-                onClose();
-                setCurrentView("visualization");
-              }}
-              className="w-full flex items-center justify-between p-3 hover:bg-white/[0.03] transition-colors text-left group"
-            >
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-purple-500/20 text-purple-400 flex items-center justify-center shrink-0">
-                  <Activity className="w-3.5 h-3.5" />
-                </div>
-                <div>
-                  <div className="text-[13px] font-medium text-white">全屏可视化</div>
-                  <div className="text-[10px] text-[#86868b]">3D 粒子流场与发光歌词</div>
-                </div>
-              </div>
-              <ChevronRight className="w-3.5 h-3.5 text-[#86868b] group-hover:text-white transition-colors" />
-            </button>
-
-            <button
-              onClick={() => {
-                onClose();
-                openPanel("lyricSettings");
-              }}
-              className="w-full flex items-center justify-between p-3 hover:bg-white/[0.03] transition-colors text-left group"
-            >
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-[#0071e3]/20 text-[#2997ff] flex items-center justify-center shrink-0">
-                  <Type className="w-3.5 h-3.5" />
-                </div>
-                <div>
-                  <div className="text-[13px] font-medium text-white">歌词显示样式</div>
-                  <div className="text-[10px] text-[#86868b]">排版/动效/发光特效</div>
-                </div>
-              </div>
-              <ChevronRight className="w-3.5 h-3.5 text-[#86868b] group-hover:text-white transition-colors" />
-            </button>
-          </div>
-        </div>
-
-        {/* 交互与手势 */}
-        <div
-          className={
-            "space-y-2 " +
-            (matchesSetting("gesture hand keyboard shortcut 手势 隔空 快捷键 交互") ? "" : "hidden")
-          }
-        >
-          <span className="text-[11px] font-semibold text-[#86868b] uppercase tracking-wider px-1">
-            交互与手势
-          </span>
-          <div className="rounded-2xl bg-white/[0.04] border border-white/[0.06] divide-y divide-white/[0.04] overflow-hidden">
-            <button
-              onClick={() => {
-                onClose();
-                openPanel("gestureSettings");
-              }}
-              className="w-full flex items-center justify-between p-3 hover:bg-white/[0.03] transition-colors text-left group"
-            >
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-[#0071e3]/20 text-[#2997ff] flex items-center justify-center shrink-0">
-                  <Hand className="w-3.5 h-3.5" />
-                </div>
-                <div>
-                  <div className="text-[13px] font-medium text-white">隔空手势</div>
-                  <div className="text-[10px] text-[#86868b]">
-                    摄像头识别 · 光标 / 切歌 / 音量 / 播放
-                  </div>
-                </div>
-              </div>
-              <ChevronRight className="w-3.5 h-3.5 text-[#86868b] group-hover:text-white transition-colors" />
-            </button>
-
-            <button
-              onClick={() => {
-                onClose();
-                openPanel("keyboardShortcuts");
-              }}
-              className="w-full flex items-center justify-between p-3 hover:bg-white/[0.03] transition-colors text-left group"
-            >
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-white/10 text-white/80 flex items-center justify-center shrink-0">
-                  <Keyboard className="w-3.5 h-3.5" />
-                </div>
-                <div>
-                  <div className="text-[13px] font-medium text-white">键盘快捷键</div>
-                  <div className="text-[10px] text-[#86868b]">查看与自定义全局快捷键</div>
-                </div>
-              </div>
-              <ChevronRight className="w-3.5 h-3.5 text-[#86868b] group-hover:text-white transition-colors" />
-            </button>
-          </div>
-        </div>
-
-        {/* 2. 主音量控制 */}
-        <div
-          className={`space-y-2 ${matchesSetting("volume mute audio 音量 静音") ? "" : "hidden"}`}
-        >
-          <div className="flex items-center justify-between px-1">
-            <span className="text-[11px] font-semibold text-[#86868b] uppercase tracking-wider">
-              主音量控制
-            </span>
-            <span className="text-[11px] font-mono text-[#2997ff]">
-              {Math.round(volume * 100)}%
-            </span>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-white/[0.04] border border-white/[0.06] flex items-center gap-3">
-            <button
-              type="button"
-              onClick={toggleMute}
-              className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/15 flex items-center justify-center text-white/80 transition-colors shrink-0"
-            >
-              {isMuted || volume === 0 ? (
-                <VolumeX className="w-3.5 h-3.5 text-rose-400" />
-              ) : (
-                <Volume2 className="w-3.5 h-3.5 text-white/80" />
-              )}
-            </button>
-            <input
-              type="range"
-              min="0"
-              max="1"
-              step="0.01"
-              value={volume}
-              onChange={(e) => setVolume(parseFloat(e.target.value))}
-              className="flex-1 h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-[#0071e3]"
-            />
-          </div>
-        </div>
-
-        {/* 3. 播放速度 */}
-        <div
-          className={`space-y-2 ${matchesSetting("playback speed rate 播放 速度") ? "" : "hidden"}`}
-        >
-          <div className="flex items-center justify-between px-1">
-            <span className="text-[11px] font-semibold text-[#86868b] uppercase tracking-wider">
-              播放速度
-            </span>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-mono text-[#2997ff]">
-                {playbackRate.toFixed(2)}x
-              </span>
-              {Math.abs(playbackRate - 1.0) > 0.01 && (
-                <button
-                  type="button"
-                  onClick={() => setPlaybackRate(1.0)}
-                  className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-white/90 font-medium transition-all border border-white/10"
-                >
-                  恢复原速
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-white/[0.04] border border-white/[0.06] space-y-3">
-            <div className="grid grid-cols-6 gap-1">
-              {speedOptions.map((speed) => (
-                <button
-                  key={speed}
-                  onClick={() => setPlaybackRate(speed)}
-                  className={`py-1.5 rounded-lg text-[11px] font-mono font-medium transition-colors ${
-                    Math.abs(playbackRate - speed) < 0.01
-                      ? "bg-[#0071e3] text-white shadow-sm font-semibold"
-                      : "bg-white/[0.04] text-[#86868b] hover:text-white"
-                  }`}
-                >
-                  {speed}x
-                </button>
-              ))}
+          <motion.aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="系统偏好设置"
+            initial={{ x: "-100%", opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: "-100%", opacity: 0 }}
+            transition={{ duration: 0.32, ease: [0.23, 1, 0.32, 1] }}
+            className={`${surfaceClassName("float")} fixed top-0 bottom-0 left-0 z-50 w-[340px] max-w-[92vw] rounded-l-none border-l-0 flex flex-col overflow-hidden text-fg`}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between px-5 py-4 border-b border-line shrink-0">
+              <h2 className="text-title font-semibold text-fg">系统偏好设置</h2>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onClose}
+                aria-label="关闭"
+                icon={<X className="w-4 h-4" />}
+              />
             </div>
 
-            <input
-              type="range"
-              min="0.5"
-              max="2"
-              step="0.05"
-              value={playbackRate}
-              onChange={(e) => setPlaybackRate(parseFloat(e.target.value))}
-              className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-[#0071e3]"
-            />
-          </div>
-        </div>
+            {/* Body */}
+            <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-4 space-y-5 text-left font-sans antialiased">
+              {/* 搜索栏 */}
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-fg-tertiary absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  value={settingsSearch}
+                  onChange={(e) => setSettingsSearch(e.target.value)}
+                  placeholder="搜索设置、音效与功能..."
+                  aria-label="搜索设置"
+                  className="w-full rounded-control border border-line bg-surface-content pl-8 pr-3 py-2 text-body text-fg outline-none placeholder:text-fg-tertiary focus:border-emphasis/60 transition-colors"
+                />
+              </div>
 
-        {/* 4. 音效与均衡器 */}
-        <div
-          className={`space-y-2 ${
-            matchesSetting("audio effects eq bass treble vocal surround stereo 音效 均衡器")
-              ? ""
-              : "hidden"
-          }`}
-        >
-          <span className="text-[11px] font-semibold text-[#86868b] uppercase tracking-wider px-1">
-            音效与 DSP 增强
-          </span>
+              {/* 1. 空间与专业工具 */}
+              <div
+                className={`space-y-2 ${
+                  matchesSetting(
+                    "tools professional visual abloop lyrics 工具 专业 可视化 循环 歌词 舞台 唱片架"
+                  )
+                    ? ""
+                    : "hidden"
+                }`}
+              >
+                <span className="text-caption font-semibold text-fg-tertiary uppercase tracking-wider px-0.5">
+                  空间与工具
+                </span>
+                <div className="rounded-card bg-surface-content border border-line divide-y divide-line overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      openPanel("shelf3D");
+                    }}
+                    className="w-full flex items-center justify-between p-3 hover:bg-white/[0.04] transition-colors text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emphasis/60"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Disc3 className="w-4 h-4 text-fg-secondary shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-body font-medium text-fg">3D 空间唱片架</div>
+                        <div className="text-caption text-fg-tertiary">物理惯性旋转浏览</div>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-fg-tertiary group-hover:text-fg transition-colors shrink-0" />
+                  </button>
 
-          <div className="rounded-2xl bg-white/[0.04] border border-white/[0.06] divide-y divide-white/[0.04] overflow-hidden">
-            <button
-              onClick={() => {
-                onClose();
-                onOpenEQ();
-              }}
-              className="w-full flex items-center justify-between p-3 hover:bg-white/[0.03] transition-colors text-left group"
-            >
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">
-                  <Sliders className="w-3.5 h-3.5" />
-                </div>
-                <div>
-                  <div className="text-[13px] font-medium text-white">专业均衡器 (EQ)</div>
-                  <div className="text-[10px] text-[#86868b]">10 段图形增益与风格预设</div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      setCurrentView("visualization");
+                    }}
+                    className="w-full flex items-center justify-between p-3 hover:bg-white/[0.04] transition-colors text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emphasis/60"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Activity className="w-4 h-4 text-fg-secondary shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-body font-medium text-fg">全屏可视化</div>
+                        <div className="text-caption text-fg-tertiary">3D 粒子流场与歌词</div>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-fg-tertiary group-hover:text-fg transition-colors shrink-0" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      openPanel("lyricSettings");
+                    }}
+                    className="w-full flex items-center justify-between p-3 hover:bg-white/[0.04] transition-colors text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emphasis/60"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Type className="w-4 h-4 text-fg-secondary shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-body font-medium text-fg">歌词显示样式</div>
+                        <div className="text-caption text-fg-tertiary">排版与动效设置</div>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-fg-tertiary group-hover:text-fg transition-colors shrink-0" />
+                  </button>
                 </div>
               </div>
-              <ChevronRight className="w-3.5 h-3.5 text-[#86868b] group-hover:text-white transition-colors" />
-            </button>
 
-            <div className="p-3.5 space-y-3">
-              {[
-                { label: "重低音增强 (Bass Boost)", value: bassBoost, set: setBassBoost },
-                { label: "高音透亮 (Treble Clarity)", value: trebleBoost, set: setTrebleBoost },
-                { label: "人声凸显 (Vocal Enhance)", value: vocalEnhance, set: setVocalEnhance },
-                { label: "空间环绕 (Surround Sound)", value: surroundSound, set: setSurroundSound },
-                { label: "立体声展宽 (Stereo Widen)", value: stereoEnhance, set: setStereoEnhance },
-              ].map((effect, idx) => (
-                <div key={idx} className="space-y-1">
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-white/80">{effect.label}</span>
-                    <span className="text-[#2997ff] font-mono">{effect.value}%</span>
-                  </div>
+              {/* 交互与手势 */}
+              <div
+                className={
+                  "space-y-2 " +
+                  (matchesSetting("gesture hand keyboard shortcut 手势 隔空 快捷键 交互")
+                    ? ""
+                    : "hidden")
+                }
+              >
+                <span className="text-caption font-semibold text-fg-tertiary uppercase tracking-wider px-0.5">
+                  交互与手势
+                </span>
+                <div className="rounded-card bg-surface-content border border-line divide-y divide-line overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      openPanel("gestureSettings");
+                    }}
+                    className="w-full flex items-center justify-between p-3 hover:bg-white/[0.04] transition-colors text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emphasis/60"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Hand className="w-4 h-4 text-fg-secondary shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-body font-medium text-fg">隔空手势</div>
+                        <div className="text-caption text-fg-tertiary">
+                          摄像头识别 · 光标 / 切歌 / 音量 / 播放
+                        </div>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-fg-tertiary group-hover:text-fg transition-colors shrink-0" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      openPanel("keyboardShortcuts");
+                    }}
+                    className="w-full flex items-center justify-between p-3 hover:bg-white/[0.04] transition-colors text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emphasis/60"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Keyboard className="w-4 h-4 text-fg-secondary shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-body font-medium text-fg">键盘快捷键</div>
+                        <div className="text-caption text-fg-tertiary">查看与自定义全局快捷键</div>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-fg-tertiary group-hover:text-fg transition-colors shrink-0" />
+                  </button>
+                </div>
+              </div>
+
+              {/* 2. 主音量控制 */}
+              <div
+                className={`space-y-2 ${matchesSetting("volume mute audio 音量 静音") ? "" : "hidden"}`}
+              >
+                <div className="flex items-center justify-between px-0.5">
+                  <span className="text-caption font-semibold text-fg-tertiary uppercase tracking-wider">
+                    主音量控制
+                  </span>
+                  <span className="text-caption font-mono text-fg">
+                    {Math.round(volume * 100)}%
+                  </span>
+                </div>
+
+                <div className="p-3.5 rounded-card bg-surface-content border border-line flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={toggleMute}
+                    aria-label={isMuted || volume === 0 ? "取消静音" : "静音"}
+                    className="w-7 h-7 rounded-control bg-white/[0.06] hover:bg-white/[0.12] flex items-center justify-center transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60"
+                  >
+                    {isMuted || volume === 0 ? (
+                      <VolumeX className="w-3.5 h-3.5 text-danger" />
+                    ) : (
+                      <Volume2 className="w-3.5 h-3.5 text-fg-secondary" />
+                    )}
+                  </button>
                   <input
                     type="range"
+                    aria-label="主音量"
                     min="0"
-                    max="100"
-                    value={effect.value}
-                    onChange={(e) => effect.set(parseInt(e.target.value))}
-                    className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-[#0071e3]"
+                    max="1"
+                    step="0.01"
+                    value={volume}
+                    onChange={(e) => setVolume(parseFloat(e.target.value))}
+                    className="flex-1 h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-white"
                   />
                 </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* 5. 播放习惯开关 */}
-        <div className="space-y-2">
-          <span className="text-[11px] font-semibold text-[#86868b] uppercase tracking-wider px-1">
-            播放偏好
-          </span>
-          <div className="rounded-2xl bg-white/[0.04] border border-white/[0.06] divide-y divide-white/[0.04] overflow-hidden">
-            <div className="flex items-center justify-between p-3.5">
-              <div>
-                <div className="text-[13px] font-medium text-white">切歌淡入淡出 (Crossfade)</div>
-                <div className="text-[10px] text-[#86868b]">平滑过渡曲目音量</div>
               </div>
-              <button
-                type="button"
-                onClick={() => setFadeInOut(!fadeInOut)}
-                className={`w-10 h-5.5 rounded-full transition-colors relative shrink-0 ${
-                  fadeInOut ? "bg-[#34c759]" : "bg-white/20"
-                }`}
-              >
-                <motion.div
-                  className="w-4.5 h-4.5 rounded-full bg-white absolute top-0.5 shadow-sm"
-                  animate={{ left: fadeInOut ? "20px" : "2px" }}
-                  transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                />
-              </button>
-            </div>
 
-            <div className="flex items-center justify-between p-3.5">
-              <div>
-                <div className="text-[13px] font-medium text-white">失焦自动静音 (Auto Pause)</div>
-                <div className="text-[10px] text-[#86868b]">切换标签页时暂停播放</div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setAutoPause(!autoPause)}
-                className={`w-10 h-5.5 rounded-full transition-colors relative shrink-0 ${
-                  autoPause ? "bg-[#34c759]" : "bg-white/20"
-                }`}
+              {/* 3. 播放速度 */}
+              <div
+                className={`space-y-2 ${matchesSetting("playback speed rate 播放 速度") ? "" : "hidden"}`}
               >
-                <motion.div
-                  className="w-4.5 h-4.5 rounded-full bg-white absolute top-0.5 shadow-sm"
-                  animate={{ left: autoPause ? "20px" : "2px" }}
-                  transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                />
-              </button>
-            </div>
+                <div className="flex items-center justify-between px-0.5">
+                  <span className="text-caption font-semibold text-fg-tertiary uppercase tracking-wider">
+                    播放速度
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-caption font-mono text-fg">
+                      {playbackRate.toFixed(2)}x
+                    </span>
+                    {Math.abs(playbackRate - 1.0) > 0.01 && (
+                      <Button variant="secondary" size="sm" onClick={() => setPlaybackRate(1.0)}>
+                        恢复原速
+                      </Button>
+                    )}
+                  </div>
+                </div>
 
-            <div className="flex items-center justify-between p-3.5">
-              <div>
-                <div className="text-[13px] font-medium text-white">每日推荐在线补充候选</div>
-                <div className="text-xs text-[#86868b]">
-                  本地曲库少于 20 首时，从已配置音源补充同歌手或同专辑曲目
+                <div className="p-3.5 rounded-card bg-surface-content border border-line space-y-3">
+                  <div className="grid grid-cols-6 gap-1">
+                    {speedOptions.map((speed) => {
+                      const isActive = Math.abs(playbackRate - speed) < 0.01;
+                      return (
+                        <button
+                          key={speed}
+                          type="button"
+                          aria-pressed={isActive}
+                          onClick={() => setPlaybackRate(speed)}
+                          className={`py-1.5 rounded-control text-caption font-mono transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                            isActive
+                              ? "bg-emphasis text-emphasis-contrast font-semibold"
+                              : "bg-white/[0.04] text-fg-secondary hover:bg-white/[0.08] hover:text-fg"
+                          }`}
+                        >
+                          {speed}x
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <input
+                    type="range"
+                    aria-label="播放速度滑块"
+                    min="0.5"
+                    max="2"
+                    step="0.05"
+                    value={playbackRate}
+                    onChange={(e) => setPlaybackRate(parseFloat(e.target.value))}
+                    className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-white"
+                  />
                 </div>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={onlineSupplementEnabled}
-                aria-label="每日推荐在线补充候选"
-                onClick={() => setOnlineSupplementEnabled(!onlineSupplementEnabled)}
-                className={`w-10 h-5.5 rounded-full transition-colors relative shrink-0 ${
-                  onlineSupplementEnabled ? "bg-white" : "bg-white/20"
+
+              {/* 4. 音效与均衡器 */}
+              <div
+                className={`space-y-2 ${
+                  matchesSetting("audio effects eq bass treble vocal surround stereo 音效 均衡器")
+                    ? ""
+                    : "hidden"
                 }`}
               >
-                <motion.div
-                  className={`w-4.5 h-4.5 rounded-full absolute top-0.5 shadow-sm ${
-                    onlineSupplementEnabled ? "bg-black" : "bg-white"
-                  }`}
-                  animate={{ left: onlineSupplementEnabled ? "20px" : "2px" }}
-                  transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                />
-              </button>
+                <span className="text-caption font-semibold text-fg-tertiary uppercase tracking-wider px-0.5">
+                  音效与均衡器
+                </span>
+
+                <div className="rounded-card bg-surface-content border border-line divide-y divide-line overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenEQ();
+                    }}
+                    className="w-full flex items-center justify-between p-3 hover:bg-white/[0.04] transition-colors text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emphasis/60"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Sliders className="w-4 h-4 text-fg-secondary shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-body font-medium text-fg">均衡器 (EQ)</div>
+                        <div className="text-caption text-fg-tertiary">10 段图形增益与风格预设</div>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-fg-tertiary group-hover:text-fg transition-colors shrink-0" />
+                  </button>
+
+                  <div className="p-3.5 space-y-3">
+                    {[
+                      { label: "重低音增强", value: bassBoost, set: setBassBoost },
+                      { label: "高音透亮", value: trebleBoost, set: setTrebleBoost },
+                      { label: "人声凸显", value: vocalEnhance, set: setVocalEnhance },
+                      { label: "空间环绕", value: surroundSound, set: setSurroundSound },
+                      { label: "立体声展宽", value: stereoEnhance, set: setStereoEnhance },
+                    ].map((effect) => (
+                      <div key={effect.label} className="space-y-1">
+                        <div className="flex justify-between text-caption">
+                          <span className="text-fg-secondary">{effect.label}</span>
+                          <span className="text-fg font-mono">{effect.value}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          aria-label={effect.label}
+                          min="0"
+                          max="100"
+                          value={effect.value}
+                          onChange={(e) => effect.set(parseInt(e.target.value, 10))}
+                          className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-white"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* 5. 播放偏好 */}
+              <div className="space-y-2">
+                <span className="text-caption font-semibold text-fg-tertiary uppercase tracking-wider px-0.5">
+                  播放偏好
+                </span>
+                <div className="rounded-card bg-surface-content border border-line divide-y divide-line overflow-hidden">
+                  <div className="flex items-center justify-between gap-3 p-3.5">
+                    <div className="min-w-0">
+                      <div className="text-body font-medium text-fg">切歌淡入淡出</div>
+                      <div className="text-caption text-fg-tertiary">平滑过渡曲目音量</div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={fadeInOut}
+                      aria-label="切歌淡入淡出"
+                      onClick={() => setFadeInOut(!fadeInOut)}
+                      className={`w-10 h-6 rounded-full transition-colors relative shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                        fadeInOut ? "bg-emphasis" : "bg-white/20"
+                      }`}
+                    >
+                      <motion.span
+                        className={`block w-4 h-4 rounded-full absolute top-1 ${
+                          fadeInOut ? "bg-emphasis-contrast" : "bg-fg"
+                        }`}
+                        animate={{ left: fadeInOut ? "20px" : "4px" }}
+                        transition={{ type: "spring", stiffness: 500, damping: 30 }}
+                      />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 p-3.5">
+                    <div className="min-w-0">
+                      <div className="text-body font-medium text-fg">失焦自动暂停</div>
+                      <div className="text-caption text-fg-tertiary">切换标签页时暂停播放</div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={autoPause}
+                      aria-label="失焦自动暂停"
+                      onClick={() => setAutoPause(!autoPause)}
+                      className={`w-10 h-6 rounded-full transition-colors relative shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                        autoPause ? "bg-emphasis" : "bg-white/20"
+                      }`}
+                    >
+                      <motion.span
+                        className={`block w-4 h-4 rounded-full absolute top-1 ${
+                          autoPause ? "bg-emphasis-contrast" : "bg-fg"
+                        }`}
+                        animate={{ left: autoPause ? "20px" : "4px" }}
+                        transition={{ type: "spring", stiffness: 500, damping: 30 }}
+                      />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 p-3.5">
+                    <div className="min-w-0">
+                      <div className="text-body font-medium text-fg">每日推荐在线补充候选</div>
+                      <div className="text-caption text-fg-tertiary">
+                        本地曲库少于 20 首时，从已配置音源补充同歌手或同专辑曲目
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={onlineSupplementEnabled}
+                      aria-label="每日推荐在线补充候选"
+                      onClick={() => setOnlineSupplementEnabled(!onlineSupplementEnabled)}
+                      className={`w-10 h-6 rounded-full transition-colors relative shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                        onlineSupplementEnabled ? "bg-emphasis" : "bg-white/20"
+                      }`}
+                    >
+                      <motion.span
+                        className={`block w-4 h-4 rounded-full absolute top-1 ${
+                          onlineSupplementEnabled ? "bg-emphasis-contrast" : "bg-fg"
+                        }`}
+                        animate={{ left: onlineSupplementEnabled ? "20px" : "4px" }}
+                        transition={{ type: "spring", stiffness: 500, damping: 30 }}
+                      />
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      </div>
-    </GlassPanel>
+
+            {/* Footer */}
+            <div className="px-5 py-3 border-t border-line shrink-0 flex items-center justify-center gap-2 text-caption text-fg-tertiary">
+              <span className="font-medium text-fg-secondary">Canto</span>
+              <span>·</span>
+              <span className="font-mono">v0.2</span>
+            </div>
+          </motion.aside>
+        </>
+      )}
+    </AnimatePresence>
   );
 };
