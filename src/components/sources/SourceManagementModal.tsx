@@ -105,7 +105,7 @@ export function SourceManagementModal() {
             className="w-full max-h-[90dvh] min-h-0 overflow-hidden flex flex-col text-fg"
           >
             {/* Header */}
-            <div className="flex items-start sm:items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-line shrink-0">
+            <div className="flex items-start sm:items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-line bg-gradient-to-b from-white/[0.04] to-transparent backdrop-blur-glass shrink-0">
               <div className="min-w-0">
                 <h2 className="text-subhead sm:text-title font-semibold text-fg tracking-tight">
                   全网多音源矩阵与扩展中心
@@ -130,7 +130,7 @@ export function SourceManagementModal() {
             <div
               role="group"
               aria-label="音源管理功能"
-              className="flex items-center gap-1.5 px-4 sm:px-6 py-2.5 border-b border-line shrink-0 overflow-x-auto no-scrollbar scrollbar-hide select-none"
+              className="flex items-center gap-1.5 px-4 sm:px-6 py-2.5 border-b border-line backdrop-blur-glass shrink-0 overflow-x-auto no-scrollbar scrollbar-hide select-none"
               style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
               onWheel={(e) => {
                 if (e.deltaY !== 0) {
@@ -155,14 +155,14 @@ export function SourceManagementModal() {
                     onClick={() =>
                       setActiveManagementTab(tab.id as Parameters<typeof setActiveManagementTab>[0])
                     }
-                    className={`relative px-3 py-1.5 rounded-control text-caption transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                    className={`relative px-3 py-1.5 rounded-control text-caption transition-all flex items-center gap-1.5 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                       isSelected
-                        ? "bg-white/[0.08] text-fg font-semibold"
-                        : "text-fg-secondary font-medium hover:bg-white/[0.04] hover:text-fg"
+                        ? "bg-white/[0.10] border border-line-strong text-fg font-semibold shadow-raise"
+                        : "border border-transparent text-fg-secondary font-medium hover:bg-white/[0.04] hover:text-fg"
                     }`}
                   >
                     <Icon
-                      className={`w-3.5 h-3.5 shrink-0 ${isSelected ? "text-fg" : "text-fg-tertiary"}`}
+                      className={`w-3.5 h-3.5 shrink-0 ${isSelected ? "text-info" : "text-fg-tertiary"}`}
                     />
                     <span>{tab.label}</span>
                     {isSelected && (

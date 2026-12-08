@@ -345,7 +345,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
           className="relative flex max-h-[86vh] flex-col overflow-hidden text-fg"
         >
           {/* Header */}
-          <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
+          <div className="flex items-center justify-between gap-4 border-b border-line bg-gradient-to-b from-white/[0.04] to-transparent px-6 py-4 backdrop-blur-glass">
             <div className="min-w-0">
               <h2 className="truncate text-title font-semibold text-fg">每日推荐</h2>
               <p className="mt-0.5 truncate text-caption text-fg-tertiary">
@@ -419,10 +419,10 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                     key={mode.name}
                     type="button"
                     onClick={() => handleModeChange(mode)}
-                    className={`rounded-control px-2.5 py-1 text-caption transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                    className={`rounded-control px-2.5 py-1 text-caption transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                       isCurrent
-                        ? "bg-emphasis font-semibold text-emphasis-contrast"
-                        : "border border-line bg-surface-content text-fg-secondary hover:text-fg"
+                        ? "bg-emphasis font-semibold text-emphasis-contrast shadow-glow"
+                        : "border border-line bg-surface-content text-fg-secondary backdrop-blur-glass hover:border-line-strong hover:text-fg"
                     }`}
                   >
                     {mode.name}
@@ -459,8 +459,16 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
             ) : (
               <div className="space-y-4">
                 {/* Featured Pick */}
-                <Surface level="content" as="section" className="group border border-line p-5">
-                  <div className="flex flex-col items-center gap-5 sm:flex-row">
+                <Surface
+                  level="content"
+                  as="section"
+                  className="group relative overflow-hidden border border-line-strong p-5 shadow-raise backdrop-blur-glass transition-shadow hover:shadow-float"
+                >
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-white/[0.04] to-transparent"
+                  />
+                  <div className="relative flex flex-col items-center gap-5 sm:flex-row">
                     <button
                       type="button"
                       onClick={() => handlePlaySong(heroSong, 0)}
@@ -498,11 +506,11 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
 
                     <div className="min-w-0 flex-1 text-center sm:text-left">
                       <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-                        <span className="rounded-control border border-line bg-surface-base px-2 py-0.5 text-caption font-medium text-fg-secondary">
+                        <span className="rounded-control border border-amber-400/25 bg-amber-500/12 px-2 py-0.5 text-caption font-medium text-warning">
                           今日首推
                         </span>
                         {recommendationReasons.get(heroSong.id)?.[0] && (
-                          <span className="rounded-control border border-line bg-surface-base px-2 py-0.5 text-caption text-fg-secondary">
+                          <span className="rounded-control border border-sky-400/25 bg-sky-500/12 px-2 py-0.5 text-caption text-info">
                             {recommendationReasons.get(heroSong.id)![0].label}{" "}
                             {recommendationReasons.get(heroSong.id)![0].weightLabel}
                           </span>
@@ -510,13 +518,19 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                         {getRecommendationSourceLabel(heroSong.source) && (
                           <span
                             data-testid={`recommendation-source-${heroSong.id}`}
-                            className="rounded-control border border-line bg-surface-base px-2 py-0.5 text-caption text-fg-secondary"
+                            className="rounded-control border border-emerald-400/25 bg-emerald-500/12 px-2 py-0.5 text-caption text-success"
                           >
                             在线 · {getRecommendationSourceLabel(heroSong.source)}
                           </span>
                         )}
                         {isHeroPlaying && (
-                          <span className="text-caption font-medium text-fg">播放中</span>
+                          <span className="inline-flex items-center gap-1.5 text-caption font-medium text-success">
+                            <span
+                              aria-hidden="true"
+                              className="h-1.5 w-1.5 rounded-full bg-success"
+                            />
+                            播放中
+                          </span>
                         )}
                       </div>
 
@@ -579,7 +593,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                           icon={
                             <Heart
                               className={`h-3.5 w-3.5 ${
-                                isFavorite(heroSong.id) ? "fill-current text-fg" : ""
+                                isFavorite(heroSong.id) ? "fill-rose-400 text-rose-400" : ""
                               }`}
                             />
                           }
@@ -666,7 +680,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                   <Surface
                     level="content"
                     as="section"
-                    className="flex flex-col border border-line p-5 lg:col-span-8"
+                    className="relative flex flex-col overflow-hidden border border-line-strong p-5 shadow-raise backdrop-blur-glass lg:col-span-8"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
                       <div className="min-w-0">
@@ -760,10 +774,10 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                             <div
                               key={song.id}
                               onClick={() => handlePlaySong(song, absoluteIndex)}
-                              className={`group relative flex cursor-pointer flex-col rounded-control border px-3 py-2 transition-colors ${
+                              className={`group relative flex cursor-pointer flex-col rounded-control border px-3 py-2 transition-all ${
                                 isThisCurrent
-                                  ? "border-line border-l-2 border-l-emphasis bg-surface-base"
-                                  : "border-transparent bg-surface-base/60 hover:border-line hover:bg-surface-base"
+                                  ? "border-line-strong border-l-2 border-l-emphasis bg-white/[0.10] shadow-raise"
+                                  : "border-transparent bg-surface-base/60 hover:border-line hover:bg-white/[0.05]"
                               }`}
                             >
                               <div className="flex items-center gap-3">
@@ -828,7 +842,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                                     {onlineSourceLabel && (
                                       <span
                                         data-testid={`recommendation-source-${song.id}`}
-                                        className="shrink-0 rounded-control border border-line bg-surface-content px-1.5 py-0.5 text-caption text-fg-secondary"
+                                        className="shrink-0 rounded-control border border-emerald-400/25 bg-emerald-500/12 px-1.5 py-0.5 text-caption text-success"
                                       >
                                         在线 · {onlineSourceLabel}
                                       </span>
@@ -871,7 +885,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                                     aria-label={isFav ? "取消收藏" : "收藏"}
                                     icon={
                                       <Heart
-                                        className={`h-3.5 w-3.5 ${isFav ? "fill-current text-fg" : ""}`}
+                                        className={`h-3.5 w-3.5 ${isFav ? "fill-rose-400 text-rose-400" : ""}`}
                                       />
                                     }
                                     className="h-7 w-7 px-0"
@@ -920,26 +934,30 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                     level="content"
                     as="aside"
                     data-testid="recommendation-batch-composition"
-                    className="flex flex-col justify-between border border-line p-5 lg:col-span-4"
+                    className="relative flex flex-col justify-between overflow-hidden border border-line-strong p-5 shadow-raise backdrop-blur-glass transition-shadow hover:shadow-float lg:col-span-4"
                   >
-                    <div>
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-white/[0.04] to-transparent"
+                    />
+                    <div className="relative">
                       <h3 className="text-subhead font-semibold text-fg">本批构成</h3>
                       <dl className="mt-4 grid grid-cols-3 gap-3">
-                        <div>
+                        <div className="rounded-control border border-line bg-surface-base/60 p-2.5">
                           <dt className="text-caption text-fg-tertiary">首数</dt>
                           <dd className="mt-1 text-title font-semibold tabular-nums text-fg">
                             {displayedSongs.length}
                           </dd>
                         </div>
-                        <div>
-                          <dt className="text-caption text-fg-tertiary">歌手</dt>
-                          <dd className="mt-1 text-title font-semibold tabular-nums text-fg">
+                        <div className="rounded-control border border-sky-400/20 bg-sky-500/10 p-2.5">
+                          <dt className="text-caption text-info/80">歌手</dt>
+                          <dd className="mt-1 text-title font-semibold tabular-nums text-info">
                             {batchComposition.artistCount}
                           </dd>
                         </div>
-                        <div>
-                          <dt className="text-caption text-fg-tertiary">近期没听过</dt>
-                          <dd className="mt-1 text-title font-semibold tabular-nums text-fg">
+                        <div className="rounded-control border border-emerald-400/20 bg-emerald-500/10 p-2.5">
+                          <dt className="text-caption text-success/80">近期没听过</dt>
+                          <dd className="mt-1 text-title font-semibold tabular-nums text-success">
                             {batchComposition.unplayedCount}
                           </dd>
                         </div>
@@ -967,16 +985,16 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                             1800
                           );
                         }}
-                        className={`relative h-6 w-11 shrink-0 rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                        className={`relative h-6 w-11 shrink-0 rounded-full border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                           onlineSupplementEnabled
-                            ? "border-emphasis bg-emphasis"
+                            ? "border-emerald-400/40 bg-emerald-500/25 shadow-glow"
                             : "border-line bg-surface-base"
                         }`}
                       >
                         <span
                           className={`block h-4 w-4 rounded-full transition-transform ${
                             onlineSupplementEnabled
-                              ? "translate-x-5 bg-emphasis-contrast"
+                              ? "translate-x-5 bg-success"
                               : "translate-x-1 bg-fg-secondary"
                           }`}
                         />

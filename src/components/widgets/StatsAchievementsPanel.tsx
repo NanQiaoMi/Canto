@@ -59,12 +59,21 @@ const TAB_ITEMS = [
 type TabId = (typeof TAB_ITEMS)[number]["id"];
 
 const metricIcons: Record<string, React.ReactNode> = {
-  plays: <Activity className="h-4 w-4" aria-hidden="true" />,
-  time: <Clock className="h-4 w-4" aria-hidden="true" />,
-  artists: <Zap className="h-4 w-4" aria-hidden="true" />,
-  albums: <Disc className="h-4 w-4" aria-hidden="true" />,
-  songs: <BarChart3 className="h-4 w-4" aria-hidden="true" />,
-  completion: <CheckCircle2 className="h-4 w-4" aria-hidden="true" />,
+  plays: <Activity className="h-4 w-4 text-info" aria-hidden="true" />,
+  time: <Clock className="h-4 w-4 text-warning" aria-hidden="true" />,
+  artists: <Zap className="h-4 w-4 text-success" aria-hidden="true" />,
+  albums: <Disc className="h-4 w-4 text-info" aria-hidden="true" />,
+  songs: <BarChart3 className="h-4 w-4 text-success" aria-hidden="true" />,
+  completion: <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />,
+};
+
+const metricAccentBg: Record<string, string> = {
+  plays: "border-sky-400/20 bg-sky-500/12",
+  time: "border-amber-400/20 bg-amber-500/12",
+  artists: "border-emerald-400/20 bg-emerald-500/12",
+  albums: "border-sky-400/20 bg-sky-500/12",
+  songs: "border-emerald-400/20 bg-emerald-500/12",
+  completion: "border-emerald-400/20 bg-emerald-500/12",
 };
 
 const categoryLabels: Record<Achievement["category"], string> = {
@@ -110,7 +119,7 @@ export const StatsAchievementsPanel: React.FC<StatsAchievementsPanelProps> = ({
           aria-label="统计与成就"
           className="flex max-h-[88vh] flex-col overflow-hidden text-fg"
         >
-          <div className="flex items-center justify-between border-b border-line px-6 py-5">
+          <div className="flex items-center justify-between border-b border-line bg-gradient-to-b from-white/[0.04] to-transparent px-6 py-5 backdrop-blur-glass">
             <div>
               <h2 className="text-title font-semibold text-fg">统计与成就</h2>
               <p className="mt-0.5 text-caption text-fg-tertiary">
@@ -138,8 +147,8 @@ export const StatsAchievementsPanel: React.FC<StatsAchievementsPanelProps> = ({
                   onClick={() => setActiveTab(tab.id)}
                   className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-4 py-3.5 text-body transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emphasis/60 ${
                     isActive
-                      ? "border-emphasis font-semibold text-fg"
-                      : "border-transparent text-fg-secondary hover:text-fg"
+                      ? "border-emphasis bg-white/[0.04] font-semibold text-fg"
+                      : "border-transparent text-fg-secondary hover:bg-white/[0.02] hover:text-fg"
                   }`}
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
@@ -210,32 +219,55 @@ function OverviewTab({ stats }: { stats: ListeningStats }) {
         <InsightTile
           label="听歌趋势"
           value={trendLabel(summary.trend)}
+          valueClassName={
+            summary.trend === "rising"
+              ? "text-success"
+              : summary.trend === "cooling"
+                ? "text-info"
+                : "text-fg"
+          }
           detail={`最近7天对比上期：${summary.trendDelta > 0 ? "+" : ""}${summary.trendDelta} 次播放/天`}
         />
         <InsightTile
           label="探索度"
           value={`${summary.explorationScore}%`}
+          valueClassName="text-info"
           detail={summary.metrics[1]?.hint || "听歌历史不足。"}
         />
         <InsightTile
           label="重播偏好"
           value={`${summary.replayScore}%`}
+          valueClassName="text-warning"
           detail={summary.metrics[2]?.hint || "更多播放后将显示重播行为。"}
         />
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Surface level="content" className="border border-line p-5">
-          <div className="mb-2 text-caption text-fg-tertiary">建议下一步</div>
-          <div className="text-title font-semibold text-fg">{nextAction}</div>
-          <div className="mt-2 text-body text-fg-secondary">
+        <Surface
+          level="content"
+          className="relative overflow-hidden border border-line-strong p-5 shadow-raise backdrop-blur-glass transition-shadow hover:shadow-float"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-white/[0.04] to-transparent"
+          />
+          <div className="relative mb-2 text-caption font-medium text-info">建议下一步</div>
+          <div className="relative text-title font-semibold text-fg">{nextAction}</div>
+          <div className="relative mt-2 text-body text-fg-secondary">
             基于完成率、跳过率、探索度、重播和当前趋势生成。
           </div>
         </Surface>
-        <Surface level="content" className="border border-line p-5">
-          <div className="mb-2 text-caption text-fg-tertiary">最活跃时段</div>
-          <div className="text-title font-semibold text-fg">{topWindow.label}</div>
-          <div className="mt-2 text-body text-fg-secondary">
+        <Surface
+          level="content"
+          className="relative overflow-hidden border border-line-strong p-5 shadow-raise backdrop-blur-glass transition-shadow hover:shadow-float"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-white/[0.04] to-transparent"
+          />
+          <div className="relative mb-2 text-caption font-medium text-warning">最活跃时段</div>
+          <div className="relative text-title font-semibold text-fg">{topWindow.label}</div>
+          <div className="relative mt-2 text-body text-fg-secondary">
             {topWindow.count} 次播放在此时段。可用于推荐和默认播放列表时间安排。
           </div>
         </Surface>
@@ -264,8 +296,16 @@ function WeeklyMomentumCard({
         }));
 
   return (
-    <Surface level="content" as="section" className="border border-line p-5">
-      <div className="flex items-start justify-between gap-4">
+    <Surface
+      level="content"
+      as="section"
+      className="relative overflow-hidden border border-line-strong p-5 shadow-raise backdrop-blur-glass transition-shadow hover:shadow-float"
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-white/[0.04] to-transparent"
+      />
+      <div className="relative flex items-start justify-between gap-4">
         <div>
           <div className="text-caption text-fg-tertiary">每周势头</div>
           <div className="mt-2 text-title font-semibold tabular-nums text-fg">
@@ -275,16 +315,16 @@ function WeeklyMomentumCard({
             {totalMinutes} 分钟 本周
           </div>
         </div>
-        <div className="rounded-control border border-line bg-surface-base px-2.5 py-1 text-caption font-medium text-fg-secondary">
+        <div className="rounded-control border border-sky-400/25 bg-sky-500/12 px-2.5 py-1 text-caption font-medium text-info">
           7 天
         </div>
       </div>
-      <div className="mt-5 flex h-24 items-end gap-2">
+      <div className="relative mt-5 flex h-24 items-end gap-2">
         {visibleDays.map((day) => (
           <div key={day.date} className="flex min-w-0 flex-1 flex-col items-center gap-2">
-            <div className="flex h-16 w-full items-end rounded-control bg-surface-base px-1 py-1">
+            <div className="flex h-16 w-full items-end rounded-control bg-surface-base/80 px-1 py-1">
               <div
-                className="w-full rounded-control bg-emphasis/80"
+                className="w-full rounded-control bg-gradient-to-t from-sky-500/70 to-sky-300/95"
                 style={{ height: `${Math.max(day.heightPercent, day.playCount > 0 ? 12 : 4)}%` }}
                 aria-label={`${day.date}: ${day.playCount} plays`}
               />
@@ -316,9 +356,24 @@ function StreakCard({
   const dashOffset = circumference * (1 - percent / 100);
 
   return (
-    <Surface level="content" as="section" className="border border-line p-5">
-      <div className="text-caption text-fg-tertiary">连续听歌</div>
-      <div className="mt-4 flex items-center gap-4">
+    <Surface
+      level="content"
+      as="section"
+      className="relative overflow-hidden border border-line-strong p-5 shadow-raise backdrop-blur-glass transition-shadow hover:shadow-float"
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-white/[0.04] to-transparent"
+      />
+      <div className="relative flex items-center justify-between">
+        <div className="text-caption text-fg-tertiary">连续听歌</div>
+        {currentDays > 0 && (
+          <span className="rounded-control border border-amber-400/25 bg-amber-500/12 px-2 py-0.5 text-caption font-medium text-warning">
+            活跃中
+          </span>
+        )}
+      </div>
+      <div className="relative mt-4 flex items-center gap-4">
         <div className="relative flex h-20 w-20 shrink-0 items-center justify-center">
           <svg className="h-20 w-20 -rotate-90" viewBox="0 0 80 80" aria-hidden="true">
             <circle
@@ -334,14 +389,14 @@ function StreakCard({
               cy="40"
               r={radius}
               fill="none"
-              stroke="rgba(255,255,255,0.9)"
+              stroke="#fbbf24"
               strokeWidth="6"
               strokeLinecap="round"
               strokeDasharray={circumference}
               strokeDashoffset={dashOffset}
             />
           </svg>
-          <span className="absolute text-title font-semibold tabular-nums text-fg">
+          <span className="absolute text-title font-semibold tabular-nums text-warning">
             {currentDays}
           </span>
         </div>
@@ -364,12 +419,27 @@ function MetricCard({ metric, index }: { metric: MetricCardModel; index: number 
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.04 }}
     >
-      <Surface level="content" className="relative overflow-hidden border border-line p-5">
-        <div className="absolute right-4 top-4 text-fg-tertiary">
-          {metricIcons[metric.id] || <BarChart3 className="h-4 w-4" aria-hidden="true" />}
+      <Surface
+        level="content"
+        className="relative overflow-hidden border border-line-strong p-5 shadow-raise backdrop-blur-glass transition-shadow hover:shadow-float"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-white/[0.04] to-transparent"
+        />
+        <div
+          className={`absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-control border ${
+            metricAccentBg[metric.id] || "border-line bg-surface-base"
+          }`}
+        >
+          {metricIcons[metric.id] || (
+            <BarChart3 className="h-4 w-4 text-fg-tertiary" aria-hidden="true" />
+          )}
         </div>
-        <div className="mb-1 text-display font-semibold tabular-nums text-fg">{metric.value}</div>
-        <div className="text-caption text-fg-tertiary">{metric.label}</div>
+        <div className="relative mb-1 text-display font-semibold tabular-nums text-fg">
+          {metric.value}
+        </div>
+        <div className="relative text-caption text-fg-tertiary">{metric.label}</div>
       </Surface>
     </motion.div>
   );
@@ -385,18 +455,38 @@ function FavoriteCard({
   fallback: string;
 }) {
   return (
-    <Surface level="content" className="border border-line p-5">
-      <div className="mb-2 text-caption text-fg-tertiary">{label}</div>
-      <div className="truncate text-title font-semibold text-fg">{value || fallback}</div>
+    <Surface
+      level="content"
+      className="relative overflow-hidden border border-line-strong p-5 shadow-raise backdrop-blur-glass transition-shadow hover:shadow-float"
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-white/[0.04] to-transparent"
+      />
+      <div className="relative mb-2 text-caption text-fg-tertiary">{label}</div>
+      <div className="relative truncate text-title font-semibold text-fg">{value || fallback}</div>
     </Surface>
   );
 }
 
-function InsightTile({ label, value, detail }: { label: string; value: string; detail: string }) {
+function InsightTile({
+  label,
+  value,
+  valueClassName = "text-fg",
+  detail,
+}: {
+  label: string;
+  value: string;
+  valueClassName?: string;
+  detail: string;
+}) {
   return (
-    <Surface level="content" className="border border-line p-5">
+    <Surface
+      level="content"
+      className="relative overflow-hidden border border-line-strong p-5 shadow-raise backdrop-blur-glass transition-shadow hover:shadow-float"
+    >
       <div className="mb-2 text-caption text-fg-tertiary">{label}</div>
-      <div className="text-title font-semibold tabular-nums text-fg">{value}</div>
+      <div className={`text-title font-semibold tabular-nums ${valueClassName}`}>{value}</div>
       <div className="mt-2 text-body text-fg-secondary">{detail}</div>
     </Surface>
   );
@@ -485,7 +575,7 @@ function StatsSection({
       <SectionHeader title={title} caption={caption} />
       <Surface
         level="content"
-        className={`flex items-center justify-center border border-line p-6 ${
+        className={`flex items-center justify-center border border-line-strong p-6 shadow-raise backdrop-blur-glass ${
           compact ? "min-h-[300px]" : "min-h-[340px]"
         }`}
       >
@@ -583,7 +673,10 @@ function SpotlightCard({
   showProgress?: boolean;
 }) {
   return (
-    <Surface level="content" className="border border-line p-5">
+    <Surface
+      level="content"
+      className="border border-line-strong p-5 shadow-raise backdrop-blur-glass"
+    >
       <div className="mb-3 text-caption text-fg-tertiary">{title}</div>
       <div className="space-y-2">
         {achievements.length === 0 ? (
@@ -627,15 +720,17 @@ function AchievementCard({
   return (
     <Surface
       level="content"
-      className={`border p-5 transition-colors ${
-        achievement.unlocked ? "border-emphasis/40" : "border-line opacity-75"
+      className={`border p-5 backdrop-blur-glass transition-all ${
+        achievement.unlocked
+          ? "border-emerald-400/35 shadow-raise hover:shadow-float"
+          : "border-line opacity-75"
       }`}
     >
       <div className="flex items-start gap-4">
         <div
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-control border ${
             achievement.unlocked
-              ? "border-emphasis/30 bg-emphasis text-emphasis-contrast"
+              ? "border-emerald-400/35 bg-emerald-500/15 text-success shadow-glow"
               : "border-line bg-surface-base text-fg-tertiary"
           }`}
         >
@@ -645,7 +740,7 @@ function AchievementCard({
           <div className="flex items-center gap-2">
             <div className="font-semibold text-fg">{title}</div>
             {achievement.unlocked && (
-              <span className="rounded-control border border-line bg-surface-base px-2 py-0.5 text-caption font-medium text-fg">
+              <span className="rounded-control border border-emerald-400/25 bg-emerald-500/12 px-2 py-0.5 text-caption font-medium text-success">
                 已解锁
               </span>
             )}
@@ -676,7 +771,10 @@ function ProgressBar({ current, total }: { current: number; total: number }) {
         进度：{current} / {total}
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-surface-base">
-        <div className="h-full bg-emphasis" style={{ width: `${percent}%` }} />
+        <div
+          className="h-full bg-gradient-to-r from-sky-400 to-emerald-400"
+          style={{ width: `${percent}%` }}
+        />
       </div>
     </div>
   );
@@ -701,7 +799,11 @@ function DailyHistoryTab({ stats }: { stats: ListeningStats }) {
       ) : (
         <div className="space-y-2.5">
           {dailyData.slice(0, 10).map((data) => (
-            <Surface key={data.date} level="content" className="border border-line p-4">
+            <Surface
+              key={data.date}
+              level="content"
+              className="border border-line-strong p-4 shadow-raise backdrop-blur-glass transition-shadow hover:shadow-float"
+            >
               <div className="flex items-center justify-between">
                 <div>
                   <div className="text-body font-semibold tabular-nums text-fg">{data.date}</div>

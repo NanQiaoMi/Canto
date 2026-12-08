@@ -148,7 +148,7 @@ export const AudioEqualizer: React.FC<AudioEqualizerProps> = ({ isOpen, onClose 
           className="flex max-h-[88vh] flex-col overflow-hidden text-fg"
         >
           {/* 顶部标题栏 */}
-          <div className="flex items-center justify-between border-b border-line px-6 py-5">
+          <div className="flex items-center justify-between border-b border-line bg-gradient-to-b from-white/[0.04] to-transparent px-6 py-5 backdrop-blur-glass">
             <div>
               <h3 id="audio-equalizer-title" className="text-title font-semibold text-fg">
                 音频均衡器
@@ -168,10 +168,19 @@ export const AudioEqualizer: React.FC<AudioEqualizerProps> = ({ isOpen, onClose 
           {/* 主体滚动区 */}
           <div className="flex-1 space-y-6 overflow-y-auto px-6 py-6 text-left">
             {/* 1. 实时频率响应曲线 */}
-            <Surface level="content" className="space-y-3 border border-line p-5">
-              <div className="flex items-center justify-between">
+            <Surface
+              level="content"
+              className="relative space-y-3 overflow-hidden border border-line-strong p-5 shadow-raise backdrop-blur-glass"
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-white/[0.04] to-transparent"
+              />
+              <div className="relative flex items-center justify-between">
                 <span className="text-subhead font-semibold text-fg">频率响应</span>
-                <span className="font-mono text-caption text-fg-tertiary">10 段插值</span>
+                <span className="rounded-control border border-sky-400/25 bg-sky-500/12 px-2 py-0.5 font-mono text-caption text-info">
+                  10 段插值
+                </span>
               </div>
 
               <div className="relative h-[90px] w-full overflow-hidden rounded-control border border-line bg-surface-base">
@@ -189,12 +198,22 @@ export const AudioEqualizer: React.FC<AudioEqualizerProps> = ({ isOpen, onClose 
 
                 {/* 动态 SVG 曲线 */}
                 <svg className="h-full w-full" viewBox="0 0 640 90" preserveAspectRatio="none">
-                  <path d={areaPath} fill="rgba(255, 255, 255, 0.08)" />
+                  <defs>
+                    <linearGradient id="eq-curve-stroke" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stopColor="#60a5fa" />
+                      <stop offset="100%" stopColor="#34d399" />
+                    </linearGradient>
+                    <linearGradient id="eq-curve-fill" x1="0%" y1="0%" x2="0%" y2="100%">
+                      <stop offset="0%" stopColor="rgba(96, 165, 250, 0.24)" />
+                      <stop offset="100%" stopColor="rgba(52, 211, 153, 0.02)" />
+                    </linearGradient>
+                  </defs>
+                  <path d={areaPath} fill="url(#eq-curve-fill)" />
                   <path
                     d={curvePath}
                     fill="none"
-                    stroke="rgba(255, 255, 255, 0.9)"
-                    strokeWidth="2"
+                    stroke="url(#eq-curve-stroke)"
+                    strokeWidth="2.2"
                     strokeLinecap="round"
                   />
                 </svg>
@@ -213,14 +232,18 @@ export const AudioEqualizer: React.FC<AudioEqualizerProps> = ({ isOpen, onClose 
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => handlePresetSelect(preset.id)}
-                      className={`rounded-control border p-3 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                      className={`rounded-control border p-3 text-center backdrop-blur-glass transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                         isSelected
-                          ? "border-line border-b-2 border-b-emphasis bg-surface-content font-semibold text-fg"
-                          : "border-line bg-surface-content/60 text-fg-secondary hover:bg-surface-content hover:text-fg"
+                          ? "border-sky-400/40 bg-sky-500/15 font-semibold text-fg shadow-glow"
+                          : "border-line bg-surface-content/60 text-fg-secondary hover:border-line-strong hover:bg-surface-content hover:text-fg"
                       }`}
                     >
                       <div className="text-body">{preset.name}</div>
-                      <div className="mt-0.5 font-mono text-caption text-fg-tertiary">
+                      <div
+                        className={`mt-0.5 font-mono text-caption ${
+                          isSelected ? "text-info" : "text-fg-tertiary"
+                        }`}
+                      >
                         {preset.badge}
                       </div>
                     </button>
@@ -230,7 +253,10 @@ export const AudioEqualizer: React.FC<AudioEqualizerProps> = ({ isOpen, onClose 
             </div>
 
             {/* 3. 10 段频段垂直推子 */}
-            <Surface level="content" className="space-y-4 border border-line p-5">
+            <Surface
+              level="content"
+              className="space-y-4 border border-line-strong p-5 shadow-raise backdrop-blur-glass"
+            >
               <div className="flex items-center justify-between px-2 font-mono text-caption text-fg-tertiary">
                 <span>+12 dB</span>
                 <span>0 dB</span>
@@ -241,7 +267,11 @@ export const AudioEqualizer: React.FC<AudioEqualizerProps> = ({ isOpen, onClose 
               <div className="grid grid-cols-10 gap-2 sm:gap-3">
                 {displayBands.map((gain, index) => (
                   <div key={index} className="flex flex-col items-center gap-2.5">
-                    <span className="font-mono text-caption font-semibold tabular-nums text-fg">
+                    <span
+                      className={`font-mono text-caption font-semibold tabular-nums ${
+                        gain > 0 ? "text-success" : gain < 0 ? "text-warning" : "text-fg-secondary"
+                      }`}
+                    >
                       {gain > 0 ? `+${gain}` : gain}
                     </span>
 

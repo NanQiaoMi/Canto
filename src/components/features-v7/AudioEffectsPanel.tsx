@@ -178,9 +178,26 @@ export function AudioEffectsPanel({ isOpen, onClose }: AudioEffectsPanelProps) {
               <div className="mx-auto flex h-full w-full max-w-6xl flex-col p-6">
                 <header className="mb-4 flex items-center justify-between">
                   <div>
-                    <h2 id="audio-effects-title" className="text-title font-semibold text-fg">
-                      Audio Effects
-                    </h2>
+                    <div className="flex items-center gap-2.5">
+                      <h2 id="audio-effects-title" className="text-title font-semibold text-fg">
+                        Audio Effects
+                      </h2>
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-control border px-2 py-0.5 text-caption font-medium ${
+                          isEnabled && activeEffectCount > 0
+                            ? "border-emerald-400/30 bg-emerald-500/15 text-success"
+                            : "border-line bg-surface-content text-fg-tertiary"
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            isEnabled && activeEffectCount > 0 ? "bg-success" : "bg-white/25"
+                          }`}
+                        />
+                        {activeEffectCount} active
+                      </span>
+                    </div>
                     <p className="mt-0.5 text-caption text-fg-tertiary">
                       {activeEffectCount} active effects
                       {activePresetId
@@ -195,15 +212,17 @@ export function AudioEffectsPanel({ isOpen, onClose }: AudioEffectsPanelProps) {
                       role="switch"
                       aria-checked={isEnabled}
                       onClick={() => setIsEnabled(!isEnabled)}
-                      className={`relative h-8 w-14 rounded-full border border-line transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
-                        isEnabled ? "bg-emphasis" : "bg-surface-content"
+                      className={`relative h-8 w-14 rounded-full border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                        isEnabled
+                          ? "border-emerald-400/40 bg-emerald-500/25 shadow-glow"
+                          : "border-line bg-surface-content"
                       }`}
                       aria-label={isEnabled ? "Disable audio effects" : "Enable audio effects"}
                     >
                       <motion.span
                         animate={{ x: isEnabled ? 26 : 3 }}
                         className={`absolute top-1 h-6 w-6 rounded-full ${
-                          isEnabled ? "bg-emphasis-contrast" : "bg-fg-secondary"
+                          isEnabled ? "bg-success" : "bg-fg-secondary"
                         }`}
                       />
                     </button>
@@ -230,8 +249,8 @@ export function AudioEffectsPanel({ isOpen, onClose }: AudioEffectsPanelProps) {
                         onClick={() => setActiveTab(tab.id)}
                         className={`flex-1 border-b-2 py-2.5 text-body transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                           active
-                            ? "border-emphasis font-semibold text-fg"
-                            : "border-transparent text-fg-secondary hover:text-fg"
+                            ? "border-emphasis bg-white/[0.04] font-semibold text-fg"
+                            : "border-transparent text-fg-secondary hover:bg-white/[0.02] hover:text-fg"
                         }`}
                       >
                         {tab.label}
@@ -253,10 +272,10 @@ export function AudioEffectsPanel({ isOpen, onClose }: AudioEffectsPanelProps) {
                               aria-pressed={active}
                               onClick={() => handleApplyPreset(preset.id)}
                               disabled={!isEnabled}
-                              className={`min-w-36 rounded-card border px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-45 ${
+                              className={`min-w-36 rounded-card border px-4 py-3 text-left backdrop-blur-glass transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-45 ${
                                 active
-                                  ? "border-line border-b-2 border-b-emphasis bg-surface-content text-fg"
-                                  : "border-line bg-surface-content/60 text-fg-secondary hover:bg-surface-content hover:text-fg"
+                                  ? "border-sky-400/40 bg-sky-500/15 text-fg shadow-glow"
+                                  : "border-line bg-surface-content/60 text-fg-secondary hover:border-line-strong hover:bg-surface-content hover:text-fg"
                               }`}
                             >
                               <span className="block text-body font-semibold">{preset.name}</span>
@@ -269,7 +288,10 @@ export function AudioEffectsPanel({ isOpen, onClose }: AudioEffectsPanelProps) {
                         })}
                       </div>
 
-                      <Surface level="content" className="border border-line p-4">
+                      <Surface
+                        level="content"
+                        className="border border-line-strong p-4 shadow-raise backdrop-blur-glass"
+                      >
                         <div className="mb-3 flex items-center justify-between gap-2">
                           <div>
                             <h3 className="text-subhead font-semibold text-fg">Morph</h3>
@@ -300,7 +322,10 @@ export function AudioEffectsPanel({ isOpen, onClose }: AudioEffectsPanelProps) {
                         />
                       </Surface>
 
-                      <Surface level="content" className="border border-line p-4">
+                      <Surface
+                        level="content"
+                        className="border border-line-strong p-4 shadow-raise backdrop-blur-glass"
+                      >
                         <h3 className="mb-3 text-subhead font-semibold text-fg">User Presets</h3>
                         <div className="mb-3 flex gap-2">
                           <input
@@ -381,10 +406,10 @@ export function AudioEffectsPanel({ isOpen, onClose }: AudioEffectsPanelProps) {
                               aria-pressed={active}
                               onClick={() => applyScene(scene.id)}
                               disabled={!isEnabled}
-                              className={`rounded-card border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-45 ${
+                              className={`rounded-card border p-4 text-left backdrop-blur-glass transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-45 ${
                                 active
-                                  ? "border-line border-l-2 border-l-emphasis bg-surface-content"
-                                  : "border-line bg-surface-content/60 hover:bg-surface-content"
+                                  ? "border-sky-400/40 border-l-2 border-l-info bg-sky-500/12 shadow-raise"
+                                  : "border-line bg-surface-content/60 hover:border-line-strong hover:bg-surface-content"
                               }`}
                             >
                               <span className="text-caption font-medium text-fg-tertiary">
@@ -411,7 +436,9 @@ export function AudioEffectsPanel({ isOpen, onClose }: AudioEffectsPanelProps) {
                           <Surface
                             key={effect.id}
                             level="content"
-                            className="border border-line p-4"
+                            className={`border p-4 backdrop-blur-glass transition-all ${
+                              effect.enabled ? "border-emerald-400/30 shadow-raise" : "border-line"
+                            }`}
                           >
                             <div className="flex items-center gap-3">
                               <button
@@ -419,9 +446,9 @@ export function AudioEffectsPanel({ isOpen, onClose }: AudioEffectsPanelProps) {
                                 aria-pressed={effect.enabled}
                                 onClick={() => toggleEffect(effect.id)}
                                 disabled={!isEnabled}
-                                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-control border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-45 ${
+                                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-control border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-45 ${
                                   effect.enabled
-                                    ? "border-emphasis bg-emphasis text-emphasis-contrast"
+                                    ? "border-emerald-400/40 bg-emerald-500/15 text-success shadow-glow"
                                     : "border-line bg-surface-base text-fg-tertiary hover:text-fg"
                                 }`}
                                 aria-label={`${effect.enabled ? "Disable" : "Enable"} ${effect.name}`}
@@ -434,7 +461,13 @@ export function AudioEffectsPanel({ isOpen, onClose }: AudioEffectsPanelProps) {
                                   {effect.description}
                                 </p>
                               </div>
-                              <span className="w-12 text-right font-mono text-caption tabular-nums text-fg-secondary">
+                              <span
+                                className={`w-12 text-right font-mono text-caption tabular-nums ${
+                                  effect.enabled
+                                    ? "font-semibold text-success"
+                                    : "text-fg-secondary"
+                                }`}
+                              >
                                 {Math.round(effect.intensity * 100)}%
                               </span>
                             </div>

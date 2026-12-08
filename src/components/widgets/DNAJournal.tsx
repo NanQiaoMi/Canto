@@ -65,8 +65,12 @@ export const DNAJournal: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
   return (
     <div className="relative w-full">
       <Surface level="float" className="relative overflow-hidden p-6 text-fg">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-white/[0.04] to-transparent"
+        />
         {/* Header Section */}
-        <div className="mb-8 flex items-start justify-between gap-4 border-b border-line pb-5">
+        <div className="relative mb-8 flex items-start justify-between gap-4 border-b border-line pb-5">
           <div>
             <h2 className="text-title font-semibold text-fg">听歌报告</h2>
             <p className="mt-0.5 text-caption text-fg-tertiary">基于已标记曲目的听歌分布摘要</p>
@@ -116,8 +120,8 @@ export const DNAJournal: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
             </div>
           ) : !dnaJournal ? (
             <div className="flex flex-col items-center justify-center space-y-5 py-10 text-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-card border border-line bg-surface-content">
-                <Fingerprint className="h-7 w-7 text-fg-tertiary" aria-hidden="true" />
+              <div className="flex h-16 w-16 items-center justify-center rounded-card border border-line-strong bg-surface-content shadow-raise backdrop-blur-glass">
+                <Fingerprint className="h-7 w-7 text-info" aria-hidden="true" />
               </div>
               <div className="space-y-3">
                 <div className="text-subhead font-medium text-fg-secondary">暂无听歌记录</div>
@@ -133,26 +137,36 @@ export const DNAJournal: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
               className="space-y-6"
             >
               <div className="space-y-3">
-                <div className="text-caption font-medium text-fg-secondary">
+                <div className="inline-flex items-center rounded-control border border-sky-400/25 bg-sky-500/12 px-2.5 py-0.5 text-caption font-medium text-info">
                   身份：{dnaJournal.archetype}
                 </div>
-                <div className="border-l-2 border-emphasis pl-4">
+                <div className="border-l-2 border-info pl-4">
                   <h3 className="text-display font-semibold leading-snug text-fg">
                     “{dnaJournal.motto}”
                   </h3>
                 </div>
               </div>
 
-              <Surface level="content" className="space-y-2 border border-line p-4">
-                <div className="text-caption font-medium text-fg-tertiary">听歌分布</div>
-                <p className="text-body leading-relaxed text-fg-secondary">
+              <Surface
+                level="content"
+                className="relative space-y-2 overflow-hidden border border-line-strong p-4 shadow-raise backdrop-blur-glass transition-shadow hover:shadow-float"
+              >
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-white/[0.04] to-transparent"
+                />
+                <div className="relative text-caption font-medium text-info">听歌分布</div>
+                <p className="relative text-body leading-relaxed text-fg-secondary">
                   {dnaJournal.description}
                 </p>
               </Surface>
 
               <div className="grid grid-cols-2 gap-4">
-                <Surface level="content" className="space-y-1.5 border border-line p-4">
-                  <div className="flex items-center gap-1.5 text-caption text-fg-tertiary">
+                <Surface
+                  level="content"
+                  className="relative space-y-1.5 overflow-hidden border border-line-strong p-4 shadow-raise backdrop-blur-glass transition-shadow hover:shadow-float"
+                >
+                  <div className="flex items-center gap-1.5 text-caption text-warning">
                     <Zap className="h-3.5 w-3.5" aria-hidden="true" />
                     主导流派
                   </div>
@@ -160,8 +174,11 @@ export const DNAJournal: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
                     {dnaJournal.genre}
                   </div>
                 </Surface>
-                <Surface level="content" className="space-y-1.5 border border-line p-4">
-                  <div className="flex items-center gap-1.5 text-caption text-fg-tertiary">
+                <Surface
+                  level="content"
+                  className="relative space-y-1.5 overflow-hidden border border-line-strong p-4 shadow-raise backdrop-blur-glass transition-shadow hover:shadow-float"
+                >
+                  <div className="flex items-center gap-1.5 text-caption text-success">
                     <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                     生成时间
                   </div>

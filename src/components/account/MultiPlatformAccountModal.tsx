@@ -194,12 +194,40 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
             ? kuwoUser
             : qishuiUser;
 
-  const platformMeta: Record<PlatformType, { name: string }> = {
-    netease: { name: "网易云音乐" },
-    qq: { name: "QQ 音乐" },
-    kugou: { name: "酷狗音乐" },
-    kuwo: { name: "酷我音乐" },
-    qishui: { name: "汽水音乐" },
+  const platformMeta: Record<
+    PlatformType,
+    { name: string; activeCard: string; accentText: string; activeBar: string }
+  > = {
+    netease: {
+      name: "网易云音乐",
+      activeCard: "bg-red-500/15 border-red-400/35 shadow-raise",
+      accentText: "text-red-400",
+      activeBar: "bg-red-400",
+    },
+    qq: {
+      name: "QQ 音乐",
+      activeCard: "bg-emerald-500/15 border-emerald-400/35 shadow-raise",
+      accentText: "text-emerald-400",
+      activeBar: "bg-emerald-400",
+    },
+    kugou: {
+      name: "酷狗音乐",
+      activeCard: "bg-sky-500/15 border-sky-400/35 shadow-raise",
+      accentText: "text-sky-400",
+      activeBar: "bg-sky-400",
+    },
+    kuwo: {
+      name: "酷我音乐",
+      activeCard: "bg-amber-500/15 border-amber-400/35 shadow-raise",
+      accentText: "text-amber-400",
+      activeBar: "bg-amber-400",
+    },
+    qishui: {
+      name: "汽水音乐",
+      activeCard: "bg-teal-500/15 border-teal-400/35 shadow-raise",
+      accentText: "text-teal-400",
+      activeBar: "bg-teal-400",
+    },
   };
 
   return (
@@ -233,13 +261,13 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
           className="w-full overflow-hidden flex flex-col max-h-[90vh] text-fg"
         >
           {/* 顶部标题栏 */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-line shrink-0">
+          <div className="flex items-center justify-between px-6 py-4 border-b border-line bg-gradient-to-b from-white/[0.04] to-transparent backdrop-blur-glass shrink-0">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h3 className="text-title font-semibold text-fg tracking-tight">
                   多平台账号与云端资产
                 </h3>
-                <span className="px-2 py-0.5 rounded-control text-caption bg-surface-content text-fg-secondary border border-line">
+                <span className="px-2 py-0.5 rounded-control text-caption bg-sky-500/12 text-info border border-sky-400/25">
                   云端直连
                 </span>
               </div>
@@ -285,16 +313,18 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
                     role="tab"
                     aria-selected={isSelected}
                     onClick={() => setActivePlatform(p)}
-                    className={`relative p-3 rounded-card bg-surface-content border text-left transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                    className={`relative p-3 rounded-card border text-left backdrop-blur-glass transition-all cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                       isSelected
-                        ? "border-emphasis/40 text-fg"
-                        : "border-line text-fg-secondary hover:border-white/20 hover:text-fg"
+                        ? `${meta.activeCard} text-fg`
+                        : "bg-surface-content border-line text-fg-secondary hover:border-line-strong hover:text-fg shadow-raise"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span
                         className={`text-body truncate ${
-                          isSelected ? "font-semibold text-fg" : "font-medium text-fg-secondary"
+                          isSelected
+                            ? `font-semibold ${meta.accentText}`
+                            : "font-medium text-fg-secondary"
                         }`}
                       >
                         {meta.name}
@@ -302,13 +332,13 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
                       <span
                         aria-hidden="true"
                         className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                          isLogged ? "bg-emphasis" : "bg-white/20"
+                          isLogged ? "bg-success" : "bg-white/20"
                         }`}
                       />
                     </div>
                     <div
                       className={`text-caption font-mono mt-1 truncate ${
-                        isLogged ? "text-fg-secondary" : "text-fg-tertiary"
+                        isLogged ? "text-success" : "text-fg-tertiary"
                       }`}
                     >
                       {isLogged ? "已连接" : "未登录"}
@@ -316,7 +346,7 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
                     {isSelected && (
                       <span
                         aria-hidden="true"
-                        className="absolute inset-x-3 bottom-0 h-0.5 bg-emphasis"
+                        className={`absolute inset-x-3 bottom-0 h-0.5 rounded-full ${meta.activeBar}`}
                       />
                     )}
                   </button>
@@ -333,10 +363,14 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
                 {/* 用户信息卡片 */}
                 <Surface
                   level="content"
-                  className="p-4 border border-line flex items-center justify-between gap-4"
+                  className="relative overflow-hidden p-4 border border-line-strong shadow-raise backdrop-blur-glass flex items-center justify-between gap-4"
                 >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="relative w-12 h-12 rounded-full overflow-hidden bg-white/[0.08] border border-line shrink-0">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-white/[0.04] to-transparent"
+                  />
+                  <div className="relative flex items-center gap-3.5 min-w-0">
+                    <div className="relative w-12 h-12 rounded-full overflow-hidden bg-white/[0.08] border border-line-strong shrink-0">
                       {currentPlatformUser.avatarUrl ? (
                         <Image
                           src={currentPlatformUser.avatarUrl}
@@ -356,13 +390,16 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
                         <h4 className="text-subhead font-semibold text-fg truncate">
                           {currentPlatformUser.nickname || "已登录用户"}
                         </h4>
-                        <span className="px-2 py-0.5 rounded-control text-caption font-medium bg-white/[0.08] text-fg-secondary border border-line">
+                        <span className="px-2 py-0.5 rounded-control text-caption font-medium bg-amber-500/12 text-warning border border-amber-400/25">
                           {currentPlatformUser.vipLabel || "黑胶 SVIP"}
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5 text-caption text-fg-tertiary font-mono mt-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emphasis" />
-                        <span>{platformMeta[activePlatform].name} · 会话正常保持中</span>
+                        <span className="w-1.5 h-1.5 rounded-full bg-success" />
+                        <span className={platformMeta[activePlatform].accentText}>
+                          {platformMeta[activePlatform].name}
+                        </span>
+                        <span>· 会话正常保持中</span>
                       </div>
                     </div>
                   </div>
@@ -395,9 +432,9 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
                 <div className="space-y-3">
                   <div className="flex items-center justify-between px-0.5">
                     <div className="flex items-center gap-2">
-                      <ListMusic className="w-4 h-4 text-fg-secondary" />
+                      <ListMusic className="w-4 h-4 text-info" />
                       <span className="text-body font-semibold text-fg">已同步云端歌单</span>
-                      <span className="px-2 py-0.5 rounded-control text-caption font-mono bg-surface-content text-fg-secondary border border-line">
+                      <span className="px-2 py-0.5 rounded-control text-caption font-mono bg-sky-500/12 text-info border border-sky-400/25">
                         {userPlaylists.length}
                       </span>
                     </div>
@@ -423,12 +460,12 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
                           key={pl.id}
                           type="button"
                           onClick={() => handlePlayEntirePlaylist(pl)}
-                          className="group text-left p-3 rounded-card bg-surface-content border border-line hover:border-white/20 hover:shadow-raise transition-all flex items-center gap-3 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60"
+                          className="group text-left p-3 rounded-card bg-surface-content border border-line-strong shadow-raise backdrop-blur-glass hover:shadow-float transition-all flex items-center gap-3 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60"
                         >
                           {/* 歌单封面与播放悬浮浮层 */}
                           <div className="relative w-12 h-12 rounded-control overflow-hidden bg-surface-base border border-line shrink-0">
                             {pl.isHeart ? (
-                              <div className="w-full h-full bg-white/[0.08] flex items-center justify-center text-fg">
+                              <div className="w-full h-full bg-rose-500/15 flex items-center justify-center text-rose-400">
                                 <Heart className="w-5 h-5 fill-current" />
                               </div>
                             ) : (
@@ -473,7 +510,7 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
                   /* 网易云动态扫码视窗 */
                   <Surface
                     level="content"
-                    className="flex flex-col items-center justify-center p-6 border border-line text-center space-y-4"
+                    className="flex flex-col items-center justify-center p-6 border border-line-strong shadow-raise backdrop-blur-glass text-center space-y-4"
                   >
                     <div className="relative p-3 rounded-card bg-white">
                       {qrImg ? (
@@ -502,7 +539,7 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
                           {/* 待确认遮罩 */}
                           {qrStatus === 802 && (
                             <div className="absolute inset-0 bg-surface-base/90 rounded-control flex flex-col items-center justify-center text-fg gap-2 p-2">
-                              <CheckCircle2 className="w-7 h-7 text-fg" />
+                              <CheckCircle2 className="w-7 h-7 text-success" />
                               <span className="text-body font-semibold">请在手机上点击确认</span>
                             </div>
                           )}
@@ -558,9 +595,14 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
                   </Surface>
                 ) : (
                   /* 其他平台 (QQ/酷狗/酷我/汽水) Cookie 导入提示 */
-                  <Surface level="content" className="p-8 border border-line text-center space-y-4">
+                  <Surface
+                    level="content"
+                    className="p-8 border border-line-strong shadow-raise backdrop-blur-glass text-center space-y-4"
+                  >
                     <div>
-                      <h4 className="text-subhead font-semibold text-fg">
+                      <h4
+                        className={`text-subhead font-semibold ${platformMeta[activePlatform].accentText}`}
+                      >
                         {platformMeta[activePlatform].name} 凭证导入
                       </h4>
                       <p className="text-body text-fg-secondary mt-1 max-w-md mx-auto">
@@ -636,9 +678,9 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
           </div>
 
           {/* 底部关闭栏 */}
-          <div className="px-6 py-4 border-t border-line flex items-center justify-between gap-4 shrink-0">
+          <div className="px-6 py-4 border-t border-line backdrop-blur-glass flex items-center justify-between gap-4 shrink-0">
             <div className="flex items-center gap-2 text-caption text-fg-tertiary">
-              <ShieldCheck className="w-4 h-4 text-fg-secondary shrink-0" />
+              <ShieldCheck className="w-4 h-4 text-success shrink-0" />
               <span>安全提示：凭据仅保存在本地沙盒，绝不上报第三方</span>
             </div>
             <Button variant="secondary" onClick={onClose}>

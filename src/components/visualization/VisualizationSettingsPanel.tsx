@@ -37,7 +37,7 @@ const SettingSlider = ({
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <label className="text-body text-fg-secondary">{label}</label>
-        <span className="rounded-control border border-line bg-surface-content px-2 py-0.5 font-mono text-caption tabular-nums text-fg-tertiary">
+        <span className="rounded-control border border-sky-400/25 bg-sky-500/12 px-2 py-0.5 font-mono text-caption tabular-nums text-info">
           {typeof value === "number" ? (Number.isInteger(step) ? value : value.toFixed(1)) : value}
         </span>
       </div>
@@ -114,10 +114,10 @@ export function VisualizationSettingsPanel({ isOpen, onClose }: VisualizationSet
           className="flex h-full w-full flex-col rounded-none border-y-0 border-r-0"
         >
           {/* Header */}
-          <div className="flex shrink-0 items-center justify-between border-b border-line px-5 py-4">
+          <div className="flex shrink-0 items-center justify-between border-b border-line bg-gradient-to-b from-white/[0.04] to-transparent px-5 py-4 backdrop-blur-glass">
             <div className="min-w-0">
               <h2 className="text-title font-semibold text-fg">可视化设置</h2>
-              <p className="mt-0.5 truncate text-caption text-fg-tertiary">
+              <p className="mt-0.5 truncate text-caption text-info">
                 {effectLabels[currentEffect] || currentEffect}
               </p>
             </div>
@@ -519,10 +519,10 @@ export function VisualizationSettingsPanel({ isOpen, onClose }: VisualizationSet
                             type="button"
                             aria-pressed={active}
                             onClick={() => updateEffectSettings("spectrumRing", { haloStyle: m.v })}
-                            className={`rounded-control border py-2 text-caption transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                            className={`rounded-control border py-2 text-caption transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                               active
-                                ? "border-line border-b-2 border-b-emphasis bg-surface-content font-semibold text-fg"
-                                : "border-line bg-transparent text-fg-secondary hover:bg-surface-content hover:text-fg"
+                                ? "border-sky-400/40 bg-sky-500/15 font-semibold text-info shadow-glow"
+                                : "border-line bg-transparent text-fg-secondary hover:border-line-strong hover:bg-surface-content hover:text-fg"
                             }`}
                           >
                             {m.label}
@@ -595,10 +595,10 @@ export function VisualizationSettingsPanel({ isOpen, onClose }: VisualizationSet
                             type="button"
                             aria-pressed={active}
                             onClick={() => updateEffectSettings("spectrumRing", { colorMode: m.v })}
-                            className={`flex-1 rounded-control border py-1.5 text-caption transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                            className={`flex-1 rounded-control border py-1.5 text-caption transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                               active
-                                ? "border-line border-b-2 border-b-emphasis bg-surface-content font-semibold text-fg"
-                                : "border-line bg-transparent text-fg-secondary hover:bg-surface-content hover:text-fg"
+                                ? "border-sky-400/40 bg-sky-500/15 font-semibold text-info shadow-glow"
+                                : "border-line bg-transparent text-fg-secondary hover:border-line-strong hover:bg-surface-content hover:text-fg"
                             }`}
                           >
                             {m.label}
@@ -925,7 +925,10 @@ export function VisualizationSettingsPanel({ isOpen, onClose }: VisualizationSet
               {presets.length > 0 && (
                 <div className="space-y-2">
                   <h4 className="text-caption text-fg-tertiary">已保存的预设</h4>
-                  <Surface level="content" className="divide-y divide-line border border-line p-1">
+                  <Surface
+                    level="content"
+                    className="divide-y divide-line border border-line-strong p-1 shadow-raise backdrop-blur-glass"
+                  >
                     {presets.map((preset) => (
                       <ListRow
                         key={preset.id}

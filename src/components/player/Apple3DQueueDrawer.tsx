@@ -136,10 +136,10 @@ export function Apple3DQueueDrawer() {
               x: 0,
             }}
             transition={{ type: "spring", stiffness: 400, damping: 28 }}
-            className={`flex items-center justify-center overflow-hidden transition-colors ${
+            className={`flex items-center justify-center overflow-hidden transition-all ${
               isHandleHovered
-                ? `${surfaceClassName("float")} rounded-r-none border-r-0`
-                : "rounded-l-control border-y border-l border-line bg-white/20 hover:bg-white/30"
+                ? `${surfaceClassName("float")} rounded-r-none border-r-0 shadow-glow`
+                : "rounded-l-control border-y border-l border-line-strong bg-white/25 hover:bg-white/35 shadow-raise"
             }`}
           >
             {isHandleHovered && (
@@ -148,8 +148,8 @@ export function Apple3DQueueDrawer() {
                 animate={{ opacity: 1, scale: 1 }}
                 className="flex flex-col items-center gap-1.5 text-fg"
               >
-                <Box className="w-4 h-4 text-fg" />
-                <span className="text-caption font-mono font-semibold leading-none text-fg-secondary">
+                <Box className="w-4 h-4 text-info" />
+                <span className="text-caption font-mono font-semibold leading-none text-fg">
                   3D
                 </span>
               </motion.div>
