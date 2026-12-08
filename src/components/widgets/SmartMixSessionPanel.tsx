@@ -3,6 +3,7 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { X } from "lucide-react";
+import { Button, Surface } from "@/components/ui/base";
 import { SmartMixSessionCard } from "./SmartMixSessionCard";
 import { QuickMixRow } from "./QuickMixRow";
 
@@ -17,7 +18,7 @@ export function SmartMixSessionPanel({ isOpen, onClose }: SmartMixSessionPanelPr
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/65 p-4 pt-20 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/65 p-4 pt-20"
       onClick={onClose}
     >
       <motion.div
@@ -27,16 +28,24 @@ export function SmartMixSessionPanel({ isOpen, onClose }: SmartMixSessionPanelPr
         className="relative w-full max-w-4xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/35 text-white/70 transition-colors hover:bg-black/55 hover:text-white"
-          aria-label="关闭智能混音"
+        <Surface
+          level="float"
+          role="dialog"
+          aria-modal="true"
+          aria-label="智能混音"
+          className="relative p-5 text-fg"
         >
-          <X className="h-5 w-5" />
-        </button>
-        <SmartMixSessionCard />
-        <QuickMixRow onPlayed={onClose} />
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onClose}
+            aria-label="关闭智能混音"
+            icon={<X className="h-4 w-4" />}
+            className="absolute right-4 top-4 z-10 h-8 w-8 px-0"
+          />
+          <SmartMixSessionCard />
+          <QuickMixRow onPlayed={onClose} />
+        </Surface>
       </motion.div>
     </div>
   );

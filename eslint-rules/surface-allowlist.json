@@ -118,17 +118,9 @@
   "src/components/visualization/VisualizationView.tsx",
   "src/components/widgets/AILinerNotes.tsx",
   "src/components/widgets/AppleDateTime.tsx",
-  "src/components/widgets/DNAJournal.tsx",
-  "src/components/widgets/DailyRecommendation.tsx",
   "src/components/widgets/GlassRadarWidget.tsx",
-  "src/components/widgets/JournalDayPanel.tsx",
-  "src/components/widgets/ListeningJournalCard.tsx",
   "src/components/widgets/MusicBackstory.tsx",
   "src/components/widgets/ProfessionalModeToggle.tsx",
-  "src/components/widgets/QuickMixRow.tsx",
   "src/components/widgets/SleepTimerPanel.tsx",
-  "src/components/widgets/SmartMixSessionCard.tsx",
-  "src/components/widgets/SmartMixSessionPanel.tsx",
-  "src/components/widgets/StatsAchievementsPanel.tsx",
   "src/components/widgets/VirtualCursor.tsx"
 ]

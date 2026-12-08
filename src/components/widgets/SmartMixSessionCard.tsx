@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { ListMusic, Play, RefreshCw, Save, SlidersHorizontal, Sparkles } from "lucide-react";
+import { Button, Surface } from "@/components/ui/base";
 import { useAudioStore } from "@/store/audioStore";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { useSmartMixStore } from "@/store/smartMixStore";
@@ -76,18 +77,15 @@ export function SmartMixSessionCard() {
   };
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-5 shadow-xl backdrop-blur-xl">
-      <div className="mb-5 flex items-start justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-fuchsia-500/15 text-fuchsia-200">
-            <Sparkles className="h-5 w-5" />
-          </div>
-          <div>
-            <h3 className="text-lg font-semibold text-white">智能混音</h3>
-            <p className="text-sm text-white/50">从一首种子曲目和三个简单控制创建播放队列。</p>
-          </div>
+    <Surface level="content" className="border border-line p-5 text-fg">
+      <div className="mb-5 flex items-start justify-between gap-4 pr-10">
+        <div>
+          <h3 className="text-title font-semibold text-fg">智能混音</h3>
+          <p className="mt-0.5 text-body text-fg-secondary">
+            从一首种子曲目和三个简单控制创建播放队列。
+          </p>
         </div>
-        <div className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/55">
+        <div className="shrink-0 rounded-control border border-line bg-surface-base px-2.5 py-1 text-caption text-fg-secondary">
           {sessionSongs.length > 0 ? `${sessionSongs.length} 首曲目` : "无混音"}
         </div>
       </div>
@@ -95,20 +93,18 @@ export function SmartMixSessionCard() {
       <div
         role="status"
         aria-live="polite"
-        className="mb-4 rounded-xl border border-fuchsia-300/20 bg-fuchsia-500/10 px-3 py-2 text-sm text-fuchsia-100"
+        className="mb-4 rounded-control border border-line bg-surface-base px-3 py-2 text-body text-fg-secondary"
       >
         {statusMessage}
       </div>
 
-      <div className="mb-5 grid gap-3 md:grid-cols-[1fr_auto]">
+      <div className="mb-5 grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
         <label className="block">
-          <span className="mb-1 block text-xs uppercase tracking-wider text-white/40">
-            种子曲目
-          </span>
+          <span className="mb-1 block text-caption text-fg-tertiary">种子曲目</span>
           <select
             value={seedSong?.id || ""}
             onChange={(event) => setSelectedSeedId(event.target.value)}
-            className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none transition-colors focus:border-fuchsia-300/50"
+            className="h-9 w-full rounded-control border border-line bg-surface-base px-3 text-body text-fg outline-none transition-colors focus:border-emphasis/60"
           >
             {songs.length === 0 ? (
               <option value="">请先导入歌曲</option>
@@ -121,14 +117,16 @@ export function SmartMixSessionCard() {
             )}
           </select>
         </label>
-        <button
+        <Button
+          variant="primary"
+          size="md"
           onClick={handleStart}
           disabled={!canStart}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-black transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+          icon={<Sparkles className="h-4 w-4" />}
+          className="h-9 px-4"
         >
-          <Sparkles className="h-4 w-4" />
           Start mix
-        </button>
+        </Button>
       </div>
 
       <div className="grid gap-3 md:grid-cols-3">
@@ -154,44 +152,46 @@ export function SmartMixSessionCard() {
       </div>
 
       <div className="mt-5 flex flex-wrap gap-2">
-        <button
+        <Button
+          variant="secondary"
+          size="md"
           onClick={handleRegenerate}
           disabled={!currentSession}
-          className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-sm text-white/70 transition-colors hover:bg-white/15 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+          icon={<RefreshCw className="h-4 w-4" />}
         >
-          <RefreshCw className="h-4 w-4" />
           重新生成
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="secondary"
+          size="md"
           onClick={handlePlay}
           disabled={!currentSession}
-          className="inline-flex items-center gap-2 rounded-xl bg-fuchsia-500/20 px-4 py-2 text-sm text-fuchsia-100 transition-colors hover:bg-fuchsia-500/30 disabled:cursor-not-allowed disabled:opacity-40"
+          icon={<Play className="h-4 w-4" />}
         >
-          <Play className="h-4 w-4" />
           播放混音
-        </button>
+        </Button>
       </div>
 
-      <div className="mt-4 grid gap-2 md:grid-cols-[1fr_auto]">
+      <div className="mt-4 grid gap-2 md:grid-cols-[1fr_auto] md:items-end">
         <label className="block">
-          <span className="mb-1 block text-xs uppercase tracking-wider text-white/40">
-            保存为播放列表
-          </span>
+          <span className="mb-1 block text-caption text-fg-tertiary">保存为播放列表</span>
           <input
             value={playlistName}
             onChange={(event) => setPlaylistName(event.target.value)}
             maxLength={80}
-            className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none transition-colors placeholder:text-white/30 focus:border-fuchsia-300/50"
+            className="h-9 w-full rounded-control border border-line bg-surface-base px-3 text-body text-fg outline-none transition-colors placeholder:text-fg-tertiary focus:border-emphasis/60"
           />
         </label>
-        <button
+        <Button
+          variant="secondary"
+          size="md"
           onClick={handleSave}
           disabled={!currentSession}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-sm text-white/70 transition-colors hover:bg-white/15 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+          icon={<Save className="h-4 w-4" />}
+          className="h-9"
         >
-          <Save className="h-4 w-4" />
           保存播放列表
-        </button>
+        </Button>
       </div>
 
       <div className="mt-5 space-y-2">
@@ -203,12 +203,12 @@ export function SmartMixSessionCard() {
             .map((song, index) => <TrackPreview key={song.id} song={song} index={index} />)
         )}
         {sessionSongs.length > 6 && (
-          <div className="text-center text-xs text-white/35">
+          <div className="text-center text-caption text-fg-tertiary">
             +{sessionSongs.length - 6} 队列中还有更多曲目
           </div>
         )}
       </div>
-    </div>
+    </Surface>
   );
 }
 
@@ -230,13 +230,13 @@ function KnobSlider({
   onChange: (value: number) => void;
 }) {
   return (
-    <label className="rounded-xl border border-white/10 bg-black/20 p-3">
-      <div className="mb-2 flex items-center justify-between gap-2 text-xs text-white/55">
-        <span className="inline-flex items-center gap-1">
-          <SlidersHorizontal className="h-3.5 w-3.5" />
+    <label className="rounded-card border border-line bg-surface-base p-3">
+      <div className="mb-2 flex items-center justify-between gap-2 text-caption text-fg-secondary">
+        <span className="inline-flex items-center gap-1.5">
+          <SlidersHorizontal className="h-3.5 w-3.5 text-fg-tertiary" aria-hidden="true" />
           {label}
         </span>
-        <span>{display}</span>
+        <span className="tabular-nums text-fg">{display}</span>
       </div>
       <input
         type="range"
@@ -245,7 +245,7 @@ function KnobSlider({
         step={step}
         value={value}
         onChange={(event) => onChange(Number(event.target.value))}
-        className="w-full accent-fuchsia-300"
+        className="w-full accent-white"
       />
     </label>
   );
@@ -254,34 +254,38 @@ function KnobSlider({
 function LengthStepper({ value, onChange }: { value: number; onChange: (value: number) => void }) {
   const change = (delta: number) => onChange(Math.max(5, Math.min(50, value + delta)));
   return (
-    <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-      <div className="mb-2 flex items-center justify-between text-xs text-white/55">
+    <div className="rounded-card border border-line bg-surface-base p-3">
+      <div className="mb-2 flex items-center justify-between text-caption text-fg-secondary">
         <span>长度</span>
-        <span>{value} 首曲目</span>
+        <span className="tabular-nums text-fg">{value} 首曲目</span>
       </div>
       <div className="flex items-center gap-2">
-        <button
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={() => change(-1)}
-          className="h-9 w-9 rounded-lg bg-white/10 text-white/70 hover:bg-white/15"
           aria-label="减少混音长度"
+          className="h-8 w-8 px-0"
         >
           -
-        </button>
+        </Button>
         <input
           type="number"
           min={5}
           max={50}
           value={value}
           onChange={(event) => onChange(Math.max(5, Math.min(50, Number(event.target.value))))}
-          className="h-9 min-w-0 flex-1 rounded-lg border border-white/10 bg-black/20 px-2 text-center text-sm text-white outline-none"
+          className="h-8 min-w-0 flex-1 rounded-control border border-line bg-surface-content px-2 text-center text-body tabular-nums text-fg outline-none focus:border-emphasis/60"
         />
-        <button
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={() => change(1)}
-          className="h-9 w-9 rounded-lg bg-white/10 text-white/70 hover:bg-white/15"
           aria-label="增加混音长度"
+          className="h-8 w-8 px-0"
         >
           +
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -289,9 +293,9 @@ function LengthStepper({ value, onChange }: { value: number; onChange: (value: n
 
 function EmptyMixState() {
   return (
-    <div className="rounded-xl border border-dashed border-white/10 bg-white/[0.03] p-5 text-center">
-      <ListMusic className="mx-auto mb-2 h-5 w-5 text-white/35" />
-      <p className="text-sm text-white/50">开始混音以预览前几首曲目。</p>
+    <div className="rounded-card border border-dashed border-line bg-surface-base p-5 text-center">
+      <ListMusic className="mx-auto mb-2 h-5 w-5 text-fg-tertiary" aria-hidden="true" />
+      <p className="text-body text-fg-secondary">开始混音以预览前几首曲目。</p>
     </div>
   );
 }
@@ -302,17 +306,17 @@ function TrackPreview({ song, index }: { song: Song; index: number }) {
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.03 }}
-      className="flex items-center gap-3 rounded-xl bg-white/[0.04] px-3 py-2"
+      className="flex items-center gap-3 rounded-control border border-line bg-surface-base px-3 py-2"
     >
-      <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-xs text-white/55">
+      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-control border border-line bg-surface-content text-caption tabular-nums text-fg-secondary">
         {index + 1}
       </div>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium text-white">{song.title}</div>
-        <div className="truncate text-xs text-white/45">{song.artist}</div>
+        <div className="truncate text-body font-medium text-fg">{song.title}</div>
+        <div className="truncate text-caption text-fg-tertiary">{song.artist}</div>
       </div>
       {song.genre && (
-        <div className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-white/45">
+        <div className="shrink-0 rounded-control border border-line bg-surface-content px-2 py-0.5 text-caption text-fg-tertiary">
           {song.genre}
         </div>
       )}
