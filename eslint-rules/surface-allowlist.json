@@ -50,7 +50,6 @@
   "src/components/library/hub/PlaylistDetailDrawer.tsx",
   "src/components/library/hub/PlaylistHubTab.tsx",
   "src/components/library/hub/QualityDistributionChart.tsx",
-  "src/components/lyrics/FullscreenLyrics.tsx",
   "src/components/lyrics/LyricSettingsPanel.tsx",
   "src/components/lyrics/LyricVisualizer.tsx",
   "src/components/lyrics/LyricsCoverEditor.tsx",
