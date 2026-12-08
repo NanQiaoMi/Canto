@@ -23,6 +23,7 @@ import { AppleAudioSourceIndicator } from "@/components/player/AppleAudioSourceI
 import { smoothAudioValue } from "@/lib/audio/audioMotionSmoothing";
 import { usePlaybackRuntimeStore } from "@/store/playbackRuntimeStore";
 import {
+  getPlayer3DAuraOpacity,
   getPlayer3DCoverScale,
   getPlayer3DTrackMotion,
   isPlayer3DVisualsActive,
@@ -153,12 +154,20 @@ const BreathingBorder = memo(
 );
 BreathingBorder.displayName = "BreathingBorder";
 
+interface CoverThemeColors {
+  primary: string;
+  secondary: string;
+  accent?: string;
+}
+
 interface CoverWith3DEffectProps {
   cover?: string;
   title: string;
   isPlaying: boolean;
   albumId?: string;
+  auraOpacity: MotionValue<number>;
   coverScale: MotionValue<number>;
+  themeColors?: CoverThemeColors | null;
 }
 
 const APPLE_SPRING_CONFIG = {
@@ -171,12 +180,17 @@ const APPLE_SPRING_CONFIG = {
 
 const DEFAULT_COVER_SRC = "/default-cover.svg";
 
+const DEFAULT_THEME_PRIMARY = "rgba(0, 0, 0, 0.9)";
+
 const CoverWith3DEffect: React.FC<CoverWith3DEffectProps> = memo(
-  ({ cover, title, isPlaying, albumId, coverScale }) => {
+  ({ cover, title, isPlaying, albumId, auraOpacity, coverScale, themeColors }) => {
     const shouldReduceMotion = useReducedMotion();
     const [tilt, setTilt] = useState({ x: 0, y: 0 });
     const pointerFrameRef = useRef<number | null>(null);
     const nextTiltRef = useRef({ x: 0, y: 0 });
+    const hasAlbumTheme = Boolean(
+      themeColors && themeColors.primary && themeColors.primary !== DEFAULT_THEME_PRIMARY
+    );
 
     const handleMouseMove = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
@@ -233,8 +247,38 @@ const CoverWith3DEffect: React.FC<CoverWith3DEffectProps> = memo(
         onMouseLeave={handleMouseLeave}
       >
         <motion.div className="relative w-full aspect-square" style={{ scale: coverScale }}>
+          {/* Album-derived ambient aura */}
           <div
-            className="relative w-full h-full rounded-card overflow-hidden border border-line shadow-raise bg-surface-content"
+            aria-hidden="true"
+            data-aura="album"
+            className="absolute -inset-8 rounded-[2.5rem] pointer-events-none transition-opacity duration-700"
+            style={{
+              opacity: isPlaying ? 0.85 : 0.5,
+              background:
+                hasAlbumTheme && themeColors
+                  ? `radial-gradient(ellipse at 35% 30%, ${themeColors.primary} 0%, ${themeColors.secondary} 48%, transparent 76%)`
+                  : "radial-gradient(ellipse at 50% 45%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.04) 48%, transparent 74%)",
+              filter: "blur(44px)",
+            }}
+          />
+
+          {/* Audio-reactive breathing halo */}
+          <motion.div
+            aria-hidden="true"
+            className="absolute -inset-4 rounded-[2.5rem] pointer-events-none"
+            style={{
+              opacity: auraOpacity,
+              background:
+                hasAlbumTheme && themeColors
+                  ? `radial-gradient(ellipse at center, ${themeColors.primary} 0%, rgba(255, 255, 255, 0.14) 42%, transparent 72%)`
+                  : "radial-gradient(ellipse at center, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.12) 38%, transparent 72%)",
+              filter: "blur(24px)",
+            }}
+          />
+
+          <div
+            data-cover-frame="3d"
+            className="relative w-full h-full rounded-card overflow-hidden border border-line-strong shadow-stage bg-surface-content"
             style={{
               transformStyle: "preserve-3d",
               transform: "translateZ(0)",
@@ -247,6 +291,15 @@ const CoverWith3DEffect: React.FC<CoverWith3DEffectProps> = memo(
               className="object-cover"
               priority
               unoptimized
+            />
+            {/* Subtle specular rim sheen */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 rounded-card bg-gradient-to-br from-white/[0.12] via-transparent to-black/[0.18] pointer-events-none"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 rounded-card ring-1 ring-inset ring-white/[0.12] pointer-events-none"
             />
           </div>
         </motion.div>
@@ -314,6 +367,7 @@ export const Player3D: React.FC = () => {
   const [showFullscreenLyrics, setShowFullscreenLyrics] = useState(false);
   const audioLevelRef = useRef(0);
   const audioLastFrameAtRef = useRef(0);
+  const auraOpacity = useMotionValue(0);
   const coverScale = useMotionValue(1);
 
   useEffect(() => {
@@ -321,6 +375,7 @@ export const Player3D: React.FC = () => {
     // effect 重启并立即 scheduleSample() 排第一帧（无需等下一轮渲染）。
     if (!shouldRunFrameLoop) {
       audioLevelRef.current = 0;
+      auraOpacity.set(0);
       coverScale.set(1);
       return;
     }
@@ -355,6 +410,7 @@ export const Player3D: React.FC = () => {
       }
 
       audioLevelRef.current = smoothAudioValue(audioLevelRef.current, targetLevel, deltaMs);
+      auraOpacity.set(getPlayer3DAuraOpacity(true, audioLevelRef.current));
       coverScale.set(getPlayer3DCoverScale(true, audioLevelRef.current));
       scheduleSample();
     };
@@ -379,9 +435,10 @@ export const Player3D: React.FC = () => {
       if (frameId !== null) cancelAnimationFrame(frameId);
       audioLastFrameAtRef.current = 0;
       audioLevelRef.current = 0;
+      auraOpacity.set(0);
       coverScale.set(1);
     };
-  }, [coverScale, shouldRunFrameLoop]);
+  }, [auraOpacity, coverScale, shouldRunFrameLoop]);
 
   const handleBack = useCallback(() => {
     setIsTransitioning(true);
@@ -446,7 +503,9 @@ export const Player3D: React.FC = () => {
                       title={currentSong.title}
                       isPlaying={isVisualPlaybackActive}
                       albumId={currentSong.id}
+                      auraOpacity={auraOpacity}
                       coverScale={coverScale}
+                      themeColors={themeColors}
                     />
                   </motion.div>
                 ) : (
@@ -458,7 +517,7 @@ export const Player3D: React.FC = () => {
                     exit={trackChangeMotion.exit}
                     transition={trackChangeMotion.transition}
                   >
-                    <div className="relative w-full max-w-[460px] aspect-square rounded-card border border-line bg-surface-content shadow-raise flex items-center justify-center mx-auto lg:mx-0">
+                    <div className="relative w-full max-w-[460px] aspect-square rounded-card border border-line-strong bg-surface-content shadow-stage flex items-center justify-center mx-auto lg:mx-0">
                       <svg
                         className="w-20 h-20 text-fg-tertiary"
                         fill="currentColor"
@@ -518,10 +577,10 @@ export const Player3D: React.FC = () => {
                   disabled={!currentSong}
                   aria-label={isCurrentFavorite ? "取消收藏" : "收藏"}
                   aria-pressed={isCurrentFavorite}
-                  className={`w-10 h-10 rounded-control flex items-center justify-center border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-35 disabled:cursor-not-allowed ${
+                  className={`w-11 h-11 rounded-full flex items-center justify-center border backdrop-blur-glass shadow-raise hover:shadow-float transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-35 disabled:cursor-not-allowed ${
                     isCurrentFavorite
-                      ? "bg-surface-content border-white/20 text-danger"
-                      : "bg-surface-content border-line text-fg-secondary hover:text-fg hover:border-white/20"
+                      ? "bg-rose-500/20 border-rose-400/40 text-danger"
+                      : "bg-surface-float border-line-strong text-fg-secondary hover:text-fg hover:border-white/25"
                   }`}
                   title={isCurrentFavorite ? "取消收藏" : "收藏"}
                 >
@@ -540,7 +599,7 @@ export const Player3D: React.FC = () => {
                     });
                   }}
                   aria-label="进入全屏沉浸可视化"
-                  className="w-10 h-10 rounded-control flex items-center justify-center border border-line bg-surface-content text-fg-secondary transition-colors hover:text-fg hover:border-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60"
+                  className="w-11 h-11 rounded-full flex items-center justify-center border border-line-strong bg-surface-float backdrop-blur-glass shadow-raise hover:shadow-float text-fg-secondary transition-all hover:text-fg hover:border-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60"
                   title="进入全屏沉浸可视化"
                 >
                   <Sparkles className="w-5 h-5" />
@@ -578,8 +637,17 @@ export const Player3D: React.FC = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.4 }}
         >
-          <Surface level="float" className="max-w-4xl mx-auto px-6 sm:px-8 py-5">
-            <div>
+          <Surface
+            level="float"
+            className="relative overflow-hidden max-w-4xl mx-auto px-6 sm:px-8 py-5"
+          >
+            {/* Subtle top-left liquid-glass specular highlight sheen */}
+            <div
+              aria-hidden="true"
+              data-dock-sheen="specular"
+              className="absolute inset-0 bg-gradient-to-tr from-white/[0.04] via-transparent to-white/[0.02] pointer-events-none"
+            />
+            <div className="relative z-10">
               {/* 进度条 (隔离叶子自更新) */}
               <div className="mb-2">
                 <GlassProgressBar
@@ -615,9 +683,9 @@ export const Player3D: React.FC = () => {
                     }}
                     aria-label="随机播放"
                     aria-pressed={loopMode === "shuffle"}
-                    className={`p-2 rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                    className={`p-2 rounded-control transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                       loopMode === "shuffle"
-                        ? "text-fg bg-white/15"
+                        ? "text-fg bg-white/15 shadow-glow"
                         : "text-fg-tertiary hover:text-fg hover:bg-white/[0.06]"
                     }`}
                     title="随机播放"
@@ -643,9 +711,9 @@ export const Player3D: React.FC = () => {
                           : "顺序播放"
                     }
                     aria-pressed={loopMode === "all" || loopMode === "single"}
-                    className={`p-2 rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                    className={`p-2 rounded-control transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                       loopMode === "all" || loopMode === "single"
-                        ? "text-fg bg-white/15"
+                        ? "text-fg bg-white/15 shadow-glow"
                         : "text-fg-tertiary hover:text-fg hover:bg-white/[0.06]"
                     }`}
                     title={
@@ -696,7 +764,7 @@ export const Player3D: React.FC = () => {
                     aria-busy={isPlaybackPending}
                     aria-label={isPlaybackPending ? "正在加载或缓冲" : isPlaying ? "暂停" : "播放"}
                     title={isPlaybackPending ? "正在加载或缓冲" : isPlaying ? "暂停" : "播放"}
-                    className={`w-16 h-16 rounded-full bg-emphasis text-emphasis-contrast hover:bg-white/90 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-30 ${
+                    className={`w-16 h-16 rounded-full bg-fg text-surface-base shadow-glow hover:scale-105 hover:bg-white/95 flex items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-30 ${
                       isPlaybackPending ? "ring-4 ring-white/25" : ""
                     }`}
                   >
@@ -754,9 +822,9 @@ export const Player3D: React.FC = () => {
                     onClick={() => togglePanel("shelf3D")}
                     aria-label="3D 空间唱片架"
                     aria-pressed={isQueueOpen}
-                    className={`p-2 rounded-control transition-colors ml-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                    className={`p-2 rounded-control transition-all ml-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                       isQueueOpen
-                        ? "text-fg bg-white/15"
+                        ? "text-fg bg-white/15 shadow-glow"
                         : "text-fg-secondary hover:text-fg hover:bg-white/[0.06]"
                     }`}
                     title="3D 空间唱片架 (快捷键 Q / ⌘L)"
@@ -784,7 +852,7 @@ export const Player3D: React.FC = () => {
         onClick={handleBack}
         aria-label="返回首页"
         title="返回首页"
-        className="absolute top-8 right-8 w-10 h-10 rounded-control bg-surface-content border border-line text-fg-secondary flex items-center justify-center transition-colors hover:text-fg hover:border-white/20 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 z-50"
+        className="absolute top-8 right-8 w-11 h-11 rounded-full bg-surface-float backdrop-blur-glass border border-line-strong shadow-raise hover:shadow-float text-fg-secondary flex items-center justify-center transition-all hover:text-fg hover:border-white/25 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 z-50"
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.4, duration: 0.3 }}

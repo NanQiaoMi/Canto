@@ -9,6 +9,7 @@ type MotionMockProps = {
 
 const player3DTestState = vi.hoisted(() => ({
   reducedMotion: false,
+  themeColors: null as { primary: string; secondary: string; accent: string } | null,
   getAudioAnalyser: vi.fn(() => null),
   resumeAudioContext: vi.fn(() => Promise.resolve()),
   motionExitTargets: [] as Array<{ childTypes: string[]; exit: unknown }>,
@@ -112,7 +113,7 @@ vi.mock("framer-motion", async () => {
 });
 
 vi.mock("@/hooks/useAlbumTheme", () => ({
-  useAlbumTheme: () => ({ themeColors: null }),
+  useAlbumTheme: () => ({ themeColors: player3DTestState.themeColors }),
 }));
 
 vi.mock("@/hooks/useAudioPlayer", () => ({
@@ -156,6 +157,7 @@ describe("Player3D", () => {
 
   beforeEach(() => {
     player3DTestState.reducedMotion = false;
+    player3DTestState.themeColors = null;
     player3DTestState.getAudioAnalyser.mockClear();
     player3DTestState.resumeAudioContext.mockClear();
     player3DTestState.motionExitTargets.length = 0;
@@ -495,13 +497,15 @@ describe("Player3D", () => {
     expect(lyricsRegion?.getAttribute("tabindex")).toBe("0");
   });
 
-  it("toggles favorite with restrained semantic danger styling instead of saturated pink", async () => {
+  it("toggles favorite with liquid-glass styling and warm rose danger glow instead of saturated pink", async () => {
     await act(async () => root.render(<Player3D />));
 
     const favButton = host.querySelector<HTMLButtonElement>('button[aria-label="收藏"]');
     expect(favButton).not.toBeNull();
     expect(favButton?.getAttribute("aria-pressed")).toBe("false");
-    expect(favButton?.className).not.toContain("backdrop-blur");
+    expect(favButton?.className).toContain("backdrop-blur-glass");
+    expect(favButton?.className).toContain("bg-surface-float");
+    expect(favButton?.className).toContain("border-line-strong");
 
     await act(async () => {
       favButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -510,8 +514,44 @@ describe("Player3D", () => {
     const activeFavButton = host.querySelector<HTMLButtonElement>('button[aria-label="取消收藏"]');
     expect(activeFavButton).not.toBeNull();
     expect(activeFavButton?.getAttribute("aria-pressed")).toBe("true");
+    expect(activeFavButton?.className).toContain("bg-rose-500/20");
+    expect(activeFavButton?.className).toContain("border-rose-400/40");
     expect(activeFavButton?.className).toContain("text-danger");
     expect(activeFavButton?.className).not.toContain("pink-500");
+  });
+
+  it("renders album-derived ambient aura, 3D cover stage depth, and liquid-glass playback dock details", async () => {
+    player3DTestState.themeColors = {
+      primary: "rgba(96, 48, 32, 0.95)",
+      secondary: "rgba(42, 24, 18, 0.85)",
+      accent: "rgba(128, 72, 48, 0.7)",
+    };
+    usePlayerStore.getState().setLoopMode("shuffle");
+
+    await act(async () => root.render(<Player3D />));
+
+    const aura = host.querySelector<HTMLElement>('[data-aura="album"]');
+    expect(aura).not.toBeNull();
+    expect(aura?.style.background).toContain("rgba(96, 48, 32, 0.95)");
+    expect(aura?.style.background).toContain("rgba(42, 24, 18, 0.85)");
+
+    const coverFrame = host.querySelector<HTMLElement>('[data-cover-frame="3d"]');
+    expect(coverFrame?.className).toContain("shadow-stage");
+    expect(coverFrame?.className).toContain("border-line-strong");
+
+    const dockSheen = host.querySelector<HTMLElement>('[data-dock-sheen="specular"]');
+    expect(dockSheen).not.toBeNull();
+
+    const shuffleButton = host.querySelector<HTMLButtonElement>('button[aria-label="随机播放"]');
+    expect(shuffleButton?.className).toContain("bg-white/15");
+    expect(shuffleButton?.className).toContain("shadow-glow");
+
+    const playButton = host.querySelector<HTMLButtonElement>(
+      'button[class*="w-16"][class*="h-16"]'
+    );
+    expect(playButton?.className).toContain("bg-fg");
+    expect(playButton?.className).toContain("text-surface-base");
+    expect(playButton?.className).toContain("shadow-glow");
   });
 
   it("renders playback errors using the restrained Toast alert", async () => {
