@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Search,
@@ -12,9 +12,10 @@ import {
   User,
   Disc,
   Loader2,
-  ListPlus,
   Play,
-  Plus,
+  Settings2,
+  Sliders,
+  Check,
 } from "lucide-react";
 import { useSearchStore, SearchType, FilterType, SourceTabType } from "@/store/searchStore";
 import { useSourceConfigStore } from "@/store/sourceConfigStore";
@@ -25,13 +26,12 @@ import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { useQueueStore } from "@/store/queueStore";
 import { useSleepTimerStore } from "@/store/sleepTimerStore";
-import { CoverImage } from "@/components/shared/ui/CoverImage";
-import { VirtualList, type VirtualListHandle } from "@/components/shared/Glass/VirtualList";
+import { type VirtualListHandle } from "@/components/shared/Glass/VirtualList";
 import { featureFlags } from "@/lib/perf/featureFlags";
 import { parseSearchCommand } from "@/lib/search/commandRouter";
 import { executeSearchCommand } from "@/lib/search/commandExecutor";
-import { abortOnlineSearchRequest, SEARCH_PROVIDER_LABELS } from "@/lib/search/onlineSearch";
-import { Settings2, Sliders, Check, RotateCw } from "lucide-react";
+import { abortOnlineSearchRequest } from "@/lib/search/onlineSearch";
+import { SearchProviderStatusBar, SearchResultsList } from "@/components/search/SearchResultsList";
 
 interface SpeechRecognitionLike {
   lang: string;
@@ -68,165 +68,6 @@ const _SOURCE_TABS = [
   { key: "kugou", label: "酷狗" },
   { key: "kuwo", label: "酷我" },
 ];
-
-const getSourceBadge = (source?: string) => {
-  switch (source) {
-    case "netease":
-      return (
-        <span className="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30 shrink-0">
-          网易云
-        </span>
-      );
-    case "qq":
-      return (
-        <span className="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shrink-0">
-          QQ 音乐
-        </span>
-      );
-    case "kugou":
-      return (
-        <span className="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">
-          酷狗
-        </span>
-      );
-    case "kuwo":
-      return (
-        <span className="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">
-          酷我
-        </span>
-      );
-    case "qishui":
-      return (
-        <span className="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/30 shrink-0">
-          汽水
-        </span>
-      );
-    case "local":
-      return (
-        <span className="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-orange-500/20 text-orange-300 border border-orange-500/30 shrink-0">
-          本地
-        </span>
-      );
-    case "lx_custom":
-      return (
-        <span className="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 shrink-0">
-          洛雪源
-        </span>
-      );
-    default:
-      return null;
-  }
-};
-
-// Row = p-1.5 (12px) + 36px cover = 48px; + 4px gap = 52px item slot (S4-6a).
-const SEARCH_ROW_CONTENT_HEIGHT = 48;
-const SEARCH_RESULT_ROW_HEIGHT = 52;
-const SEARCH_LIST_MAX_HEIGHT = 420;
-
-const formatDuration = (seconds: number): string => {
-  if (isNaN(seconds) || seconds < 0) return "0:00";
-  const mins = Math.floor(seconds / 60);
-  const secs = Math.floor(seconds % 60);
-  return `${mins}:${secs.toString().padStart(2, "0")}`;
-};
-
-const getResultKey = (song: Song, index: number) =>
-  `${song.source || "src"}-${song.id || "id"}-${index}`;
-
-interface SearchResultRowProps {
-  song: Song;
-  index: number;
-  onPlay: (song: Song) => void;
-  onAddNext: (e: React.MouseEvent, song: Song) => void;
-  onAddToQueue: (e: React.MouseEvent, song: Song) => void;
-  onToggleAlternates?: (song: Song) => void;
-  isAlternatesExpanded?: boolean;
-}
-
-/** One search result row; memoized so scrolling only renders the visible window (S4-6a). */
-const SearchResultRow = memo(function SearchResultRow({
-  song,
-  index,
-  onPlay,
-  onAddNext,
-  onAddToQueue,
-  onToggleAlternates,
-  isAlternatesExpanded = false,
-}: SearchResultRowProps) {
-  const altCount = song.alternateSources?.length ?? 0;
-  return (
-    <div
-      data-search-index={index}
-      onClick={() => onPlay(song)}
-      style={{ height: SEARCH_ROW_CONTENT_HEIGHT }}
-      className="flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-white/10 cursor-pointer transition-colors group"
-    >
-      <div className="relative w-9 h-9 rounded-lg overflow-hidden shrink-0 bg-white/5">
-        <CoverImage
-          src={song.cover}
-          alt={song.title}
-          fill
-          size="sm"
-          sizes="36px"
-          className="object-cover"
-        />
-        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-          <Play className="w-4 h-4 text-white fill-white" />
-        </div>
-      </div>
-
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs font-medium text-white truncate">{song.title}</span>
-          {getSourceBadge(song.source)}
-        </div>
-        <div className="text-[11px] text-white/50 truncate mt-0.5">
-          {song.artist} {song.album ? `• ${song.album}` : ""}
-        </div>
-      </div>
-
-      <div className="text-[11px] text-white/40 font-mono tabular-nums shrink-0 mr-1">
-        {formatDuration(song.duration)}
-      </div>
-
-      {altCount > 0 && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleAlternates?.(song);
-          }}
-          className={`px-2 py-0.5 rounded-control border text-caption transition-colors shrink-0 ${
-            isAlternatesExpanded
-              ? "bg-emphasis text-emphasis-contrast border-emphasis"
-              : "bg-surface-content text-fg-secondary border-line hover:text-fg"
-          }`}
-          title="查看同曲目在线备用音源"
-        >
-          +{altCount} 备用源
-        </button>
-      )}
-
-      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-        <button
-          onClick={(e) => onAddNext(e, song)}
-          className="w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/70 hover:text-white transition-colors"
-          title="下一首播放"
-        >
-          <ListPlus className="w-3.5 h-3.5" />
-        </button>
-        <button
-          onClick={(e) => onAddToQueue(e, song)}
-          className="w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/70 hover:text-white transition-colors"
-          title="添加到队列"
-        >
-          <Plus className="w-3.5 h-3.5" />
-        </button>
-      </div>
-    </div>
-  );
-});
-SearchResultRow.displayName = "SearchResultRow";
 
 export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
   const query = useSearchStore((state) => state.query);
@@ -290,7 +131,6 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
   const [voiceFeedback, setVoiceFeedback] = useState<string | null>(null);
   const [_isInputFocused, setIsInputFocused] = useState(false);
   const [showSourceQuickToggle, setShowSourceQuickToggle] = useState(false);
-  const [expandedAltSongKey, setExpandedAltSongKey] = useState<string | null>(null);
 
   const enabledSources = useMemo(() => {
     return Object.values(sourceMatrix).filter((s) => s.enabled);
@@ -462,16 +302,14 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
   );
 
   const handleAddNext = useCallback(
-    (e: React.MouseEvent, song: Song) => {
-      e.stopPropagation();
+    (song: Song) => {
       insertNext(song);
     },
     [insertNext]
   );
 
   const handleAddToQueue = useCallback(
-    (e: React.MouseEvent, song: Song) => {
-      e.stopPropagation();
+    (song: Song) => {
       addToQueue(song);
     },
     [addToQueue]
@@ -490,35 +328,6 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
   useEffect(() => {
     resultListRef.current?.scrollToTop();
   }, [query, page, activeSourceTab, results]);
-
-  const handleToggleAlternates = useCallback((song: Song) => {
-    const key = `${song.source}:${song.id}`;
-    setExpandedAltSongKey((prev) => (prev === key ? null : key));
-  }, []);
-
-  const expandedAltSong = useMemo(() => {
-    if (!expandedAltSongKey) return null;
-    return results.find((s) => `${s.source}:${s.id}` === expandedAltSongKey) ?? null;
-  }, [expandedAltSongKey, results]);
-
-  const renderResultRow = useCallback(
-    (song: Song, index: number) => {
-      const key = `${song.source}:${song.id}`;
-      return (
-        <SearchResultRow
-          key={getResultKey(song, index)}
-          song={song}
-          index={index}
-          onPlay={handlePlaySong}
-          onAddNext={handleAddNext}
-          onAddToQueue={handleAddToQueue}
-          onToggleAlternates={handleToggleAlternates}
-          isAlternatesExpanded={expandedAltSongKey === key}
-        />
-      );
-    },
-    [handlePlaySong, handleAddNext, handleAddToQueue, handleToggleAlternates, expandedAltSongKey]
-  );
 
   const _handleHistoryClick = useCallback(
     (historyQuery: string) => {
@@ -877,111 +686,14 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
                   )}
 
                   {/* Per-provider Online Search Status (S2) */}
-                  {Boolean(query) &&
-                    (providerStatuses.length > 0 || Boolean(onlineSearchError)) &&
-                    (() => {
-                      const attempted = providerStatuses.filter((p) => p.state !== "unconfigured");
-                      const unconfiguredCount = providerStatuses.filter(
-                        (p) => p.state === "unconfigured"
-                      ).length;
-                      const hasFailure =
-                        Boolean(onlineSearchError) ||
-                        attempted.some((p) => p.state === "failed" || p.state === "timeout");
-
-                      return (
-                        <div
-                          data-testid="search-provider-status"
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-line bg-surface-content px-2.5 py-1.5 text-caption text-fg-secondary"
-                        >
-                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                            {attempted.map((p) => (
-                              <span
-                                key={p.source}
-                                className={
-                                  p.state === "failed"
-                                    ? "text-danger"
-                                    : p.state === "timeout"
-                                      ? "text-warning"
-                                      : "text-fg"
-                                }
-                              >
-                                {p.label}{" "}
-                                {p.state === "ok"
-                                  ? `${p.count} 条`
-                                  : p.state === "timeout"
-                                    ? "超时"
-                                    : "失败"}
-                              </span>
-                            ))}
-                            {attempted.length === 0 && onlineSearchError && (
-                              <span className="text-danger">{onlineSearchError}</span>
-                            )}
-                            {attempted.length === 0 &&
-                              !onlineSearchError &&
-                              unconfiguredCount > 0 &&
-                              !isSearching && (
-                                <span className="text-fg-tertiary">在线音源未配置</span>
-                              )}
-                            {attempted.length > 0 && unconfiguredCount > 0 && (
-                              <span className="text-fg-tertiary">
-                                未配置 {unconfiguredCount} 个
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            {attempted.length === 0 && unconfiguredCount > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => openManagementModal()}
-                                className="rounded-control border border-line px-2 py-0.5 text-caption text-fg hover:bg-white/[0.06]"
-                              >
-                                配置音源
-                              </button>
-                            )}
-                            {hasFailure && (
-                              <button
-                                type="button"
-                                onClick={retryOnlineSearch}
-                                className="inline-flex items-center gap-1 rounded-control border border-line px-2 py-0.5 text-caption text-fg hover:bg-white/[0.06]"
-                              >
-                                <RotateCw className="w-3 h-3" />
-                                <span>重试</span>
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })()}
-
-                  {/* Alternate Online Sources Drawer (S3) */}
-                  {expandedAltSong && expandedAltSong.alternateSources && (
-                    <div
-                      data-testid="search-alternate-sources"
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-line bg-surface-content px-2.5 py-2 text-caption"
-                    >
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-fg-secondary">
-                          《{expandedAltSong.title}》备用音源：
-                        </span>
-                        {expandedAltSong.alternateSources.map((alt, idx) => (
-                          <button
-                            key={`${alt.source}-${alt.id}-${idx}`}
-                            type="button"
-                            onClick={() => handlePlaySong(alt)}
-                            className="rounded-control border border-line px-2 py-0.5 text-caption text-fg hover:bg-white/[0.06]"
-                          >
-                            {SEARCH_PROVIDER_LABELS[alt.source] || alt.source}
-                          </button>
-                        ))}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setExpandedAltSongKey(null)}
-                        className="text-caption text-fg-tertiary hover:text-fg"
-                      >
-                        收起
-                      </button>
-                    </div>
+                  {Boolean(query) && (
+                    <SearchProviderStatusBar
+                      providerStatuses={providerStatuses}
+                      errorMessage={onlineSearchError}
+                      isSearching={isSearching}
+                      onRetry={retryOnlineSearch}
+                      onOpenSourceConfig={() => openManagementModal()}
+                    />
                   )}
 
                   {/* History and Commands when no query */}
@@ -1052,28 +764,15 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
                           播放全部
                         </button>
                       </div>
-                      {featureFlags.virtualListSearch ? (
-                        <div
-                          className="shrink-0 max-h-[44vh]"
-                          style={{
-                            height: Math.min(
-                              SEARCH_LIST_MAX_HEIGHT,
-                              results.length * SEARCH_RESULT_ROW_HEIGHT
-                            ),
-                          }}
-                        >
-                          <VirtualList
-                            items={results}
-                            itemHeight={SEARCH_RESULT_ROW_HEIGHT}
-                            handleRef={resultListRef}
-                            getItemKey={getResultKey}
-                            className="h-full custom-scrollbar pr-1"
-                            renderItem={renderResultRow}
-                          />
-                        </div>
-                      ) : (
-                        <div className="space-y-1">{results.map(renderResultRow)}</div>
-                      )}
+                      <SearchResultsList
+                        variant="compact"
+                        virtualized={featureFlags.virtualListSearch}
+                        listRef={resultListRef}
+                        songs={results}
+                        onPlay={handlePlaySong}
+                        onAddNext={handleAddNext}
+                        onAddToQueue={handleAddToQueue}
+                      />
 
                       {/* Pagination if multiple pages */}
                       {totalPages > 1 && (

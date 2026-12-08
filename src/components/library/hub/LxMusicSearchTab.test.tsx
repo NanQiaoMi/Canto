@@ -583,4 +583,66 @@ describe("LxMusicSearchTab", () => {
     expect(container.textContent).toContain("重新挂载新结果");
     expect(container.textContent).not.toContain("卸载前旧结果");
   });
+
+  it("deduplicates aggregate results, displays provider statuses, and expands alternate sources", async () => {
+    useDataManagerStore.setState({
+      keyword: "dedupe-aggregate-107",
+      activeSourceTab: "all",
+      searchMode: "songs",
+      songResults: [],
+      playlistResults: [],
+    });
+    useUserAccountStore.setState({ neteaseUser: { loggedIn: true } as any });
+
+    const altSong = {
+      id: "qq-dup",
+      title: "晴天",
+      artist: "周杰伦",
+      album: "叶惠美",
+      duration: 269,
+      cover: "/default-cover.svg",
+      source: "qq" as const,
+    };
+    searchOnlineMusicSegmentedMock.mockReset().mockResolvedValueOnce({
+      all: [
+        {
+          id: "ne-dup",
+          title: "晴天",
+          artist: "周杰伦",
+          album: "叶惠美",
+          duration: 269,
+          cover: "/default-cover.svg",
+          source: "netease",
+        },
+        altSong,
+      ],
+      providerStatuses: [
+        { source: "netease", label: "网易云", state: "ok", count: 1 },
+        { source: "qq", label: "QQ 音乐", state: "ok", count: 1 },
+      ],
+    });
+
+    await act(async () => root.render(<LxMusicSearchTab />));
+    const searchButton = Array.from(container.querySelectorAll("button")).find((button) =>
+      button.textContent?.includes("检索")
+    );
+    await act(async () => searchButton?.click());
+
+    expect(container.querySelectorAll("[data-search-index]")).toHaveLength(1);
+    const statusBar = container.querySelector('[data-testid="search-provider-status"]');
+    expect(statusBar?.textContent).toContain("网易云 1 条");
+    expect(statusBar?.textContent).toContain("QQ 音乐 1 条");
+
+    const addToQueueBtn = container.querySelector('button[title="添加到队列"]');
+    expect(addToQueueBtn).not.toBeNull();
+
+    const altToggle = Array.from(container.querySelectorAll("button")).find((button) =>
+      button.textContent?.includes("+1 备用源")
+    );
+    expect(altToggle).toBeDefined();
+    await act(async () => altToggle?.click());
+
+    const drawer = container.querySelector('[data-testid="search-alternate-sources"]');
+    expect(drawer?.textContent).toContain("QQ 音乐");
+  });
 });
