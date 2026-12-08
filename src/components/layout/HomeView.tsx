@@ -3,6 +3,7 @@
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Disc3 } from "lucide-react";
+import { surfaceClassName } from "@/components/ui/base/Surface";
 import { usePanelStore } from "@/store/panelStore";
 import { useUiShellStore } from "@/store/uiShellStore";
 import { usePlaylistGroupStore } from "@/store/playlistGroupStore";
@@ -89,29 +90,26 @@ export function HomeView() {
           <MusicCardStack />
         </div>
 
-        {/* 底部 Apple 极简 3D 歌单架悬浮胶囊 */}
+        {/* 底部歌单架悬浮入口 */}
         {currentView === "home" && (
           <motion.div
-            initial={{ opacity: 0, y: 20, x: "-50%" }}
+            initial={{ opacity: 0, y: 16, x: "-50%" }}
             animate={{ opacity: 1, y: 0, x: "-50%" }}
-            transition={{ delay: 0.3, duration: 0.5, ease: [0.23, 1, 0.32, 1] }}
+            transition={{ delay: 0.25, duration: 0.4, ease: [0.23, 1, 0.32, 1] }}
             className="absolute bottom-5 left-1/2 -translate-x-1/2 z-30 pointer-events-auto"
           >
             <motion.button
-              whileHover={{ scale: 1.04, y: -2 }}
-              whileTap={{ scale: 0.96 }}
+              type="button"
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.98 }}
               onClick={() => openPanel("shelf3D")}
-              className="h-8 px-3.5 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/[0.08] backdrop-blur-2xl shadow-[0_8px_32px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.12)] flex items-center gap-2 text-white text-[11.5px] font-medium tracking-tight transition-all group"
+              title="歌单架 (⌘L)"
+              aria-label={`打开歌单架，共 ${totalPlaylistsCount} 张歌单`}
+              className={`${surfaceClassName("float")} h-9 px-4 rounded-full hover:border-line-strong flex items-center gap-2 text-caption font-medium text-fg-secondary hover:text-fg transition-colors`}
             >
-              <Disc3 className="w-3.5 h-3.5 text-[#2997ff] group-hover:rotate-180 transition-transform duration-700" />
-              <span className="text-white/80 group-hover:text-white">3D 歌单架</span>
-              <span className="px-1.5 py-0.2 rounded text-[9.5px] font-mono bg-white/10 text-white/50 group-hover:text-white/70">
-                ⌘L
-              </span>
-              <span className="w-1 h-1 rounded-full bg-white/20" />
-              <span className="text-white/40 group-hover:text-white/60 text-[10.5px]">
-                {totalPlaylistsCount} 张歌单
-              </span>
+              <Disc3 className="w-3.5 h-3.5 text-fg-secondary shrink-0" />
+              <span>歌单架</span>
+              <span className="text-fg-tertiary tabular-nums">{totalPlaylistsCount}</span>
             </motion.button>
           </motion.div>
         )}

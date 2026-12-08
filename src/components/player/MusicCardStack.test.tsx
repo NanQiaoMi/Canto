@@ -156,7 +156,7 @@ describe("MusicCardStack", () => {
     });
   });
 
-  it("renders all three covers through CoverImage with lazy/eager loading", async () => {
+  it("renders sleeve and disc label covers through CoverImage without floor reflection", async () => {
     const { MusicCardStack } = await import("./MusicCardStack");
 
     await act(async () => {
@@ -164,10 +164,11 @@ describe("MusicCardStack", () => {
     });
 
     const covers = Array.from(container.querySelectorAll("img"));
-    expect(covers).toHaveLength(3);
+    expect(covers).toHaveLength(2);
     covers.forEach((img) => expect(img.getAttribute("decoding")).toBe("async"));
     expect(covers.filter((img) => img.getAttribute("loading") === "eager")).toHaveLength(1);
-    expect(covers.filter((img) => img.getAttribute("loading") === "lazy")).toHaveLength(2);
+    expect(covers.filter((img) => img.getAttribute("loading") === "lazy")).toHaveLength(1);
+    expect(covers.find((img) => img.getAttribute("alt") === "reflection")).toBeUndefined();
   });
 
   it("plays playable track on card click", async () => {
