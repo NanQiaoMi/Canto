@@ -58,7 +58,6 @@
   "src/components/player/AppleAudioSourceIndicator.tsx",
   "src/components/player/DarkCinemaFloatingCard.tsx",
   "src/components/player/DataManagerPlayerDock.tsx",
-  "src/components/player/Player3D.tsx",
   "src/components/player/PlayerSkinsPanel.tsx",
   "src/components/player/floating/FloatingCompactControlsState.tsx",
   "src/components/player/floating/FloatingControls.tsx",

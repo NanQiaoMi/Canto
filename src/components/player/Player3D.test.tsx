@@ -135,6 +135,7 @@ vi.mock("@/components/shared/GlassProgressBar", () => ({
 
 import { Player3D } from "./Player3D";
 import { useAudioStore } from "@/store/audioStore";
+import { useFavoritesStore } from "@/store/favoritesStore";
 import { usePlaybackRuntimeStore } from "@/store/playbackRuntimeStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { useUIStore } from "@/store/uiStore";
@@ -159,6 +160,7 @@ describe("Player3D", () => {
     player3DTestState.resumeAudioContext.mockClear();
     player3DTestState.motionExitTargets.length = 0;
     usePlaybackRuntimeStore.getState().reset();
+    useFavoritesStore.setState({ favorites: [] });
     // Player3D 只在播放页跑采样循环；其余用例都按播放页的真实挂载场景准备。
     useUIStore.getState().setCurrentView("player");
     // S6-4: 身份字段由 playerStore 提供，audioStore 侧只是兼容投影
@@ -477,5 +479,58 @@ describe("Player3D", () => {
     });
 
     expect(requestFrame).toHaveBeenCalledOnce();
+  });
+
+  it("renders a base canvas with a single float surface for the playback bar", async () => {
+    await act(async () => root.render(<Player3D />));
+
+    const baseSurfaces = host.querySelectorAll('[data-surface="base"]');
+    const floatSurfaces = host.querySelectorAll('[data-surface="float"]');
+
+    expect(baseSurfaces).toHaveLength(1);
+    expect(floatSurfaces).toHaveLength(1);
+
+    const lyricsRegion = host.querySelector<HTMLElement>('[aria-label="点击进入全屏歌词"]');
+    expect(lyricsRegion?.getAttribute("role")).toBe("button");
+    expect(lyricsRegion?.getAttribute("tabindex")).toBe("0");
+  });
+
+  it("toggles favorite with restrained semantic danger styling instead of saturated pink", async () => {
+    await act(async () => root.render(<Player3D />));
+
+    const favButton = host.querySelector<HTMLButtonElement>('button[aria-label="收藏"]');
+    expect(favButton).not.toBeNull();
+    expect(favButton?.getAttribute("aria-pressed")).toBe("false");
+    expect(favButton?.className).not.toContain("backdrop-blur");
+
+    await act(async () => {
+      favButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+
+    const activeFavButton = host.querySelector<HTMLButtonElement>('button[aria-label="取消收藏"]');
+    expect(activeFavButton).not.toBeNull();
+    expect(activeFavButton?.getAttribute("aria-pressed")).toBe("true");
+    expect(activeFavButton?.className).toContain("text-danger");
+    expect(activeFavButton?.className).not.toContain("pink-500");
+  });
+
+  it("renders playback errors using the restrained Toast alert", async () => {
+    useAudioStore.setState({
+      error: { type: "load", message: "音频加载失败", timestamp: Date.now() },
+    });
+
+    await act(async () => root.render(<Player3D />));
+
+    const alert = host.querySelector<HTMLElement>('[role="alert"]');
+    expect(alert).not.toBeNull();
+    expect(alert?.textContent).toContain("音频加载失败");
+
+    const closeBtn = alert?.querySelector<HTMLButtonElement>('button[aria-label="关闭"]');
+    expect(closeBtn).not.toBeNull();
+    await act(async () => {
+      closeBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+
+    expect(useAudioStore.getState().error).toBeNull();
   });
 });
