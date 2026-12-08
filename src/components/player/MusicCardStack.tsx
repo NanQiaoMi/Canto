@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { motion, useMotionValue, useSpring, AnimatePresence } from "framer-motion";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
-import { surfaceClassName } from "@/components/ui/base/Surface";
 import { HomeVinylDisc } from "./HomeVinylDisc";
 import { Play, Pause, Disc, Plus } from "lucide-react";
 import { usePlaylistStore } from "@/store/playlistStore";
@@ -350,6 +349,17 @@ export const MusicCardStack: React.FC = () => {
       className="relative w-full h-full flex flex-col items-center justify-center select-none overflow-visible"
       style={{ perspective: 1200 }}
     >
+      {/* ─── 静态舞台地面漫反射柔光（零空闲动画开销） ─── */}
+      <div
+        data-testid="stage-ground-light"
+        aria-hidden="true"
+        className="absolute bottom-6 left-1/2 -translate-x-1/2 w-[780px] max-w-[90vw] h-[180px] rounded-full pointer-events-none opacity-35 blur-3xl transform-gpu"
+        style={{
+          background:
+            "radial-gradient(ellipse at center, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 48%, transparent 75%)",
+        }}
+      />
+
       <div
         className="relative flex items-center justify-center w-full"
         style={{
@@ -445,11 +455,11 @@ export const MusicCardStack: React.FC = () => {
                     isPlaying={isPlayingThis}
                   />
 
-                  {/* ─── 2. 1:1 纯净专辑封套（静置无遮挡） ─── */}
+                  {/* ─── 2. 1:1 纯净专辑封套（实体纸套边缘工艺，静置无文字遮挡） ─── */}
                   <div
                     data-testid={isCenter ? "active-album-jacket" : undefined}
-                    className={`relative rounded-card overflow-hidden bg-surface-content border border-white/15 z-10 transform-gpu ${
-                      isCenter ? "shadow-float" : "shadow-raise"
+                    className={`relative rounded-card overflow-hidden bg-surface-content border border-line-strong z-10 transform-gpu ${
+                      isCenter ? "shadow-stage" : "shadow-raise"
                     }`}
                     style={{
                       width: SLEEVE_SIZE,
@@ -469,18 +479,22 @@ export const MusicCardStack: React.FC = () => {
                       className="object-cover"
                     />
 
-                    {/* 封套左侧 1px 微光折痕，还原实体纸套质感 */}
+                    {/* 封套左侧书脊折光高光，还原实体纸套压痕 */}
                     <div
                       aria-hidden="true"
-                      className="absolute inset-y-0 left-0 w-px bg-white/10 pointer-events-none z-10"
+                      className="absolute inset-y-0 left-0 w-[2.5px] bg-gradient-to-r from-white/25 via-white/[0.08] to-transparent pointer-events-none z-20"
+                    />
+
+                    {/* 封套右侧开口暗部内衬阴影 */}
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-y-0 right-0 w-[4px] bg-gradient-to-l from-black/75 to-transparent pointer-events-none z-20"
                     />
 
                     {isCenter ? (
                       /* 仅悬停或聚焦时浮现居中播放/暂停控件，静置时保持封面 100% 完整可见 */
                       <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 pointer-events-none z-20">
-                        <div
-                          className={`${surfaceClassName("float")} w-14 h-14 rounded-full border-white/20 flex items-center justify-center text-fg transform scale-95 group-hover:scale-100 transition-transform duration-200`}
-                        >
+                        <div className="w-14 h-14 rounded-full bg-surface-float backdrop-blur-glass border border-line-strong shadow-float flex items-center justify-center text-fg transform scale-95 group-hover:scale-100 transition-transform duration-200">
                           {isPlayingThis ? (
                             <Pause className="w-6 h-6 fill-current" />
                           ) : (
@@ -496,6 +510,30 @@ export const MusicCardStack: React.FC = () => {
                       />
                     )}
                   </div>
+
+                  {/* ─── 3. 焦点封套柔和镜面地板倒影 ─── */}
+                  {isCenter && (
+                    <div
+                      data-testid="active-album-reflection"
+                      aria-hidden="true"
+                      className="absolute -bottom-[54px] left-1 right-1 h-[48px] rounded-card overflow-hidden opacity-25 pointer-events-none scale-y-[-1] transform-gpu"
+                      style={{
+                        maskImage: "linear-gradient(to top, rgba(0,0,0,0.85), transparent 78%)",
+                        WebkitMaskImage:
+                          "linear-gradient(to top, rgba(0,0,0,0.85), transparent 78%)",
+                        willChange: "transform, opacity",
+                      }}
+                    >
+                      <CoverImage
+                        src={card.cover}
+                        alt="reflection"
+                        fill
+                        size="lg"
+                        sizes="324px"
+                        className="object-cover"
+                      />
+                    </div>
+                  )}
                 </motion.div>
               </motion.div>
             );
@@ -503,11 +541,11 @@ export const MusicCardStack: React.FC = () => {
         </AnimatePresence>
       </div>
 
-      {/* ─── 3. 封面下方独立排版的曲目说明栏（不遮挡封面，不随 3D 倾斜变形） ─── */}
+      {/* ─── 4. 封面下方独立排版的曲目说明栏（不遮挡封面，不随 3D 倾斜变形） ─── */}
       {activeCard && (
         <div
           data-testid="active-album-caption"
-          className="relative z-30 mt-7 flex flex-col items-center text-center max-w-md px-4"
+          className="relative z-30 mt-9 flex flex-col items-center text-center max-w-md px-4"
         >
           <div
             onClick={() => handlePlayCard(activeCard, centerIndex)}

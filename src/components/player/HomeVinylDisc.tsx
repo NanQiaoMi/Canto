@@ -69,7 +69,9 @@ export const HomeVinylDisc: React.FC<HomeVinylDiscProps> = ({
 }) => {
   const uid = useId();
   const baseGradId = `${uid}-matte-base`;
-  const sheenGradId = `${uid}-specular-sheen`;
+  const rimGradId = `${uid}-metallic-rim`;
+  const sheenPrimaryId = `${uid}-specular-primary`;
+  const sheenSecondaryId = `${uid}-specular-secondary`;
   const centerMaskGradId = `${uid}-center-mask`;
   const ringMaskId = `${uid}-groove-ring-mask`;
   const offset = (sleeveSize - size) / 2;
@@ -95,8 +97,8 @@ export const HomeVinylDisc: React.FC<HomeVinylDiscProps> = ({
         willChange: "transform, opacity",
         backfaceVisibility: "hidden",
       }}
-      className={`rounded-full transform-gpu overflow-hidden bg-[#0c0c0e] border border-white/15 ${
-        isCenter ? "shadow-float" : ""
+      className={`rounded-full transform-gpu overflow-hidden bg-[#0c0c0e] border border-line-strong ${
+        isCenter ? "shadow-stage" : ""
       }`}
     >
       {/* Rotating record body: grooves + center label spin ONLY while actively playing */}
@@ -115,31 +117,37 @@ export const HomeVinylDisc: React.FC<HomeVinylDiscProps> = ({
         >
           <defs>
             <radialGradient id={baseGradId} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#151518" />
-              <stop offset="48%" stopColor="#0f0f12" />
-              <stop offset="86%" stopColor="#0b0b0d" />
-              <stop offset="100%" stopColor="#16161a" />
+              <stop offset="0%" stopColor="#16161a" />
+              <stop offset="46%" stopColor="#0f0f12" />
+              <stop offset="84%" stopColor="#0a0a0c" />
+              <stop offset="100%" stopColor="#1a1a1f" />
             </radialGradient>
+            <linearGradient id={rimGradId} x1="15%" y1="10%" x2="85%" y2="90%">
+              <stop offset="0%" stopColor="rgba(255,255,255,0.34)" />
+              <stop offset="35%" stopColor="rgba(255,255,255,0.10)" />
+              <stop offset="65%" stopColor="rgba(255,255,255,0.08)" />
+              <stop offset="100%" stopColor="rgba(255,255,255,0.26)" />
+            </linearGradient>
           </defs>
 
           <circle cx="160" cy="160" r="159" fill={`url(#${baseGradId})`} />
 
-          {/* Outer bevel rim */}
+          {/* Crisp metallic outer rim highlight & recessed inner bevel */}
           <circle
             cx="160"
             cy="160"
             r="158.5"
             fill="none"
-            stroke="rgba(255,255,255,0.14)"
-            strokeWidth="1"
+            stroke={`url(#${rimGradId})`}
+            strokeWidth="1.25"
           />
           <circle
             cx="160"
             cy="160"
             r="156.5"
             fill="none"
-            stroke="rgba(0,0,0,0.55)"
-            strokeWidth="1.5"
+            stroke="rgba(0,0,0,0.72)"
+            strokeWidth="1.6"
           />
 
           {/* Concentric micro-grooves */}
@@ -156,41 +164,56 @@ export const HomeVinylDisc: React.FC<HomeVinylDiscProps> = ({
           ))}
         </svg>
 
-        {/* Center LP record label (~37% of disc diameter) */}
-        <div className="relative w-28 h-28 rounded-full p-1 bg-[#121215] border border-white/15 flex items-center justify-center">
-          <div className="relative w-full h-full rounded-full overflow-hidden border border-line">
-            <CoverImage
-              src={cover}
-              alt="label"
-              fill
-              size="lg"
-              sizes="112px"
-              className="object-cover"
-            />
-            {/* Subtle matte paper ring */}
-            <div className="absolute inset-0 rounded-full border border-white/10 pointer-events-none" />
+        {/* Double-ring center LP record label with subtle bevel & clean spindle hole */}
+        <div className="relative w-28 h-28 rounded-full p-1 bg-[#141418] border border-line-strong shadow-raise flex items-center justify-center">
+          <div className="relative w-full h-full rounded-full p-0.5 bg-[#0c0c0f] border border-white/15 flex items-center justify-center">
+            <div className="relative w-full h-full rounded-full overflow-hidden border border-white/10">
+              <CoverImage
+                src={cover}
+                alt="label"
+                fill
+                size="lg"
+                sizes="112px"
+                className="object-cover"
+              />
+              {/* Subtle matte paper ring highlight */}
+              <div className="absolute inset-0 rounded-full border border-white/15 pointer-events-none" />
+            </div>
           </div>
 
-          {/* Crisp metallic-dark spindle hole */}
-          <div className="absolute inset-0 m-auto w-5 h-5 rounded-full bg-[#101013] border border-white/20 flex items-center justify-center pointer-events-none">
-            <div className="w-2.5 h-2.5 rounded-full bg-surface-base border border-white/25" />
+          {/* Crisp machined dark-metallic spindle hole */}
+          <div className="absolute inset-0 m-auto w-5 h-5 rounded-full bg-[#121216] border border-white/25 flex items-center justify-center pointer-events-none">
+            <div className="w-2.5 h-2.5 rounded-full bg-surface-base border border-white/30" />
           </div>
         </div>
       </div>
 
-      {/* Static overhead specular sheen (stays fixed relative to light source, zero animation) */}
+      {/* Static overhead dual-diagonal specular sheen (stays fixed relative to light source, zero animation) */}
       <svg
         viewBox="0 0 320 320"
         aria-hidden="true"
+        data-testid={isCenter ? "home-vinyl-sheen" : undefined}
         className="absolute inset-0 w-full h-full pointer-events-none"
       >
         <defs>
-          <linearGradient id={sheenGradId} x1="12%" y1="8%" x2="88%" y2="92%">
+          {/* Primary diagonal studio reflection (upper-left ↔ lower-right) */}
+          <linearGradient id={sheenPrimaryId} x1="10%" y1="10%" x2="90%" y2="90%">
             <stop offset="0%" stopColor="rgba(255,255,255,0)" />
-            <stop offset="32%" stopColor="rgba(255,255,255,0.065)" />
-            <stop offset="47%" stopColor="rgba(255,255,255,0.01)" />
-            <stop offset="53%" stopColor="rgba(255,255,255,0.01)" />
-            <stop offset="68%" stopColor="rgba(255,255,255,0.05)" />
+            <stop offset="22%" stopColor="rgba(255,255,255,0.03)" />
+            <stop offset="35%" stopColor="rgba(255,255,255,0.14)" />
+            <stop offset="46%" stopColor="rgba(255,255,255,0.015)" />
+            <stop offset="54%" stopColor="rgba(255,255,255,0.015)" />
+            <stop offset="65%" stopColor="rgba(255,255,255,0.11)" />
+            <stop offset="78%" stopColor="rgba(255,255,255,0.025)" />
+            <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+          </linearGradient>
+          {/* Secondary balanced cross-diagonal soft reflection (upper-right ↔ lower-left) */}
+          <linearGradient id={sheenSecondaryId} x1="90%" y1="12%" x2="10%" y2="88%">
+            <stop offset="0%" stopColor="rgba(255,255,255,0)" />
+            <stop offset="28%" stopColor="rgba(255,255,255,0.065)" />
+            <stop offset="47%" stopColor="rgba(255,255,255,0)" />
+            <stop offset="53%" stopColor="rgba(255,255,255,0)" />
+            <stop offset="72%" stopColor="rgba(255,255,255,0.055)" />
             <stop offset="100%" stopColor="rgba(255,255,255,0)" />
           </linearGradient>
           <radialGradient id={centerMaskGradId} cx="50%" cy="50%" r="50%">
@@ -203,13 +226,10 @@ export const HomeVinylDisc: React.FC<HomeVinylDiscProps> = ({
             <rect width="320" height="320" fill={`url(#${centerMaskGradId})`} />
           </mask>
         </defs>
-        <circle
-          cx="160"
-          cy="160"
-          r="158"
-          fill={`url(#${sheenGradId})`}
-          mask={`url(#${ringMaskId})`}
-        />
+        <g mask={`url(#${ringMaskId})`}>
+          <circle cx="160" cy="160" r="158" fill={`url(#${sheenPrimaryId})`} />
+          <circle cx="160" cy="160" r="158" fill={`url(#${sheenSecondaryId})`} />
+        </g>
       </svg>
     </motion.div>
   );
