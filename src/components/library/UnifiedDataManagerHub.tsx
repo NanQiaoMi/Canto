@@ -55,6 +55,14 @@ const TAB_ICONS: Record<CanonicalLibraryTab, React.ComponentType<{ className?: s
   health_storage: ShieldCheck,
 };
 
+const TAB_ACCENT_TEXT: Record<CanonicalLibraryTab, string> = {
+  local: "text-amber-400",
+  songs: "text-sky-400",
+  playlists: "text-rose-400",
+  cloud: "text-emerald-400",
+  health_storage: "text-info",
+};
+
 export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
   initialTab = "songs",
   isStandalonePage = false,
@@ -202,7 +210,7 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
       }`}
     >
       {/* ── 顶部主导航栏 ── */}
-      <header className="relative z-30 flex min-w-0 items-center justify-between gap-2 px-4 md:px-8 py-3 bg-surface-base border-b border-line shrink-0">
+      <header className="relative z-30 flex min-w-0 items-center justify-between gap-2 px-4 md:px-8 py-3 bg-surface-float/90 backdrop-blur-glass border-b border-line shadow-raise shrink-0">
         {/* 左侧：返回主页 & 标题 */}
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <button
@@ -229,7 +237,7 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
         <div
           role="tablist"
           aria-label="曲库分区"
-          className="hidden min-[1400px]:flex items-center gap-1 p-1 rounded-card bg-surface-content border border-line"
+          className="hidden min-[1400px]:flex items-center gap-1 p-1 rounded-card bg-surface-content border border-line-strong shadow-raise backdrop-blur-glass"
         >
           {navTabs.map((tab) => {
             const Icon = tab.icon;
@@ -241,22 +249,24 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => handleSelectTab(tab.id)}
-                className={`relative flex items-center gap-1.5 text-caption px-3.5 py-1.5 rounded-control transition-colors cursor-pointer whitespace-nowrap select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                className={`relative flex items-center gap-1.5 text-caption px-3.5 py-1.5 rounded-control transition-all cursor-pointer whitespace-nowrap select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                   isActive
-                    ? "bg-white/[0.08] text-fg font-semibold"
+                    ? "bg-white/[0.10] text-fg font-semibold shadow-raise"
                     : "text-fg-secondary font-medium hover:text-fg hover:bg-white/[0.04]"
                 }`}
               >
                 <Icon
-                  className={`w-3.5 h-3.5 shrink-0 ${isActive ? "text-fg" : "text-fg-tertiary"}`}
+                  className={`w-3.5 h-3.5 shrink-0 ${isActive ? TAB_ACCENT_TEXT[tab.id] : "text-fg-tertiary"}`}
                 />
                 <span>{tab.label}</span>
                 {tab.badge && (
                   <span
                     className={`text-caption font-mono px-1.5 rounded-control ${
-                      isActive
-                        ? "bg-emphasis text-emphasis-contrast font-medium"
-                        : "bg-white/[0.06] text-fg-tertiary"
+                      tab.badge === "未登录"
+                        ? "bg-amber-500/12 text-warning border border-amber-400/25"
+                        : isActive
+                          ? "bg-sky-500/15 text-info border border-sky-400/25 font-medium"
+                          : "bg-white/[0.06] text-fg-tertiary"
                     }`}
                   >
                     {tab.badge}
@@ -275,8 +285,8 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
 
         {/* 右侧：实时微型状态指示器 */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-control bg-surface-content border border-line text-caption font-mono">
-            <HardDrive className="w-3.5 h-3.5 text-fg-tertiary" />
+          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-control bg-surface-content border border-line-strong shadow-raise backdrop-blur-glass text-caption font-mono">
+            <HardDrive className="w-3.5 h-3.5 text-info" />
             <span className="text-fg-secondary">
               {formatStorageBytes(storageDetails.totalUsageBytes)}
             </span>
@@ -285,8 +295,8 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
           </div>
 
           {activeCount > 0 && (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-control bg-surface-content border border-line text-fg text-caption font-mono">
-              <Download className="w-3.5 h-3.5 text-fg-secondary" />
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-control bg-emerald-500/12 border border-emerald-400/30 text-success shadow-raise text-caption font-mono">
+              <Download className="w-3.5 h-3.5 text-success" />
               <span>{totalSpeedFormatted}</span>
             </div>
           )}
@@ -315,7 +325,7 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
               }`}
             >
               <Icon
-                className={`w-3.5 h-3.5 shrink-0 ${isActive ? "text-fg" : "text-fg-tertiary"}`}
+                className={`w-3.5 h-3.5 shrink-0 ${isActive ? TAB_ACCENT_TEXT[tab.id] : "text-fg-tertiary"}`}
               />
               <span>{tab.label}</span>
               {isActive && (
@@ -391,7 +401,7 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
                 : "hidden opacity-0 pointer-events-none"
             }`}
           >
-            <div className="inline-flex items-center gap-1 rounded-card border border-line bg-surface-content p-1">
+            <div className="inline-flex items-center gap-1 rounded-card border border-line-strong bg-surface-content p-1 shadow-raise backdrop-blur-glass">
               {(
                 [
                   ["overview", "总览"],
@@ -403,9 +413,9 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
                   key={view}
                   type="button"
                   onClick={() => persistStorageSubView(view)}
-                  className={`rounded-control px-3 py-1.5 text-caption font-medium transition-colors ${
+                  className={`rounded-control px-3 py-1.5 text-caption font-medium transition-all ${
                     storageSubView === view
-                      ? "bg-emphasis text-emphasis-contrast"
+                      ? "bg-emphasis text-emphasis-contrast shadow-glow"
                       : "text-fg-secondary hover:text-fg"
                   }`}
                 >

@@ -39,11 +39,11 @@ const DRAWER_SPRING = {
 };
 
 const ROW_CLASS =
-  "group relative flex items-center gap-3 px-3 rounded-card cursor-pointer transition-colors border";
+  "group relative flex items-center gap-3 px-3 rounded-card cursor-pointer transition-all border";
 const ROW_CURRENT_CLASS =
-  "bg-white/[0.06] border-line text-fg before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-emphasis";
+  "bg-white/[0.10] border-line-strong shadow-raise text-fg before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-success";
 const ROW_IDLE_CLASS =
-  "bg-surface-content/60 hover:bg-white/[0.06] border-transparent hover:border-line text-fg-secondary hover:text-fg";
+  "bg-surface-content/60 hover:bg-white/[0.06] border-transparent hover:border-line-strong text-fg-secondary hover:text-fg";
 
 interface QueuePanelProps {
   isOpen: boolean;
@@ -87,7 +87,7 @@ const QueueRow = memo(function QueueRow({
       <div className="w-6 shrink-0 flex items-center justify-center">
         {isCurrent ? (
           <Volume2
-            className={isPlaying ? "w-4 h-4 text-fg" : "w-4 h-4 text-fg-secondary"}
+            className={isPlaying ? "w-4 h-4 text-success" : "w-4 h-4 text-fg-secondary"}
             aria-label={isPlaying ? "正在播放" : "已暂停"}
           />
         ) : (
@@ -336,12 +336,12 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({ isOpen, onClose }) => {
           className={`${surfaceClassName("float")} relative z-10 w-full md:w-[440px] max-w-full h-full rounded-r-none border-r-0 flex flex-col overflow-hidden text-fg`}
         >
           {/* Header */}
-          <div className="px-5 pt-5 pb-4 border-b border-line shrink-0">
+          <div className="px-5 pt-5 pb-4 border-b border-line bg-gradient-to-b from-white/[0.04] to-transparent backdrop-blur-glass shrink-0">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <h2 className="text-title font-semibold text-fg">播放队列</h2>
-                  <span className="px-2 py-0.5 rounded-control text-caption font-mono text-fg-secondary bg-surface-content border border-line">
+                  <span className="px-2 py-0.5 rounded-control text-caption font-mono text-info bg-sky-500/12 border border-sky-400/25">
                     {queue.length} 首
                   </span>
                 </div>
@@ -361,7 +361,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({ isOpen, onClose }) => {
                     title="一键载入并播放所有离线缓存歌曲"
                   >
                     <span className="hidden sm:inline">离线</span>
-                    <span className="font-mono text-fg-secondary">{offlineRecords.length}</span>
+                    <span className="font-mono text-success">{offlineRecords.length}</span>
                   </Button>
                 )}
 
@@ -454,7 +454,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({ isOpen, onClose }) => {
           <div className="flex-1 min-h-0 flex flex-col">
             {filteredQueue.length === 0 ? (
               <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-8 text-center text-fg-tertiary">
-                <div className="w-14 h-14 rounded-card bg-surface-content border border-line flex items-center justify-center mb-4 text-fg-tertiary">
+                <div className="w-14 h-14 rounded-card bg-surface-content border border-line-strong shadow-raise backdrop-blur-glass flex items-center justify-center mb-4 text-info">
                   <ListMusic className="w-6 h-6" />
                 </div>
                 <p className="text-subhead font-medium text-fg-secondary">
@@ -497,7 +497,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({ isOpen, onClose }) => {
           </div>
 
           {/* Footer Bar */}
-          <div className="px-5 py-3 border-t border-line flex items-center justify-between text-caption text-fg-tertiary shrink-0">
+          <div className="px-5 py-3 border-t border-line backdrop-blur-glass flex items-center justify-between text-caption text-fg-tertiary shrink-0">
             <div className="flex items-center gap-2">
               <kbd className="px-1.5 py-0.5 rounded-control bg-surface-content border border-line text-fg-secondary font-mono text-caption">
                 Q
@@ -512,7 +512,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({ isOpen, onClose }) => {
             <button
               type="button"
               onClick={handleOpen3DShelf}
-              className="text-fg-secondary hover:text-fg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 rounded-control px-1.5 py-0.5"
+              className="text-info hover:text-fg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 rounded-control px-1.5 py-0.5"
             >
               全屏 3D 唱片架
             </button>

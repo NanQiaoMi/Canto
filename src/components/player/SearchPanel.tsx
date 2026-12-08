@@ -68,6 +68,25 @@ const _SOURCE_TABS = [
   { key: "kuwo", label: "酷我" },
 ];
 
+// 平台音源克制色彩映射（保持暗玻璃基底，仅以低饱和语义色区分平台）
+function getSourceChipClass(sourceId: string, active: boolean): string {
+  if (!active) {
+    return "bg-white/[0.04] text-fg-secondary hover:bg-white/[0.08] hover:text-fg border-line";
+  }
+  switch (sourceId) {
+    case "netease":
+      return "bg-red-500/15 text-red-400 border-red-400/35 font-semibold shadow-raise";
+    case "qq":
+      return "bg-emerald-500/15 text-emerald-400 border-emerald-400/35 font-semibold shadow-raise";
+    case "kugou":
+      return "bg-sky-500/15 text-sky-400 border-sky-400/35 font-semibold shadow-raise";
+    case "kuwo":
+      return "bg-amber-500/15 text-amber-400 border-amber-400/35 font-semibold shadow-raise";
+    default:
+      return "bg-emphasis text-emphasis-contrast border-emphasis font-semibold shadow-glow";
+  }
+}
+
 export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
   const query = useSearchStore((state) => state.query);
   const searchType = useSearchStore((state) => state.searchType);
@@ -444,7 +463,7 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
             className={`${surfaceClassName("float")} w-full flex flex-col pointer-events-auto overflow-hidden text-fg`}
           >
             {/* Input Bar */}
-            <div className="flex items-center px-3 py-2 gap-1.5">
+            <div className="flex items-center px-3 py-2 gap-1.5 bg-gradient-to-b from-white/[0.04] to-transparent backdrop-blur-glass">
               <Search className="w-4 h-4 text-fg-tertiary shrink-0 ml-1" />
               <input
                 ref={inputRef}
@@ -481,9 +500,9 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
                 type="button"
                 onClick={handleVoiceSearch}
                 aria-label={isListening ? "正在聆听" : "语音搜索"}
-                className={`w-7 h-7 rounded-control flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                className={`w-7 h-7 rounded-control flex items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                   isListening
-                    ? "bg-white/[0.08] text-danger border border-line"
+                    ? "bg-red-500/15 text-danger border border-red-400/35 shadow-glow"
                     : "text-fg-secondary hover:bg-white/[0.06] hover:text-fg"
                 }`}
                 title={isListening ? "正在聆听..." : "语音搜索"}
@@ -517,7 +536,7 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
 
             {/* Quick Source Toggle Popover */}
             {showSourceQuickToggle && (
-              <div className="px-3.5 py-3 bg-surface-content border-t border-b border-line flex flex-col gap-2 shrink-0">
+              <div className="px-3.5 py-3 bg-surface-content border-t border-b border-line backdrop-blur-glass flex flex-col gap-2 shrink-0">
                 <div className="flex items-center justify-between">
                   <span className="text-caption font-semibold text-fg">音源开关</span>
                   <button
@@ -526,7 +545,7 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
                       setShowSourceQuickToggle(false);
                       openManagementModal();
                     }}
-                    className="text-caption text-fg-secondary hover:text-fg font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 rounded-control px-1"
+                    className="text-caption text-info hover:text-fg font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 rounded-control px-1"
                   >
                     音源管理 →
                   </button>
@@ -538,11 +557,10 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
                       type="button"
                       aria-pressed={src.enabled}
                       onClick={() => toggleSource(src.id)}
-                      className={`px-2.5 py-1 rounded-control text-caption font-medium transition-colors flex items-center gap-1.5 border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                      className={`px-2.5 py-1 rounded-control text-caption font-medium transition-all flex items-center gap-1.5 border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${getSourceChipClass(
+                        src.id,
                         src.enabled
-                          ? "bg-emphasis text-emphasis-contrast border-emphasis"
-                          : "bg-white/[0.04] text-fg-tertiary border-line hover:text-fg"
-                      }`}
+                      )}`}
                     >
                       <span>{src.badgeName}</span>
                       {src.enabled && <Check className="w-3 h-3" />}
@@ -557,7 +575,7 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
               <div className="flex flex-col border-t border-line overflow-hidden">
                 {/* Search Type Filters & Dropdowns Header */}
                 <div
-                  className="flex items-center justify-between gap-2 px-3.5 py-2 bg-surface-content/60 border-b border-line shrink-0 overflow-x-auto no-scrollbar scrollbar-hide"
+                  className="flex items-center justify-between gap-2 px-3.5 py-2 bg-surface-content/70 backdrop-blur-glass border-b border-line shrink-0 overflow-x-auto no-scrollbar scrollbar-hide"
                   style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
                   onWheel={(e) => {
                     if (e.deltaY !== 0) {
@@ -572,9 +590,9 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
                         type="button"
                         aria-pressed={searchType === type.value}
                         onClick={() => setSearchType(type.value)}
-                        className={`px-2.5 py-1 rounded-control text-caption transition-colors flex items-center gap-1 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                        className={`px-2.5 py-1 rounded-control text-caption transition-all flex items-center gap-1 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                           searchType === type.value
-                            ? "bg-emphasis text-emphasis-contrast font-semibold"
+                            ? "bg-emphasis text-emphasis-contrast font-semibold shadow-glow"
                             : "bg-white/[0.04] text-fg-secondary hover:bg-white/[0.08] hover:text-fg"
                         }`}
                       >
@@ -648,11 +666,10 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
                           type="button"
                           aria-pressed={isSelected}
                           onClick={() => setActiveSourceTab(tab.key)}
-                          className={`px-2.5 py-1 rounded-control text-caption transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer select-none border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                          className={`px-2.5 py-1 rounded-control text-caption transition-all flex items-center gap-1.5 shrink-0 cursor-pointer select-none border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${getSourceChipClass(
+                            tab.key,
                             isSelected
-                              ? "bg-emphasis text-emphasis-contrast font-semibold border-emphasis"
-                              : "bg-white/[0.04] text-fg-secondary hover:bg-white/[0.08] hover:text-fg border-line"
-                          }`}
+                          )}`}
                         >
                           <span>{tab.label}</span>
                           {tab.count > 0 && (

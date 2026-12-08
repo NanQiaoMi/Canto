@@ -106,7 +106,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             className={`${surfaceClassName("float")} fixed top-0 bottom-0 left-0 z-50 w-[340px] max-w-[92vw] rounded-l-none border-l-0 flex flex-col overflow-hidden text-fg`}
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-line shrink-0">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-line bg-gradient-to-b from-white/[0.04] to-transparent backdrop-blur-glass shrink-0">
               <h2 className="text-title font-semibold text-fg">系统偏好设置</h2>
               <Button
                 variant="ghost"
@@ -144,7 +144,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 <span className="text-caption font-semibold text-fg-tertiary uppercase tracking-wider px-0.5">
                   空间与工具
                 </span>
-                <div className="rounded-card bg-surface-content border border-line divide-y divide-line overflow-hidden">
+                <div className="rounded-card bg-surface-content border border-line-strong shadow-raise backdrop-blur-glass divide-y divide-line overflow-hidden">
                   <button
                     type="button"
                     onClick={() => {
@@ -154,7 +154,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     className="w-full flex items-center justify-between p-3 hover:bg-white/[0.04] transition-colors text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emphasis/60"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <Disc3 className="w-4 h-4 text-fg-secondary shrink-0" />
+                      <Disc3 className="w-4 h-4 text-info shrink-0" />
                       <div className="min-w-0">
                         <div className="text-body font-medium text-fg">3D 空间唱片架</div>
                         <div className="text-caption text-fg-tertiary">物理惯性旋转浏览</div>
@@ -172,7 +172,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     className="w-full flex items-center justify-between p-3 hover:bg-white/[0.04] transition-colors text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emphasis/60"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <Activity className="w-4 h-4 text-fg-secondary shrink-0" />
+                      <Activity className="w-4 h-4 text-success shrink-0" />
                       <div className="min-w-0">
                         <div className="text-body font-medium text-fg">全屏可视化</div>
                         <div className="text-caption text-fg-tertiary">3D 粒子流场与歌词</div>
@@ -190,7 +190,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     className="w-full flex items-center justify-between p-3 hover:bg-white/[0.04] transition-colors text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emphasis/60"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <Type className="w-4 h-4 text-fg-secondary shrink-0" />
+                      <Type className="w-4 h-4 text-warning shrink-0" />
                       <div className="min-w-0">
                         <div className="text-body font-medium text-fg">歌词显示样式</div>
                         <div className="text-caption text-fg-tertiary">排版与动效设置</div>
@@ -213,7 +213,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 <span className="text-caption font-semibold text-fg-tertiary uppercase tracking-wider px-0.5">
                   交互与手势
                 </span>
-                <div className="rounded-card bg-surface-content border border-line divide-y divide-line overflow-hidden">
+                <div className="rounded-card bg-surface-content border border-line-strong shadow-raise backdrop-blur-glass divide-y divide-line overflow-hidden">
                   <button
                     type="button"
                     onClick={() => {
@@ -223,7 +223,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     className="w-full flex items-center justify-between p-3 hover:bg-white/[0.04] transition-colors text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emphasis/60"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <Hand className="w-4 h-4 text-fg-secondary shrink-0" />
+                      <Hand className="w-4 h-4 text-info shrink-0" />
                       <div className="min-w-0">
                         <div className="text-body font-medium text-fg">隔空手势</div>
                         <div className="text-caption text-fg-tertiary">
@@ -267,7 +267,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   </span>
                 </div>
 
-                <div className="p-3.5 rounded-card bg-surface-content border border-line flex items-center gap-3">
+                <div className="p-3.5 rounded-card bg-surface-content border border-line-strong shadow-raise backdrop-blur-glass flex items-center gap-3">
                   <button
                     type="button"
                     onClick={toggleMute}
@@ -313,7 +313,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-card bg-surface-content border border-line space-y-3">
+                <div className="p-3.5 rounded-card bg-surface-content border border-line-strong shadow-raise backdrop-blur-glass space-y-3">
                   <div className="grid grid-cols-6 gap-1">
                     {speedOptions.map((speed) => {
                       const isActive = Math.abs(playbackRate - speed) < 0.01;
@@ -323,9 +323,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                           type="button"
                           aria-pressed={isActive}
                           onClick={() => setPlaybackRate(speed)}
-                          className={`py-1.5 rounded-control text-caption font-mono transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                          className={`py-1.5 rounded-control text-caption font-mono transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                             isActive
-                              ? "bg-emphasis text-emphasis-contrast font-semibold"
+                              ? "bg-emphasis text-emphasis-contrast font-semibold shadow-glow"
                               : "bg-white/[0.04] text-fg-secondary hover:bg-white/[0.08] hover:text-fg"
                           }`}
                         >
@@ -360,7 +360,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   音效与均衡器
                 </span>
 
-                <div className="rounded-card bg-surface-content border border-line divide-y divide-line overflow-hidden">
+                <div className="rounded-card bg-surface-content border border-line-strong shadow-raise backdrop-blur-glass divide-y divide-line overflow-hidden">
                   <button
                     type="button"
                     onClick={() => {
@@ -370,7 +370,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     className="w-full flex items-center justify-between p-3 hover:bg-white/[0.04] transition-colors text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emphasis/60"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <Sliders className="w-4 h-4 text-fg-secondary shrink-0" />
+                      <Sliders className="w-4 h-4 text-warning shrink-0" />
                       <div className="min-w-0">
                         <div className="text-body font-medium text-fg">均衡器 (EQ)</div>
                         <div className="text-caption text-fg-tertiary">10 段图形增益与风格预设</div>
@@ -412,7 +412,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 <span className="text-caption font-semibold text-fg-tertiary uppercase tracking-wider px-0.5">
                   播放偏好
                 </span>
-                <div className="rounded-card bg-surface-content border border-line divide-y divide-line overflow-hidden">
+                <div className="rounded-card bg-surface-content border border-line-strong shadow-raise backdrop-blur-glass divide-y divide-line overflow-hidden">
                   <div className="flex items-center justify-between gap-3 p-3.5">
                     <div className="min-w-0">
                       <div className="text-body font-medium text-fg">切歌淡入淡出</div>
@@ -424,15 +424,17 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                       aria-checked={fadeInOut}
                       aria-label="切歌淡入淡出"
                       onClick={() => setFadeInOut(!fadeInOut)}
-                      className={`w-10 h-6 rounded-full transition-colors relative shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
-                        fadeInOut ? "bg-emphasis" : "bg-white/20"
+                      className={`w-10 h-6 rounded-full border transition-all relative shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                        fadeInOut
+                          ? "border-emerald-400/40 bg-emerald-500/25 shadow-glow"
+                          : "border-line bg-white/10"
                       }`}
                     >
                       <motion.span
-                        className={`block w-4 h-4 rounded-full absolute top-1 ${
-                          fadeInOut ? "bg-emphasis-contrast" : "bg-fg"
+                        className={`block w-4 h-4 rounded-full absolute top-0.5 ${
+                          fadeInOut ? "bg-success" : "bg-fg-secondary"
                         }`}
-                        animate={{ left: fadeInOut ? "20px" : "4px" }}
+                        animate={{ left: fadeInOut ? "20px" : "3px" }}
                         transition={{ type: "spring", stiffness: 500, damping: 30 }}
                       />
                     </button>
@@ -449,15 +451,17 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                       aria-checked={autoPause}
                       aria-label="失焦自动暂停"
                       onClick={() => setAutoPause(!autoPause)}
-                      className={`w-10 h-6 rounded-full transition-colors relative shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
-                        autoPause ? "bg-emphasis" : "bg-white/20"
+                      className={`w-10 h-6 rounded-full border transition-all relative shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                        autoPause
+                          ? "border-emerald-400/40 bg-emerald-500/25 shadow-glow"
+                          : "border-line bg-white/10"
                       }`}
                     >
                       <motion.span
-                        className={`block w-4 h-4 rounded-full absolute top-1 ${
-                          autoPause ? "bg-emphasis-contrast" : "bg-fg"
+                        className={`block w-4 h-4 rounded-full absolute top-0.5 ${
+                          autoPause ? "bg-success" : "bg-fg-secondary"
                         }`}
-                        animate={{ left: autoPause ? "20px" : "4px" }}
+                        animate={{ left: autoPause ? "20px" : "3px" }}
                         transition={{ type: "spring", stiffness: 500, damping: 30 }}
                       />
                     </button>
@@ -476,15 +480,17 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                       aria-checked={onlineSupplementEnabled}
                       aria-label="每日推荐在线补充候选"
                       onClick={() => setOnlineSupplementEnabled(!onlineSupplementEnabled)}
-                      className={`w-10 h-6 rounded-full transition-colors relative shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
-                        onlineSupplementEnabled ? "bg-emphasis" : "bg-white/20"
+                      className={`w-10 h-6 rounded-full border transition-all relative shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                        onlineSupplementEnabled
+                          ? "border-emerald-400/40 bg-emerald-500/25 shadow-glow"
+                          : "border-line bg-white/10"
                       }`}
                     >
                       <motion.span
-                        className={`block w-4 h-4 rounded-full absolute top-1 ${
-                          onlineSupplementEnabled ? "bg-emphasis-contrast" : "bg-fg"
+                        className={`block w-4 h-4 rounded-full absolute top-0.5 ${
+                          onlineSupplementEnabled ? "bg-success" : "bg-fg-secondary"
                         }`}
-                        animate={{ left: onlineSupplementEnabled ? "20px" : "4px" }}
+                        animate={{ left: onlineSupplementEnabled ? "20px" : "3px" }}
                         transition={{ type: "spring", stiffness: 500, damping: 30 }}
                       />
                     </button>

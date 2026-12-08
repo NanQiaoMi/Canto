@@ -152,8 +152,10 @@ export function SourceMatrixTab({
             type="button"
             onClick={handleToggle}
             aria-label={`${src.name} 开关`}
-            className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
-              isEnabled ? "bg-emphasis" : "bg-white/15"
+            className={`w-11 h-6 rounded-full border transition-all relative cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+              isEnabled
+                ? "border-emerald-400/40 bg-emerald-500/25 shadow-glow"
+                : "border-line bg-white/10"
             }`}
           >
             <motion.div
@@ -163,8 +165,8 @@ export function SourceMatrixTab({
                   ? { duration: 0 }
                   : { type: "spring", stiffness: 500, damping: 30 }
               }
-              className={`w-4 h-4 rounded-full absolute top-1 ${
-                isEnabled ? "bg-emphasis-contrast right-1" : "bg-fg left-1"
+              className={`w-4 h-4 rounded-full absolute top-0.5 ${
+                isEnabled ? "bg-success right-1" : "bg-fg-secondary left-1"
               }`}
             />
           </button>
@@ -258,11 +260,15 @@ export function SourceMatrixTab({
         {/* 解析链路通道选择器 */}
         <Surface
           level="content"
-          className="p-4 border border-line flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
+          className="relative overflow-hidden p-4 border border-line-strong shadow-raise backdrop-blur-glass flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
         >
-          <div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-white/[0.04] to-transparent"
+          />
+          <div className="relative">
             <div className="flex items-center gap-2">
-              <Zap className="w-4 h-4 text-fg-secondary" />
+              <Zap className="w-4 h-4 text-warning" />
               <span className="text-body font-semibold text-fg">核心播放链路模式</span>
             </div>
             <p className="text-caption text-fg-tertiary mt-1">
@@ -270,13 +276,13 @@ export function SourceMatrixTab({
             </p>
           </div>
 
-          <div className="flex items-center bg-surface-base border border-line p-1 rounded-card shrink-0">
+          <div className="relative flex items-center bg-surface-base border border-line p-1 rounded-card shrink-0">
             <button
               type="button"
               onClick={() => setResolutionMode("hybrid_racing")}
-              className={`px-3 py-1.5 rounded-control text-caption transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+              className={`px-3 py-1.5 rounded-control text-caption transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                 resolutionMode === "hybrid_racing"
-                  ? "bg-emphasis text-emphasis-contrast font-semibold"
+                  ? "bg-emphasis text-emphasis-contrast font-semibold shadow-glow"
                   : "text-fg-secondary font-medium hover:text-fg"
               }`}
             >
@@ -285,9 +291,9 @@ export function SourceMatrixTab({
             <button
               type="button"
               onClick={() => setResolutionMode("lx_only")}
-              className={`px-3 py-1.5 rounded-control text-caption transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+              className={`px-3 py-1.5 rounded-control text-caption transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                 resolutionMode === "lx_only"
-                  ? "bg-emphasis text-emphasis-contrast font-semibold"
+                  ? "bg-emphasis text-emphasis-contrast font-semibold shadow-glow"
                   : "text-fg-secondary font-medium hover:text-fg"
               }`}
             >
@@ -298,7 +304,11 @@ export function SourceMatrixTab({
 
         <div className="flex items-center justify-between">
           <span className="text-caption text-fg-tertiary font-medium">
-            已启用 {sourceList.filter((s) => s.enabled).length} / {sourceList.length} 个音源通道
+            已启用{" "}
+            <span className="font-mono text-success">
+              {sourceList.filter((s) => s.enabled).length}
+            </span>{" "}
+            / {sourceList.length} 个音源通道
           </span>
           <div className="flex items-center gap-2">
             <Button
