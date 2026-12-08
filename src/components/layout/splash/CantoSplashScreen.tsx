@@ -107,14 +107,30 @@ export function CantoSplashScreen() {
             data-half="top"
             className={cx(styles.half, styles.halfTop)}
           >
-            <SplashArtwork live={false} idPrefix={`${idPrefix}-top`} />
+            <div className={cx(styles.halfClip, styles.halfClipTop)}>
+              <SplashArtwork live={false} idPrefix={`${idPrefix}-top`} />
+            </div>
+            <span
+              data-testid="canto-splash-seam"
+              data-seam="top"
+              className={cx(styles.seam, styles.seamTop)}
+              aria-hidden="true"
+            />
           </div>
           <div
             data-testid="canto-splash-half"
             data-half="bottom"
             className={cx(styles.half, styles.halfBottom)}
           >
-            <SplashArtwork live={false} idPrefix={`${idPrefix}-bottom`} />
+            <div className={cx(styles.halfClip, styles.halfClipBottom)}>
+              <SplashArtwork live={false} idPrefix={`${idPrefix}-bottom`} />
+            </div>
+            <span
+              data-testid="canto-splash-seam"
+              data-seam="bottom"
+              className={cx(styles.seam, styles.seamBottom)}
+              aria-hidden="true"
+            />
           </div>
         </>
       ) : (

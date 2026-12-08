@@ -99,6 +99,7 @@ describe("splashComposition", () => {
     const viewports = [
       { w: 768, h: 1024 },
       { w: 1024, h: 768 },
+      { w: 1280, h: 720 },
       { w: 1280, h: 800 },
       { w: 1440, h: 900 },
       { w: 1920, h: 1080 },
