@@ -12,6 +12,7 @@ export interface StoredMusic {
   fileData: ArrayBuffer;
   fileType: string;
   fileName: string;
+  fileSize?: number;
   title: string;
   artist: string;
   album: string;
