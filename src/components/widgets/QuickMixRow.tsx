@@ -2,6 +2,7 @@
 
 import React, { useCallback } from "react";
 import { Shuffle } from "lucide-react";
+import { Button, Surface } from "@/components/ui/base";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
 import { useAudioStore } from "@/store/audioStore";
@@ -39,32 +40,34 @@ export function QuickMixRow({ onPlayed }: { onPlayed?: () => void }) {
   );
 
   return (
-    <section
+    <Surface
+      level="content"
+      as="section"
       aria-label="快速来一组"
-      className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.06] p-4 backdrop-blur-xl"
+      className="mt-3 flex flex-wrap items-center gap-3 border border-line p-4"
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <Shuffle className="h-4 w-4 shrink-0 text-white/60" />
+        <Shuffle className="h-4 w-4 shrink-0 text-fg-tertiary" aria-hidden="true" />
         <div className="min-w-0">
-          <h4 className="text-sm font-medium text-white">快速来一组</h4>
-          <p className="text-xs text-white/45">
+          <h4 className="text-subhead font-medium text-fg">快速来一组</h4>
+          <p className="text-caption text-fg-tertiary">
             不选种子曲，优先久未听和没听过的歌，同一歌手不扎堆。
           </p>
         </div>
       </div>
       <div className="flex gap-2">
         {QUICK_MIX_COUNTS.map((count) => (
-          <button
+          <Button
             key={count}
-            type="button"
+            variant="secondary"
+            size="sm"
             onClick={() => handleGenerate(count)}
             disabled={songs.length === 0}
-            className="rounded-xl bg-white/10 px-3 py-1.5 text-sm text-white/80 transition-colors hover:bg-white/20 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
             {count} 首
-          </button>
+          </Button>
         ))}
       </div>
-    </section>
+    </Surface>
   );
 }

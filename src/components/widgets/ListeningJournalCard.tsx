@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { BookOpen, CalendarDays } from "lucide-react";
+import { CalendarDays } from "lucide-react";
+import { Button, Surface } from "@/components/ui/base";
 import { useListeningJournalStore } from "@/store/listeningJournalStore";
 import { usePanelStore } from "@/store/panelStore";
 
@@ -24,18 +25,13 @@ export function ListeningJournalCard() {
   };
 
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/[0.06] p-5 shadow-xl backdrop-blur-xl">
+    <Surface level="content" as="section" className="border border-line p-5 text-fg">
       <div className="mb-4 flex items-start justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-200">
-            <BookOpen className="h-5 w-5" />
-          </div>
-          <div>
-            <h3 className="text-lg font-semibold text-white">听歌日记</h3>
-            <p className="text-sm text-white/50">本地七天笔记、心情和听歌深度记录。</p>
-          </div>
+        <div>
+          <h3 className="text-subhead font-semibold text-fg">听歌日记</h3>
+          <p className="mt-0.5 text-caption text-fg-tertiary">本地七天笔记、心情和听歌时长记录。</p>
         </div>
-        <div className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/55">
+        <div className="shrink-0 rounded-control border border-line bg-surface-base px-2.5 py-1 text-caption tabular-nums text-fg-secondary">
           {activeDays}/7 天活跃
         </div>
       </div>
@@ -52,17 +48,19 @@ export function ListeningJournalCard() {
               key={day.date}
               type="button"
               onClick={() => openDay(day.date)}
-              className="group flex min-h-20 flex-col items-center justify-between rounded-xl border border-white/10 bg-black/20 p-2 text-center transition-colors hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-cyan-300/60"
+              className="group flex min-h-20 flex-col items-center justify-between rounded-card border border-line bg-surface-base p-2 text-center transition-colors hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60"
               aria-label={`${day.date}: ${day.totalMinutes} minutes${day.dominantMood ? `, ${day.dominantMood}` : ""}`}
             >
-              <span className="text-[10px] text-white/35">{day.date.slice(5)}</span>
+              <span className="text-caption tabular-nums text-fg-tertiary">
+                {day.date.slice(5)}
+              </span>
               <span
-                className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold text-white"
-                style={{ backgroundColor: `rgba(34, 211, 238, ${0.16 + intensity * 0.5})` }}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-caption font-semibold tabular-nums text-fg"
+                style={{ backgroundColor: `rgba(255, 255, 255, ${0.06 + intensity * 0.2})` }}
               >
                 {day.totalMinutes}
               </span>
-              <span className="truncate text-[10px] text-white/40">
+              <span className="max-w-full truncate text-caption text-fg-tertiary">
                 {day.dominantMood || "笔记"}
               </span>
             </button>
@@ -70,14 +68,15 @@ export function ListeningJournalCard() {
         })}
       </div>
 
-      <button
-        type="button"
+      <Button
+        variant="secondary"
+        size="md"
         onClick={() => openDay(week[week.length - 1]?.date)}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-sm text-white/70 transition-colors hover:bg-white/15 hover:text-white"
+        icon={<CalendarDays className="h-4 w-4" />}
+        className="w-full"
       >
-        <CalendarDays className="h-4 w-4" />
         打开今日日记 - {totalMinutes} 本周分钟
-      </button>
-    </section>
+      </Button>
+    </Surface>
   );
 }

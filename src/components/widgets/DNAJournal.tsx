@@ -1,19 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  Fingerprint,
-  Zap,
-  Calendar,
-  ShieldCheck,
-  RefreshCcw,
-  Loader2,
-  BrainCircuit,
-  Activity,
-  Share2,
-  X,
-} from "lucide-react";
+import React from "react";
+import { motion } from "framer-motion";
+import { Calendar, Fingerprint, Loader2, RefreshCcw, Share2, X, Zap } from "lucide-react";
+import { Button, Surface } from "@/components/ui/base";
 import { useKnowledgeStore } from "@/store/knowledgeStore";
 import { useEmotionStore } from "@/store/emotionStore";
 import { useGlassToast } from "@/components/shared/GlassToast";
@@ -26,7 +16,6 @@ export const DNAJournal: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
   const points = useEmotionStore((state) => state.points);
   const { showToast } = useGlassToast();
   const isEnabled = useAIStore((state) => state.isEnabled);
-  const [_isHovered, setIsHovered] = useState(false);
 
   const handleGenerate = () => {
     if (!isEnabled) {
@@ -35,7 +24,7 @@ export const DNAJournal: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
     }
     const taggedPoints = points.filter((p) => p.isTagged);
     if (taggedPoints.length === 0) {
-      showToast("请先在星图中标记一些歌曲以开启基因测序", "warning");
+      showToast("请先在星图中标记一些歌曲以生成听歌报告", "warning");
       return;
     }
 
@@ -59,9 +48,9 @@ export const DNAJournal: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
   };
 
   const handleShare = () => {
-    showToast("正在加密导出审美档案...", "info");
+    showToast("正在导出听歌报告...", "info");
     setTimeout(() => {
-      showToast("档案已保存至剪贴板，可前往社交平台分享", "success");
+      showToast("报告已保存至剪贴板", "success");
     }, 1500);
   };
 
@@ -74,207 +63,133 @@ export const DNAJournal: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
     : new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "numeric", day: "numeric" });
 
   return (
-    <div
-      className="relative w-full group"
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-    >
-      <div className="absolute -inset-1 bg-gradient-to-r from-indigo-500/20 to-purple-500/20 blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-1000" />
-
-      <div className="relative p-10 rounded-[40px] bg-black/60 backdrop-blur-3xl border border-white/10 overflow-hidden shadow-2xl">
-        <div className="absolute inset-0 bg-[url('/noise.svg')] opacity-[0.15] pointer-events-none mix-blend-overlay" />
-        <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:32px_32px] [mask-image:radial-gradient(ellipse_at_center,black,transparent_80%)]" />
-
+    <div className="relative w-full">
+      <Surface level="float" className="relative overflow-hidden p-6 text-fg">
         {/* Header Section */}
-        <div className="flex items-start justify-between mb-12 relative z-10">
-          <div className="flex flex-col">
-            <div className="flex items-center gap-2 mb-1">
-              <Activity className="w-3 h-3 text-indigo-400 animate-pulse" />
-              <span className="text-[10px] font-black tracking-[0.5em] text-white/80 uppercase">
-                听歌报告
-              </span>
-            </div>
-            <span className="text-[10px] font-medium tracking-[0.2em] text-white/20 uppercase italic">
-              听歌报告
-            </span>
+        <div className="mb-8 flex items-start justify-between gap-4 border-b border-line pb-5">
+          <div>
+            <h2 className="text-title font-semibold text-fg">听歌报告</h2>
+            <p className="mt-0.5 text-caption text-fg-tertiary">基于已标记曲目的听歌分布摘要</p>
           </div>
-          <div className="flex gap-2">
-            <motion.button
-              whileHover={{ rotate: 180, scale: 1.1 }}
-              whileTap={{ scale: 0.9 }}
+          <div className="flex items-center gap-1.5">
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={handleGenerate}
               disabled={isLoading}
-              className={`p-2.5 rounded-2xl bg-white/5 text-white/30 hover:text-indigo-400 transition-all border border-white/5 hover:border-indigo-500/20 ${isLoading ? "animate-spin" : ""}`}
-              title="重新测序"
-            >
-              <RefreshCcw className="w-4 h-4" />
-            </motion.button>
+              aria-label="重新生成"
+              title="重新生成"
+              icon={<RefreshCcw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />}
+              className="h-8 w-8 px-0"
+            />
             {dnaJournal && (
-              <motion.button
-                whileHover={{ scale: 1.1 }}
-                whileTap={{ scale: 0.9 }}
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={handleShare}
-                className="p-2.5 rounded-2xl bg-white/5 text-white/30 hover:text-emerald-400 transition-all border border-white/5 hover:border-emerald-500/20"
-                title="分享档案"
-              >
-                <Share2 className="w-4 h-4" />
-              </motion.button>
+                aria-label="分享报告"
+                title="分享报告"
+                icon={<Share2 className="h-4 w-4" />}
+                className="h-8 w-8 px-0"
+              />
             )}
             {onClose && (
-              <motion.button
-                whileHover={{ scale: 1.1, backgroundColor: "rgba(239, 68, 68, 0.1)" }}
-                whileTap={{ scale: 0.9 }}
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={onClose}
-                className="p-2.5 rounded-2xl bg-white/5 text-white/30 hover:text-red-400 transition-all border border-white/5 hover:border-red-500/20"
+                aria-label="关闭"
                 title="关闭"
-              >
-                <X className="w-4 h-4" />
-              </motion.button>
+                icon={<X className="h-4 w-4" />}
+                className="h-8 w-8 px-0"
+              />
             )}
           </div>
         </div>
 
         {/* Main Identity Area */}
-        <div className="space-y-12 relative z-10 min-h-[260px] flex flex-col justify-center">
+        <div className="flex min-h-[240px] flex-col justify-center">
           {isLoading ? (
-            <div className="flex flex-col items-center justify-center gap-6 py-12">
-              <div className="relative">
-                <Loader2 className="w-10 h-10 animate-spin text-indigo-500" />
-                <div className="absolute inset-0 bg-indigo-500/20 blur-2xl rounded-full animate-pulse" />
-              </div>
-              <div className="text-center space-y-2">
-                <div className="text-[10px] font-black tracking-[0.6em] text-white/40 uppercase">
-                  正在统计听歌记录...
-                </div>
-                <div className="text-[8px] font-mono text-white/20 uppercase tracking-widest italic">
-                  Aesthetic DNA Matrix Initialization
-                </div>
-              </div>
+            <div className="flex flex-col items-center justify-center gap-4 py-12">
+              <Loader2 className="h-8 w-8 animate-spin text-fg-secondary" aria-hidden="true" />
+              <div className="text-body text-fg-secondary">正在统计听歌记录...</div>
             </div>
           ) : !dnaJournal ? (
-            <div className="flex flex-col items-center justify-center py-12 text-center space-y-8">
-              <div className="w-20 h-20 rounded-full bg-white/[0.02] border border-white/5 flex items-center justify-center group-hover:border-indigo-500/30 transition-all">
-                <Fingerprint className="w-10 h-10 text-white/10 group-hover:text-indigo-500/40 transition-all" />
+            <div className="flex flex-col items-center justify-center space-y-5 py-10 text-center">
+              <div className="flex h-16 w-16 items-center justify-center rounded-card border border-line bg-surface-content">
+                <Fingerprint className="h-7 w-7 text-fg-tertiary" aria-hidden="true" />
               </div>
-              <div className="space-y-4">
-                <div className="text-sm font-black text-white/40 uppercase tracking-[0.3em] italic">
-                  暂无听歌记录
-                </div>
-                <button
-                  onClick={handleGenerate}
-                  className="px-8 py-3 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-black uppercase tracking-widest transition-all shadow-xl shadow-indigo-600/20 active:scale-95"
-                >
+              <div className="space-y-3">
+                <div className="text-subhead font-medium text-fg-secondary">暂无听歌记录</div>
+                <Button variant="primary" size="md" onClick={handleGenerate}>
                   开启初始化协议 (重新同步)
-                </button>
+                </Button>
               </div>
             </div>
           ) : (
             <motion.div
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              className="space-y-12"
+              className="space-y-6"
             >
-              <div className="space-y-5">
-                <div className="flex items-center gap-3">
-                  <div className="w-2 h-2 rounded-full bg-indigo-500 shadow-[0_0_15px_#6366f1]" />
-                  <span className="text-[11px] font-black tracking-[0.5em] text-indigo-400 uppercase">
-                    身份：{dnaJournal.archetype}
-                  </span>
+              <div className="space-y-3">
+                <div className="text-caption font-medium text-fg-secondary">
+                  身份：{dnaJournal.archetype}
                 </div>
-                <div className="pl-6 border-l-2 border-indigo-500/20">
-                  <h3 className="text-2xl md:text-3xl font-serif italic text-white leading-snug tracking-tight">
+                <div className="border-l-2 border-emphasis pl-4">
+                  <h3 className="text-display font-semibold leading-snug text-fg">
                     “{dnaJournal.motto}”
                   </h3>
                 </div>
               </div>
 
-              <div className="space-y-4 pt-4">
-                <div className="flex items-center gap-3 opacity-40">
-                  <BrainCircuit className="w-4 h-4 text-indigo-400" />
-                  <span className="text-[9px] font-black tracking-[0.4em] uppercase text-white/60">
-                    听歌分布
-                  </span>
-                </div>
-                <p className="text-[13px] text-white/50 leading-relaxed font-medium italic selection:bg-indigo-500/30 pl-1">
+              <Surface level="content" className="space-y-2 border border-line p-4">
+                <div className="text-caption font-medium text-fg-tertiary">听歌分布</div>
+                <p className="text-body leading-relaxed text-fg-secondary">
                   {dnaJournal.description}
                 </p>
-              </div>
+              </Surface>
 
-              <div className="grid grid-cols-2 gap-12 pt-10 border-t border-white/5">
-                <div className="space-y-2.5">
-                  <div className="text-[8px] font-black tracking-widest uppercase text-white/20 flex items-center gap-2">
-                    <Zap className="w-2.5 h-2.5" /> 主导流派 / DOMINANCE
+              <div className="grid grid-cols-2 gap-4">
+                <Surface level="content" className="space-y-1.5 border border-line p-4">
+                  <div className="flex items-center gap-1.5 text-caption text-fg-tertiary">
+                    <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+                    主导流派
                   </div>
-                  <div className="text-[12px] font-bold tracking-[0.1em] text-white/80 uppercase truncate">
+                  <div className="truncate text-subhead font-semibold text-fg">
                     {dnaJournal.genre}
                   </div>
-                </div>
-                <div className="space-y-2.5">
-                  <div className="text-[8px] font-black tracking-widest uppercase text-white/20 flex items-center gap-2">
-                    <Calendar className="w-2.5 h-2.5" /> 解析时间 / TIMESTAMP
+                </Surface>
+                <Surface level="content" className="space-y-1.5 border border-line p-4">
+                  <div className="flex items-center gap-1.5 text-caption text-fg-tertiary">
+                    <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                    生成时间
                   </div>
-                  <div className="text-[12px] font-bold tracking-[0.1em] text-white/80">
+                  <div className="text-subhead font-semibold tabular-nums text-fg">
                     {formattedDate}
                   </div>
-                </div>
+                </Surface>
               </div>
             </motion.div>
           )}
         </div>
 
         {/* Footer Section */}
-        <div className="mt-16 pt-8 border-t border-white/5 flex items-center justify-between relative z-10">
-          <div className="flex items-center gap-6">
-            <div className="flex items-center gap-2.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
-              <span className="text-[9px] font-black tracking-[0.4em] uppercase text-white/20 italic">
-                听歌统计
-              </span>
-            </div>
-            {dnaJournal && (
-              <button
-                onClick={handleGenerate}
-                disabled={isLoading}
-                className="text-[9px] font-black text-indigo-400/60 hover:text-indigo-400 uppercase tracking-[0.2em] transition-all flex items-center gap-2 group/ref"
-              >
-                <RefreshCcw
-                  className={`w-3 h-3 ${isLoading ? "animate-spin" : "group-hover/ref:rotate-180 transition-transform duration-500"}`}
-                />
-                重新解算数据
-              </button>
-            )}
-          </div>
-          <div className="flex gap-1.5 h-3 items-end">
-            {[0.4, 0.7, 0.2, 0.9, 0.5, 0.3].map((h, i) => (
-              <motion.div
-                key={i}
-                animate={{ height: [`${h * 100}%`, "100%", `${h * 100}%`] }}
-                transition={{ duration: 1.5 + i * 0.2, repeat: Infinity, ease: "easeInOut" }}
-                className="w-1 bg-indigo-500/30 rounded-full shadow-[0_0_8px_rgba(99,102,241,0.2)]"
-              />
-            ))}
-          </div>
-        </div>
-
-        {/* Scanning Line Effect */}
-        <AnimatePresence>
-          {isLoading && (
-            <motion.div
-              initial={{ top: "-10%" }}
-              animate={{ top: "110%" }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
-              className="absolute left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-indigo-500 to-transparent shadow-[0_0_20px_#6366f1] z-20 pointer-events-none"
-            />
+        <div className="mt-8 flex items-center justify-between border-t border-line pt-4">
+          <span className="text-caption text-fg-tertiary">听歌统计</span>
+          {dnaJournal && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleGenerate}
+              disabled={isLoading}
+              icon={<RefreshCcw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />}
+            >
+              重新生成
+            </Button>
           )}
-        </AnimatePresence>
-
-        {/* L-Shape Tactical Corners */}
-        <div className="absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-white/10 rounded-tl-[40px]" />
-        <div className="absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-white/10 rounded-tr-[40px]" />
-        <div className="absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-white/10 rounded-bl-[40px]" />
-        <div className="absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-white/10 rounded-br-[40px]" />
-      </div>
+        </div>
+      </Surface>
     </div>
   );
 };

@@ -14,6 +14,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { Button, Surface } from "@/components/ui/base";
 import {
   type Achievement,
   type ListeningStats,
@@ -40,7 +41,6 @@ import {
   buildOverviewMetrics,
   buildWeeklyMomentum,
   type MetricCardModel,
-  type MetricTone,
   type WeeklyMomentumDay,
 } from "@/lib/stats/viewModels";
 
@@ -58,31 +58,13 @@ const TAB_ITEMS = [
 
 type TabId = (typeof TAB_ITEMS)[number]["id"];
 
-const metricToneClass: Record<MetricTone, { card: string; icon: string }> = {
-  amber: { card: "from-amber-500/20 to-orange-500/20 border-amber-500/30", icon: "text-amber-200" },
-  emerald: {
-    card: "from-emerald-500/20 to-teal-500/20 border-emerald-500/30",
-    icon: "text-emerald-200",
-  },
-  violet: {
-    card: "from-violet-500/20 to-purple-500/20 border-violet-500/30",
-    icon: "text-violet-200",
-  },
-  blue: { card: "from-blue-500/20 to-cyan-500/20 border-blue-500/30", icon: "text-blue-200" },
-  pink: { card: "from-pink-500/20 to-rose-500/20 border-pink-500/30", icon: "text-pink-200" },
-  indigo: {
-    card: "from-indigo-500/20 to-blue-500/20 border-indigo-500/30",
-    icon: "text-indigo-200",
-  },
-};
-
 const metricIcons: Record<string, React.ReactNode> = {
-  plays: <Activity className="h-4 w-4" />,
-  time: <Clock className="h-4 w-4" />,
-  artists: <Zap className="h-4 w-4" />,
-  albums: <Disc className="h-4 w-4" />,
-  songs: <BarChart3 className="h-4 w-4" />,
-  completion: <CheckCircle2 className="h-4 w-4" />,
+  plays: <Activity className="h-4 w-4" aria-hidden="true" />,
+  time: <Clock className="h-4 w-4" aria-hidden="true" />,
+  artists: <Zap className="h-4 w-4" aria-hidden="true" />,
+  albums: <Disc className="h-4 w-4" aria-hidden="true" />,
+  songs: <BarChart3 className="h-4 w-4" aria-hidden="true" />,
+  completion: <CheckCircle2 className="h-4 w-4" aria-hidden="true" />,
 };
 
 const categoryLabels: Record<Achievement["category"], string> = {
@@ -110,64 +92,75 @@ export const StatsAchievementsPanel: React.FC<StatsAchievementsPanelProps> = ({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
       onClick={onClose}
     >
       <motion.div
-        initial={{ scale: 0.9, opacity: 0 }}
+        initial={{ scale: 0.96, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
-        exit={{ scale: 0.95, opacity: 0 }}
-        transition={{ type: "spring", damping: 25, stiffness: 300 }}
+        exit={{ scale: 0.96, opacity: 0 }}
+        transition={{ type: "spring", damping: 28, stiffness: 320 }}
         onClick={(event) => event.stopPropagation()}
-        className="relative flex max-h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-white/20 bg-white/10 shadow-2xl backdrop-blur-2xl"
+        className="relative flex max-h-[88vh] w-full max-w-5xl flex-col"
       >
-        <div className="flex items-center justify-between border-b border-white/10 p-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-500/30 to-orange-500/30">
-              <Trophy className="h-6 w-6 text-white" />
-            </div>
+        <Surface
+          level="float"
+          role="dialog"
+          aria-modal="true"
+          aria-label="统计与成就"
+          className="flex max-h-[88vh] flex-col overflow-hidden text-fg"
+        >
+          <div className="flex items-center justify-between border-b border-line px-6 py-5">
             <div>
-              <h2 className="text-2xl font-semibold text-white">统计与成就</h2>
-              <p className="text-sm text-white/60">听歌概览、洞察、进度和每日历史。</p>
+              <h2 className="text-title font-semibold text-fg">统计与成就</h2>
+              <p className="mt-0.5 text-caption text-fg-tertiary">
+                听歌概览、洞察、进度和每日历史。
+              </p>
             </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onClose}
+              aria-label="关闭统计与成就"
+              icon={<X className="h-4 w-4" />}
+              className="h-8 w-8 px-0"
+            />
           </div>
-          <button
-            onClick={onClose}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
-            aria-label="关闭统计与成就"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
 
-        <div className="flex border-b border-white/10">
-          {TAB_ITEMS.map((tab) => {
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex flex-1 items-center justify-center gap-2 px-4 py-4 text-sm font-medium transition-all duration-200 ${
-                  activeTab === tab.id
-                    ? "border-b-2 border-amber-500 bg-white/5 text-white"
-                    : "text-white/60 hover:bg-white/5 hover:text-white/80"
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {tab.name}
-              </button>
-            );
-          })}
-        </div>
+          <div className="flex border-b border-line">
+            {TAB_ITEMS.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-4 py-3.5 text-body transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emphasis/60 ${
+                    isActive
+                      ? "border-emphasis font-semibold text-fg"
+                      : "border-transparent text-fg-secondary hover:text-fg"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  {tab.name}
+                </button>
+              );
+            })}
+          </div>
 
-        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-6">
-          {activeTab === "overview" && <OverviewTab stats={listeningStats} />}
-          {activeTab === "insights" && <InsightsTab stats={listeningStats} />}
-          {activeTab === "achievements" && (
-            <AchievementsTab achievements={achievements} onUnlockAchievement={unlockAchievement} />
-          )}
-          {activeTab === "history" && <DailyHistoryTab stats={listeningStats} />}
-        </div>
+          <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-6">
+            {activeTab === "overview" && <OverviewTab stats={listeningStats} />}
+            {activeTab === "insights" && <InsightsTab stats={listeningStats} />}
+            {activeTab === "achievements" && (
+              <AchievementsTab
+                achievements={achievements}
+                onUnlockAchievement={unlockAchievement}
+              />
+            )}
+            {activeTab === "history" && <DailyHistoryTab stats={listeningStats} />}
+          </div>
+        </Surface>
       </motion.div>
     </motion.div>
   );
@@ -184,8 +177,8 @@ function OverviewTab({ stats }: { stats: ListeningStats }) {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-xl font-semibold text-white">核心指标</h3>
-        <p className="mt-1 text-sm text-white/50">听歌深度、多样性和完成度的简要概览。</p>
+        <h3 className="text-subhead font-semibold text-fg">核心指标</h3>
+        <p className="mt-1 text-caption text-fg-tertiary">听歌深度、多样性和完成度的简要概览。</p>
       </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
@@ -232,20 +225,20 @@ function OverviewTab({ stats }: { stats: ListeningStats }) {
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="rounded-2xl border border-amber-500/20 bg-amber-500/[0.08] p-5">
-          <div className="mb-2 text-xs uppercase tracking-wider text-amber-200/60">建议下一步</div>
-          <div className="text-2xl font-semibold text-white">{nextAction}</div>
-          <div className="mt-2 text-sm text-white/55">
+        <Surface level="content" className="border border-line p-5">
+          <div className="mb-2 text-caption text-fg-tertiary">建议下一步</div>
+          <div className="text-title font-semibold text-fg">{nextAction}</div>
+          <div className="mt-2 text-body text-fg-secondary">
             基于完成率、跳过率、探索度、重播和当前趋势生成。
           </div>
-        </div>
-        <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
-          <div className="mb-2 text-xs uppercase tracking-wider text-white/40">最活跃时段</div>
-          <div className="text-2xl font-semibold text-white">{topWindow.label}</div>
-          <div className="mt-2 text-sm text-white/50">
-            {topWindow.count} 次播放在此时段。可用于推荐和默认 播放列表时间安排。
+        </Surface>
+        <Surface level="content" className="border border-line p-5">
+          <div className="mb-2 text-caption text-fg-tertiary">最活跃时段</div>
+          <div className="text-title font-semibold text-fg">{topWindow.label}</div>
+          <div className="mt-2 text-body text-fg-secondary">
+            {topWindow.count} 次播放在此时段。可用于推荐和默认播放列表时间安排。
           </div>
-        </div>
+        </Surface>
       </div>
     </div>
   );
@@ -271,34 +264,38 @@ function WeeklyMomentumCard({
         }));
 
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
+    <Surface level="content" as="section" className="border border-line p-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <div className="text-xs uppercase tracking-wider text-white/40">每周势头</div>
-          <div className="mt-2 text-2xl font-semibold text-white">{totalPlays} 次播放</div>
-          <div className="mt-1 text-sm text-white/50">{totalMinutes} 分钟 本周</div>
+          <div className="text-caption text-fg-tertiary">每周势头</div>
+          <div className="mt-2 text-title font-semibold tabular-nums text-fg">
+            {totalPlays} 次播放
+          </div>
+          <div className="mt-1 text-body tabular-nums text-fg-secondary">
+            {totalMinutes} 分钟 本周
+          </div>
         </div>
-        <div className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-100">
+        <div className="rounded-control border border-line bg-surface-base px-2.5 py-1 text-caption font-medium text-fg-secondary">
           7 天
         </div>
       </div>
       <div className="mt-5 flex h-24 items-end gap-2">
         {visibleDays.map((day) => (
           <div key={day.date} className="flex min-w-0 flex-1 flex-col items-center gap-2">
-            <div className="flex h-16 w-full items-end rounded-full bg-white/[0.04] px-1">
+            <div className="flex h-16 w-full items-end rounded-control bg-surface-base px-1 py-1">
               <div
-                className="w-full rounded-full bg-gradient-to-t from-amber-500 to-orange-300"
+                className="w-full rounded-control bg-emphasis/80"
                 style={{ height: `${Math.max(day.heightPercent, day.playCount > 0 ? 12 : 4)}%` }}
                 aria-label={`${day.date}: ${day.playCount} plays`}
               />
             </div>
-            <span className="max-w-full truncate text-[10px] text-white/35">
+            <span className="max-w-full truncate text-caption tabular-nums text-fg-tertiary">
               {day.date.slice(5)}
             </span>
           </div>
         ))}
       </div>
-    </section>
+    </Surface>
   );
 }
 
@@ -314,49 +311,66 @@ function StreakCard({
   lastActiveDate: string | null;
 }) {
   const percent = bestDays > 0 ? Math.min(100, Math.round((currentDays / bestDays) * 100)) : 0;
+  const radius = 32;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference * (1 - percent / 100);
 
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
-      <div className="text-xs uppercase tracking-wider text-white/40">连续听歌</div>
+    <Surface level="content" as="section" className="border border-line p-5">
+      <div className="text-caption text-fg-tertiary">连续听歌</div>
       <div className="mt-4 flex items-center gap-4">
-        <div
-          className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full"
-          style={{
-            background: `conic-gradient(rgb(251 191 36) ${percent}%, rgba(255,255,255,0.08) 0)`,
-          }}
-        >
-          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-zinc-950/90 text-xl font-semibold text-white">
+        <div className="relative flex h-20 w-20 shrink-0 items-center justify-center">
+          <svg className="h-20 w-20 -rotate-90" viewBox="0 0 80 80" aria-hidden="true">
+            <circle
+              cx="40"
+              cy="40"
+              r={radius}
+              fill="none"
+              stroke="rgba(255,255,255,0.1)"
+              strokeWidth="6"
+            />
+            <circle
+              cx="40"
+              cy="40"
+              r={radius}
+              fill="none"
+              stroke="rgba(255,255,255,0.9)"
+              strokeWidth="6"
+              strokeLinecap="round"
+              strokeDasharray={circumference}
+              strokeDashoffset={dashOffset}
+            />
+          </svg>
+          <span className="absolute text-title font-semibold tabular-nums text-fg">
             {currentDays}
-          </div>
+          </span>
         </div>
         <div className="min-w-0">
-          <div className="text-2xl font-semibold text-white">{label}</div>
-          <div className="mt-1 text-sm text-white/50">最佳连续：{bestDays} 天</div>
-          <div className="mt-1 text-xs text-white/35">
+          <div className="text-title font-semibold text-fg">{label}</div>
+          <div className="mt-1 text-body text-fg-secondary">最佳连续：{bestDays} 天</div>
+          <div className="mt-1 text-caption text-fg-tertiary">
             最近活跃：{lastActiveDate || "暂无听歌记录"}
           </div>
         </div>
       </div>
-    </section>
+    </Surface>
   );
 }
 
 function MetricCard({ metric, index }: { metric: MetricCardModel; index: number }) {
-  const tone = metricToneClass[metric.tone];
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.05 }}
-      className={`group relative overflow-hidden rounded-2xl border bg-gradient-to-br p-6 ${tone.card}`}
+      transition={{ delay: index * 0.04 }}
     >
-      <div
-        className={`absolute right-4 top-4 opacity-40 transition-transform group-hover:scale-110 ${tone.icon}`}
-      >
-        {metricIcons[metric.id] || <BarChart3 className="h-4 w-4" />}
-      </div>
-      <div className="mb-1 text-3xl font-bold text-white">{metric.value}</div>
-      <div className="text-xs uppercase tracking-wider text-white/60">{metric.label}</div>
+      <Surface level="content" className="relative overflow-hidden border border-line p-5">
+        <div className="absolute right-4 top-4 text-fg-tertiary">
+          {metricIcons[metric.id] || <BarChart3 className="h-4 w-4" aria-hidden="true" />}
+        </div>
+        <div className="mb-1 text-display font-semibold tabular-nums text-fg">{metric.value}</div>
+        <div className="text-caption text-fg-tertiary">{metric.label}</div>
+      </Surface>
     </motion.div>
   );
 }
@@ -371,20 +385,20 @@ function FavoriteCard({
   fallback: string;
 }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 p-5 transition-colors hover:bg-white/10">
-      <div className="mb-2 text-xs uppercase tracking-wider text-white/40">{label}</div>
-      <div className="text-xl font-semibold text-white">{value || fallback}</div>
-    </div>
+    <Surface level="content" className="border border-line p-5">
+      <div className="mb-2 text-caption text-fg-tertiary">{label}</div>
+      <div className="truncate text-title font-semibold text-fg">{value || fallback}</div>
+    </Surface>
   );
 }
 
 function InsightTile({ label, value, detail }: { label: string; value: string; detail: string }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
-      <div className="mb-2 text-xs uppercase tracking-wider text-white/40">{label}</div>
-      <div className="text-xl font-semibold text-white">{value}</div>
-      <div className="mt-2 text-sm text-white/50">{detail}</div>
-    </div>
+    <Surface level="content" className="border border-line p-5">
+      <div className="mb-2 text-caption text-fg-tertiary">{label}</div>
+      <div className="text-title font-semibold tabular-nums text-fg">{value}</div>
+      <div className="mt-2 text-body text-fg-secondary">{detail}</div>
+    </Surface>
   );
 }
 
@@ -410,7 +424,7 @@ function InsightsTab({ stats }: { stats: ListeningStats }) {
 
   return (
     <div className="space-y-8">
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <StatsSection title="音乐DNA" caption="基于流派偏好">
           <MusicalDNARadar data={genreData} labels={genreLabels} />
         </StatsSection>
@@ -422,7 +436,7 @@ function InsightsTab({ stats }: { stats: ListeningStats }) {
         </StatsSection>
       </div>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <StatsSection title="24小时听歌时钟" caption="每日活动周期" compact>
           <ListeningClock hourlyData={toStringRecord(stats.hourlyDistribution)} />
         </StatsSection>
@@ -431,25 +445,25 @@ function InsightsTab({ stats }: { stats: ListeningStats }) {
         </StatsSection>
       </div>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <StatsSection title="专业工具掌握" caption="高级功能使用">
           <ProToolMasteryRadar usage={stats.proToolsUsage || {}} />
         </StatsSection>
         <StatsSection title="情绪流动" caption="来自听歌标签的情绪序列">
           <div className="flex min-h-[220px] flex-col justify-center gap-6">
             <MoodFlow moodHistory={moodHistory} />
-            <div className="text-center text-[10px] leading-relaxed text-white/30">
+            <div className="text-center text-caption leading-relaxed text-fg-tertiary">
               基于已记录的情绪分布生成。更多情绪标签可使此视图更精确。
             </div>
           </div>
         </StatsSection>
       </div>
 
-      <section className="space-y-4">
+      <section className="space-y-3">
         <SectionHeader title="每小时活动强度" caption="按小时详细分布" />
-        <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
+        <Surface level="content" className="border border-line p-6">
           <ListeningHeatmap hourlyData={toStringRecord(stats.hourlyDistribution)} />
-        </div>
+        </Surface>
       </section>
     </div>
   );
@@ -467,15 +481,16 @@ function StatsSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="space-y-4">
+    <section className="space-y-3">
       <SectionHeader title={title} caption={caption} />
-      <div
-        className={`flex items-center justify-center rounded-3xl border border-white/10 bg-white/5 p-8 ${
+      <Surface
+        level="content"
+        className={`flex items-center justify-center border border-line p-6 ${
           compact ? "min-h-[300px]" : "min-h-[340px]"
         }`}
       >
         {children}
-      </div>
+      </Surface>
     </section>
   );
 }
@@ -483,8 +498,8 @@ function StatsSection({
 function SectionHeader({ title, caption }: { title: string; caption: string }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <h4 className="font-medium text-white">{title}</h4>
-      <span className="text-xs text-white/40">{caption}</span>
+      <h4 className="text-subhead font-medium text-fg">{title}</h4>
+      <span className="text-caption text-fg-tertiary">{caption}</span>
     </div>
   );
 }
@@ -521,21 +536,25 @@ function AchievementsTab({
       </div>
 
       <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
-        <h3 className="text-xl font-semibold text-white">成就系统</h3>
+        <h3 className="text-subhead font-semibold text-fg">成就系统</h3>
         <div className="flex flex-wrap gap-2">
-          {categories.map(([id, name]) => (
-            <button
-              key={id}
-              onClick={() => setSelectedCategory(id)}
-              className={`rounded-lg px-3 py-1.5 text-sm transition-all duration-200 ${
-                selectedCategory === id
-                  ? "border border-amber-500/30 bg-amber-500/20 text-amber-300"
-                  : "bg-white/5 text-white/60 hover:bg-white/10"
-              }`}
-            >
-              {name}
-            </button>
-          ))}
+          {categories.map(([id, name]) => {
+            const isSelected = selectedCategory === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setSelectedCategory(id)}
+                className={`rounded-control px-3 py-1.5 text-body transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                  isSelected
+                    ? "bg-emphasis font-semibold text-emphasis-contrast"
+                    : "border border-line bg-surface-content text-fg-secondary hover:text-fg"
+                }`}
+              >
+                {name}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -564,21 +583,24 @@ function SpotlightCard({
   showProgress?: boolean;
 }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
-      <div className="mb-3 text-xs uppercase tracking-wider text-white/40">{title}</div>
+    <Surface level="content" className="border border-line p-5">
+      <div className="mb-3 text-caption text-fg-tertiary">{title}</div>
       <div className="space-y-2">
         {achievements.length === 0 ? (
-          <div className="text-sm text-white/40">{empty}</div>
+          <div className="text-body text-fg-tertiary">{empty}</div>
         ) : (
           achievements.map((achievement) => (
-            <div key={achievement.id} className="rounded-xl bg-white/[0.03] px-3 py-2">
-              <div className="flex items-center justify-between gap-3 text-sm font-medium text-white">
+            <div
+              key={achievement.id}
+              className="rounded-control border border-line bg-surface-base px-3 py-2"
+            >
+              <div className="flex items-center justify-between gap-3 text-body font-medium text-fg">
                 <span className="truncate">{achievement.nameEn || achievement.name}</span>
-                <span className="shrink-0 text-xs text-white/45">
+                <span className="shrink-0 text-caption tabular-nums text-fg-tertiary">
                   {achievement.progress}/{achievement.total}
                 </span>
               </div>
-              <div className="mt-1 text-xs text-white/45">
+              <div className="mt-1 text-caption text-fg-tertiary">
                 {achievement.descriptionEn || achievement.description}
               </div>
               {showProgress && (
@@ -588,7 +610,7 @@ function SpotlightCard({
           ))
         )}
       </div>
-    </div>
+    </Surface>
   );
 }
 
@@ -603,43 +625,46 @@ function AchievementCard({
   const description = achievement.descriptionEn || achievement.description;
 
   return (
-    <div
-      className={`rounded-2xl p-5 transition-all duration-200 ${
-        achievement.unlocked
-          ? "scale-[1.02] border border-amber-500/40 bg-amber-500/20 shadow-lg shadow-amber-500/5"
-          : "border border-white/10 bg-white/5 opacity-75"
+    <Surface
+      level="content"
+      className={`border p-5 transition-colors ${
+        achievement.unlocked ? "border-emphasis/40" : "border-line opacity-75"
       }`}
     >
       <div className="flex items-start gap-4">
         <div
-          className={`flex h-12 w-12 items-center justify-center rounded-xl ${
-            achievement.unlocked ? "bg-amber-500/20 text-amber-200" : "bg-white/5 text-white/55"
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-control border ${
+            achievement.unlocked
+              ? "border-emphasis/30 bg-emphasis text-emphasis-contrast"
+              : "border-line bg-surface-base text-fg-tertiary"
           }`}
         >
-          <Trophy className="h-5 w-5" />
+          <Trophy className="h-4 w-4" aria-hidden="true" />
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <div className="font-semibold text-white">{title}</div>
+            <div className="font-semibold text-fg">{title}</div>
             {achievement.unlocked && (
-              <span className="rounded bg-amber-500/20 px-2 py-0.5 text-xs text-amber-300">
+              <span className="rounded-control border border-line bg-surface-base px-2 py-0.5 text-caption font-medium text-fg">
                 已解锁
               </span>
             )}
           </div>
-          <div className="mt-1 text-sm text-white/60">{description}</div>
+          <div className="mt-1 text-body text-fg-secondary">{description}</div>
           <ProgressBar current={achievement.progress} total={achievement.total} />
           {!achievement.unlocked && process.env.NODE_ENV === "development" && (
-            <button
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => onUnlockAchievement(achievement.id)}
-              className="mt-3 rounded-lg bg-white/10 px-3 py-1.5 text-xs text-white/60 transition-colors hover:bg-white/15 hover:text-white"
+              className="mt-3"
             >
               开发中解锁
-            </button>
+            </Button>
           )}
         </div>
       </div>
-    </div>
+    </Surface>
   );
 }
 
@@ -647,14 +672,11 @@ function ProgressBar({ current, total }: { current: number; total: number }) {
   const percent = Math.min(100, total > 0 ? (current / total) * 100 : 0);
   return (
     <div className="mt-3">
-      <div className="mb-1 text-xs text-white/40">
+      <div className="mb-1 text-caption tabular-nums text-fg-tertiary">
         进度：{current} / {total}
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-white/10">
-        <div
-          className="h-full bg-gradient-to-r from-amber-500 to-orange-500"
-          style={{ width: `${percent}%` }}
-        />
+      <div className="h-1.5 overflow-hidden rounded-full bg-surface-base">
+        <div className="h-full bg-emphasis" style={{ width: `${percent}%` }} />
       </div>
     </div>
   );
@@ -666,32 +688,30 @@ function DailyHistoryTab({ stats }: { stats: ListeningStats }) {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-xl font-semibold text-white">每日历史</h3>
-        <p className="mt-1 text-sm text-white/50">最近听歌活动，按最新排序。</p>
+        <h3 className="text-subhead font-semibold text-fg">每日历史</h3>
+        <p className="mt-1 text-caption text-fg-tertiary">最近听歌活动，按最新排序。</p>
       </div>
 
       {dailyData.length === 0 ? (
         <div className="py-12 text-center">
-          <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-3xl bg-white/5">
-            <Calendar className="h-10 w-10 text-white/40" />
-          </div>
-          <h3 className="mb-2 font-semibold text-white">暂无每日数据</h3>
-          <p className="text-white/60">开始听歌后，每日统计将显示在此。</p>
+          <Calendar className="mx-auto mb-3 h-8 w-8 text-fg-tertiary" aria-hidden="true" />
+          <h3 className="mb-1 text-subhead font-semibold text-fg">暂无每日数据</h3>
+          <p className="text-body text-fg-secondary">开始听歌后，每日统计将显示在此。</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {dailyData.slice(0, 10).map((data) => (
-            <div key={data.date} className="rounded-2xl border border-white/10 bg-white/5 p-5">
+            <Surface key={data.date} level="content" className="border border-line p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <div className="font-semibold text-white">{data.date}</div>
-                  <div className="text-sm text-white/60">
+                  <div className="text-body font-semibold tabular-nums text-fg">{data.date}</div>
+                  <div className="text-caption tabular-nums text-fg-secondary">
                     {data.playCount} 次播放 - {data.listenMinutes} 分钟
                   </div>
                 </div>
-                <BarChart3 className="h-5 w-5 text-white/40" />
+                <BarChart3 className="h-4 w-4 text-fg-tertiary" aria-hidden="true" />
               </div>
-            </div>
+            </Surface>
           ))}
         </div>
       )}

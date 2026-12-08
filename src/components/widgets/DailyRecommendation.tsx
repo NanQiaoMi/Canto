@@ -13,19 +13,13 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Sparkles,
   ThumbsDown,
   X,
   Disc3,
-  Sun,
-  Coffee,
-  Sunset,
-  Moon,
-  Zap,
-  Headphones,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import { Button, Surface } from "@/components/ui/base";
 import { buildRecommendationReasonDisplay } from "@/lib/recommendation/reasonDisplay";
 import { getRecommendationSourceLabel } from "@/lib/recommendation/onlineSupplement";
 import { useAudioStore } from "@/store/audioStore";
@@ -54,18 +48,6 @@ function formatDuration(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
   const remainingSeconds = String(Math.floor(seconds % 60)).padStart(2, "0");
   return `${minutes}:${remainingSeconds}`;
-}
-
-function getModeIcon(modeName: string) {
-  if (modeName.includes("早间") || modeName.includes("活力"))
-    return <Sun className="h-4 w-4 text-amber-300" />;
-  if (modeName.includes("午间") || modeName.includes("放松"))
-    return <Zap className="h-4 w-4 text-emerald-300" />;
-  if (modeName.includes("下午") || modeName.includes("专注"))
-    return <Coffee className="h-4 w-4 text-cyan-300" />;
-  if (modeName.includes("傍晚") || modeName.includes("平衡"))
-    return <Sunset className="h-4 w-4 text-orange-300" />;
-  return <Moon className="h-4 w-4 text-purple-300" />;
 }
 
 export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen, onClose }) => {
@@ -218,12 +200,11 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
   // Top Hero Track (Rank 01)
   const heroSong = displayedSongs[0] || null;
   const isHeroPlaying = currentSong?.id === heroSong?.id && isPlaying;
-  // Sub-tracks (Rank 02 onwards, or all tracks when searching)
+  // Sub-tracks (Rank 02 onwards)
   const subTracks = displayedSongs.length > 1 ? displayedSongs.slice(1) : [];
 
-  // 每页最多呈现 4 首协同曲目，彻底根治“太长了”和空洞拉伸
   const [subTracksPage, setSubTracksPage] = useState(0);
-  const SUB_TRACKS_PAGE_SIZE = 4;
+  const SUB_TRACKS_PAGE_SIZE = 5;
   const totalSubPages = Math.max(1, Math.ceil(subTracks.length / SUB_TRACKS_PAGE_SIZE));
   const safeSubPage = Math.min(subTracksPage, totalSubPages - 1);
   const visibleSubTracks = subTracks.slice(
@@ -345,743 +326,691 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-5 backdrop-blur-2xl"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 sm:p-5"
       onClick={onClose}
     >
       <motion.div
-        initial={{ scale: 0.96, opacity: 0, y: 14 }}
+        initial={{ scale: 0.96, opacity: 0, y: 12 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
-        exit={{ scale: 0.97, opacity: 0, y: 10 }}
+        exit={{ scale: 0.97, opacity: 0, y: 8 }}
         transition={{ type: "spring", damping: 30, stiffness: 350, mass: 0.8 }}
         onClick={(event) => event.stopPropagation()}
-        className="daily-rec-modal relative flex w-full max-w-5xl flex-col overflow-hidden rounded-[30px] border border-white/[0.14] bg-[#090a10]/85 shadow-[0_32px_120px_rgba(0,0,0,0.9),inset_0_1px_1px_rgba(255,255,255,0.22)] backdrop-blur-3xl"
+        className="w-full max-w-5xl"
       >
-        <style
-          dangerouslySetInnerHTML={{
-            __html: `
-          .daily-rec-modal,
-          .daily-rec-modal * {
-            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif !important;
-          }
-          @keyframes bento-vinyl-spin {
-            from { transform: rotate(0deg); }
-            to { transform: rotate(360deg); }
-          }
-          .bento-vinyl-spinning {
-            animation: bento-vinyl-spin 10s linear infinite;
-          }
-          .bento-subtrack-list::-webkit-scrollbar {
-            width: 4px;
-          }
-          .bento-subtrack-list::-webkit-scrollbar-track {
-            background: transparent;
-          }
-          .bento-subtrack-list::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.18);
-            border-radius: 9999px;
-          }
-          .bento-subtrack-list::-webkit-scrollbar-thumb:hover {
-            background: rgba(255, 255, 255, 0.35);
-          }
-        `,
-          }}
-        />
-
-        {/* ─── Ambient Platinum Highlights (Subtle Apple Specular Beams) ─── */}
-        <div className="absolute -top-32 -left-32 h-72 w-72 rounded-full bg-white/[0.04] blur-3xl pointer-events-none" />
-        <div className="absolute top-1/4 right-0 h-64 w-64 rounded-full bg-white/[0.025] blur-3xl pointer-events-none" />
-
-        {/* ─── 1. Island Header Bar ─── */}
-        <div className="relative z-10 flex items-center justify-between border-b border-white/[0.08] px-6 py-4 bg-white/[0.015]">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/[0.08] border border-white/15 shadow-[inset_0_1px_1px_rgba(255,255,255,0.25)]">
-              <Sparkles className="h-4.5 w-4.5 text-white/90 drop-shadow-[0_0_8px_rgba(255,255,255,0.5)]" />
-            </div>
+        <Surface
+          level="float"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Daily Recommendations"
+          className="relative flex max-h-[86vh] flex-col overflow-hidden text-fg"
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
             <div className="min-w-0">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <h2 className="text-[17px] font-bold tracking-tight text-white flex items-center gap-2 truncate">
-                  <span>每日专属推荐</span>
-                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-white/40 font-mono">
-                    Daily Recommendations
-                  </span>
-                </h2>
-              </div>
-              <p className="text-[11.5px] text-white/45 tracking-wide truncate mt-0.5">
+              <h2 className="truncate text-title font-semibold text-fg">每日推荐</h2>
+              <p className="mt-0.5 truncate text-caption text-fg-tertiary">
                 按最近常听歌手、曲风与当前时段筛选
               </p>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handlePlayAll}
-              disabled={displayedSongs.length === 0}
-              className="flex items-center gap-1.5 rounded-full bg-white/[0.14] hover:bg-white/[0.22] border border-white/20 px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition-all hover:scale-[1.02] active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-            >
-              <Play className="h-3.5 w-3.5 fill-white text-white" />
-              全部播放
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handlePlayAll}
+                disabled={displayedSongs.length === 0}
+                icon={<Play className="h-3.5 w-3.5 fill-current" />}
+              >
+                全部播放
+              </Button>
 
-            <button
-              type="button"
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-              aria-label="换一批"
-              title="换一批推荐 (R)"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/[0.06] hover:bg-white/[0.15] border border-white/10 text-white/70 hover:text-white transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin text-white" : ""}`}
-              />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                clearNegativeFeedback();
-                showToast("已重置不感兴趣偏好记录", "success", 2000);
-              }}
-              aria-label="清除偏好"
-              title="重置不感兴趣偏好"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/[0.06] hover:bg-white/[0.15] border border-white/10 text-white/50 hover:text-white transition-all active:scale-95 cursor-pointer"
-            >
-              <ThumbsDown className="h-3.5 w-3.5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="关闭"
-              title="关闭 (Esc)"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/[0.06] hover:bg-white/[0.15] border border-white/10 text-white/60 hover:text-white transition-all active:scale-95 cursor-pointer"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* ─── 2. Main Apple Bento Grid Canvas ─── */}
-        <div className="relative z-10 p-4 sm:p-5 overflow-y-auto max-h-[calc(82vh-110px)] custom-scrollbar">
-          {isLoading ? (
-            <div className="flex flex-col items-center justify-center py-24">
-              <div className="h-10 w-10 rounded-full border-2 border-white/20 border-t-white animate-spin" />
-              <p className="mt-4 text-xs font-medium text-white/60">正在生成今日推荐...</p>
-            </div>
-          ) : !hasRecommendation || !heroSong ? (
-            /* 优雅的空状态：绝非突兀大黑框，而是质感唱片指引 */
-            <div className="flex flex-col items-center justify-center py-16 text-center">
-              <div className="relative flex h-20 w-20 items-center justify-center rounded-3xl bg-white/[0.05] border border-white/12 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)] mb-4">
-                <Disc3 className="h-9 w-9 text-white/40" />
-              </div>
-              <h3 className="text-base font-bold text-white tracking-tight">暂无已收录曲目推荐</h3>
-              <p className="mt-1.5 text-xs text-white/45 max-w-sm leading-relaxed">
-                曲库中暂无本地曲目，导入音乐后将自动生成每日推荐。
-              </p>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={handleRefresh}
-                className="mt-5 flex items-center gap-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 px-5 py-2 text-xs font-medium text-white transition-all cursor-pointer shadow-sm"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                重新尝试生成
-              </button>
+                disabled={isRefreshing}
+                aria-label="换一批"
+                title="换一批推荐 (R)"
+                icon={<RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />}
+                className="h-8 w-8 px-0"
+              />
+
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  clearNegativeFeedback();
+                  showToast("已重置不感兴趣偏好记录", "success", 2000);
+                }}
+                aria-label="清除偏好"
+                title="重置不感兴趣偏好"
+                icon={<ThumbsDown className="h-4 w-4" />}
+                className="h-8 w-8 px-0"
+              />
+
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onClose}
+                aria-label="关闭"
+                title="关闭 (Esc)"
+                icon={<X className="h-4 w-4" />}
+                className="h-8 w-8 px-0"
+              />
             </div>
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
-              {/* ─── 🔲 BENTO BLOCK 1: 今日首席焦点 (Col-span 7) ─── */}
-              <div className="lg:col-span-7 flex flex-col justify-start gap-3.5 rounded-[24px] border border-white/[0.12] bg-white/[0.03] p-5 shadow-[0_16px_40px_rgba(0,0,0,0.4),inset_0_1px_1px_rgba(255,255,255,0.15)] backdrop-blur-xl relative overflow-hidden group">
-                {/* 封套与播放控制（纯净方形封套，彻底消除任何穿出方框的元素） */}
-                <div className="flex flex-col sm:flex-row items-center gap-5">
-                  <div
-                    className="relative z-10 w-28 h-28 sm:w-32 sm:h-32 rounded-2xl overflow-hidden bg-[#18181b] border border-white/20 shadow-[0_16px_36px_rgba(0,0,0,0.8)] group-hover:shadow-[0_20px_48px_rgba(0,0,0,0.95)] transition-all shrink-0 cursor-pointer"
-                    onClick={() => handlePlaySong(heroSong, 0)}
-                  >
-                    {heroSong.cover ? (
-                      <img
-                        src={heroSong.cover}
-                        alt={heroSong.title}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-white/5">
-                        <Music className="w-10 h-10 text-white/30" />
-                      </div>
-                    )}
-                    {/* 书脊折光与高光 */}
-                    <div className="absolute left-0 top-0 bottom-0 w-[2.5px] bg-gradient-to-r from-white/40 via-white/15 to-transparent pointer-events-none" />
-                    <div
-                      className={`absolute inset-0 bg-black/45 transition-opacity flex items-center justify-center ${isHeroPlaying ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
-                    >
-                      {isHeroPlaying ? (
-                        <Pause className="w-8 h-8 fill-white text-white" />
-                      ) : (
-                        <Play className="w-8 h-8 fill-white text-white translate-x-0.5" />
-                      )}
-                    </div>
-                  </div>
+          </div>
 
-                  {/* 首席推荐信息（独立纯净空间，文字绝不穿框） */}
-                  <div className="flex-1 min-w-0 text-center sm:text-left">
-                    <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/15 text-white border border-white/25 shadow-sm">
-                        <Sparkles className="w-2.5 h-2.5" />
-                        今日首推 · No. 01 Pick
-                      </span>
-                      {recommendationReasons.get(heroSong.id)?.[0] && (
-                        <span className="text-[10px] text-white/80 bg-white/10 border border-white/15 px-2 py-0.5 rounded-full font-medium">
-                          {recommendationReasons.get(heroSong.id)![0].label}{" "}
-                          {recommendationReasons.get(heroSong.id)![0].weightLabel}
-                        </span>
-                      )}
-                      {getRecommendationSourceLabel(heroSong.source) && (
-                        <span
-                          data-testid={`recommendation-source-${heroSong.id}`}
-                          className="text-xs text-white/85 bg-white/10 border border-white/20 px-2 py-0.5 rounded-full font-medium"
-                        >
-                          在线 · {getRecommendationSourceLabel(heroSong.source)}
-                        </span>
-                      )}
-                      {isHeroPlaying && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                          播放中
-                        </span>
-                      )}
-                    </div>
+          {/* Mode Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-3">
+            <div className="min-w-0">
+              <span className="text-body font-medium text-fg">
+                当前时段：{recommendationMode?.name || "精选心境"}
+              </span>
+              <span className="ml-2 text-caption text-fg-tertiary">
+                {recommendationMode?.description || "按当前时段与近期常听筛选"}
+              </span>
+            </div>
 
-                    <h3 className="mt-2 text-lg sm:text-xl font-bold text-white tracking-tight truncate">
-                      {heroSong.title}
-                    </h3>
-                    <p className="text-xs text-white/55 mt-0.5 truncate">
-                      {heroSong.artist} {heroSong.album ? `· 《${heroSong.album}》` : ""}
-                    </p>
-                    {primaryReasonLabels.get(heroSong.id) && (
-                      <p
-                        data-testid={`recommendation-reason-${heroSong.id}`}
-                        className="text-xs text-white/65 mt-1 truncate"
-                      >
-                        推荐理由：{primaryReasonLabels.get(heroSong.id)}
-                      </p>
-                    )}
-
-                    {/* 控制操作栏 */}
-                    <div className="mt-4 flex items-center justify-center sm:justify-start gap-2 flex-wrap">
-                      <button
-                        type="button"
-                        onClick={() => handlePlaySong(heroSong, 0)}
-                        className="flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-black shadow-md hover:bg-white/90 active:scale-95 transition-all cursor-pointer"
-                      >
-                        {isHeroPlaying ? (
-                          <>
-                            <Pause className="w-3.5 h-3.5 fill-black" />
-                            暂停播放
-                          </>
-                        ) : (
-                          <>
-                            <Play className="w-3.5 h-3.5 fill-black" />
-                            立即聆听
-                          </>
-                        )}
-                      </button>
-
-                      {/* 理由展开按键 (包含所有 Vitest 断言属性) */}
-                      <button
-                        type="button"
-                        onClick={() => toggleExplanation(heroSong.id)}
-                        aria-expanded={pinnedExplanationId === heroSong.id}
-                        aria-controls={`recommendation-reasons-${heroSong.id}`}
-                        aria-keyshortcuts="?"
-                        className={`flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition-all cursor-pointer ${
-                          pinnedExplanationId === heroSong.id
-                            ? "bg-white/25 text-white border border-white/40"
-                            : "bg-white/[0.06] text-white/70 hover:bg-white/[0.15] hover:text-white border border-white/10"
-                        }`}
-                        title="查看推荐理由 (?)"
-                      >
-                        <HelpCircle className="h-3 w-3" />
-                        <span>Why this</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleFavorite(heroSong);
-                        }}
-                        className={`flex h-7 w-7 items-center justify-center rounded-full border transition-all cursor-pointer ${
-                          isFavorite(heroSong.id)
-                            ? "bg-rose-500/20 border-rose-500/40 text-rose-400"
-                            : "bg-white/[0.06] border-white/10 text-white/60 hover:text-white"
-                        }`}
-                      >
-                        <Heart
-                          className={`w-3.5 h-3.5 ${isFavorite(heroSong.id) ? "fill-rose-400" : ""}`}
-                        />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          insertNext(heroSong);
-                          useUIStore
-                            .getState()
-                            .showToast(`已添加《${heroSong.title}》为下一首播放`, "info", 1800);
-                        }}
-                        title="下一首播放"
-                        className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] border border-white/10 text-white/70 hover:text-white transition-all cursor-pointer"
-                      >
-                        <ListPlus className="w-3.5 h-3.5" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          addToQueue(heroSong);
-                          useUIStore
-                            .getState()
-                            .showToast(`已将《${heroSong.title}》加入播放列表`, "info", 1800);
-                        }}
-                        title="加入播放队列"
-                        className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] border border-white/10 text-white/70 hover:text-white transition-all cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Hero 理由折叠抽屉 */}
-                <div
-                  id={`recommendation-reasons-${heroSong.id}`}
-                  aria-hidden={pinnedExplanationId !== heroSong.id}
-                  className={`overflow-hidden transition-all duration-200 ${
-                    pinnedExplanationId === heroSong.id
-                      ? "max-h-64 mt-3.5 p-3 rounded-xl border border-white/12 bg-black/40 opacity-100"
-                      : "max-h-0 p-0 opacity-0 group-hover:max-h-64 group-hover:mt-3.5 group-hover:p-3 group-hover:rounded-xl group-hover:border group-hover:border-white/12 group-hover:bg-black/40 group-hover:opacity-100 group-focus-within:max-h-64 group-focus-within:mt-3.5 group-focus-within:p-3 group-focus-within:rounded-xl group-focus-within:border group-focus-within:border-white/12 group-focus-within:bg-black/40 group-focus-within:opacity-100"
-                  }`}
-                >
-                  <div className="mb-2 flex items-center justify-between gap-3 border-b border-white/[0.06] pb-1.5">
-                    <span className="flex items-center gap-1.5 text-[11px] font-semibold text-white/90">
-                      <Sparkles className="h-3 w-3 text-white" />
-                      推荐理由
-                    </span>
-                    {pinnedExplanationId === heroSong.id && (
-                      <span className="rounded-full bg-white/20 px-2 py-0.2 text-[9.5px] text-white font-medium border border-white/30">
-                        已锁定展开
-                      </span>
-                    )}
-                  </div>
-                  <div className="grid gap-1.5">
-                    {(recommendationReasons.get(heroSong.id) || []).map((reason) => (
-                      <div
-                        key={reason.code}
-                        className="flex items-center justify-between gap-3 rounded-lg bg-white/[0.04] px-3 py-1.5 text-left"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <span className="text-xs font-semibold text-white/95">
-                            {reason.label}
-                          </span>
-                          <span className="text-[11px] text-white/50 ml-2">{reason.detail}</span>
-                        </div>
-                        <span className="shrink-0 rounded-full bg-white/15 border border-white/20 px-2 py-0.5 text-[10px] font-bold text-white">
-                          {reason.weightLabel}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* ─── 🔲 BENTO BLOCK 3: 协同好歌精选流 (Col-span 5) ─── */}
-              <div className="lg:col-span-5 flex flex-col justify-between rounded-[24px] border border-white/[0.12] bg-white/[0.03] p-5 shadow-[0_16px_40px_rgba(0,0,0,0.4),inset_0_1px_1px_rgba(255,255,255,0.15)] backdrop-blur-xl overflow-hidden">
-                {/* 顶栏：统一规范的 Bento 卡片标题栏 */}
-                <div className="flex items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
-                  {/* 左侧：与 Block 2 & Block 4 统一规范的图标与双行标题 */}
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="p-2 rounded-xl bg-white/[0.08] border border-white/10 shrink-0 flex items-center justify-center shadow-sm">
-                      <Headphones className="h-4 w-4 text-white/90" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-white flex items-center gap-2">
-                        <span className="truncate">和你最近常听的相近</span>
-                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-white/80 font-mono shrink-0 border border-white/10">
-                          {subTracks.length} 首
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-white/50 mt-0.5 truncate">
-                        按最近常听歌手与曲风筛选
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* 右侧：紧凑优雅的分页控制器与搜索框 */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    {totalSubPages > 1 && (
-                      <div className="flex items-center gap-1 bg-white/[0.06] border border-white/10 rounded-full px-2 py-0.5">
-                        <span className="text-[11px] font-mono text-white/65 px-0.5">
-                          {safeSubPage + 1}/{totalSubPages}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={safeSubPage === 0}
-                          onClick={() => setSubTracksPage((p) => Math.max(0, p - 1))}
-                          aria-label="上一页"
-                          className="h-5 w-5 flex items-center justify-center rounded-full hover:bg-white/15 disabled:opacity-20 text-white/80 transition-all cursor-pointer"
-                        >
-                          <ChevronLeft className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={safeSubPage >= totalSubPages - 1}
-                          onClick={() =>
-                            setSubTracksPage((p) => Math.min(totalSubPages - 1, p + 1))
-                          }
-                          aria-label="下一页"
-                          className="h-5 w-5 flex items-center justify-center rounded-full hover:bg-white/15 disabled:opacity-20 text-white/80 transition-all cursor-pointer"
-                        >
-                          <ChevronRight className="h-3 w-3" />
-                        </button>
-                      </div>
-                    )}
-
-                    {/* 极简玻璃搜索胶囊 */}
-                    <div className="relative flex items-center">
-                      <Search className="absolute left-2.5 h-3.5 w-3.5 text-white/40 pointer-events-none" />
-                      <input
-                        type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="搜索..."
-                        className="h-7 w-20 sm:w-24 rounded-full bg-white/[0.06] border border-white/10 pl-7.5 pr-2.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-white/30 focus:w-28 transition-all"
-                      />
-                      {searchQuery && (
-                        <button
-                          type="button"
-                          onClick={() => setSearchQuery("")}
-                          className="absolute right-1.5 text-white/40 hover:text-white text-xs cursor-pointer"
-                        >
-                          ×
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* 歌曲微条列表（添加专有纤细滚动条与右侧边距，严格限高，杜绝拉长与溢出） */}
-                <div className="space-y-1.5 my-2 flex-1 max-h-[220px] overflow-y-auto pr-1 bento-subtrack-list">
-                  {subTracks.length === 0 ? (
-                    <div className="py-8 text-center text-xs text-white/40">
-                      {searchQuery ? "未检索到匹配的曲目" : "暂无更多相近曲目"}
-                    </div>
-                  ) : (
-                    visibleSubTracks.map((song) => {
-                      const absoluteIndex = displayedSongs.indexOf(song);
-                      const reasons = recommendationReasons.get(song.id) || [];
-                      const topReason = reasons[0];
-                      const primaryReason = primaryReasonLabels.get(song.id);
-                      const onlineSourceLabel = getRecommendationSourceLabel(song.source);
-                      const isThisPlaying = currentSong?.id === song.id && isPlaying;
-                      const isThisCurrent = currentSong?.id === song.id;
-                      const isFav = isFavorite(song.id);
-                      const isPinned = pinnedExplanationId === song.id;
-
-                      return (
-                        <div
-                          key={song.id}
-                          onClick={() => handlePlaySong(song, absoluteIndex)}
-                          className={`group relative flex flex-col rounded-xl border p-2 transition-all cursor-pointer ${
-                            isThisPlaying
-                              ? "border-white/30 bg-white/[0.1] shadow-sm"
-                              : isThisCurrent
-                                ? "border-white/20 bg-white/[0.06]"
-                                : "border-white/[0.05] bg-white/[0.02] hover:border-white/15 hover:bg-white/[0.05]"
-                          }`}
-                        >
-                          <div className="flex items-center gap-2.5">
-                            {/* 位次标识或音频跳动均衡器 */}
-                            <div className="flex h-5 w-5 shrink-0 items-center justify-center">
-                              {isThisPlaying ? (
-                                <div className="flex items-end justify-center gap-[2px] h-3 w-3">
-                                  <span className="w-0.5 bg-white rounded-full animate-[bounce_0.8s_infinite_100ms] h-full" />
-                                  <span className="w-0.5 bg-white rounded-full animate-[bounce_0.8s_infinite_300ms] h-2" />
-                                  <span className="w-0.5 bg-white rounded-full animate-[bounce_0.8s_infinite_200ms] h-3" />
-                                </div>
-                              ) : (
-                                <span
-                                  className={`text-[11px] font-bold tabular-nums ${
-                                    absoluteIndex === 1
-                                      ? "text-slate-300"
-                                      : absoluteIndex === 2
-                                        ? "text-amber-500"
-                                        : "text-white/35 group-hover:text-white/70"
-                                  }`}
-                                >
-                                  {String(absoluteIndex + 1).padStart(2, "0")}
-                                </span>
-                              )}
-                            </div>
-
-                            {/* 专辑缩略图 */}
-                            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/[0.05] border border-white/10 shadow-sm">
-                              {song.cover ? (
-                                <img
-                                  src={song.cover}
-                                  alt={song.title}
-                                  className="h-full w-full object-cover"
-                                />
-                              ) : (
-                                <Music className="h-3 w-3 text-white/40" />
-                              )}
-                              <div
-                                className={`absolute inset-0 bg-black/40 flex items-center justify-center transition-opacity ${isThisPlaying ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
-                              >
-                                {isThisPlaying ? (
-                                  <Pause className="h-3 w-3 fill-white text-white" />
-                                ) : (
-                                  <Play className="h-3 w-3 fill-white text-white translate-x-0.5" />
-                                )}
-                              </div>
-                            </div>
-
-                            {/* 曲目元数据 */}
-                            <div className="min-w-0 flex-1">
-                              <h4
-                                className={`truncate text-xs font-semibold ${isThisPlaying ? "text-white font-bold" : "text-white/90 group-hover:text-white"}`}
-                              >
-                                {song.title}
-                              </h4>
-                              <div className="flex items-center gap-1.5 truncate text-xs text-white/50">
-                                <span className="truncate">{song.artist}</span>
-                                {primaryReason && (
-                                  <span
-                                    data-testid={`recommendation-reason-${song.id}`}
-                                    className="truncate text-white/70"
-                                  >
-                                    · {primaryReason}
-                                  </span>
-                                )}
-                                {onlineSourceLabel && (
-                                  <span
-                                    data-testid={`recommendation-source-${song.id}`}
-                                    className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-xs text-white/80"
-                                  >
-                                    在线 · {onlineSourceLabel}
-                                  </span>
-                                )}
-                                {topReason && !primaryReason && (
-                                  <span className="text-xs bg-white/[0.08] text-white/70 px-1.5 py-0.5 rounded font-mono">
-                                    {topReason.weightLabel}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-
-                            {/* 时长 */}
-                            {song.duration > 0 && (
-                              <span className="text-[10px] text-white/35 font-mono tabular-nums shrink-0">
-                                {formatDuration(song.duration)}
-                              </span>
-                            )}
-
-                            {/* 操作图标栏 */}
-                            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  toggleExplanation(song.id);
-                                }}
-                                title="理由"
-                                className="h-6 w-6 flex items-center justify-center rounded bg-white/10 hover:bg-white/20 text-white/70"
-                              >
-                                <HelpCircle className="h-3 w-3" />
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  toggleFavorite(song);
-                                }}
-                                className={`h-6 w-6 flex items-center justify-center rounded transition-colors ${
-                                  isFav
-                                    ? "bg-rose-500/20 text-rose-400"
-                                    : "bg-white/10 hover:bg-white/20 text-white/70"
-                                }`}
-                              >
-                                <Heart className={`h-3 w-3 ${isFav ? "fill-rose-400" : ""}`} />
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  insertNext(song);
-                                  useUIStore
-                                    .getState()
-                                    .showToast(`下一首播放《${song.title}》`, "info", 1500);
-                                }}
-                                title="下一首播放"
-                                className="h-6 w-6 flex items-center justify-center rounded bg-white/10 hover:bg-white/20 text-white/70"
-                              >
-                                <ListPlus className="h-3 w-3" />
-                              </button>
-                            </div>
-                          </div>
-
-                          {/* 理由抽屉 */}
-                          {isPinned && (
-                            <div className="mt-2 p-2 rounded-lg bg-black/40 border border-white/10 text-[10.5px]">
-                              {reasons.map((r) => (
-                                <div
-                                  key={r.code}
-                                  className="flex items-center justify-between gap-2 py-0.5"
-                                >
-                                  <span className="text-white/80">{r.label}</span>
-                                  <span className="text-white font-mono">{r.weightLabel}</span>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-
-              {/* ─── 🔲 BENTO BLOCK 2: 时段心境感知卡 (Col-span 7) ─── */}
-              <div className="lg:col-span-7 rounded-[22px] border border-white/[0.12] bg-white/[0.03] p-4 shadow-[0_12px_32px_rgba(0,0,0,0.35),inset_0_1px_1px_rgba(255,255,255,0.12)] backdrop-blur-xl flex flex-col justify-between">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <div className="p-1.5 rounded-xl bg-white/[0.08] border border-white/10">
-                      {getModeIcon(recommendationMode?.name || "")}
-                    </div>
-                    <div>
-                      <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                        <span>当前时段：{recommendationMode?.name || "精选心境"}</span>
-                        <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/10 text-white/70 font-mono">
-                          Live Context
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-white/50 mt-0.5">
-                        {recommendationMode?.description || "自动感应当下时区与节奏契合度"}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 场景模式快捷药丸组 */}
-                <div className="flex items-center gap-1.5 mt-3 pt-2.5 border-t border-white/[0.06] flex-wrap">
-                  {AVAILABLE_RECOMMENDATION_MODES.map((mode) => {
-                    const isCurrent = recommendationMode?.name === mode.name;
-                    return (
-                      <button
-                        key={mode.name}
-                        type="button"
-                        onClick={() => handleModeChange(mode)}
-                        className={`px-3 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer ${
-                          isCurrent
-                            ? "bg-white text-black font-semibold shadow-[0_0_14px_rgba(255,255,255,0.4)]"
-                            : "bg-white/[0.05] text-white/65 hover:bg-white/[0.12] hover:text-white border border-white/[0.06]"
-                        }`}
-                      >
-                        {mode.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* 本批构成：全部来自当前推荐列表与播放历史的真实统计 */}
-              <div
-                data-testid="recommendation-batch-composition"
-                className="lg:col-span-5 rounded-[22px] border border-white/[0.12] bg-white/[0.03] p-4 flex flex-col justify-between"
-              >
-                <div className="text-xs font-semibold text-white">本批构成</div>
-                <dl className="mt-3 grid grid-cols-3 gap-2 text-white">
-                  <div>
-                    <dt className="text-[12px] text-white/50">首数</dt>
-                    <dd className="text-lg font-semibold tabular-nums">{displayedSongs.length}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-[12px] text-white/50">歌手</dt>
-                    <dd className="text-lg font-semibold tabular-nums">
-                      {batchComposition.artistCount}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-[12px] text-white/50">近期没听过</dt>
-                    <dd className="text-lg font-semibold tabular-nums">
-                      {batchComposition.unplayedCount}
-                    </dd>
-                  </div>
-                </dl>
-                <div className="mt-3 pt-3 border-t border-white/[0.08] flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="text-xs font-medium text-white">在线补充候选</div>
-                    <div className="text-xs text-white/50 truncate">
-                      本地曲库少于 20 首时补充同歌手或同专辑曲目
-                    </div>
-                  </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {AVAILABLE_RECOMMENDATION_MODES.map((mode) => {
+                const isCurrent = recommendationMode?.name === mode.name;
+                return (
                   <button
+                    key={mode.name}
                     type="button"
-                    role="switch"
-                    aria-checked={onlineSupplementEnabled}
-                    aria-label="在线补充候选"
-                    onClick={() => {
-                      const next = !onlineSupplementEnabled;
-                      setOnlineSupplementEnabled?.(next);
-                      showToast(next ? "已开启在线补充候选" : "已关闭在线补充候选", "info", 1800);
-                    }}
-                    className={`relative h-6 w-11 shrink-0 rounded-full border transition-colors cursor-pointer ${
-                      onlineSupplementEnabled
-                        ? "bg-white border-white"
-                        : "bg-white/15 border-white/20"
+                    onClick={() => handleModeChange(mode)}
+                    className={`rounded-control px-2.5 py-1 text-caption transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                      isCurrent
+                        ? "bg-emphasis font-semibold text-emphasis-contrast"
+                        : "border border-line bg-surface-content text-fg-secondary hover:text-fg"
                     }`}
                   >
-                    <span
-                      className={`block h-4 w-4 rounded-full transition-transform ${
-                        onlineSupplementEnabled
-                          ? "translate-x-5 bg-black"
-                          : "translate-x-1 bg-white/80"
-                      }`}
-                    />
+                    {mode.name}
                   </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Main Body */}
+          <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-5">
+            {isLoading ? (
+              <div className="flex flex-col items-center justify-center py-20">
+                <div className="h-8 w-8 animate-spin rounded-full border-2 border-line border-t-emphasis" />
+                <p className="mt-4 text-body text-fg-secondary">正在生成今日推荐...</p>
+              </div>
+            ) : !hasRecommendation || !heroSong ? (
+              <div className="flex flex-col items-center justify-center py-16 text-center">
+                <Disc3 className="mb-3 h-8 w-8 text-fg-tertiary" aria-hidden="true" />
+                <h3 className="text-subhead font-semibold text-fg">暂无已收录曲目推荐</h3>
+                <p className="mt-1.5 max-w-sm text-body text-fg-secondary">
+                  曲库中暂无本地曲目，导入音乐后将自动生成每日推荐。
+                </p>
+                <Button
+                  variant="secondary"
+                  size="md"
+                  onClick={handleRefresh}
+                  icon={<RefreshCw className="h-4 w-4" />}
+                  className="mt-5"
+                >
+                  重新尝试生成
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {/* Featured Pick */}
+                <Surface level="content" as="section" className="group border border-line p-5">
+                  <div className="flex flex-col items-center gap-5 sm:flex-row">
+                    <button
+                      type="button"
+                      onClick={() => handlePlaySong(heroSong, 0)}
+                      aria-label={
+                        isHeroPlaying ? `暂停 ${heroSong.title}` : `播放 ${heroSong.title}`
+                      }
+                      className="relative h-28 w-28 shrink-0 overflow-hidden rounded-card border border-line bg-surface-base sm:h-32 sm:w-32"
+                    >
+                      {heroSong.cover ? (
+                        <img
+                          src={heroSong.cover}
+                          alt={heroSong.title}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center">
+                          <Music className="h-8 w-8 text-fg-tertiary" aria-hidden="true" />
+                        </div>
+                      )}
+                      <div
+                        className={`absolute inset-0 flex items-center justify-center bg-black/50 transition-opacity ${
+                          isHeroPlaying ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                        }`}
+                      >
+                        {isHeroPlaying ? (
+                          <Pause className="h-7 w-7 fill-white text-white" aria-hidden="true" />
+                        ) : (
+                          <Play
+                            className="h-7 w-7 translate-x-0.5 fill-white text-white"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </div>
+                    </button>
+
+                    <div className="min-w-0 flex-1 text-center sm:text-left">
+                      <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                        <span className="rounded-control border border-line bg-surface-base px-2 py-0.5 text-caption font-medium text-fg-secondary">
+                          今日首推
+                        </span>
+                        {recommendationReasons.get(heroSong.id)?.[0] && (
+                          <span className="rounded-control border border-line bg-surface-base px-2 py-0.5 text-caption text-fg-secondary">
+                            {recommendationReasons.get(heroSong.id)![0].label}{" "}
+                            {recommendationReasons.get(heroSong.id)![0].weightLabel}
+                          </span>
+                        )}
+                        {getRecommendationSourceLabel(heroSong.source) && (
+                          <span
+                            data-testid={`recommendation-source-${heroSong.id}`}
+                            className="rounded-control border border-line bg-surface-base px-2 py-0.5 text-caption text-fg-secondary"
+                          >
+                            在线 · {getRecommendationSourceLabel(heroSong.source)}
+                          </span>
+                        )}
+                        {isHeroPlaying && (
+                          <span className="text-caption font-medium text-fg">播放中</span>
+                        )}
+                      </div>
+
+                      <h3 className="mt-2 truncate text-title font-semibold text-fg">
+                        {heroSong.title}
+                      </h3>
+                      <p className="mt-0.5 truncate text-body text-fg-secondary">
+                        {heroSong.artist} {heroSong.album ? `· 《${heroSong.album}》` : ""}
+                      </p>
+                      {primaryReasonLabels.get(heroSong.id) && (
+                        <p
+                          data-testid={`recommendation-reason-${heroSong.id}`}
+                          className="mt-1 truncate text-caption text-fg-tertiary"
+                        >
+                          推荐理由：{primaryReasonLabels.get(heroSong.id)}
+                        </p>
+                      )}
+
+                      <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => handlePlaySong(heroSong, 0)}
+                          icon={
+                            isHeroPlaying ? (
+                              <Pause className="h-3.5 w-3.5 fill-current" />
+                            ) : (
+                              <Play className="h-3.5 w-3.5 fill-current" />
+                            )
+                          }
+                        >
+                          {isHeroPlaying ? "暂停播放" : "立即聆听"}
+                        </Button>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleExplanation(heroSong.id)}
+                          aria-expanded={pinnedExplanationId === heroSong.id}
+                          aria-controls={`recommendation-reasons-${heroSong.id}`}
+                          aria-keyshortcuts="?"
+                          className={`inline-flex h-7 items-center gap-1.5 rounded-control border px-2.5 text-caption font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                            pinnedExplanationId === heroSong.id
+                              ? "border-emphasis bg-emphasis text-emphasis-contrast"
+                              : "border-line bg-surface-base text-fg-secondary hover:text-fg"
+                          }`}
+                          title="查看推荐理由 (?)"
+                        >
+                          <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Why this</span>
+                        </button>
+
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleFavorite(heroSong);
+                          }}
+                          aria-label={isFavorite(heroSong.id) ? "取消收藏" : "收藏"}
+                          icon={
+                            <Heart
+                              className={`h-3.5 w-3.5 ${
+                                isFavorite(heroSong.id) ? "fill-current text-fg" : ""
+                              }`}
+                            />
+                          }
+                          className="h-7 w-7 px-0"
+                        />
+
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            insertNext(heroSong);
+                            useUIStore
+                              .getState()
+                              .showToast(`已添加《${heroSong.title}》为下一首播放`, "info", 1800);
+                          }}
+                          aria-label="下一首播放"
+                          title="下一首播放"
+                          icon={<ListPlus className="h-3.5 w-3.5" />}
+                          className="h-7 w-7 px-0"
+                        />
+
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            addToQueue(heroSong);
+                            useUIStore
+                              .getState()
+                              .showToast(`已将《${heroSong.title}》加入播放列表`, "info", 1800);
+                          }}
+                          aria-label="加入播放队列"
+                          title="加入播放队列"
+                          icon={<Plus className="h-3.5 w-3.5" />}
+                          className="h-7 w-7 px-0"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Hero Reason Drawer */}
+                  <div
+                    id={`recommendation-reasons-${heroSong.id}`}
+                    aria-hidden={pinnedExplanationId !== heroSong.id}
+                    className={`overflow-hidden transition-all duration-200 ${
+                      pinnedExplanationId === heroSong.id
+                        ? "mt-4 max-h-64 rounded-control border border-line bg-surface-base p-3 opacity-100"
+                        : "max-h-0 p-0 opacity-0 group-hover:mt-4 group-hover:max-h-64 group-hover:rounded-control group-hover:border group-hover:border-line group-hover:bg-surface-base group-hover:p-3 group-hover:opacity-100 group-focus-within:mt-4 group-focus-within:max-h-64 group-focus-within:rounded-control group-focus-within:border group-focus-within:border-line group-focus-within:bg-surface-base group-focus-within:p-3 group-focus-within:opacity-100"
+                    }`}
+                  >
+                    <div className="mb-2 flex items-center justify-between gap-3 border-b border-line pb-1.5">
+                      <span className="text-caption font-semibold text-fg">推荐理由</span>
+                      {pinnedExplanationId === heroSong.id && (
+                        <span className="text-caption text-fg-tertiary">已固定展开</span>
+                      )}
+                    </div>
+                    <div className="grid gap-1.5">
+                      {(recommendationReasons.get(heroSong.id) || []).map((reason) => (
+                        <div
+                          key={reason.code}
+                          className="flex items-center justify-between gap-3 rounded-control bg-surface-content px-3 py-1.5 text-left"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <span className="text-caption font-semibold text-fg">
+                              {reason.label}
+                            </span>
+                            <span className="ml-2 text-caption text-fg-tertiary">
+                              {reason.detail}
+                            </span>
+                          </div>
+                          <span className="shrink-0 font-mono text-caption text-fg-secondary">
+                            {reason.weightLabel}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </Surface>
+
+                {/* Similar to Recent Listening + Batch Composition */}
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                  {/* Track List */}
+                  <Surface
+                    level="content"
+                    as="section"
+                    className="flex flex-col border border-line p-5 lg:col-span-8"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <h3 className="truncate text-subhead font-semibold text-fg">
+                            和你最近常听的相近
+                          </h3>
+                          <span className="shrink-0 text-caption tabular-nums text-fg-tertiary">
+                            {subTracks.length} 首
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate text-caption text-fg-tertiary">
+                          按最近常听歌手与曲风筛选
+                        </p>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2">
+                        {totalSubPages > 1 && (
+                          <div className="flex items-center gap-1 rounded-control border border-line bg-surface-base px-1.5 py-0.5">
+                            <span className="px-1 text-caption tabular-nums text-fg-secondary">
+                              {safeSubPage + 1}/{totalSubPages}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={safeSubPage === 0}
+                              onClick={() => setSubTracksPage((p) => Math.max(0, p - 1))}
+                              aria-label="上一页"
+                              className="flex h-6 w-6 items-center justify-center rounded-control text-fg-secondary transition-colors hover:bg-white/[0.06] hover:text-fg disabled:opacity-35"
+                            >
+                              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={safeSubPage >= totalSubPages - 1}
+                              onClick={() =>
+                                setSubTracksPage((p) => Math.min(totalSubPages - 1, p + 1))
+                              }
+                              aria-label="下一页"
+                              className="flex h-6 w-6 items-center justify-center rounded-control text-fg-secondary transition-colors hover:bg-white/[0.06] hover:text-fg disabled:opacity-35"
+                            >
+                              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        )}
+
+                        <div className="relative flex items-center">
+                          <Search
+                            className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-fg-tertiary"
+                            aria-hidden="true"
+                          />
+                          <input
+                            type="text"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="筛选..."
+                            aria-label="筛选推荐曲目"
+                            className="h-7 w-28 rounded-control border border-line bg-surface-base pl-8 pr-6 text-caption text-fg placeholder:text-fg-tertiary focus:border-emphasis/60 focus:outline-none sm:w-36"
+                          />
+                          {searchQuery && (
+                            <button
+                              type="button"
+                              onClick={() => setSearchQuery("")}
+                              aria-label="清空筛选"
+                              className="absolute right-2 text-caption text-fg-tertiary hover:text-fg"
+                            >
+                              ×
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 space-y-1.5">
+                      {subTracks.length === 0 ? (
+                        <div className="py-8 text-center text-body text-fg-tertiary">
+                          {searchQuery ? "未检索到匹配的曲目" : "暂无更多相近曲目"}
+                        </div>
+                      ) : (
+                        visibleSubTracks.map((song) => {
+                          const absoluteIndex = displayedSongs.indexOf(song);
+                          const reasons = recommendationReasons.get(song.id) || [];
+                          const topReason = reasons[0];
+                          const primaryReason = primaryReasonLabels.get(song.id);
+                          const onlineSourceLabel = getRecommendationSourceLabel(song.source);
+                          const isThisPlaying = currentSong?.id === song.id && isPlaying;
+                          const isThisCurrent = currentSong?.id === song.id;
+                          const isFav = isFavorite(song.id);
+                          const isPinned = pinnedExplanationId === song.id;
+
+                          return (
+                            <div
+                              key={song.id}
+                              onClick={() => handlePlaySong(song, absoluteIndex)}
+                              className={`group relative flex cursor-pointer flex-col rounded-control border px-3 py-2 transition-colors ${
+                                isThisCurrent
+                                  ? "border-line border-l-2 border-l-emphasis bg-surface-base"
+                                  : "border-transparent bg-surface-base/60 hover:border-line hover:bg-surface-base"
+                              }`}
+                            >
+                              <div className="flex items-center gap-3">
+                                <span className="w-6 shrink-0 text-center text-caption tabular-nums text-fg-tertiary">
+                                  {String(absoluteIndex + 1).padStart(2, "0")}
+                                </span>
+
+                                <div className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-control border border-line bg-surface-content">
+                                  {song.cover ? (
+                                    <img
+                                      src={song.cover}
+                                      alt={song.title}
+                                      className="h-full w-full object-cover"
+                                    />
+                                  ) : (
+                                    <Music
+                                      className="h-3.5 w-3.5 text-fg-tertiary"
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                  <div
+                                    className={`absolute inset-0 flex items-center justify-center bg-black/50 transition-opacity ${
+                                      isThisPlaying
+                                        ? "opacity-100"
+                                        : "opacity-0 group-hover:opacity-100"
+                                    }`}
+                                  >
+                                    {isThisPlaying ? (
+                                      <Pause
+                                        className="h-3.5 w-3.5 fill-white text-white"
+                                        aria-hidden="true"
+                                      />
+                                    ) : (
+                                      <Play
+                                        className="h-3.5 w-3.5 translate-x-0.5 fill-white text-white"
+                                        aria-hidden="true"
+                                      />
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className="min-w-0 flex-1">
+                                  <h4
+                                    className={`truncate text-body ${
+                                      isThisCurrent
+                                        ? "font-semibold text-fg"
+                                        : "font-medium text-fg"
+                                    }`}
+                                  >
+                                    {song.title}
+                                  </h4>
+                                  <div className="flex items-center gap-1.5 truncate text-caption text-fg-tertiary">
+                                    <span className="truncate">{song.artist}</span>
+                                    {primaryReason && (
+                                      <span
+                                        data-testid={`recommendation-reason-${song.id}`}
+                                        className="truncate text-fg-secondary"
+                                      >
+                                        · {primaryReason}
+                                      </span>
+                                    )}
+                                    {onlineSourceLabel && (
+                                      <span
+                                        data-testid={`recommendation-source-${song.id}`}
+                                        className="shrink-0 rounded-control border border-line bg-surface-content px-1.5 py-0.5 text-caption text-fg-secondary"
+                                      >
+                                        在线 · {onlineSourceLabel}
+                                      </span>
+                                    )}
+                                    {topReason && !primaryReason && (
+                                      <span className="shrink-0 font-mono text-caption text-fg-secondary">
+                                        {topReason.weightLabel}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {song.duration > 0 && (
+                                  <span className="shrink-0 font-mono text-caption tabular-nums text-fg-tertiary">
+                                    {formatDuration(song.duration)}
+                                  </span>
+                                )}
+
+                                <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      toggleExplanation(song.id);
+                                    }}
+                                    aria-label="查看理由"
+                                    title="理由"
+                                    icon={<HelpCircle className="h-3.5 w-3.5" />}
+                                    className="h-7 w-7 px-0"
+                                  />
+
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      toggleFavorite(song);
+                                    }}
+                                    aria-label={isFav ? "取消收藏" : "收藏"}
+                                    icon={
+                                      <Heart
+                                        className={`h-3.5 w-3.5 ${isFav ? "fill-current text-fg" : ""}`}
+                                      />
+                                    }
+                                    className="h-7 w-7 px-0"
+                                  />
+
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      insertNext(song);
+                                      useUIStore
+                                        .getState()
+                                        .showToast(`下一首播放《${song.title}》`, "info", 1500);
+                                    }}
+                                    aria-label="下一首播放"
+                                    title="下一首播放"
+                                    icon={<ListPlus className="h-3.5 w-3.5" />}
+                                    className="h-7 w-7 px-0"
+                                  />
+                                </div>
+                              </div>
+
+                              {isPinned && (
+                                <div className="mt-2 rounded-control border border-line bg-surface-content p-2.5 text-caption">
+                                  {reasons.map((r) => (
+                                    <div
+                                      key={r.code}
+                                      className="flex items-center justify-between gap-2 py-0.5"
+                                    >
+                                      <span className="text-fg-secondary">{r.label}</span>
+                                      <span className="font-mono text-fg">{r.weightLabel}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </Surface>
+
+                  {/* Batch Composition & Online Supplement */}
+                  <Surface
+                    level="content"
+                    as="aside"
+                    data-testid="recommendation-batch-composition"
+                    className="flex flex-col justify-between border border-line p-5 lg:col-span-4"
+                  >
+                    <div>
+                      <h3 className="text-subhead font-semibold text-fg">本批构成</h3>
+                      <dl className="mt-4 grid grid-cols-3 gap-3">
+                        <div>
+                          <dt className="text-caption text-fg-tertiary">首数</dt>
+                          <dd className="mt-1 text-title font-semibold tabular-nums text-fg">
+                            {displayedSongs.length}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-caption text-fg-tertiary">歌手</dt>
+                          <dd className="mt-1 text-title font-semibold tabular-nums text-fg">
+                            {batchComposition.artistCount}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-caption text-fg-tertiary">近期没听过</dt>
+                          <dd className="mt-1 text-title font-semibold tabular-nums text-fg">
+                            {batchComposition.unplayedCount}
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+
+                    <div className="mt-6 flex items-center justify-between gap-3 border-t border-line pt-4">
+                      <div className="min-w-0">
+                        <div className="text-body font-medium text-fg">在线补充候选</div>
+                        <div className="mt-0.5 text-caption text-fg-tertiary">
+                          本地曲库少于 20 首时补充同歌手或同专辑曲目
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={onlineSupplementEnabled}
+                        aria-label="在线补充候选"
+                        onClick={() => {
+                          const next = !onlineSupplementEnabled;
+                          setOnlineSupplementEnabled?.(next);
+                          showToast(
+                            next ? "已开启在线补充候选" : "已关闭在线补充候选",
+                            "info",
+                            1800
+                          );
+                        }}
+                        className={`relative h-6 w-11 shrink-0 rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                          onlineSupplementEnabled
+                            ? "border-emphasis bg-emphasis"
+                            : "border-line bg-surface-base"
+                        }`}
+                      >
+                        <span
+                          className={`block h-4 w-4 rounded-full transition-transform ${
+                            onlineSupplementEnabled
+                              ? "translate-x-5 bg-emphasis-contrast"
+                              : "translate-x-1 bg-fg-secondary"
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  </Surface>
                 </div>
               </div>
+            )}
+          </div>
+
+          {/* Footer */}
+          <div className="flex items-center justify-between gap-4 border-t border-line px-6 py-3 text-caption text-fg-tertiary">
+            <span className="truncate tabular-nums">
+              共 {displayedSongs.length} 首 · 约 {formatDuration(totalDuration)}
+            </span>
+
+            <div className="flex shrink-0 items-center gap-3">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleSaveAsPlaylist}
+                disabled={displayedSongs.length === 0}
+                icon={<FolderPlus className="h-3.5 w-3.5" />}
+                title="转存为歌单"
+              >
+                转存为歌单
+              </Button>
+              <span className="hidden text-caption text-fg-tertiary sm:inline-block">
+                [Space] 播放 · [?] 理由 · [R] 换一批 · [Esc] 关闭
+              </span>
             </div>
-          )}
-        </div>
-
-        {/* ─── 3. Suspended Glass Capsule Footer ─── */}
-        <div className="relative z-10 flex items-center justify-between border-t border-white/[0.08] bg-black/40 px-6 py-3 text-[11px] text-white/45">
-          <div className="flex items-center gap-2 truncate">
-            <span className="h-1.5 w-1.5 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]" />
-            <span className="truncate">
-              共 {displayedSongs.length} 首精选 · 约 {formatDuration(totalDuration)}
-            </span>
           </div>
-
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={handleSaveAsPlaylist}
-              disabled={displayedSongs.length === 0}
-              className="flex items-center gap-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.18] border border-white/15 px-3.5 py-1 text-xs text-white/90 hover:text-white transition-all cursor-pointer disabled:opacity-40 shadow-sm"
-              title="转存为歌单"
-            >
-              <FolderPlus className="h-3.5 w-3.5 text-white" />
-              转存为歌单
-            </button>
-            <span className="hidden sm:inline-block text-white/30 text-[10px]">
-              快捷键: [Space] 播放/暂停 · [?] 推荐理由 · [R] 换一批 · [Esc] 退出
-            </span>
-          </div>
-        </div>
+        </Surface>
       </motion.div>
     </motion.div>
   );
