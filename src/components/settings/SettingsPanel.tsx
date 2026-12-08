@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { usePanelStore } from "@/store/panelStore";
+import { useRecommendationStore } from "@/store/recommendationStore";
 import { useUiShellStore } from "@/store/uiShellStore";
 import { GlassPanel } from "@/components/shared/Glass";
 import {
@@ -53,6 +54,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
   const openPanel = usePanelStore((state) => state.openPanel);
   const setCurrentView = useUiShellStore((state) => state.setCurrentView);
+  const onlineSupplementEnabled = useRecommendationStore(
+    (state) => state.onlineSupplementEnabled ?? true
+  );
+  const setOnlineSupplementEnabled = useRecommendationStore(
+    (state) => state.setOnlineSupplementEnabled
+  );
 
   const [fadeInOut, setFadeInOut] = useState(true);
   const [autoPause, setAutoPause] = useState(false);
@@ -413,6 +420,33 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 <motion.div
                   className="w-4.5 h-4.5 rounded-full bg-white absolute top-0.5 shadow-sm"
                   animate={{ left: autoPause ? "20px" : "2px" }}
+                  transition={{ type: "spring", stiffness: 500, damping: 30 }}
+                />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between p-3.5">
+              <div>
+                <div className="text-[13px] font-medium text-white">每日推荐在线补充候选</div>
+                <div className="text-xs text-[#86868b]">
+                  本地曲库少于 20 首时，从已配置音源补充同歌手或同专辑曲目
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={onlineSupplementEnabled}
+                aria-label="每日推荐在线补充候选"
+                onClick={() => setOnlineSupplementEnabled(!onlineSupplementEnabled)}
+                className={`w-10 h-5.5 rounded-full transition-colors relative shrink-0 ${
+                  onlineSupplementEnabled ? "bg-white" : "bg-white/20"
+                }`}
+              >
+                <motion.div
+                  className={`w-4.5 h-4.5 rounded-full absolute top-0.5 shadow-sm ${
+                    onlineSupplementEnabled ? "bg-black" : "bg-white"
+                  }`}
+                  animate={{ left: onlineSupplementEnabled ? "20px" : "2px" }}
                   transition={{ type: "spring", stiffness: 500, damping: 30 }}
                 />
               </button>

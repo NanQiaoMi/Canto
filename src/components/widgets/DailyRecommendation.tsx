@@ -27,6 +27,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { buildRecommendationReasonDisplay } from "@/lib/recommendation/reasonDisplay";
+import { getRecommendationSourceLabel } from "@/lib/recommendation/onlineSupplement";
 import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { usePlaybackClock } from "@/hooks/usePlaybackClock";
@@ -37,7 +38,7 @@ import { useFavoritesStore } from "@/store/favoritesStore";
 import { useUIStore } from "@/store/uiStore";
 import type { Song } from "@/types/song";
 import {
-  scoreSongForRecommendation,
+  generateExplainableRecommendations,
   AVAILABLE_RECOMMENDATION_MODES,
   type DailyRecommendationMode,
 } from "@/utils/recommendationLogic";
@@ -76,6 +77,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
     hasRecommendation,
     recommendationGroups,
     recommendationMode,
+    onlineReasons = {},
   } = useDailyRecommendation();
 
   const addToQueue = useQueueStore((state) => state.addToQueue);
@@ -92,6 +94,13 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
   const addNegativeFeedback = useRecommendationStore((state) => state.addNegativeFeedback);
   const clearNegativeFeedback = useRecommendationStore((state) => state.clearNegativeFeedback);
   const playHistory = useRecommendationStore((state) => state.playHistory);
+  const storedRecommendations = useRecommendationStore((state) => state.recommendations);
+  const onlineSupplementEnabled = useRecommendationStore(
+    (state) => state.onlineSupplementEnabled ?? true
+  );
+  const setOnlineSupplementEnabled = useRecommendationStore(
+    (state) => state.setOnlineSupplementEnabled
+  );
   const isFavorite = useFavoritesStore((state) => state.isFavorite);
   const toggleFavorite = useFavoritesStore((state) => state.toggleFavorite);
 
@@ -143,7 +152,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
     return { artistCount: artists.size, unplayedCount: unplayed };
   }, [displayedSongs, history, playHistory]);
 
-  const recommendationReasons = useMemo(() => {
+  const { recommendationReasons, primaryReasonLabels } = useMemo(() => {
     const topArtists = (listeningStats.topArtists || []).slice(0, 5).map((item) => item.artist);
     const topGenres = (listeningStats.genreDistribution || [])
       .slice(0, 5)
@@ -161,23 +170,50 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
       (listeningStats.topSongs || []).map((item) => [item.song.id, item.playCount])
     );
 
-    return new Map(
-      visibleRecommendation.map((song) => {
-        const scored = scoreSongForRecommendation(
-          { ...song, playCount: playCounts.get(song.id) || song.playCount || 0 },
-          {
-            recentSongs,
-            topArtists,
-            topGenres,
-            skippedSongIds: new Set(),
-            mode: recommendationMode || undefined,
-          }
-        );
-
-        return [song.id, buildRecommendationReasonDisplay(scored.reasons.slice(0, 3))];
-      })
+    const storedReasonMap = new Map(
+      (storedRecommendations || []).map((item) => [item.song.id, item.reasons])
     );
-  }, [history, listeningStats, visibleRecommendation, recommendationMode]);
+
+    const songsWithPlayCount = visibleRecommendation.map((song) => ({
+      ...song,
+      playCount: playCounts.get(song.id) || song.playCount || 0,
+    }));
+
+    const generated = generateExplainableRecommendations(
+      songsWithPlayCount,
+      {
+        recentSongs,
+        topArtists,
+        topGenres,
+        skippedSongIds: new Set(),
+        mode: recommendationMode || undefined,
+      },
+      Math.max(visibleRecommendation.length, 20)
+    );
+    const generatedReasonMap = new Map(generated.map((item) => [item.song.id, item.reasons]));
+
+    const displayMap = new Map<string, ReturnType<typeof buildRecommendationReasonDisplay>>();
+    const summaryMap = new Map<string, string>();
+
+    for (const song of visibleRecommendation) {
+      const stored = storedReasonMap.get(song.id);
+      const rawReasons =
+        stored && stored.length > 0 ? stored : generatedReasonMap.get(song.id) || [];
+      displayMap.set(song.id, buildRecommendationReasonDisplay(rawReasons.slice(0, 3)));
+      const onlineReason = onlineReasons[song.id];
+      const topLabel = rawReasons[0]?.label || "";
+      summaryMap.set(song.id, onlineReason || topLabel);
+    }
+
+    return { recommendationReasons: displayMap, primaryReasonLabels: summaryMap };
+  }, [
+    history,
+    listeningStats,
+    visibleRecommendation,
+    recommendationMode,
+    storedRecommendations,
+    onlineReasons,
+  ]);
 
   // Top Hero Track (Rank 01)
   const heroSong = displayedSongs[0] || null;
@@ -371,7 +407,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                 </h2>
               </div>
               <p className="text-[11.5px] text-white/45 tracking-wide truncate mt-0.5">
-                智能学习你的高频偏好 · 伴奏去噪与防垄断算法保驾护航
+                按最近常听歌手、曲风与当前时段筛选
               </p>
             </div>
           </div>
@@ -430,9 +466,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-24">
               <div className="h-10 w-10 rounded-full border-2 border-white/20 border-t-white animate-spin" />
-              <p className="mt-4 text-xs font-medium text-white/60">
-                正在进行智能推荐去噪与时段偏好校准...
-              </p>
+              <p className="mt-4 text-xs font-medium text-white/60">正在生成今日推荐...</p>
             </div>
           ) : !hasRecommendation || !heroSong ? (
             /* 优雅的空状态：绝非突兀大黑框，而是质感唱片指引 */
@@ -442,7 +476,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
               </div>
               <h3 className="text-base font-bold text-white tracking-tight">暂无已收录曲目推荐</h3>
               <p className="mt-1.5 text-xs text-white/45 max-w-sm leading-relaxed">
-                曲库中暂无可供分析的本地音乐。导入你的音乐库后，AI 将自动为你量身策展每日精选。
+                曲库中暂无本地曲目，导入音乐后将自动生成每日推荐。
               </p>
               <button
                 type="button"
@@ -500,6 +534,14 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                           {recommendationReasons.get(heroSong.id)![0].weightLabel}
                         </span>
                       )}
+                      {getRecommendationSourceLabel(heroSong.source) && (
+                        <span
+                          data-testid={`recommendation-source-${heroSong.id}`}
+                          className="text-xs text-white/85 bg-white/10 border border-white/20 px-2 py-0.5 rounded-full font-medium"
+                        >
+                          在线 · {getRecommendationSourceLabel(heroSong.source)}
+                        </span>
+                      )}
                       {isHeroPlaying && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -514,6 +556,14 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                     <p className="text-xs text-white/55 mt-0.5 truncate">
                       {heroSong.artist} {heroSong.album ? `· 《${heroSong.album}》` : ""}
                     </p>
+                    {primaryReasonLabels.get(heroSong.id) && (
+                      <p
+                        data-testid={`recommendation-reason-${heroSong.id}`}
+                        className="text-xs text-white/65 mt-1 truncate"
+                      >
+                        推荐理由：{primaryReasonLabels.get(heroSong.id)}
+                      </p>
+                    )}
 
                     {/* 控制操作栏 */}
                     <div className="mt-4 flex items-center justify-center sm:justify-start gap-2 flex-wrap">
@@ -547,7 +597,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                             ? "bg-white/25 text-white border border-white/40"
                             : "bg-white/[0.06] text-white/70 hover:bg-white/[0.15] hover:text-white border border-white/10"
                         }`}
-                        title="查看 AI 推荐理由 (?)"
+                        title="查看推荐理由 (?)"
                       >
                         <HelpCircle className="h-3 w-3" />
                         <span>Why this</span>
@@ -616,7 +666,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                   <div className="mb-2 flex items-center justify-between gap-3 border-b border-white/[0.06] pb-1.5">
                     <span className="flex items-center gap-1.5 text-[11px] font-semibold text-white/90">
                       <Sparkles className="h-3 w-3 text-white" />
-                      AI 偏好推荐理由
+                      推荐理由
                     </span>
                     {pinnedExplanationId === heroSong.id && (
                       <span className="rounded-full bg-white/20 px-2 py-0.2 text-[9.5px] text-white font-medium border border-white/30">
@@ -656,13 +706,13 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                     </div>
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-white flex items-center gap-2">
-                        <span className="truncate">协同好歌推荐</span>
+                        <span className="truncate">和你最近常听的相近</span>
                         <span className="text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-white/80 font-mono shrink-0 border border-white/10">
                           {subTracks.length} 首
                         </span>
                       </div>
                       <p className="text-[11px] text-white/50 mt-0.5 truncate">
-                        Curated Discovery · 智能匹配
+                        按最近常听歌手与曲风筛选
                       </p>
                     </div>
                   </div>
@@ -724,13 +774,15 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                 <div className="space-y-1.5 my-2 flex-1 max-h-[220px] overflow-y-auto pr-1 bento-subtrack-list">
                   {subTracks.length === 0 ? (
                     <div className="py-8 text-center text-xs text-white/40">
-                      {searchQuery ? "未检索到匹配的曲目" : "暂无更多协同推荐"}
+                      {searchQuery ? "未检索到匹配的曲目" : "暂无更多相近曲目"}
                     </div>
                   ) : (
                     visibleSubTracks.map((song) => {
                       const absoluteIndex = displayedSongs.indexOf(song);
                       const reasons = recommendationReasons.get(song.id) || [];
                       const topReason = reasons[0];
+                      const primaryReason = primaryReasonLabels.get(song.id);
+                      const onlineSourceLabel = getRecommendationSourceLabel(song.source);
                       const isThisPlaying = currentSong?.id === song.id && isPlaying;
                       const isThisCurrent = currentSong?.id === song.id;
                       const isFav = isFavorite(song.id);
@@ -801,10 +853,26 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                               >
                                 {song.title}
                               </h4>
-                              <div className="flex items-center gap-1.5 truncate text-[10.5px] text-white/45">
+                              <div className="flex items-center gap-1.5 truncate text-xs text-white/50">
                                 <span className="truncate">{song.artist}</span>
-                                {topReason && (
-                                  <span className="text-[9px] bg-white/[0.08] text-white/70 px-1.5 py-0.2 rounded font-mono">
+                                {primaryReason && (
+                                  <span
+                                    data-testid={`recommendation-reason-${song.id}`}
+                                    className="truncate text-white/70"
+                                  >
+                                    · {primaryReason}
+                                  </span>
+                                )}
+                                {onlineSourceLabel && (
+                                  <span
+                                    data-testid={`recommendation-source-${song.id}`}
+                                    className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-xs text-white/80"
+                                  >
+                                    在线 · {onlineSourceLabel}
+                                  </span>
+                                )}
+                                {topReason && !primaryReason && (
+                                  <span className="text-xs bg-white/[0.08] text-white/70 px-1.5 py-0.5 rounded font-mono">
                                     {topReason.weightLabel}
                                   </span>
                                 )}
@@ -952,6 +1020,38 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                     </dd>
                   </div>
                 </dl>
+                <div className="mt-3 pt-3 border-t border-white/[0.08] flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium text-white">在线补充候选</div>
+                    <div className="text-xs text-white/50 truncate">
+                      本地曲库少于 20 首时补充同歌手或同专辑曲目
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={onlineSupplementEnabled}
+                    aria-label="在线补充候选"
+                    onClick={() => {
+                      const next = !onlineSupplementEnabled;
+                      setOnlineSupplementEnabled?.(next);
+                      showToast(next ? "已开启在线补充候选" : "已关闭在线补充候选", "info", 1800);
+                    }}
+                    className={`relative h-6 w-11 shrink-0 rounded-full border transition-colors cursor-pointer ${
+                      onlineSupplementEnabled
+                        ? "bg-white border-white"
+                        : "bg-white/15 border-white/20"
+                    }`}
+                  >
+                    <span
+                      className={`block h-4 w-4 rounded-full transition-transform ${
+                        onlineSupplementEnabled
+                          ? "translate-x-5 bg-black"
+                          : "translate-x-1 bg-white/80"
+                      }`}
+                    />
+                  </button>
+                </div>
               </div>
             </div>
           )}

@@ -13,6 +13,16 @@ const recommendedSong: Song = {
   audioUrl: "blob:midnight-city",
 };
 
+const onlineSubSong: Song = {
+  id: "online-wy-2",
+  title: "Wait",
+  artist: "M83",
+  album: "Hurry Up",
+  genre: "Synthpop",
+  duration: 343,
+  source: "netease",
+};
+
 vi.mock("framer-motion", () => ({
   AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   motion: {
@@ -22,7 +32,7 @@ vi.mock("framer-motion", () => ({
 
 vi.mock("@/hooks/useDailyRecommendation", () => ({
   useDailyRecommendation: () => ({
-    recommendation: [recommendedSong],
+    recommendation: [recommendedSong, onlineSubSong],
     isLoading: false,
     refreshRecommendation: vi.fn(),
     hasRecommendation: true,
@@ -31,6 +41,9 @@ vi.mock("@/hooks/useDailyRecommendation", () => ({
       id: "morning",
       title: "Morning focus",
       description: "Fresh picks for this part of the day.",
+    },
+    onlineReasons: {
+      "online-wy-2": "同歌手补充 · M83",
     },
   }),
 }));
@@ -67,6 +80,9 @@ vi.mock("@/store/recommendationStore", () => ({
     selector({
       addNegativeFeedback: vi.fn(),
       playHistory: [],
+      recommendations: [],
+      onlineSupplementEnabled: true,
+      setOnlineSupplementEnabled: vi.fn(),
     }),
 }));
 
@@ -111,5 +127,24 @@ describe("DailyRecommendation", () => {
     expect(html).not.toContain("Calibrated");
     expect(html).not.toContain("Anti-Monopoly");
     expect(html).not.toContain("声学能量");
+  });
+
+  it("uses honest naming, per-song reasons, online source attribution, and supplement toggle", async () => {
+    const { DailyRecommendation } = await import("./DailyRecommendation");
+
+    const html = renderToStaticMarkup(
+      <DailyRecommendation isOpen={true} onClose={() => undefined} />
+    );
+
+    expect(html).toContain("和你最近常听的相近");
+    expect(html).not.toContain("协同好歌推荐");
+    expect(html).toContain('data-testid="recommendation-reason-song-1"');
+    expect(html).toContain("常听歌手");
+    expect(html).toContain('data-testid="recommendation-reason-online-wy-2"');
+    expect(html).toContain("同歌手补充 · M83");
+    expect(html).toContain('data-testid="recommendation-source-online-wy-2"');
+    expect(html).toContain("在线 · 网易云");
+    expect(html).toContain('aria-label="在线补充候选"');
+    expect(html).toContain('aria-checked="true"');
   });
 });

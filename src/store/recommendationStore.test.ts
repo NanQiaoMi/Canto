@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRecommendationStore } from "./recommendationStore";
 import { usePlaylistStore } from "./playlistStore";
 import type { Song } from "@/types/song";
@@ -53,10 +53,16 @@ describe("recommendationStore", () => {
       recommendations: [],
       dismissedSongIds: [],
       lastGeneratedAt: 0,
+      lastGeneratedDate: "",
+      onlineSupplementEnabled: true,
       isLoading: false,
       negativeFeedback: [],
     });
     usePlaylistStore.setState({ songs });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("recordPlay should record a new song", () => {
@@ -162,5 +168,62 @@ describe("recommendationStore", () => {
 
     expect(result.length).toBeGreaterThan(0);
     expect(result.some((song) => song.artist === "Artist A")).toBe(false);
+  });
+
+  it("invalidates cached daily recommendations when the local calendar date changes", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 8, 22, 0, 0));
+
+    const store = useRecommendationStore.getState();
+    store.recordPlay(songs[0]);
+    store.refreshRecommendations([songs[0]], createContext());
+
+    // Same day returns cached batch (only s1)
+    expect(useRecommendationStore.getState().lastGeneratedDate).toBe("2026-12-08");
+    const sameDay = useRecommendationStore.getState().getRecommendations(createInputs());
+    expect(sameDay.map((s) => s.id)).toEqual(["s1"]);
+
+    // Next calendar day invalidates stale cache and generates from fresh inputs
+    vi.setSystemTime(new Date(2026, 11, 9, 8, 0, 0));
+    const nextDay = useRecommendationStore.getState().getRecommendations(createInputs());
+    expect(nextDay.length).toBe(3);
+    expect(useRecommendationStore.getState().recommendations).toEqual([]);
+  });
+
+  it("supplements online candidates when local library has < 20 songs and toggle is enabled", async () => {
+    const searchOnline = vi.fn().mockResolvedValue({
+      all: [
+        {
+          id: "online-netease-1",
+          title: "Online Track",
+          artist: "Artist A",
+          album: "Album 1",
+          duration: 215,
+          source: "netease",
+        },
+      ],
+    });
+
+    const result = await useRecommendationStore
+      .getState()
+      .refreshRecommendationsWithOnline(songs, createContext(), { searchOnline });
+
+    expect(searchOnline).toHaveBeenCalled();
+    const onlineItem = result.find((item) => item.song.id === "online-netease-1");
+    expect(onlineItem).toBeDefined();
+    expect(onlineItem?.song.source).toBe("netease");
+    expect(onlineItem?.reasons[0]?.label).toContain("同歌手补充");
+  });
+
+  it("skips online candidate supplementation when toggle is turned off", async () => {
+    const searchOnline = vi.fn();
+    useRecommendationStore.getState().setOnlineSupplementEnabled(false);
+
+    const result = await useRecommendationStore
+      .getState()
+      .refreshRecommendationsWithOnline(songs, createContext(), { searchOnline });
+
+    expect(searchOnline).not.toHaveBeenCalled();
+    expect(result.every((item) => item.song.source === "local")).toBe(true);
   });
 });
