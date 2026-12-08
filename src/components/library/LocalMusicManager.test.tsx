@@ -190,7 +190,193 @@ describe("LocalMusicManager", () => {
       );
       expect(container.textContent).toContain("Artist - Track.mp3");
     } finally {
+      vi.doMock("jsmediatags", () => ({
+        default: {
+          read: mocks.readTags,
+        },
+      }));
       vi.resetModules();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("renders batch summary with successes, skipped duplicates, and failure reasons", async () => {
+    const existingBytes = new Uint8Array([10, 20, 30, 40]);
+    mocks.getAllStoredMusic.mockResolvedValue([
+      {
+        id: "existing-1",
+        fileData: existingBytes.buffer,
+        fileType: "audio/mpeg",
+        fileName: "existing.mp3",
+        title: "Existing",
+        artist: "Library Artist",
+        album: "Album",
+        duration: 200,
+        addedAt: 1700000000000,
+      },
+    ]);
+
+    const urlToFile = new Map<string, File>();
+    let urlCounter = 0;
+    vi.spyOn(URL, "createObjectURL").mockImplementation((obj: Blob | MediaSource) => {
+      const url = `blob:mock-${++urlCounter}`;
+      if (obj instanceof File) {
+        urlToFile.set(url, obj);
+      }
+      return url;
+    });
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+
+    class BatchFakeAudio {
+      duration = 180;
+      private listeners = new Map<string, Array<() => void>>();
+
+      addEventListener(event: string, callback: () => void) {
+        const list = this.listeners.get(event) ?? [];
+        list.push(callback);
+        this.listeners.set(event, list);
+      }
+
+      set src(url: string) {
+        const file = urlToFile.get(url);
+        if (file?.name === "broken.mp3") {
+          queueMicrotask(() => {
+            this.listeners.get("error")?.forEach((cb) => cb());
+          });
+          return;
+        }
+        if (file?.name === "existing.mp3") {
+          this.duration = 200;
+        } else if (file?.name === "track1.mp3") {
+          this.duration = 180;
+        } else {
+          this.duration = 185;
+        }
+        queueMicrotask(() => {
+          this.listeners.get("loadedmetadata")?.forEach((cb) => cb());
+        });
+      }
+    }
+
+    vi.stubGlobal("Audio", BatchFakeAudio);
+
+    try {
+      const [{ LocalMusicManager }, { usePlaylistStore: currentPlaylistStore }] = await Promise.all(
+        [import("./LocalMusicManager"), import("@/store/playlistStore")]
+      );
+      currentPlaylistStore.setState(currentPlaylistStore.getInitialState(), true);
+
+      await act(async () => {
+        root.render(<LocalMusicManager />);
+      });
+
+      const fileInput = container.querySelector('input[accept*=".mp3"]');
+      expect(fileInput).toBeInstanceOf(HTMLInputElement);
+
+      const newTracks = Array.from({ length: 7 }, (_, index) => {
+        const bytes = new Uint8Array([1, 2, 3, 4, index + 1]);
+        return new File([bytes], `track${index + 1}.mp3`, { type: "audio/mpeg" });
+      });
+      const dupFromLibrary = new File([existingBytes], "existing.mp3", { type: "audio/mpeg" });
+      const dupInBatch = new File([new Uint8Array([1, 2, 3, 4, 1])], "track1.mp3", {
+        type: "audio/mpeg",
+      });
+      const corruptedFile = new File([new Uint8Array([9, 9, 9, 9, 9, 9])], "broken.mp3", {
+        type: "audio/mpeg",
+      });
+
+      setInputFiles(fileInput as HTMLInputElement, [
+        ...newTracks,
+        dupFromLibrary,
+        dupInBatch,
+        corruptedFile,
+      ]);
+
+      await act(async () => {
+        fileInput?.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+
+      await vi.waitFor(() => {
+        const summaryEl = container.querySelector('[data-testid="import-batch-summary"]');
+        expect(summaryEl).not.toBeNull();
+      });
+
+      expect(mocks.saveMusicFile).toHaveBeenCalledTimes(7);
+      expect(mocks.saveMusicFile).toHaveBeenCalledWith(
+        expect.objectContaining({
+          fileName: "track1.mp3",
+          fileSize: 5,
+          duration: 180,
+        })
+      );
+
+      const playlistTitles = currentPlaylistStore.getState().songs.map((s) => s.title);
+      expect(playlistTitles.filter((t) => t === "track1")).toHaveLength(1);
+      expect(playlistTitles.filter((t) => t === "Existing")).toHaveLength(1);
+      expect(playlistTitles).not.toContain("broken");
+
+      const summaryEl = container.querySelector('[data-testid="import-batch-summary"]');
+      expect(summaryEl?.getAttribute("role")).toBe("status");
+      expect(summaryEl?.getAttribute("aria-live")).toBe("polite");
+      expect(summaryEl?.textContent).toContain("7 首成功 / 2 首重复已跳过 / 1 首失败");
+      expect(summaryEl?.textContent).toContain("broken.mp3");
+      expect(summaryEl?.textContent).toContain("音频文件损坏或格式不受支持");
+      expect(summaryEl?.textContent).toContain("existing.mp3");
+      expect(summaryEl?.textContent).toContain("已在曲库中");
+      expect(summaryEl?.textContent).toContain("track1.mp3");
+      expect(summaryEl?.textContent).toContain("批次内重复");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("records empty files and storage save errors in the batch summary", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.saveMusicFile.mockRejectedValueOnce(new Error("配额不足"));
+
+    class OkAudio {
+      duration = 120;
+      addEventListener(event: string, callback: () => void) {
+        if (event === "loadedmetadata") {
+          queueMicrotask(callback);
+        }
+      }
+    }
+
+    vi.stubGlobal("Audio", OkAudio);
+
+    try {
+      const { LocalMusicManager } = await import("./LocalMusicManager");
+      await act(async () => {
+        root.render(<LocalMusicManager />);
+      });
+
+      const fileInput = container.querySelector('input[accept*=".mp3"]');
+      expect(fileInput).toBeInstanceOf(HTMLInputElement);
+
+      const emptyFile = new File([], "empty.mp3", { type: "audio/mpeg" });
+      const quotaFailFile = new File([new Uint8Array([1, 2, 3])], "quota.mp3", {
+        type: "audio/mpeg",
+      });
+
+      setInputFiles(fileInput as HTMLInputElement, [emptyFile, quotaFailFile]);
+
+      await act(async () => {
+        fileInput?.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+
+      await vi.waitFor(() => {
+        expect(container.querySelector('[data-testid="import-batch-summary"]')).not.toBeNull();
+      });
+
+      const summaryEl = container.querySelector('[data-testid="import-batch-summary"]');
+      expect(summaryEl?.textContent).toContain("0 首成功 / 0 首重复已跳过 / 2 首失败");
+      expect(summaryEl?.textContent).toContain("empty.mp3");
+      expect(summaryEl?.textContent).toContain("文件为空");
+      expect(summaryEl?.textContent).toContain("quota.mp3");
+      expect(summaryEl?.textContent).toContain("保存失败：配额不足");
+      expect(errorSpy).toHaveBeenCalled();
+    } finally {
       vi.unstubAllGlobals();
     }
   });

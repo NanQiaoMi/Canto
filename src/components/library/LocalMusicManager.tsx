@@ -25,6 +25,14 @@ import type { MediaTagResult } from "jsmediatags";
 import { DIRECTORY_INPUT_PROPS } from "./directoryInputProps";
 import { createPlaceholderCover } from "@/utils/placeholderCover";
 import { storedMusicToSong } from "@/utils/storedMusicToSong";
+import {
+  buildImportBatchSummary,
+  createDuplicateDetector,
+  formatDuplicateOriginReason,
+  formatImportSummaryLine,
+  type ImportBatchSummary,
+  type ImportItemResult,
+} from "@/lib/library/importSummary";
 
 // Supported audio formats
 const SUPPORTED_AUDIO_FORMATS = [".mp3", ".wav", ".flac", ".aac", ".ogg", ".m4a", ".wma", ".opus"];
@@ -32,8 +40,9 @@ const DEFAULT_COVER_SRC = "/default-cover.svg";
 
 interface ProcessingFile {
   file: File;
-  status: "pending" | "processing" | "done" | "error";
+  status: "pending" | "processing" | "done" | "duplicate" | "error";
   error?: string;
+  detail?: string;
 }
 
 export const LocalMusicManager: React.FC = () => {
@@ -48,9 +57,12 @@ export const LocalMusicManager: React.FC = () => {
   const [dragActive, setDragActive] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [importError, setImportError] = useState<string | null>(null);
+  const [lastImportSummary, setLastImportSummary] = useState<ImportBatchSummary | null>(null);
+  const [showSkippedDuplicates, setShowSkippedDuplicates] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
+  const autoCloseTimerRef = useRef<number | null>(null);
 
   const loadStoredMusic = useCallback(async () => {
     setIsLoading(true);
@@ -79,7 +91,13 @@ export const LocalMusicManager: React.FC = () => {
       void loadStoredMusic();
     }, 0);
 
-    return () => window.clearTimeout(timeout);
+    return () => {
+      window.clearTimeout(timeout);
+      if (autoCloseTimerRef.current !== null) {
+        window.clearTimeout(autoCloseTimerRef.current);
+        autoCloseTimerRef.current = null;
+      }
+    };
   }, [loadStoredMusic]);
 
   const isSupportedAudioFile = (file: File): boolean => {
@@ -147,24 +165,38 @@ export const LocalMusicManager: React.FC = () => {
   };
 
   const getAudioDuration = (file: File): Promise<number> => {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       const audio = new Audio();
       const url = URL.createObjectURL(file);
+      let settled = false;
+
+      const cleanup = () => {
+        window.clearTimeout(timer);
+        URL.revokeObjectURL(url);
+      };
+
+      const timer = window.setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(180);
+      }, 3000);
 
       audio.addEventListener("loadedmetadata", () => {
-        URL.revokeObjectURL(url);
-        resolve(audio.duration);
+        if (settled) return;
+        settled = true;
+        cleanup();
+        const duration =
+          Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 180;
+        resolve(duration);
       });
 
       audio.addEventListener("error", () => {
-        URL.revokeObjectURL(url);
-        resolve(180);
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(new Error("音频文件损坏或格式不受支持"));
       });
-
-      setTimeout(() => {
-        URL.revokeObjectURL(url);
-        resolve(180);
-      }, 3000);
 
       audio.src = url;
     });
@@ -174,41 +206,45 @@ export const LocalMusicManager: React.FC = () => {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result as ArrayBuffer);
-      reader.onerror = () => reject(reader.error);
+      reader.onerror = () => reject(reader.error || new Error("读取文件失败"));
       reader.readAsArrayBuffer(file);
     });
   };
 
-  const processFile = async (file: File, lyricsContent?: string): Promise<StoredMusic | null> => {
-    try {
-      const [metadata, duration, fileData] = await Promise.all([
-        extractMetadata(file),
-        getAudioDuration(file),
-        fileToArrayBuffer(file),
-      ]);
+  const processFile = async (
+    file: File,
+    normalizedDuration: number,
+    lyricsContent?: string
+  ): Promise<StoredMusic> => {
+    const [metadata, fileData] = await Promise.all([
+      extractMetadata(file),
+      fileToArrayBuffer(file),
+    ]);
 
-      const id = generateSongId();
+    const id = generateSongId();
 
-      return {
-        id,
-        fileData,
-        fileType: file.type || "audio/mpeg",
-        fileName: file.name,
-        title: metadata.title,
-        artist: metadata.artist,
-        album: metadata.album,
-        duration: Math.round(duration) || 180,
-        coverData: metadata.cover,
-        lyrics: lyricsContent,
-        addedAt: Date.now(),
-      };
-    } catch (error) {
-      console.error("Error processing file:", file.name, error);
-      return null;
-    }
+    return {
+      id,
+      fileData,
+      fileType: file.type || "audio/mpeg",
+      fileName: file.name,
+      fileSize: file.size,
+      title: metadata.title,
+      artist: metadata.artist,
+      album: metadata.album,
+      duration: normalizedDuration,
+      coverData: metadata.cover,
+      lyrics: lyricsContent,
+      addedAt: Date.now(),
+    };
   };
 
   const handleFiles = async (files: File[]) => {
+    if (autoCloseTimerRef.current !== null) {
+      window.clearTimeout(autoCloseTimerRef.current);
+      autoCloseTimerRef.current = null;
+    }
+
     const audioFiles = files.filter(isSupportedAudioFile);
     if (files.length === 0) {
       setImportError(null);
@@ -226,9 +262,19 @@ export const LocalMusicManager: React.FC = () => {
     }
 
     setImportError(null);
+    setLastImportSummary(null);
+    setShowSkippedDuplicates(false);
     setProcessingFiles(audioFiles.map((f) => ({ file: f, status: "pending" })));
     setShowProcessModal(true);
     setIsProcessing(true);
+
+    let existingRecords: StoredMusic[] = [];
+    try {
+      existingRecords = await getAllStoredMusic();
+    } catch (error) {
+      console.warn("[LocalMusicManager] 读取已有本地曲库失败，跳过历史查重", error);
+    }
+    const duplicateDetector = createDuplicateDetector(existingRecords);
 
     // Associate lyrics files with audio files
     let lyricsAssociations: Map<string, string> = new Map();
@@ -238,6 +284,8 @@ export const LocalMusicManager: React.FC = () => {
       console.warn("Failed to associate lyrics files:", error);
     }
 
+    const batchResults: ImportItemResult[] = [];
+
     for (let i = 0; i < audioFiles.length; i++) {
       const file = audioFiles[i];
 
@@ -245,60 +293,146 @@ export const LocalMusicManager: React.FC = () => {
         prev.map((pf, idx) => (idx === i ? { ...pf, status: "processing" } : pf))
       );
 
+      if (file.size === 0) {
+        const reason = "文件为空";
+        setProcessingFiles((prev) =>
+          prev.map((pf, idx) => (idx === i ? { ...pf, status: "error", error: reason } : pf))
+        );
+        batchResults.push({
+          fileName: file.name,
+          fileSize: file.size,
+          status: "failed",
+          reason,
+        });
+        continue;
+      }
+
+      let rawDuration: number;
+      try {
+        rawDuration = await getAudioDuration(file);
+      } catch (error) {
+        const reason =
+          error instanceof Error && error.message ? error.message : "音频文件损坏或格式不受支持";
+        setProcessingFiles((prev) =>
+          prev.map((pf, idx) => (idx === i ? { ...pf, status: "error", error: reason } : pf))
+        );
+        batchResults.push({
+          fileName: file.name,
+          fileSize: file.size,
+          status: "failed",
+          reason,
+        });
+        continue;
+      }
+
+      const normalizedDuration = Math.round(rawDuration) || 180;
+      const fingerprint = {
+        fileName: file.name,
+        fileSize: file.size,
+        duration: normalizedDuration,
+      };
+      const duplicateCheck = duplicateDetector.check(fingerprint);
+
+      if (duplicateCheck.isDuplicate) {
+        const reason = formatDuplicateOriginReason(duplicateCheck.origin);
+        setProcessingFiles((prev) =>
+          prev.map((pf, idx) =>
+            idx === i ? { ...pf, status: "duplicate", detail: `重复已跳过（${reason}）` } : pf
+          )
+        );
+        batchResults.push({
+          fileName: file.name,
+          fileSize: file.size,
+          status: "duplicate",
+          reason,
+          duplicateOrigin: duplicateCheck.origin,
+        });
+        continue;
+      }
+
       // Get associated lyrics content if available
       const lyricsContent = lyricsAssociations.get(file.name);
 
-      const storedMusic = await processFile(file, lyricsContent);
-
-      if (storedMusic) {
-        try {
-          // Save to IndexedDB
-          await saveMusicFile(storedMusic);
-
-          // Create song object
-          const song: Song = {
-            id: storedMusic.id,
-            title: storedMusic.title,
-            artist: storedMusic.artist,
-            album: storedMusic.album,
-            cover:
-              storedMusic.coverData ||
-              createPlaceholderCover(storedMusic.title, storedMusic.artist),
-            audioUrl: `stored://${storedMusic.id}`,
-            lyrics: lyricsContent,
-            duration: storedMusic.duration,
-            source: "local",
-          };
-
-          // Add to playlist
-          addSong(song);
-
-          setProcessingFiles((prev) =>
-            prev.map((pf, idx) => (idx === i ? { ...pf, status: "done" } : pf))
-          );
-        } catch (error) {
-          console.error("Error saving file:", error);
-          setProcessingFiles((prev) =>
-            prev.map((pf, idx) => (idx === i ? { ...pf, status: "error", error: "保存失败" } : pf))
-          );
-        }
-      } else {
+      let storedMusic: StoredMusic;
+      try {
+        storedMusic = await processFile(file, normalizedDuration, lyricsContent);
+      } catch (error) {
+        console.error("Error processing file:", file.name, error);
+        const reason = error instanceof Error && error.message ? error.message : "处理失败";
         setProcessingFiles((prev) =>
-          prev.map((pf, idx) => (idx === i ? { ...pf, status: "error", error: "处理失败" } : pf))
+          prev.map((pf, idx) => (idx === i ? { ...pf, status: "error", error: reason } : pf))
         );
+        batchResults.push({
+          fileName: file.name,
+          fileSize: file.size,
+          status: "failed",
+          reason,
+        });
+        continue;
+      }
+
+      try {
+        // Save to IndexedDB
+        await saveMusicFile(storedMusic);
+
+        // Create song object
+        const song: Song = {
+          id: storedMusic.id,
+          title: storedMusic.title,
+          artist: storedMusic.artist,
+          album: storedMusic.album,
+          cover:
+            storedMusic.coverData || createPlaceholderCover(storedMusic.title, storedMusic.artist),
+          audioUrl: `stored://${storedMusic.id}`,
+          lyrics: lyricsContent,
+          duration: storedMusic.duration,
+          source: "local",
+        };
+
+        // Add to playlist
+        addSong(song);
+        duplicateDetector.recordImported(fingerprint);
+
+        setProcessingFiles((prev) =>
+          prev.map((pf, idx) => (idx === i ? { ...pf, status: "done" } : pf))
+        );
+        batchResults.push({
+          fileName: file.name,
+          fileSize: file.size,
+          status: "succeeded",
+        });
+      } catch (error) {
+        console.error("Error saving file:", error);
+        const reason =
+          error instanceof Error && error.message ? `保存失败：${error.message}` : "保存失败";
+        setProcessingFiles((prev) =>
+          prev.map((pf, idx) => (idx === i ? { ...pf, status: "error", error: reason } : pf))
+        );
+        batchResults.push({
+          fileName: file.name,
+          fileSize: file.size,
+          status: "failed",
+          reason,
+        });
       }
     }
 
+    const summary = buildImportBatchSummary(batchResults);
+    setLastImportSummary(summary);
+    setShowSkippedDuplicates(summary.duplicates > 0 && summary.duplicates <= 5);
     setIsProcessing(false);
 
     // Reload songs
     await loadStoredMusic();
 
-    // Auto close after success
-    setTimeout(() => {
-      setShowProcessModal(false);
-      setProcessingFiles([]);
-    }, 1500);
+    // Auto close modal only when all files succeeded cleanly
+    if (summary.failed === 0 && summary.duplicates === 0) {
+      autoCloseTimerRef.current = window.setTimeout(() => {
+        setShowProcessModal(false);
+        setProcessingFiles([]);
+        autoCloseTimerRef.current = null;
+      }, 1500);
+    }
   };
 
   const handleDrag = useCallback((e: React.DragEvent) => {
@@ -424,6 +558,86 @@ export const LocalMusicManager: React.FC = () => {
           className="hidden"
         />
       </div>
+
+      {/* Batch Import Summary */}
+      {lastImportSummary && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="import-batch-summary"
+          className="rounded-card border border-line bg-surface-content p-4 space-y-3"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-body font-medium text-fg">
+                导入完成：{formatImportSummaryLine(lastImportSummary)}
+              </p>
+              <p className="text-caption text-fg-tertiary">
+                共处理 {lastImportSummary.total} 个音频文件
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLastImportSummary(null)}
+              className="rounded-control px-2.5 py-1 text-caption text-fg-secondary hover:text-fg transition-colors"
+            >
+              关闭
+            </button>
+          </div>
+
+          {lastImportSummary.failedFiles.length > 0 && (
+            <div className="space-y-1.5 border-t border-line pt-3">
+              <p className="text-caption font-medium text-danger">
+                失败文件（{lastImportSummary.failedFiles.length}）
+              </p>
+              <ul className="space-y-1 max-h-32 overflow-y-auto custom-scrollbar">
+                {lastImportSummary.failedFiles.map((item, idx) => (
+                  <li
+                    key={`${item.fileName}-${idx}`}
+                    className="flex items-baseline justify-between gap-2 text-caption"
+                  >
+                    <span className="text-fg truncate">{item.fileName}</span>
+                    <span className="text-danger flex-shrink-0">{item.reason || "处理失败"}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {lastImportSummary.duplicateFiles.length > 0 && (
+            <div className="space-y-1.5 border-t border-line pt-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-caption font-medium text-warning">
+                  重复已跳过（{lastImportSummary.duplicateFiles.length}）
+                </p>
+                <button
+                  type="button"
+                  aria-expanded={showSkippedDuplicates}
+                  onClick={() => setShowSkippedDuplicates((prev) => !prev)}
+                  className="text-caption text-fg-secondary hover:text-fg transition-colors"
+                >
+                  {showSkippedDuplicates ? "收起列表" : "展开列表"}
+                </button>
+              </div>
+              {showSkippedDuplicates && (
+                <ul className="space-y-1 max-h-32 overflow-y-auto custom-scrollbar">
+                  {lastImportSummary.duplicateFiles.map((item, idx) => (
+                    <li
+                      key={`${item.fileName}-${idx}`}
+                      className="flex items-baseline justify-between gap-2 text-caption"
+                    >
+                      <span className="text-fg-secondary truncate">{item.fileName}</span>
+                      <span className="text-fg-tertiary flex-shrink-0">
+                        {item.reason || "已在曲库中"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Stats */}
       <div className="flex justify-between items-center">
@@ -556,9 +770,24 @@ export const LocalMusicManager: React.FC = () => {
                         />
                       </svg>
                     )}
+                    {pf.status === "duplicate" && (
+                      <svg
+                        className="w-5 h-5 text-warning flex-shrink-0"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                        />
+                      </svg>
+                    )}
                     {pf.status === "error" && (
                       <svg
-                        className="w-5 h-5 text-red-400"
+                        className="w-5 h-5 text-danger flex-shrink-0"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
@@ -573,11 +802,21 @@ export const LocalMusicManager: React.FC = () => {
                     )}
                     <div className="flex-1 min-w-0">
                       <p className="text-white text-sm truncate">{pf.file.name}</p>
-                      <p className="text-white/40 text-xs">{formatFileSize(pf.file.size)}</p>
+                      <p className="text-white/40 text-xs">
+                        {formatFileSize(pf.file.size)}
+                        {pf.status === "duplicate" && pf.detail ? ` · ${pf.detail}` : ""}
+                        {pf.status === "error" && pf.error ? ` · ${pf.error}` : ""}
+                      </p>
                     </div>
                   </div>
                 ))}
               </div>
+
+              {!isProcessing && lastImportSummary && (
+                <p className="text-caption text-fg-secondary mb-3">
+                  {formatImportSummaryLine(lastImportSummary)}
+                </p>
+              )}
 
               {!isProcessing && (
                 <button
