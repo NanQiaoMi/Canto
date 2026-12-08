@@ -2,6 +2,28 @@
 
 This file tracks the current, evidence-based roadmap for MIMI Music Player. Older plans remain in `docs/nbl/plans/` and `docs/nbl/archive/`; this page should reflect the current state rather than historical assumptions.
 
+## 2026-12-08 Canto Honesty & Restraint Redesign (PR-0 – PR-24)
+
+Completed record: `docs/nbl/plans/2026-12-05-canto-honesty-and-restraint-redesign.md`; design system: `docs/nbl/DESIGN.md`.
+
+- **Stage 1 Honesty (PR-1 #11, PR-2 #12)**: Removed hardcoded/fake recommendation calibration copy, random BPM writes, and demo play-count inflation; fixed local library `addedAt` hydration, offline cover placeholders, and IndexedDB error recovery without silent demo fallback.
+- **Stage 2 Convergence (PR-3 #13, PR-4 #15, PR-5 #16)**: Deleted 6 dead/unreferenced panels, merged duplicate history/smart-mix/journal panels with legacy `panelAliases` mapping, and reorganized the navigation island with concise nouns and zero duplicate entries.
+- **Stage 3 Design Foundation & Copy (PR-6 #14, PR-7 #17, PR-8 #18)**: Landed restrained `DESIGN.md` tokens (3 surface tiers, neutral white accent, 3 shadows, 5 type scales, 3 radii), base components (`Surface`, `Button`, `ListRow`, `Toast(kind)`), `scripts/design/audit-surface.mjs`, custom `eslint-rules/` surface lint gates, and site-wide copy cleanup (0 UI emojis, 0 pseudo-tech buzzwords).
+- **Stage 4 Functional Completion (PR-9 #19, PR-10 #20, PR-11 #21, PR-12 #22, PR-13 #28, PR-14 #25, PR-15 #27, PR-16 #26)**: Fixed online search filtering/dedup/cancellation and unified search results; merged dual audio-source managers; converged 4 library panels into the 5-tab Library Hub with batch import summaries & duplicate detection; implemented real Web Worker BPM detection (`onset-autocorr-v1`); added local heuristic emotion coordinates with honest empty states; added daily recommendation cache invalidation, per-track reasons, and optional online candidate supplementation.
+- **Stage 5 Panel Reskin (PR-17 #23, PR-18 #29, PR-19 #30, PR-20 #24)**: Reskinned 4 priority batches of panels (Search/Queue/Settings, LibraryHub/Sources/Account, Rec/Mix/Journal/Stats, VizSettings/EQ/FX/ProTools) and ratcheted `eslint-rules/surface-allowlist.json`.
+- **Stage 6 Core Views (PR-21 #31, PR-22 #33, PR-23 #32)**: After user layout approval, refined Home View (`HomeView`, `MusicCardStack`), Player View (`Player3D`), and Fullscreen Lyrics (`FullscreenLyrics`) for clear surface hierarchy, restrained chrome, and explicit exit affordances; removed all 4 core files from `surface-allowlist.json`.
+- **Quantified Design-Debt Delta (`npm run design:audit`, baseline `5e0b299` → `de7d356`)**:
+  - `backdrop-blur`: 261 → 175 (-86 / -33%)
+  - Gradients: 246 → 170 (-76 / -31%)
+  - Hardcoded `shadow-[...]`: 290 → 199 (-91 / -31%)
+  - Micro text `<11px`: 296 → 165 (-131 / -44%)
+  - High-saturation utility colors: 803 → 516 (-287 / -36%)
+  - UI emojis: 70 → 0 (-100%); pseudo-tech buzzwords: 31 → 0 (-100%)
+  - `eslint-rules/surface-allowlist.json`: 144 → 112 files (-32)
+- Remaining follow-up: Manual multi-device acceptance checklist (§5 of the redesign plan) on the target machine, plus incremental allowlist burn-down for secondary/legacy panels (`PlaylistDetailDrawer`, `Shelf3DView`, `SharePanel`, audio converters).
+
+---
+
 ## 2026-10-19 Air Gesture System Repair
 
 Completed record: `docs/nbl/plans/2026-10-19-air-gesture-system-repair.md`; design: `docs/nbl/specs/2026-10-19-air-gesture-system-design.md`.
