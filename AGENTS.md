@@ -50,7 +50,7 @@
 ## 禁止操作
 
 - 不要在 `master` 分支上直接开发功能
-- 不要修改 V7.0 核心视图（Home View / Player View / 全屏歌词）
+- 不要未经用户明确确认而改动核心视图（Home View / Player View / 全屏歌词）的布局结构；三者已于 2026-12-08（PR-21～PR-23）对齐 `docs/nbl/DESIGN.md` 克制设计规范并移出 `eslint-rules/surface-allowlist.json`，后续迭代须保持 0 违规且不得回退三层表面与中性白强调色约束
 - 不要引入破坏现有 localStorage/IndexedDB 数据格式的变更
 - 不要提交 `.env`、`credentials.json` 等密钥文件
 - 不要删除不确定的代码（优先标记后保留）
