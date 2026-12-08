@@ -48,12 +48,12 @@ const config: Config = {
         primary: "#a855f7",
         secondary: "#ec4899",
         accent: "#06b6d4",
-        // ── 克制设计 token（docs/nbl/DESIGN.md）──────────────────────────
-        // 三层表面：底层不模糊；内容层实色略亮；浮层是唯一允许模糊的一层。
+        // ── 暗色液态玻璃 + 工艺质感 token（docs/nbl/DESIGN.md）──────────────
+        // 三层表面：底层实色深邃；内容层半透明暗玻璃带内高光；浮层高透液态玻璃。
         surface: {
           base: "#0b0b0c",
-          content: "#161618",
-          float: "rgb(28 28 30 / 0.86)",
+          content: "rgb(24 24 28 / 0.72)",
+          float: "rgb(18 19 24 / 0.74)",
         },
         // 文字只用三档不透明度：100 / 70 / 45。
         fg: {
@@ -61,19 +61,26 @@ const config: Config = {
           secondary: "rgb(255 255 255 / 0.7)",
           tertiary: "rgb(255 255 255 / 0.45)",
         },
-        // 单一强调色：中性白。选中 / 当前 / 主操作都用它，不引入彩色。
+        // 主强调色：中性白，配合专辑动态取色与克制语义色建立层次。
         emphasis: {
           DEFAULT: "rgb(255 255 255)",
           contrast: "#0b0b0c",
         },
-        line: "rgb(255 255 255 / 0.08)",
-        // 语义状态色：只用于状态文字与图标，不做大面积底色。
+        line: {
+          DEFAULT: "rgb(255 255 255 / 0.09)",
+          strong: "rgb(255 255 255 / 0.16)",
+        },
+        // 语义状态色
         danger: "#f87171",
         warning: "#fbbf24",
+        success: "#34d399",
+        info: "#60a5fa",
       },
       boxShadow: {
-        float: "0 12px 32px rgb(0 0 0 / 0.45)",
-        raise: "0 4px 12px rgb(0 0 0 / 0.3)",
+        float: "0 20px 60px rgb(0 0 0 / 0.62), inset 0 1px 0 rgb(255 255 255 / 0.12)",
+        raise: "0 8px 24px rgb(0 0 0 / 0.38), inset 0 1px 0 rgb(255 255 255 / 0.07)",
+        stage: "0 28px 80px rgb(0 0 0 / 0.78), inset 0 1px 0 rgb(255 255 255 / 0.10)",
+        glow: "0 0 24px rgb(255 255 255 / 0.22)",
       },
       fontSize: {
         caption: ["12px", { lineHeight: "16px" }],
@@ -88,7 +95,8 @@ const config: Config = {
         float: "20px",
       },
       backdropBlur: {
-        float: "24px",
+        glass: "20px",
+        float: "36px",
       },
       animation: {
         "gradient-flow": "gradient-flow 15s ease infinite",

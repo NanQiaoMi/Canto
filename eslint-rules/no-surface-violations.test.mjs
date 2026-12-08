@@ -31,6 +31,17 @@ ruleTester.run("no-surface-violations", rule, {
       options: NO_ALLOWLIST,
       code: `export const Text = () => <span className="text-caption text-[11px] text-danger border-line">11px+</span>;`,
     },
+    // Token-based backdrop-blur-float and backdrop-blur-glass are allowed in any component
+    {
+      filename: NEW_PANEL,
+      options: NO_ALLOWLIST,
+      code: `export const GlassBtn = () => <button className="backdrop-blur-glass shadow-stage shadow-glow" />;`,
+    },
+    {
+      filename: NEW_PANEL,
+      options: NO_ALLOWLIST,
+      code: `export const FloatBar = () => <div className="backdrop-blur-float bg-surface-float shadow-float" />;`,
+    },
     // Base float primitives (Surface, Toast) are allowed to declare backdrop-blur
     {
       filename: "src/components/ui/base/Surface.tsx",

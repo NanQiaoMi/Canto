@@ -51,7 +51,7 @@ const SURFACE_CHECKS = [
   },
   {
     id: "backdropBlur",
-    pattern: /\bbackdrop-blur(?:-[^\s"'`]+)?/,
+    pattern: /\bbackdrop-blur(?:-(?!float\b|glass\b)[^\s"'`]+)?(?![-\w])/,
     skipIf: (ctx) => ctx.isBaseFloatPrimitive,
   },
 ];
