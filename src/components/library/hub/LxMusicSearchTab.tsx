@@ -9,12 +9,9 @@ import {
   Play,
   Download,
   ListPlus,
-  MoreHorizontal,
   Copy,
   Sparkles,
-  ArrowUpDown,
   CheckSquare,
-  Square,
   Music2,
   FolderHeart,
   Loader2,
@@ -36,6 +33,12 @@ import { LXRunner } from "@/lib/sources/lxRunner";
 import { useSourceConfigStore } from "@/store/sourceConfigStore";
 import { PlaylistDetailDrawer, DrawerPlaylistInfo } from "./PlaylistDetailDrawer";
 import type { OnlinePlaylistResult } from "@/app/api/playlist/search/route";
+import {
+  extractProviderStatusesFromError,
+  mergeAndDeduplicateSongs,
+  type SearchProviderStatus,
+} from "@/lib/search/onlineSearch";
+import { SearchProviderStatusBar, SearchResultsList } from "@/components/search/SearchResultsList";
 
 import {
   useDataManagerStore,
@@ -149,16 +152,26 @@ export const LxMusicSearchTab: React.FC = () => {
 
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [providerStatuses, setProviderStatuses] = useState<SearchProviderStatus[]>([]);
   const searchRequestSequence = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const invalidatePendingSearch = useCallback(() => {
     searchRequestSequence.current += 1;
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
     setIsSearching(false);
   }, []);
 
   useEffect(() => {
     return () => {
       searchRequestSequence.current += 1;
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
     };
   }, []);
 
@@ -277,11 +290,23 @@ export const LxMusicSearchTab: React.FC = () => {
 
   // 执行搜索
   const handleSearch = useCallback(
-    async (queryText?: string, targetTab = activeTab, targetMode = searchMode) => {
+    async (
+      queryText?: string,
+      targetTab = activeTab,
+      targetMode = searchMode,
+      options?: { forceRefresh?: boolean }
+    ) => {
       const requestSequence = ++searchRequestSequence.current;
       const isCurrentRequest = () => searchRequestSequence.current === requestSequence;
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
       const q = (queryText !== undefined ? queryText : keyword).trim();
       setSearchError(null);
+      setProviderStatuses([]);
       if (!q) {
         setIsSearching(false);
         return;
@@ -295,7 +320,7 @@ export const LxMusicSearchTab: React.FC = () => {
       }
 
       const cacheKey = `${targetMode}-${targetTab}-${q}`.toLowerCase();
-      if (targetMode === "songs" && searchMemoryCache.has(cacheKey)) {
+      if (!options?.forceRefresh && targetMode === "songs" && searchMemoryCache.has(cacheKey)) {
         setSongResults(searchMemoryCache.get(cacheKey)!);
         setSelectedIds(new Set());
         setIsSearching(false);
@@ -308,10 +333,17 @@ export const LxMusicSearchTab: React.FC = () => {
       try {
         if (targetMode === "songs") {
           if (targetTab === "all") {
-            const seg = await multiSourceResolver.searchOnlineMusicSegmented(q);
+            const seg = await multiSourceResolver.searchOnlineMusicSegmented(q, {
+              signal: controller.signal,
+              forceRefresh: options?.forceRefresh,
+            });
             if (!isCurrentRequest()) return;
-            setSongResults(seg.all);
-            searchMemoryCache.set(cacheKey, seg.all);
+            const deduped = mergeAndDeduplicateSongs([], seg.all);
+            setSongResults(deduped);
+            searchMemoryCache.set(cacheKey, deduped);
+            if (Array.isArray(seg.providerStatuses)) {
+              setProviderStatuses(seg.providerStatuses);
+            }
           } else if (targetTab === "lx_custom") {
             const activeScripts = lxScripts;
             const activeScript = activeScripts.find(
@@ -345,7 +377,7 @@ export const LxMusicSearchTab: React.FC = () => {
               epMap[targetTab] || `${base}/api/search?keywords=${encodeURIComponent(q)}&limit=100`;
             const cookie = getPlatformCookie(targetTab);
             const headers: HeadersInit = cookie ? { [`x-${targetTab}-cookie`]: cookie } : {};
-            const res = await fetch(targetUrl, { headers });
+            const res = await fetch(targetUrl, { headers, signal: controller.signal });
             if (!res.ok) throw new Error(`Song search failed: ${res.status}`);
             const data = await res.json();
             if (!isCurrentRequest()) return;
@@ -363,7 +395,7 @@ export const LxMusicSearchTab: React.FC = () => {
 
           const res = await fetch(
             `/api/playlist/search?keywords=${encodeURIComponent(q)}&limit=60&source=${targetTab === "all" ? "all" : targetTab}`,
-            { headers }
+            { headers, signal: controller.signal }
           );
           if (!res.ok) throw new Error(`Playlist search failed: ${res.status}`);
           const data = await res.json();
@@ -371,11 +403,18 @@ export const LxMusicSearchTab: React.FC = () => {
           setPlaylistResults(Array.isArray(data.playlists) ? data.playlists : []);
         }
       } catch (e) {
-        if (!isCurrentRequest()) return;
+        if ((e as Error)?.name === "AbortError" || !isCurrentRequest()) return;
         console.warn("[LxMusicSearchTab] Search error:", e);
+        const failedStatuses = extractProviderStatusesFromError(e);
+        if (failedStatuses.length > 0) {
+          setProviderStatuses(failedStatuses);
+        }
         setSearchError("网络连接失败或服务暂不可用，请重试。");
         showToast("搜索接口响应异常，请重试");
       } finally {
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+        }
         if (isCurrentRequest()) setIsSearching(false);
       }
     },
@@ -522,14 +561,53 @@ export const LxMusicSearchTab: React.FC = () => {
   };
 
   // 播放与队列
-  const handlePlaySingle = (song: Song) => {
-    const list = processedSongs.length > 0 ? processedSongs : [song];
-    const idx = list.findIndex(
-      (s) => s.id === song.id && (!song.source || s.source === song.source)
-    );
-    playQueue(list, idx >= 0 ? idx : 0);
-    showToast(`正在播放: ${song.title}`);
-  };
+  const handlePlaySingle = useCallback(
+    (song: Song) => {
+      const list = processedSongs.length > 0 ? processedSongs : [song];
+      const idx = list.findIndex(
+        (s) => s.id === song.id && (!song.source || s.source === song.source)
+      );
+      if (idx >= 0) {
+        playQueue(list, idx);
+      } else {
+        playQueue([song], 0);
+      }
+      showToast(`正在播放: ${song.title}`);
+    },
+    [processedSongs, playQueue, showToast]
+  );
+
+  const handleAddNextSong = useCallback(
+    (song: Song) => {
+      insertNext(song);
+      showToast(`已将《${song.title}》设置为下一首播放`);
+    },
+    [insertNext, showToast]
+  );
+
+  const handleAddSongToQueue = useCallback(
+    (song: Song) => {
+      addToQueue(song);
+      showToast(`已将《${song.title}》加入播放队列`);
+    },
+    [addToQueue, showToast]
+  );
+
+  const handleDownloadSong = useCallback(
+    (song: Song) => {
+      addBatchDownloads([song], "lossless");
+      showToast(`已添加《${song.title}》至离线下载队列`);
+    },
+    [addBatchDownloads, showToast]
+  );
+
+  const handleArtistSearch = useCallback(
+    (artist: string) => {
+      updateKeyword(artist);
+      handleSearch(artist);
+    },
+    [updateKeyword, handleSearch]
+  );
 
   const handlePlayAll = () => {
     if (processedSongs.length > 0) {
@@ -585,87 +663,6 @@ export const LxMusicSearchTab: React.FC = () => {
     window.addEventListener("click", handleCloseMenu);
     return () => window.removeEventListener("click", handleCloseMenu);
   }, []);
-
-  const formatDuration = (seconds: number): string => {
-    if (isNaN(seconds) || seconds <= 0) return "03:45";
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
-  };
-
-  const getSourceBadge = (source?: string) => {
-    const s = (source || "all").toLowerCase();
-    if (s === "kuwo" || s === "kw") {
-      return (
-        <span className="px-1.5 py-0.5 text-[10px] rounded-md bg-emerald-500/15 text-emerald-300 font-medium border border-emerald-500/30 flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]" />
-          <span>酷我</span>
-        </span>
-      );
-    }
-    if (s === "kugou" || s === "kg") {
-      return (
-        <span className="px-1.5 py-0.5 text-[10px] rounded-md bg-blue-500/15 text-blue-300 font-medium border border-blue-500/30 flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-blue-400 shadow-[0_0_6px_rgba(96,165,250,0.8)]" />
-          <span>酷狗</span>
-        </span>
-      );
-    }
-    if (s === "qq" || s === "tx") {
-      return (
-        <span className="px-1.5 py-0.5 text-[10px] rounded-md bg-teal-500/15 text-teal-300 font-medium border border-teal-500/30 flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-teal-400 shadow-[0_0_6px_rgba(45,212,191,0.8)]" />
-          <span>企鹅</span>
-        </span>
-      );
-    }
-    if (s === "netease" || s === "wy") {
-      return (
-        <span className="px-1.5 py-0.5 text-[10px] rounded-md bg-rose-500/15 text-rose-300 font-medium border border-rose-500/30 flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-rose-400 shadow-[0_0_6px_rgba(251,113,133,0.8)]" />
-          <span>云村</span>
-        </span>
-      );
-    }
-    if (s === "migu" || s === "mg") {
-      return (
-        <span className="px-1.5 py-0.5 text-[10px] rounded-md bg-amber-500/15 text-amber-300 font-medium border border-amber-500/30 flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.8)]" />
-          <span>咪咕</span>
-        </span>
-      );
-    }
-    if (s === "lx_custom" || s === "lx") {
-      return (
-        <span className="px-1.5 py-0.5 text-[10px] rounded-md bg-purple-500/15 text-purple-300 font-medium border border-purple-500/30 flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-purple-400 shadow-[0_0_6px_rgba(192,132,252,0.8)]" />
-          <span>母带</span>
-        </span>
-      );
-    }
-    return (
-      <span className="px-1.5 py-0.5 text-[10px] rounded-md bg-white/10 text-white/70 flex items-center gap-1">
-        <span className="w-1.5 h-1.5 rounded-full bg-white/40" />
-        <span>音源</span>
-      </span>
-    );
-  };
-
-  const getQualityBadge = (song: Song) => {
-    if (song.title.includes("24bit") || song.format === "flac") {
-      return (
-        <span className="px-1.5 py-0.5 text-[10px] rounded-md bg-white/[0.12] text-white/90 border border-white/[0.20] shadow-sm flex items-center gap-1 font-medium">
-          <span>高解析</span>
-        </span>
-      );
-    }
-    return (
-      <span className="px-1.5 py-0.5 text-[10px] rounded-md bg-white/[0.08] text-white/80 border border-white/[0.12] flex items-center gap-1 font-medium">
-        <span>✦</span>
-        <span>无损</span>
-      </span>
-    );
-  };
 
   const renderLockedSourceState = () => {
     const isLxSource = activeTab === "lx_custom";
@@ -1020,9 +1017,21 @@ export const LxMusicSearchTab: React.FC = () => {
               <h4 className="text-sm font-semibold text-white">搜索请求失败</h4>
               <p className="text-xs text-white/50">{searchError}</p>
             </div>
+            {activeTab === "all" && searchMode === "songs" && providerStatuses.length > 0 && (
+              <div className="w-full max-w-xl text-left">
+                <SearchProviderStatusBar
+                  providerStatuses={providerStatuses}
+                  isSearching={isSearching}
+                  onRetry={() =>
+                    handleSearch(undefined, activeTab, searchMode, { forceRefresh: true })
+                  }
+                  onOpenSourceConfig={() => openManagementModal()}
+                />
+              </div>
+            )}
             <button
               type="button"
-              onClick={() => handleSearch()}
+              onClick={() => handleSearch(undefined, activeTab, searchMode, { forceRefresh: true })}
               disabled={isSearching}
               className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/[0.14] disabled:opacity-50"
             >
@@ -1031,57 +1040,20 @@ export const LxMusicSearchTab: React.FC = () => {
             </button>
           </div>
         ) : searchMode === "songs" ? (
-          /* 单曲模式表格 */
-          processedSongs.length === 0 ? (
-            isCurrentTabLocked ? (
-              <div className="h-96 flex flex-col items-center justify-center text-center p-8 space-y-4">
-                <div className="w-16 h-16 rounded-3xl bg-white/[0.06] border border-white/[0.12] flex items-center justify-center text-white/80 shadow-lg">
-                  <Lock className="w-8 h-8" />
-                </div>
-                <div className="space-y-1.5 max-w-md">
-                  <h4 className="text-[17px] font-semibold text-white tracking-tight">
-                    {activeTab === "all"
-                      ? "全网音乐搜索链路未开启"
-                      : activeTab === "lx_custom"
-                        ? "落雪特供音源脚本未启用"
-                        : `【${SOURCE_TABS.find((t) => t.id === activeTab)?.label || activeTab}】链路未连接`}
-                  </h4>
-                  <p className="text-[13px] text-white/50 leading-relaxed">
-                    {activeTab === "all"
-                      ? "您尚未登录任何网络音乐平台（网易云、QQ音乐、酷狗、酷我、汽水）。根据安全规范，未登录状态下全网搜索与母带流解析处于关闭保护状态。"
-                      : activeTab === "lx_custom"
-                        ? "当前未启用任何自定义落雪音源脚本。请进入音源管理启用脚本后即可解锁母带检索。"
-                        : "根据平台安全与账号规范，未登录的音乐平台默认关闭网络链路与搜索通道。请先登录账号以开启该平台的专属搜索与母带流解析。"}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (activeTab === "lx_custom") {
-                      openManagementModal("lx_scripts");
-                    } else {
-                      if (activeTab !== "all") {
-                        setActivePlatform(activeTab as PlatformType);
-                      }
-                      setIsAccountModalOpen(true);
-                    }
-                  }}
-                  className="px-6 py-2.5 rounded-full bg-white text-black hover:bg-white/90 text-xs font-semibold tracking-tight shadow-[0_2px_12px_rgba(255,255,255,0.25)] flex items-center gap-2 cursor-pointer transition-all active:scale-95"
-                >
-                  {activeTab === "lx_custom" ? (
-                    <>
-                      <SlidersHorizontal className="w-3.5 h-3.5" />
-                      <span>打开音源管理配置脚本</span>
-                    </>
-                  ) : (
-                    <>
-                      <KeyRound className="w-3.5 h-3.5" />
-                      <span>立即登录账号开启链路</span>
-                    </>
-                  )}
-                </button>
+          <div className="flex flex-1 min-h-0 flex-col">
+            {activeTab === "all" && providerStatuses.length > 0 && (
+              <div className="px-4 pt-3">
+                <SearchProviderStatusBar
+                  providerStatuses={providerStatuses}
+                  isSearching={isSearching}
+                  onRetry={() =>
+                    handleSearch(undefined, activeTab, searchMode, { forceRefresh: true })
+                  }
+                  onOpenSourceConfig={() => openManagementModal()}
+                />
               </div>
-            ) : (
+            )}
+            {processedSongs.length === 0 ? (
               <div
                 data-state="empty"
                 role="status"
@@ -1091,251 +1063,36 @@ export const LxMusicSearchTab: React.FC = () => {
                 <Music2 className="w-12 h-12 opacity-30" />
                 <p className="text-sm">未检索到相关曲目，请尝试更换关键词或切换音源</p>
               </div>
-            )
-          ) : (
-            <div className="w-full flex-1 overflow-y-auto custom-scrollbar flex flex-col">
-              {/* 表头 */}
-              <div className="sticky top-0 bg-[#090a0f]/95 backdrop-blur-2xl z-20 border-b border-white/[0.08] text-white/50 text-xs font-semibold px-4 py-3 flex items-center select-none">
-                {/* 勾选框 & 序号 */}
-                <div className="w-16 shrink-0 flex items-center justify-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleSelectAll}
-                    className="hover:text-white cursor-pointer"
-                  >
-                    {selectedIds.size === processedSongs.length && processedSongs.length > 0 ? (
-                      <CheckSquare className="w-4 h-4 text-white" />
-                    ) : (
-                      <Square className="w-4 h-4 text-white/30" />
-                    )}
-                  </button>
-                  <span
-                    onClick={() => handleSortToggle("index")}
-                    className="cursor-pointer hover:text-white font-mono"
-                  >
-                    #
-                  </span>
-                </div>
-
-                {/* 歌曲名 */}
-                <div
-                  onClick={() => handleSortToggle("title")}
-                  className="flex-[4] min-w-[240px] px-3 flex items-center gap-1.5 cursor-pointer hover:text-white"
-                >
-                  <span>歌曲名</span>
-                  <ArrowUpDown className="w-3.5 h-3.5 opacity-40" />
-                </div>
-
-                {/* 艺术家 */}
-                <div
-                  onClick={() => handleSortToggle("artist")}
-                  className="flex-[2.5] min-w-[150px] px-3 flex items-center gap-1.5 cursor-pointer hover:text-white"
-                >
-                  <span>艺术家</span>
-                  <ArrowUpDown className="w-3.5 h-3.5 opacity-40" />
-                </div>
-
-                {/* 专辑名 */}
-                <div
-                  onClick={() => handleSortToggle("album")}
-                  className="flex-[3] min-w-[160px] px-3 flex items-center gap-1.5 cursor-pointer hover:text-white"
-                >
-                  <span>专辑名</span>
-                  <ArrowUpDown className="w-3.5 h-3.5 opacity-40" />
-                </div>
-
-                {/* 时长 */}
-                <div
-                  onClick={() => handleSortToggle("duration")}
-                  className="w-24 shrink-0 px-2 text-right flex items-center justify-end gap-1 cursor-pointer hover:text-white"
-                >
-                  <span>时长</span>
-                  <ArrowUpDown className="w-3.5 h-3.5 opacity-40" />
-                </div>
-
-                {/* 操作列 */}
-                <div className="w-36 shrink-0 text-right pr-4">操作</div>
-              </div>
-
-              {/* 表体行 */}
-              <div className="divide-y divide-white/[0.04] p-2">
-                {processedSongs.map((song, idx) => {
-                  const isSelected = selectedIds.has(song.id);
-                  const isDownloaded = isSongOffline(song.id);
-
-                  return (
-                    <div
-                      key={`${song.source || "src"}-${song.id || idx}-${idx}`}
-                      onClick={() => handlePlaySingle(song)}
-                      onDoubleClick={() => handlePlaySingle(song)}
-                      onContextMenu={(e) => handleContextMenu(e, song)}
-                      className={`group flex items-center px-2 py-3 rounded-2xl transition-all cursor-pointer select-none ${
-                        isSelected
-                          ? "bg-white/[0.12] border border-white/[0.20]"
-                          : "hover:bg-white/[0.05] border border-transparent"
-                      }`}
-                    >
-                      {/* 勾选框 & 序号 */}
-                      <div
-                        className="w-16 shrink-0 flex items-center justify-center gap-2"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => handleToggleSelect(song.id)}
-                          className="text-white/40 hover:text-white cursor-pointer"
-                        >
-                          {isSelected ? (
-                            <CheckSquare className="w-4 h-4 text-white" />
-                          ) : (
-                            <Square className="w-4 h-4 text-white/30" />
-                          )}
-                        </button>
-                        <span className="font-mono text-white/30 text-xs tabular-nums w-4 text-center">
-                          {idx + 1}
-                        </span>
-                      </div>
-
-                      {/* 歌曲名 + 徽标 */}
-                      <div className="flex-[4] min-w-[240px] px-3 flex items-center gap-2.5 overflow-hidden">
-                        <span className="font-semibold text-white/90 text-sm truncate">
-                          {song.title}
-                        </span>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {getQualityBadge(song)}
-                          {getSourceBadge(song.source)}
-                          {isDownloaded && (
-                            <span className="px-1.5 py-0.5 text-[9px] font-mono font-bold rounded-md bg-white/[0.08] text-white/80 border border-white/[0.12]">
-                              已离线
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* 艺术家 */}
-                      <div className="flex-[2.5] min-w-[150px] px-3 overflow-hidden">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            updateKeyword(song.artist);
-                            handleSearch(song.artist);
-                          }}
-                          className="text-xs text-white/60 hover:text-white truncate hover:underline transition-colors text-left"
-                        >
-                          {song.artist}
-                        </button>
-                      </div>
-
-                      {/* 专辑名 */}
-                      <div className="flex-[3] min-w-[160px] px-3 overflow-hidden text-xs text-white/40 truncate">
-                        {song.album || "精选大碟"}
-                      </div>
-
-                      {/* 时长 */}
-                      <div className="w-24 shrink-0 px-2 text-right font-mono text-xs text-white/40 tabular-nums">
-                        {formatDuration(song.duration)}
-                      </div>
-
-                      {/* 操作按钮组 (专享 144px 独立区域，永不遮挡时长) */}
-                      <div
-                        className="w-36 shrink-0 flex items-center justify-end gap-1.5 pr-2"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <button
-                            type="button"
-                            onClick={() => handlePlaySingle(song)}
-                            className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white hover:text-black flex items-center justify-center text-white/80 transition-all active:scale-90 shadow-sm"
-                            title="立即播放"
-                          >
-                            <Play className="w-3.5 h-3.5 fill-current" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              insertNext(song);
-                              showToast(`已将《${song.title}》设置为下一首播放`);
-                            }}
-                            className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/70 hover:text-white transition-all active:scale-90 shadow-sm"
-                            title="下一首播放"
-                          >
-                            <ListPlus className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              addBatchDownloads([song], "lossless");
-                              showToast(`已添加《${song.title}》至离线下载队列`);
-                            }}
-                            disabled={isDownloaded}
-                            className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/70 hover:text-white transition-all active:scale-90 shadow-sm disabled:opacity-40"
-                            title={isDownloaded ? "已离线" : "离线下载最高母带音质"}
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => handleContextMenu(e, song)}
-                            className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/20 flex items-center justify-center text-white/60 hover:text-white transition-all active:scale-90 shadow-sm"
-                            title="更多操作"
-                          >
-                            <MoreHorizontal className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )
+            ) : (
+              <SearchResultsList
+                songs={processedSongs}
+                variant="table"
+                onPlay={handlePlaySingle}
+                onAddNext={handleAddNextSong}
+                onAddToQueue={handleAddSongToQueue}
+                onDownload={handleDownloadSong}
+                isSongOffline={isSongOffline}
+                onArtistClick={handleArtistSearch}
+                onContextMenu={handleContextMenu}
+                selectedIds={selectedIds}
+                onToggleSelect={handleToggleSelect}
+                onToggleSelectAll={handleSelectAll}
+                sort={{ field: sortField, order: sortOrder, onToggle: handleSortToggle }}
+                showQualityBadge
+              />
+            )}
+          </div>
         ) : /* 歌单模式网格 */
         playlistResults.length === 0 ? (
-          isCurrentTabLocked ? (
-            <div className="h-96 flex flex-col items-center justify-center text-center p-8 space-y-4">
-              <div className="w-16 h-16 rounded-3xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-300 shadow-lg shadow-amber-500/5">
-                <Lock className="w-8 h-8" />
-              </div>
-              <div className="space-y-1.5 max-w-md">
-                <h4 className="text-[17px] font-semibold text-white tracking-tight">
-                  {activeTab === "all"
-                    ? "全网歌单检索链路未开启"
-                    : activeTab === "lx_custom"
-                      ? "落雪音源歌单功能未开启"
-                      : `【${SOURCE_TABS.find((t) => t.id === activeTab)?.label || activeTab}】歌单同步未开启`}
-                </h4>
-                <p className="text-[13px] text-white/50 leading-relaxed">
-                  {activeTab === "all"
-                    ? "当前尚未登录任何音乐平台。未登录状态下默认关闭网络歌单检索通道，请先登录账号开启链路。"
-                    : "未登录的音乐平台默认关闭歌单与曲库链路。请先登录该平台账号以开启在线歌单检索与导入功能。"}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  if (activeTab !== "all" && activeTab !== "lx_custom") {
-                    setActivePlatform(activeTab as PlatformType);
-                  }
-                  setIsAccountModalOpen(true);
-                }}
-                className="px-6 py-2.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-xs font-semibold tracking-tight shadow-md flex items-center gap-2 cursor-pointer transition-all active:scale-95"
-              >
-                <KeyRound className="w-3.5 h-3.5" />
-                <span>立即登录账号开启链路</span>
-              </button>
-            </div>
-          ) : (
-            <div
-              data-state="empty"
-              role="status"
-              aria-live="polite"
-              className="min-h-80 flex flex-col items-center justify-center text-white/40 gap-3 p-6"
-            >
-              <FolderHeart className="w-12 h-12 opacity-30" />
-              <p className="text-sm">未检索到相关歌单，请尝试更换关键词</p>
-            </div>
-          )
+          <div
+            data-state="empty"
+            role="status"
+            aria-live="polite"
+            className="min-h-80 flex flex-col items-center justify-center text-white/40 gap-3 p-6"
+          >
+            <FolderHeart className="w-12 h-12 opacity-30" />
+            <p className="text-sm">未检索到相关歌单，请尝试更换关键词</p>
+          </div>
         ) : (
           <div className="flex-1 overflow-y-auto custom-scrollbar p-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
             {playlistResults.map((p, idx) => (
