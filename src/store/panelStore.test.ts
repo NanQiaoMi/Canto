@@ -67,7 +67,7 @@ describe("panelStore (S6-6b)", () => {
   it("registers every panel exactly once with a closed default", () => {
     const defaults = createDefaultPanels();
 
-    expect(PANEL_NAMES).toHaveLength(39);
+    expect(PANEL_NAMES).toHaveLength(37);
     expect(new Set(PANEL_NAMES).size).toBe(PANEL_NAMES.length);
     expect(Object.keys(defaults).sort()).toEqual([...PANEL_NAMES].sort());
     expect(Object.values(defaults).every((isOpen) => !isOpen)).toBe(true);
@@ -75,10 +75,12 @@ describe("panelStore (S6-6b)", () => {
     expect(usePanelStore.getState().panels).toEqual(defaults);
   });
 
-  it("maps panel names retired by the PR-4 merge onto the merged panels", () => {
+  it("maps panel names retired by the PR-4 and PR-12 merges onto the merged panels", () => {
     expect(resolvePanelName("history")).toBe("listeningHistory");
     expect(resolvePanelName("instantMix")).toBe("smartMixSession");
     expect(resolvePanelName("smartRandom")).toBe("smartMixSession");
+    expect(resolvePanelName("libraryManager")).toBe("dataManager");
+    expect(resolvePanelName("cloudMusic")).toBe("dataManager");
     expect(resolvePanelName("queue")).toBe("queue");
     for (const [legacy, target] of Object.entries(LEGACY_PANEL_ALIASES)) {
       expect(PANEL_NAMES).not.toContain(legacy);
@@ -97,6 +99,16 @@ describe("panelStore (S6-6b)", () => {
     expect(usePanelStore.getState().panels.smartMixSession).toBe(true);
     store.togglePanel("smartRandom");
     expect(usePanelStore.getState().panels.smartMixSession).toBe(false);
+
+    store.openPanel("libraryManager");
+    expect(usePanelStore.getState().panels.dataManager).toBe(true);
+    store.closePanel("libraryManager");
+    expect(usePanelStore.getState().panels.dataManager).toBe(false);
+
+    store.openPanel("cloudMusic");
+    expect(usePanelStore.getState().panels.dataManager).toBe(true);
+    store.closePanel("cloudMusic");
+    expect(usePanelStore.getState().panels.dataManager).toBe(false);
   });
 
   it("keeps the shelf3D aliases equivalent to the panel actions", () => {

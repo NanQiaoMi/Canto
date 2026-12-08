@@ -18,7 +18,7 @@ export default function DataManagerPage() {
   return (
     <div className="w-screen h-screen overflow-hidden bg-[#050508]">
       <UnifiedDataManagerHub
-        initialTab="dashboard"
+        initialTab="songs"
         isStandalonePage={true}
         onClose={() => router.push("/")}
       />

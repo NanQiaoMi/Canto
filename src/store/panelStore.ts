@@ -35,7 +35,6 @@ export type PanelName =
   | "share"
   | "playerSkins"
   | "lyricsSearch"
-  | "libraryManager"
   | "lyricsCoverEditor"
   | "smartPlaylist"
   | "backupRestore"
@@ -54,7 +53,6 @@ export type PanelName =
   | "aiAgent"
   | "dnaJournal"
   | "shelf3D"
-  | "cloudMusic"
   | "accountCenter"
   | "dataManager";
 
@@ -76,7 +74,6 @@ export const PANEL_NAMES: readonly PanelName[] = [
   "share",
   "playerSkins",
   "lyricsSearch",
-  "libraryManager",
   "lyricsCoverEditor",
   "smartPlaylist",
   "backupRestore",
@@ -95,7 +92,6 @@ export const PANEL_NAMES: readonly PanelName[] = [
   "aiAgent",
   "dnaJournal",
   "shelf3D",
-  "cloudMusic",
   "accountCenter",
   "dataManager",
 ];

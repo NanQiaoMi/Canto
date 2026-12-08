@@ -73,6 +73,7 @@ describe("UnifiedDataManagerHub", () => {
     useUiShellStore.setState({ currentView: "home" });
     usePanelStore.getState().closeAllPanels();
     usePanelStore.getState().openPanel("dataManager");
+    useDataManagerStore.setState({ activeHubTab: "songs" });
 
     usePlaylistStore.setState({
       songs: [
@@ -89,24 +90,22 @@ describe("UnifiedDataManagerHub", () => {
     container.remove();
   });
 
-  it("renders all 6 top tabs and master title", async () => {
+  it("renders the unified 5 tabs and master title", async () => {
     await act(async () => {
-      root.render(<UnifiedDataManagerHub initialTab="dashboard" />);
+      root.render(<UnifiedDataManagerHub initialTab="songs" />);
     });
 
-    expect(container.textContent).toContain("资料库资产管理中枢");
-    expect(container.textContent).toContain("全景看板");
-    expect(container.textContent).toContain("全网聚搜");
-    expect(container.textContent).toContain("云端曲库");
-    expect(container.textContent).toContain("离线下载");
-    expect(container.textContent).toContain("歌单编排");
-    expect(container.textContent).toContain("本地导入");
-    expect(container.textContent).toContain("存储体检");
+    expect(container.textContent).toContain("曲库");
+    expect(container.textContent).toContain("导入");
+    expect(container.textContent).toContain("歌曲");
+    expect(container.textContent).toContain("歌单");
+    expect(container.textContent).toContain("云端");
+    expect(container.textContent).toContain("存储");
   });
 
   it("renders a persisted active tab after store hydration", async () => {
     await act(async () => {
-      root.render(<UnifiedDataManagerHub initialTab="dashboard" />);
+      root.render(<UnifiedDataManagerHub initialTab="songs" />);
     });
 
     await act(async () => {
@@ -115,23 +114,24 @@ describe("UnifiedDataManagerHub", () => {
 
     const searchTab = container.querySelector('[data-testid="lx-search-tab"]');
     expect(searchTab).not.toBeNull();
-    expect(searchTab?.parentElement?.className).toContain("block opacity-100");
+    const songsWrapper = searchTab?.closest(".transform-gpu");
+    expect(songsWrapper?.className).toContain("block opacity-100");
 
-    const dashboardButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("全景看板")
+    const storageButton = Array.from(container.querySelectorAll("button")).find((button) =>
+      button.textContent?.includes("存储")
     );
-    expect(dashboardButton).toBeDefined();
-    await act(async () => dashboardButton?.click());
+    expect(storageButton).toBeDefined();
+    await act(async () => storageButton?.click());
     expect(container.querySelector('[data-testid="lx-search-tab"]')).toBe(searchTab);
-    expect(searchTab?.parentElement?.className).toContain("hidden opacity-0");
+    expect(songsWrapper?.className).toContain("hidden opacity-0");
 
-    const searchButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("全网聚搜")
+    const songsButton = Array.from(container.querySelectorAll("button")).find((button) =>
+      button.textContent?.includes("歌曲")
     );
-    expect(searchButton).toBeDefined();
-    await act(async () => searchButton?.click());
+    expect(songsButton).toBeDefined();
+    await act(async () => songsButton?.click());
     expect(container.querySelector('[data-testid="lx-search-tab"]')).toBe(searchTab);
-    expect(searchTab?.parentElement?.className).toContain("block opacity-100");
+    expect(songsWrapper?.className).toContain("block opacity-100");
   });
 
   it("uses one width-safe 1720px workspace and preserves the 1400px navigation handoff", async () => {
