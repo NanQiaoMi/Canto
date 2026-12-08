@@ -90,7 +90,7 @@ export function HomeView() {
           <MusicCardStack />
         </div>
 
-        {/* 底部歌单架悬浮入口 */}
+        {/* 底部 3D 歌单架悬浮入口 */}
         {currentView === "home" && (
           <motion.div
             initial={{ opacity: 0, y: 16, x: "-50%" }}
@@ -100,16 +100,29 @@ export function HomeView() {
           >
             <motion.button
               type="button"
-              whileHover={{ y: -1 }}
-              whileTap={{ scale: 0.98 }}
+              whileHover={{ y: -1.5, scale: 1.02 }}
+              whileTap={{ scale: 0.97 }}
               onClick={() => openPanel("shelf3D")}
-              title="歌单架 (⌘L)"
-              aria-label={`打开歌单架，共 ${totalPlaylistsCount} 张歌单`}
-              className={`${surfaceClassName("float")} h-9 px-4 rounded-full hover:border-white/20 flex items-center gap-2 text-caption font-medium text-fg-secondary hover:text-fg transition-colors`}
+              title="3D 歌单架 (⌘L)"
+              aria-label={`打开 3D 歌单架，共 ${totalPlaylistsCount} 张歌单`}
+              className={`${surfaceClassName("float")} group relative overflow-hidden h-9 px-4 rounded-full bg-surface-float backdrop-blur-float border-line-strong shadow-float hover:border-white/25 flex items-center gap-2 text-caption font-medium text-fg-secondary hover:text-fg transition-all`}
             >
-              <Disc3 className="w-3.5 h-3.5 text-fg-secondary shrink-0" />
-              <span>歌单架</span>
-              <span className="text-fg-tertiary tabular-nums">{totalPlaylistsCount}</span>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 rounded-full bg-gradient-to-b from-white/10 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+              />
+              <Disc3 className="relative z-10 w-3.5 h-3.5 text-info group-hover:text-fg transition-colors shrink-0" />
+              <span className="relative z-10">3D 歌单架</span>
+              <kbd className="relative z-10 px-1.5 py-0.5 rounded bg-white/10 border border-line text-caption font-mono leading-none text-fg-tertiary group-hover:text-fg-secondary transition-colors">
+                ⌘L
+              </kbd>
+              <span
+                aria-hidden="true"
+                className="relative z-10 w-1 h-1 rounded-full bg-white/25 shrink-0"
+              />
+              <span className="relative z-10 text-fg-tertiary group-hover:text-fg-secondary tabular-nums transition-colors">
+                {totalPlaylistsCount}
+              </span>
             </motion.button>
           </motion.div>
         )}

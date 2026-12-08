@@ -159,7 +159,7 @@ describe("MusicCardStack", () => {
     });
   });
 
-  it("renders sleeve and disc label covers through CoverImage without floor reflection", async () => {
+  it("renders sleeve, disc label, and masked floor reflection through CoverImage with static stage light", async () => {
     const { MusicCardStack } = await import("./MusicCardStack");
 
     await act(async () => {
@@ -167,11 +167,20 @@ describe("MusicCardStack", () => {
     });
 
     const covers = Array.from(container.querySelectorAll("img"));
-    expect(covers).toHaveLength(2);
+    expect(covers).toHaveLength(3);
     covers.forEach((img) => expect(img.getAttribute("decoding")).toBe("async"));
     expect(covers.filter((img) => img.getAttribute("loading") === "eager")).toHaveLength(1);
-    expect(covers.filter((img) => img.getAttribute("loading") === "lazy")).toHaveLength(1);
-    expect(covers.find((img) => img.getAttribute("alt") === "reflection")).toBeUndefined();
+    expect(covers.filter((img) => img.getAttribute("loading") === "lazy")).toHaveLength(2);
+
+    const reflection = container.querySelector('[data-testid="active-album-reflection"]');
+    expect(reflection).not.toBeNull();
+    expect(reflection?.className).toContain("opacity-25");
+    expect(reflection?.className).toContain("pointer-events-none");
+    expect(reflection?.querySelector('img[alt="reflection"]')).not.toBeNull();
+
+    const groundLight = container.querySelector('[data-testid="stage-ground-light"]');
+    expect(groundLight).not.toBeNull();
+    expect(groundLight?.className).not.toContain("animate-caustic-shimmer");
   });
 
   it("plays playable track on card click", async () => {
@@ -235,9 +244,13 @@ describe("MusicCardStack", () => {
 
     const disc = container.querySelector('[data-testid="home-vinyl-disc"]');
     const rotor = container.querySelector('[data-testid="home-vinyl-rotor"]');
+    const sheen = container.querySelector('[data-testid="home-vinyl-sheen"]');
     expect(disc).not.toBeNull();
     expect(rotor).not.toBeNull();
+    expect(sheen).not.toBeNull();
+    expect(disc?.className).toContain("shadow-stage");
     expect(disc?.querySelectorAll("svg circle").length).toBeGreaterThan(20);
+    expect(sheen?.querySelectorAll("linearGradient")).toHaveLength(2);
     expect(rotor?.className).not.toContain("vinyl-rotating-active");
 
     await act(async () => {
@@ -277,8 +290,10 @@ describe("MusicCardStack", () => {
     expect(jacket).not.toBeNull();
     expect(caption).not.toBeNull();
 
-    // Jacket uses crisp LP corner radius and has no title/details text overlaid on top
+    // Jacket uses crisp LP corner radius, stage elevation, and has no title/details text overlaid on top
     expect(jacket?.className).toContain("rounded-card");
+    expect(jacket?.className).toContain("shadow-stage");
+    expect(jacket?.className).toContain("border-line-strong");
     expect(jacket?.querySelector("h3")).toBeNull();
     expect(jacket?.textContent?.trim()).toBe("");
 
