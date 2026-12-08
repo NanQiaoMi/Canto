@@ -128,6 +128,7 @@
   position: absolute;
   right: 6vw;
   top: 6vh;
+  opacity: 0.72;
   animation-name: fadeIn;
 }
 
@@ -136,7 +137,7 @@
   left: 6vw;
   top: 6vh;
   display: flex;
-  gap: 22px;
+  gap: clamp(14px, 1.5vw, 22px);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -170,7 +171,7 @@
   position: absolute;
   left: 6vw;
   bottom: 6vh;
-  opacity: 0.45;
+  opacity: 0.58;
   animation-name: hintIn;
 }
 
@@ -387,6 +388,7 @@
   position: absolute;
   left: var(--wm-x);
   top: calc(var(--rule-y) + var(--u) * 4);
+  opacity: 0.78;
   white-space: nowrap;
   animation-name: wipe;
   animation-timing-function: var(--ease-draw);
@@ -395,30 +397,78 @@
 /* ---------- 退场 ---------- */
 
 .fading {
+  pointer-events: none;
   animation: rootFade var(--fade-ms) ease-out both;
 }
 
 .splitting {
   background: transparent;
+  pointer-events: none;
 }
 
 .half {
   position: absolute;
   inset: 0;
-  background: var(--paper);
   animation-duration: var(--split-ms);
   animation-timing-function: cubic-bezier(0.76, 0, 0.24, 1);
   animation-fill-mode: both;
+  will-change: transform;
 }
 
 .halfTop {
-  clip-path: inset(0 0 calc(100% - var(--oy)) 0);
   animation-name: splitUp;
 }
 
 .halfBottom {
-  clip-path: inset(var(--oy) 0 0 0);
   animation-name: splitDown;
+}
+
+.halfClip {
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+}
+
+.halfClipTop {
+  clip-path: inset(0 0 calc(100% - var(--oy)) 0);
+}
+
+.halfClipBottom {
+  clip-path: inset(var(--oy) 0 0 0);
+}
+
+/* 裂开切口：沿纸幕分缝呈现精密建筑切线与投向暗色底层的景深阴影 */
+.seam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgb(25 23 21 / 0.08) 0%,
+    rgb(25 23 21 / 0.24) 12%,
+    rgb(25 23 21 / 0.24) 88%,
+    rgb(25 23 21 / 0.08) 100%
+  );
+  animation: seamReveal var(--split-ms) ease-out both;
+}
+
+.seamTop {
+  top: calc(var(--oy) - 1px);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.14),
+    0 4px 12px rgb(0 0 0 / 0.36),
+    0 16px 40px rgb(0 0 0 / 0.52);
+}
+
+.seamBottom {
+  top: var(--oy);
+  box-shadow:
+    0 -1px 0 rgb(255 255 255 / 0.14),
+    0 -4px 12px rgb(0 0 0 / 0.36),
+    0 -16px 40px rgb(0 0 0 / 0.52);
 }
 
 /* ---------- 窄屏：上下构图 ---------- */
@@ -453,7 +503,27 @@
   }
 
   .steps {
-    gap: 12px;
+    left: 50vw;
+    transform: translateX(-50%);
+    gap: 10px;
+    font-size: clamp(8px, 2.2vw, 9.5px);
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+  }
+
+  .step {
+    gap: 5px;
+  }
+
+  .stepMark {
+    width: 6px;
+    height: 6px;
+  }
+
+  .skipHint {
+    left: 50vw;
+    transform: translateX(-50%);
+    white-space: nowrap;
   }
 }
 
@@ -464,7 +534,8 @@
     animation: none !important;
   }
 
-  .half {
+  .half,
+  .seam {
     animation: none !important;
   }
 }
@@ -648,5 +719,19 @@
 @keyframes splitDown {
   to {
     transform: translateY(100%);
+  }
+}
+
+@keyframes seamReveal {
+  0% {
+    opacity: 0;
+  }
+
+  16% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 1;
   }
 }

@@ -99,10 +99,16 @@ describe("CantoSplashScreen", () => {
     expect(splash()?.dataset.phase).toBe("split");
     const halves = container.querySelectorAll('[data-testid="canto-splash-half"]');
     expect(halves).toHaveLength(2);
-    // 两半是同一张静态终态，不含过渡元素（方块、布尔圆）
+    // 两半是同一张静态终态，不含过渡元素（方块、布尔圆），并各自携带分缝阴影切线
     halves.forEach((half) => {
       expect(half.querySelectorAll("circle")).toHaveLength(0);
+      expect(half.querySelector('[data-testid="canto-splash-seam"]')).not.toBeNull();
     });
+    const seams = Array.from(
+      container.querySelectorAll<HTMLElement>('[data-testid="canto-splash-seam"]'),
+      (el) => el.dataset.seam
+    );
+    expect(seams).toEqual(["top", "bottom"]);
 
     advance(SPLASH_TIMING.splitExitMs);
     expect(splash()).toBeNull();
