@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { usePanelStore } from "@/store/panelStore";
+import { useRecommendationStore } from "@/store/recommendationStore";
 import { useUiShellStore } from "@/store/uiShellStore";
 import { Button, surfaceClassName } from "@/components/ui/base";
 import {
@@ -54,6 +55,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
   const openPanel = usePanelStore((state) => state.openPanel);
   const setCurrentView = useUiShellStore((state) => state.setCurrentView);
+  const onlineSupplementEnabled = useRecommendationStore(
+    (state) => state.onlineSupplementEnabled ?? true
+  );
+  const setOnlineSupplementEnabled = useRecommendationStore(
+    (state) => state.setOnlineSupplementEnabled
+  );
 
   const [fadeInOut, setFadeInOut] = useState(true);
   const [autoPause, setAutoPause] = useState(false);
@@ -451,6 +458,33 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                           autoPause ? "bg-emphasis-contrast" : "bg-fg"
                         }`}
                         animate={{ left: autoPause ? "20px" : "4px" }}
+                        transition={{ type: "spring", stiffness: 500, damping: 30 }}
+                      />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 p-3.5">
+                    <div className="min-w-0">
+                      <div className="text-body font-medium text-fg">每日推荐在线补充候选</div>
+                      <div className="text-caption text-fg-tertiary">
+                        本地曲库少于 20 首时，从已配置音源补充同歌手或同专辑曲目
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={onlineSupplementEnabled}
+                      aria-label="每日推荐在线补充候选"
+                      onClick={() => setOnlineSupplementEnabled(!onlineSupplementEnabled)}
+                      className={`w-10 h-6 rounded-full transition-colors relative shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                        onlineSupplementEnabled ? "bg-emphasis" : "bg-white/20"
+                      }`}
+                    >
+                      <motion.span
+                        className={`block w-4 h-4 rounded-full absolute top-1 ${
+                          onlineSupplementEnabled ? "bg-emphasis-contrast" : "bg-fg"
+                        }`}
+                        animate={{ left: onlineSupplementEnabled ? "20px" : "4px" }}
                         transition={{ type: "spring", stiffness: 500, damping: 30 }}
                       />
                     </button>

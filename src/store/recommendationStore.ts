@@ -5,122 +5,52 @@ import {
   RecommendationContext,
   ScoredRecommendation,
   RecommendationParams,
-  SongWithPlayCount,
   generateExplainableRecommendations,
   generateRecommendations,
 } from "@/utils/recommendationLogic";
 import { RecommendationInputSnapshot } from "@/lib/recommendation/inputs";
-import type { PersistCandidate } from "@/lib/storage/quotaPolicy";
+import { buildRecommendationCandidates } from "@/lib/recommendation/persistence";
+import { formatLocalDateKey, isRecommendationCacheFresh } from "@/lib/recommendation/freshness";
+import {
+  MIN_LOCAL_RECOMMENDATION_CANDIDATES,
+  fetchOnlineSupplementCandidates,
+  type OnlineSearchPort,
+} from "@/lib/recommendation/onlineSupplement";
+import {
+  applyNegativeFeedbackFilter,
+  buildSupplementedRecommendations,
+  toSongsWithPlayCount,
+  type NegativeFeedback,
+  type PlayRecord,
+} from "@/lib/recommendation/storeHelpers";
 import { writeWithPolicy } from "@/lib/storage/quotaPolicy";
 import { reportStorageDegraded } from "@/lib/storage/degradedNotifier";
-
-interface RecommendationEnvelope {
-  state?: {
-    playHistory?: unknown[];
-    recommendations?: unknown[];
-    negativeFeedback?: unknown[];
-    dismissedSongIds?: unknown[];
-    lastGeneratedAt?: number;
-  };
-  version?: number;
-}
-
-function cloneRecommendationEnvelope(value: unknown): RecommendationEnvelope {
-  return JSON.parse(JSON.stringify(value)) as RecommendationEnvelope;
-}
-
-function buildRecommendationCandidates(value: unknown): PersistCandidate[] {
-  const candidates: PersistCandidate[] = [
-    { value: JSON.stringify(cloneRecommendationEnvelope(value)) },
-  ];
-
-  const withoutRecommendations = cloneRecommendationEnvelope(value);
-  if (withoutRecommendations.state) withoutRecommendations.state.recommendations = [];
-  candidates.push({
-    value: JSON.stringify(withoutRecommendations),
-    degradedTo: "history-trimmed",
-  });
-
-  const trimmed = cloneRecommendationEnvelope(value);
-  if (trimmed.state) {
-    trimmed.state.recommendations = [];
-    trimmed.state.playHistory = Array.isArray(trimmed.state.playHistory)
-      ? trimmed.state.playHistory.slice(-100)
-      : [];
-    trimmed.state.negativeFeedback = Array.isArray(trimmed.state.negativeFeedback)
-      ? trimmed.state.negativeFeedback.slice(-50)
-      : [];
-    trimmed.state.dismissedSongIds = Array.isArray(trimmed.state.dismissedSongIds)
-      ? trimmed.state.dismissedSongIds.slice(-50)
-      : [];
-  }
-  candidates.push({ value: JSON.stringify(trimmed), degradedTo: "pruned" });
-
-  const minimal = cloneRecommendationEnvelope(value);
-  if (minimal.state) {
-    minimal.state.recommendations = [];
-    minimal.state.playHistory = [];
-    minimal.state.negativeFeedback = [];
-    minimal.state.dismissedSongIds = [];
-  }
-  candidates.push({ value: JSON.stringify(minimal), degradedTo: "index-only" });
-
-  return candidates;
-}
-
-interface PlayRecord {
-  songId: string;
-  title: string;
-  artist: string;
-  playCount: number;
-  lastPlayed: number;
-  genres?: string[];
-}
-
-interface NegativeFeedback {
-  songId: string;
-  artist?: string;
-  genre?: string;
-  createdAt: number;
-}
-
-function getAddedAt(song: Song): number | undefined {
-  return "addedAt" in song && typeof song.addedAt === "number" ? song.addedAt : undefined;
-}
 
 interface RecommendationState {
   playHistory: PlayRecord[];
   recommendations: ScoredRecommendation[];
   dismissedSongIds: string[];
   lastGeneratedAt: number;
+  lastGeneratedDate?: string;
+  onlineSupplementEnabled: boolean;
   isLoading: boolean;
   negativeFeedback: NegativeFeedback[];
 
   recordPlay: (song: Song) => void;
   getRecommendations: (inputs?: RecommendationInputSnapshot) => Song[];
   refreshRecommendations: (songs: Song[], context: RecommendationContext) => void;
+  refreshRecommendationsWithOnline: (
+    songs: Song[],
+    context: RecommendationContext,
+    options?: { signal?: AbortSignal; searchOnline?: OnlineSearchPort }
+  ) => Promise<ScoredRecommendation[]>;
+  setOnlineSupplementEnabled: (enabled: boolean) => void;
   dismissRecommendation: (songId: string) => void;
   clearDismissedRecommendations: () => void;
   clearPlayHistory: () => void;
   getFavoriteArtists: () => { artist: string; playCount: number }[];
   addNegativeFeedback: (song: Song) => void;
   clearNegativeFeedback: () => void;
-}
-
-function applyNegativeFeedbackFilter(
-  songs: SongWithPlayCount[],
-  feedback: NegativeFeedback[]
-): SongWithPlayCount[] {
-  const negativeArtists = new Set(
-    feedback.filter((item) => item.artist).map((item) => item.artist)
-  );
-  const negativeGenres = new Set(feedback.filter((item) => item.genre).map((item) => item.genre));
-
-  return songs.filter((song) => {
-    if (negativeArtists.has(song.artist)) return false;
-    if (song.genre && negativeGenres.has(song.genre)) return false;
-    return true;
-  });
 }
 
 export const useRecommendationStore = create<RecommendationState>()(
@@ -130,13 +60,14 @@ export const useRecommendationStore = create<RecommendationState>()(
       recommendations: [],
       dismissedSongIds: [],
       lastGeneratedAt: 0,
+      lastGeneratedDate: "",
+      onlineSupplementEnabled: true,
       isLoading: false,
       negativeFeedback: [],
 
       recordPlay: (song) => {
         set((state) => {
           const existingIndex = state.playHistory.findIndex((record) => record.songId === song.id);
-
           let updatedHistory: PlayRecord[];
 
           if (existingIndex >= 0) {
@@ -164,46 +95,34 @@ export const useRecommendationStore = create<RecommendationState>()(
       },
 
       getRecommendations: (inputs) => {
-        const { playHistory, recommendations, negativeFeedback } = get();
-        if (recommendations.length > 0) {
-          return recommendations.map((recommendation) => recommendation.song);
+        const state = get();
+        const isFresh =
+          state.recommendations.length > 0 &&
+          isRecommendationCacheFresh(state.lastGeneratedAt, state.lastGeneratedDate);
+
+        if (isFresh) {
+          return state.recommendations.map((recommendation) => recommendation.song);
         }
 
-        if (playHistory.length === 0 || !inputs) return [];
+        const hadStaleCache = state.recommendations.length > 0;
+        if (hadStaleCache) {
+          set({ recommendations: [], lastGeneratedAt: 0, lastGeneratedDate: "" });
+        }
 
-        const historyMap = new Map<string, number>();
-        playHistory.forEach((record) => historyMap.set(record.songId, record.playCount));
+        if (!inputs || (state.playHistory.length === 0 && !hadStaleCache)) return [];
 
-        const songsWithCount: SongWithPlayCount[] = inputs.songs.map((song) => ({
-          ...song,
-          playCount: historyMap.get(song.id) || 0,
-          lastPlayedAt: playHistory.find((record) => record.songId === song.id)?.lastPlayed,
-          addedAt: getAddedAt(song),
-        }));
-
-        const filtered = applyNegativeFeedbackFilter(songsWithCount, negativeFeedback);
+        const songsWithCount = toSongsWithPlayCount(inputs.songs, state.playHistory);
+        const filtered = applyNegativeFeedbackFilter(songsWithCount, state.negativeFeedback);
+        const pool = filtered.length > 0 ? filtered : songsWithCount;
         const emotion: RecommendationParams = inputs.emotion;
-        const generated = generateRecommendations(
-          filtered.length > 0 ? filtered : songsWithCount,
-          { x: emotion.x, y: emotion.y },
-          20
-        );
-        return generated.length > 0
-          ? generated
-          : (filtered.length > 0 ? filtered : songsWithCount).slice(0, 20);
+        const generated = generateRecommendations(pool, { x: emotion.x, y: emotion.y }, 20);
+        return generated.length > 0 ? generated : pool.slice(0, 20);
       },
 
       refreshRecommendations: (songs, context) => {
-        const { dismissedSongIds } = get();
-        const historyMap = new Map<string, number>();
-        get().playHistory.forEach((record) => historyMap.set(record.songId, record.playCount));
-
-        const songsWithCount: SongWithPlayCount[] = songs.map((song) => ({
-          ...song,
-          playCount: historyMap.get(song.id) || song.playCount || 0,
-          lastPlayedAt: get().playHistory.find((record) => record.songId === song.id)?.lastPlayed,
-          addedAt: getAddedAt(song),
-        }));
+        const { dismissedSongIds, playHistory } = get();
+        const songsWithCount = toSongsWithPlayCount(songs, playHistory);
+        const now = Date.now();
 
         set({
           recommendations: generateExplainableRecommendations(
@@ -212,9 +131,60 @@ export const useRecommendationStore = create<RecommendationState>()(
             20,
             dismissedSongIds
           ),
-          lastGeneratedAt: Date.now(),
+          lastGeneratedAt: now,
+          lastGeneratedDate: formatLocalDateKey(now),
         });
       },
+
+      refreshRecommendationsWithOnline: async (songs, context, options) => {
+        const {
+          onlineSupplementEnabled,
+          dismissedSongIds,
+          negativeFeedback,
+          playHistory,
+          refreshRecommendations,
+        } = get();
+
+        refreshRecommendations(songs, context);
+        if (!onlineSupplementEnabled || songs.length >= MIN_LOCAL_RECOMMENDATION_CANDIDATES) {
+          return get().recommendations;
+        }
+
+        const supplemented = await fetchOnlineSupplementCandidates({
+          localSongs: songs,
+          topArtists: context.topArtists,
+          recentSongs: context.recentSongs,
+          dismissedSongIds,
+          negativeSongIds: negativeFeedback.map((item) => item.songId),
+          negativeArtists: negativeFeedback
+            .map((item) => item.artist)
+            .filter((artist): artist is string => Boolean(artist)),
+          enabled: onlineSupplementEnabled,
+          signal: options?.signal,
+          searchOnline: options?.searchOnline,
+        });
+
+        if (supplemented.length === 0 || options?.signal?.aborted) {
+          return get().recommendations;
+        }
+
+        const scored = buildSupplementedRecommendations({
+          localSongs: songs,
+          supplemented,
+          playHistory,
+          context,
+          dismissedSongIds,
+        });
+        const now = Date.now();
+        set({
+          recommendations: scored,
+          lastGeneratedAt: now,
+          lastGeneratedDate: formatLocalDateKey(now),
+        });
+        return scored;
+      },
+
+      setOnlineSupplementEnabled: (enabled) => set({ onlineSupplementEnabled: enabled }),
 
       dismissRecommendation: (songId) =>
         set((state) => ({
