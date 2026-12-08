@@ -3,10 +3,11 @@ import { SPLASH_TIMING } from "./splashTimeline";
 /**
  * 开屏首帧前引导（与 ThemeBootScript 同一模式：<head> 内同步执行，先于 body 首帧）。
  *
- * 开屏的 CSS 动画从 SSR 首帧就开始播放，所以「播不播 / 播完整版还是短版」必须在首帧前决定，
- * 不能等水合后的 effect —— 否则短版会先从头闪一下再跳。脚本只写三样东西：
+ * 「播不播 / 播完整版还是短版」必须在首帧前决定，避免工具窗闪现或短版先从头闪一下再跳。
+ * 实际动画播放时钟由 CantoSplashScreen 在水合挂载后锚定并解除暂停，避免冷启动/开发模式
+ * 漫长水合把开屏时长吃掉。脚本只写三样东西：
  * - html[data-canto-splash] = full | short | off（CSS 据此隐藏开屏）
- * - html[data-canto-splash-t0] = 动画起点（performance.now），组件据此算剩余时长
+ * - html[data-canto-splash-t0] = 引导脚本执行时间戳（用于诊断记录）
  * - --canto-splash-skip（短版时把所有关键帧整体前移）
  *
  * 读写 sessionStorage 失败（隐私模式等）时按完整版处理，绝不抛错阻塞首屏。

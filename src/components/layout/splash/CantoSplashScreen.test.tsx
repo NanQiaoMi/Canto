@@ -89,6 +89,7 @@ describe("CantoSplashScreen", () => {
   it("plays the full composition, then splits along the datum and unmounts", () => {
     mount();
     expect(splash()?.dataset.phase).toBe("playing");
+    expect(splash()?.dataset.armed).toBe("true");
     expect(splash()?.textContent).toContain("CANTO");
 
     advance(SPLASH_TIMING.fullMs - 1);
@@ -143,16 +144,54 @@ describe("CantoSplashScreen", () => {
     expect(splash()).toBeNull();
   });
 
-  it("plays the short replay and measures remaining time from the boot timestamp", () => {
+  it("plays the short replay anchored to mount and syncs the CSS skip variable", () => {
     document.documentElement.setAttribute(SPLASH_MODE_ATTR, "short");
     document.documentElement.setAttribute(SPLASH_T0_ATTR, String(Math.round(performance.now())));
     advance(200); // 水合前已经过去 200ms
     mount();
-    const remaining = SPLASH_TIMING.fullMs - SPLASH_TIMING.shortSkipMs - 200;
-    advance(remaining - 1);
+    expect(splash()?.dataset.armed).toBe("true");
+    expect(document.documentElement.style.getPropertyValue(SPLASH_SKIP_VAR)).toBe(
+      `${SPLASH_TIMING.shortSkipMs}ms`
+    );
+
+    const shortDuration = SPLASH_TIMING.fullMs - SPLASH_TIMING.shortSkipMs;
+    advance(shortDuration - 1);
     expect(splash()?.dataset.phase).toBe("playing");
     advance(1);
     // 短版从「锁定」开始，月牙早已成形 → 裂开退场
+    expect(splash()?.dataset.phase).toBe("split");
+  });
+
+  it("still plays the full visible duration after a 3s slow hydration delay", () => {
+    document.documentElement.setAttribute(SPLASH_MODE_ATTR, "full");
+    document.documentElement.setAttribute(SPLASH_T0_ATTR, String(Math.round(performance.now())));
+    // 模拟冷启动 / Next.js 开发模式下长达 3.5 秒的水合延迟
+    advance(3500);
+    mount();
+
+    expect(splash()?.dataset.phase).toBe("playing");
+    expect(splash()?.dataset.armed).toBe("true");
+
+    // 即使 boot t0 早在 3.5s 前就打下，挂载后仍应完整播完 fullMs
+    advance(SPLASH_TIMING.fullMs - 1);
+    expect(splash()?.dataset.phase).toBe("playing");
+    advance(1);
+    expect(splash()?.dataset.phase).toBe("split");
+  });
+
+  it("still plays the full short replay after a 3s slow hydration delay", () => {
+    document.documentElement.setAttribute(SPLASH_MODE_ATTR, "short");
+    document.documentElement.setAttribute(SPLASH_T0_ATTR, String(Math.round(performance.now())));
+    advance(3500);
+    mount();
+
+    const shortDuration = SPLASH_TIMING.fullMs - SPLASH_TIMING.shortSkipMs;
+    expect(shortDuration).toBeGreaterThanOrEqual(1400);
+    expect(splash()?.dataset.phase).toBe("playing");
+
+    advance(shortDuration - 1);
+    expect(splash()?.dataset.phase).toBe("playing");
+    advance(1);
     expect(splash()?.dataset.phase).toBe("split");
   });
 
@@ -163,8 +202,9 @@ describe("CantoSplashScreen", () => {
     expect(splash()?.dataset.phase).toBe("fade");
   });
 
-  it("draws the final emblem with exactly the Logo geometry", () => {
+  it("draws the final emblem with exactly the Logo geometry and stays paused in SSR", () => {
     const markup = renderToStaticMarkup(<CantoSplashScreen />);
+    expect(markup).not.toContain('data-armed="true"');
     const drawn = pathsIn(markup);
     EMBLEM_PATHS.forEach((d) => expect(drawn).toContain(d));
   });

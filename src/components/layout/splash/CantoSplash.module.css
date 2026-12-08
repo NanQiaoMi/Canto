@@ -30,7 +30,7 @@
   --u: calc(var(--s) / 100);
   --wm-x: var(--wm-x-wide);
   --rule-y: var(--oy);
-  --wm-size: calc(var(--s) * 0.3);
+  --wm-size: var(--wm-size-wide);
   --skip: var(--canto-splash-skip, 0ms);
 
   position: fixed;
@@ -64,6 +64,11 @@
   animation-delay: calc(var(--t, 0ms) - var(--skip));
   animation-fill-mode: both;
   animation-timing-function: var(--ease-snap);
+}
+
+/* 水合挂载前保持在首帧暂停，挂载后由 data-armed="true" 与 JS 计时器同步开跑 */
+.root:not([data-armed="true"]) .cue {
+  animation-play-state: paused;
 }
 
 .static .cue {
@@ -361,13 +366,14 @@
 .wordmark {
   position: absolute;
   left: var(--wm-x);
-  top: calc(var(--rule-y) - var(--u) * var(--bar-thick));
+  top: calc(var(--rule-y) - var(--u) * var(--bar-thick) * 0.5);
   transform: translateY(-100%);
-  /* 只裁底边：字母从基准线下方升起，上方与两侧不裁 */
+  /* 只裁底边：字母从基准线下方升起；留出底部内边距避免裁切 C/O 下沿圆弧 */
   clip-path: inset(-50% -50% 0 -50%);
+  padding-bottom: 0.08em;
   font-size: var(--wm-size);
   font-weight: 500;
-  line-height: 0.76;
+  line-height: 0.96;
   letter-spacing: 0.14em;
   white-space: nowrap;
 }
@@ -422,10 +428,10 @@
     /* 徽标可见范围 x≈5..78（中心约 41.7），O 在 56：右移 14 单位让徽标视觉居中 */
     --ox: calc(50vw + var(--u) * 14);
     --oy: 40vh;
-    --s: clamp(160px, min(62vw, 40vh), 360px);
+    --s: clamp(160px, min(58vw, 38vh), 320px);
     --rule-y: calc(var(--oy) + var(--s) * 0.78);
     --wm-x: calc(50vw - var(--u) * var(--bar-underline) / 2);
-    --wm-size: calc(var(--s) * 0.26);
+    --wm-size: min(calc(var(--s) * 0.26), 12vw);
   }
 
   .wordmark {
@@ -438,6 +444,8 @@
   .caption {
     left: 50vw;
     transform: translateX(-50%);
+    font-size: clamp(8.5px, 2.5vw, 10.5px);
+    letter-spacing: 0.16em;
   }
 
   .meta {
@@ -611,7 +619,7 @@
 
 @keyframes letterRise {
   from {
-    transform: translate(calc(var(--i) * 0.2em), 110%);
+    transform: translate(calc(var(--i) * 0.2em), 115%);
   }
 }
 

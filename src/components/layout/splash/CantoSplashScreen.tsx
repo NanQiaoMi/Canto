@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
-import { SPLASH_T0_ATTR, readSplashMode } from "./splashBoot";
+import { SPLASH_SKIP_VAR, readSplashMode } from "./splashBoot";
 import { SPLASH_TIMING } from "./splashTimeline";
 import { SPLASH_ROOT_VARS, SplashArtwork, cx } from "./SplashArtwork";
 import styles from "./CantoSplash.module.css";
@@ -11,7 +11,9 @@ import styles from "./CantoSplash.module.css";
  *
  * 画面全部由 CSS 关键帧驱动（见 CantoSplash.module.css），这里只负责：
  * 1) 把时间轴 / 构图常量写成 CSS 变量；
- * 2) 状态机 playing → split | fade → done（done 后整体卸载，不留任何 DOM）。
+ * 2) 在水合挂载后锚定播放起点并解除暂停（data-armed="true"），确保 CSS 动画与 JS 退场
+ *    计时器完全同步，不被漫长水合吃掉播放时长；
+ * 3) 状态机 playing → split | fade → done（done 后整体卸载，不留任何 DOM）。
  *
  * 播不播、播完整版还是短版由 <head> 里的 CantoSplashBootScript 在首帧前决定；
  * 这里读取同一结果来安排退场时刻。
@@ -34,6 +36,7 @@ function prefersReducedMotion(): boolean {
 
 export function CantoSplashScreen() {
   const [phase, setPhase] = useState<Phase>("playing");
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const ctxRef = useRef<PlaybackContext | null>(null);
   const idPrefix = `canto-splash-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
@@ -53,16 +56,19 @@ export function CantoSplashScreen() {
       return () => window.clearTimeout(t);
     }
 
-    const now = performance.now();
-    const rawT0 = root.getAttribute(SPLASH_T0_ATTR);
-    const parsedT0 = rawT0 === null ? Number.NaN : Number(rawT0);
-    const t0 = Number.isFinite(parsedT0) && parsedT0 <= now ? parsedT0 : now;
     const reduced = prefersReducedMotion();
     const skipMs = mode === "short" ? SPLASH_TIMING.shortSkipMs : 0;
+    if (mode === "short" && !root.style.getPropertyValue(SPLASH_SKIP_VAR)) {
+      root.style.setProperty(SPLASH_SKIP_VAR, `${skipMs}ms`);
+    }
+
+    // 锚定到实际挂载时刻并同步启动 CSS 关键帧，防止冷启动/慢水合提前触发退场
+    const t0 = performance.now();
+    rootRef.current?.setAttribute("data-armed", "true");
     ctxRef.current = { t0, skipMs, reduced, exited: false };
 
     const total = reduced ? SPLASH_TIMING.reducedHoldMs : SPLASH_TIMING.fullMs - skipMs;
-    const timer = window.setTimeout(exit, Math.max(0, total - (now - t0)));
+    const timer = window.setTimeout(exit, total);
     const onKeyDown = () => exit();
     window.addEventListener("keydown", onKeyDown);
     return () => {
@@ -82,6 +88,7 @@ export function CantoSplashScreen() {
 
   return (
     <div
+      ref={rootRef}
       data-testid="canto-splash-screen"
       data-phase={phase}
       role="presentation"

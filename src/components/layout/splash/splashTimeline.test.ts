@@ -60,11 +60,16 @@ describe("splashTimeline", () => {
     expect(c.hole.at + c.hole.len).toBeLessThanOrEqual(c.carve.at);
   });
 
-  it("keeps the full run around 3.2s and the short replay under 1.5s", () => {
-    expect(SPLASH_TIMING.fullMs).toBe(toMs(12));
-    expect(SPLASH_TIMING.fullMs).toBeGreaterThan(3000);
-    expect(SPLASH_TIMING.fullMs).toBeLessThan(3400);
-    expect(SPLASH_TIMING.fullMs - SPLASH_TIMING.shortSkipMs).toBeLessThan(1500);
+  it("keeps the full run around 3.75s with a ~0.8s hold and a ~1.9s short replay", () => {
+    const ends = listAllCueEnds(CANTO_SPEARS.map((s) => s.delayOrder));
+    const holdMs = toMs(SPLASH_TOTAL_HALF_BEATS - Math.max(...ends));
+    expect(SPLASH_TIMING.fullMs).toBe(toMs(14));
+    expect(SPLASH_TIMING.fullMs).toBeGreaterThan(3500);
+    expect(SPLASH_TIMING.fullMs).toBeLessThan(4000);
+    expect(holdMs).toBeGreaterThanOrEqual(750);
+    const shortMs = SPLASH_TIMING.fullMs - SPLASH_TIMING.shortSkipMs;
+    expect(shortMs).toBeGreaterThanOrEqual(1400);
+    expect(shortMs).toBeLessThanOrEqual(2000);
     expect(SPLASH_SHORT_SKIP_HALF_BEATS).toBeGreaterThanOrEqual(SPLASH_SPLIT_READY_HALF_BEATS);
   });
 
@@ -82,14 +87,39 @@ describe("splashComposition", () => {
     expect(columnEdgeVw(SPLASH_LAYOUT.wordmarkColumn)).toBe(50);
   });
 
-  it("keeps the wide-layout emblem clear of the margin and the wordmark column", () => {
+  it("keeps the wide-layout emblem and wordmark inside 6vw..94vw across desktop viewports", () => {
     const ox = columnEdgeVw(SPLASH_LAYOUT.originColumn);
-    const s = SPLASH_LAYOUT.emblem.maxVw;
-    const unit = s / 100;
-    const left = ox - (56 - EMBLEM_EXTENT_X.min) * unit;
-    const right = ox + (EMBLEM_EXTENT_X.max - 56) * unit;
-    expect(left).toBeGreaterThan(SPLASH_LAYOUT.marginVw);
-    expect(right).toBeLessThan(columnEdgeVw(SPLASH_LAYOUT.wordmarkColumn) - 2);
+    const wmX = columnEdgeVw(SPLASH_LAYOUT.wordmarkColumn);
+    const rightMarginVw = 100 - SPLASH_LAYOUT.marginVw;
+    const { emblem, wordmark } = SPLASH_LAYOUT;
+
+    // 5 uppercase letters + 0.14em tracking in wide geometric sans (conservative 5.2em bound)
+    const WORDMARK_EM_WIDTH = 5.2;
+
+    const viewports = [
+      { w: 768, h: 1024 },
+      { w: 1024, h: 768 },
+      { w: 1280, h: 800 },
+      { w: 1440, h: 900 },
+      { w: 1920, h: 1080 },
+    ];
+
+    viewports.forEach(({ w, h }) => {
+      const sPx = Math.min(
+        emblem.maxPx,
+        Math.max(emblem.minPx, Math.min((w * emblem.maxVw) / 100, (h * emblem.maxVh) / 100))
+      );
+      const sVw = (sPx / w) * 100;
+      const unit = sVw / 100;
+      const emblemLeft = ox - (56 - EMBLEM_EXTENT_X.min) * unit;
+      const emblemRight = ox + (EMBLEM_EXTENT_X.max - 56) * unit;
+      expect(emblemLeft).toBeGreaterThan(SPLASH_LAYOUT.marginVw);
+      expect(emblemRight).toBeLessThan(wmX - 2);
+
+      const wmSizePx = Math.min(sPx * wordmark.emblemRatio, (w * wordmark.maxVw) / 100);
+      const wmRightVw = wmX + ((wmSizePx * WORDMARK_EM_WIDTH) / w) * 100;
+      expect(wmRightVw).toBeLessThan(rightMarginVw);
+    });
   });
 
   it("derives the lune so that it reproduces the crescent spine and cusps", () => {
