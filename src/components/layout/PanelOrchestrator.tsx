@@ -103,10 +103,6 @@ const FACTORIES = {
     import("@/components/ai-agent/AIAgentPanel").then((m) => ({ default: m.AIAgentPanel })),
   shelf3D: () =>
     import("@/components/library/Shelf3DView").then((m) => ({ default: m.Shelf3DView })),
-  audioSourceManager: () =>
-    import("@/components/player/AudioSourceManagerModal").then((m) => ({
-      default: m.AudioSourceManagerModal,
-    })),
   cloudMusic: () =>
     import("@/components/library/CloudMusicPanel").then((m) => ({
       default: m.CloudMusicPanel,
@@ -165,7 +161,6 @@ export const KEEPALIVE_CONFIG = {
   aiSettings: "lru",
   aiAgent: "lru",
   shelf3D: "always",
-  audioSourceManager: "never",
   cloudMusic: "lru",
   accountCenter: "lru",
   dataManager: "never",
@@ -523,14 +518,6 @@ export function PanelOrchestrator() {
           onClose={() => closePanel("shelf3D")}
           component={PANEL_COMPONENTS.shelf3D}
           keepAlive={KEEPALIVE_CONFIG.shelf3D}
-        />
-
-        <LazyPanel
-          name="audioSourceManager"
-          isOpen={panels.audioSourceManager}
-          onClose={() => closePanel("audioSourceManager")}
-          component={PANEL_COMPONENTS.audioSourceManager}
-          keepAlive={KEEPALIVE_CONFIG.audioSourceManager}
         />
         <LazyPanel
           name="cloudMusic"

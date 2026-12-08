@@ -35,6 +35,7 @@ import {
   ArrowRightLeft,
 } from "lucide-react";
 import { usePanelStore, type PanelName } from "@/store/panelStore";
+import { useSourceConfigStore } from "@/store/sourceConfigStore";
 import { useUiShellStore } from "@/store/uiShellStore";
 import { useToastStore } from "@/store/toastStore";
 import { useGestureSettingsStore } from "@/store/gestureSettingsStore";
@@ -98,6 +99,7 @@ export function AppleUnifiedNavIsland({
 }: AppleUnifiedNavIslandProps = {}) {
   const router = useRouter();
   const openPanel = usePanelStore((state) => state.openPanel);
+  const openManagementModal = useSourceConfigStore((state) => state.openManagementModal);
   const isFullscreen = useUiShellStore((state) => state.fullscreenSurface === "panel");
   const toggleFullscreen = useUiShellStore((state) => state.toggleFullscreen);
   const setCurrentView = useUiShellStore((state) => state.setCurrentView);
@@ -141,7 +143,7 @@ export function AppleUnifiedNavIsland({
           id: "audioSourceManager",
           label: "音源",
           icon: <Radio className="w-4 h-4 text-[#0071e3]" />,
-          action: () => openPanel("audioSourceManager"),
+          action: () => openManagementModal("matrix"),
           desc: "解析通道与降级切换",
         },
         {

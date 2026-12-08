@@ -54,7 +54,6 @@ export type PanelName =
   | "aiAgent"
   | "dnaJournal"
   | "shelf3D"
-  | "audioSourceManager"
   | "cloudMusic"
   | "accountCenter"
   | "dataManager";
@@ -96,7 +95,6 @@ export const PANEL_NAMES: readonly PanelName[] = [
   "aiAgent",
   "dnaJournal",
   "shelf3D",
-  "audioSourceManager",
   "cloudMusic",
   "accountCenter",
   "dataManager",

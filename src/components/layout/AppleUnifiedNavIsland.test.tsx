@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { AppleUnifiedNavIsland } from "./AppleUnifiedNavIsland";
 
 import { usePanelStore } from "@/store/panelStore";
+import { useSourceConfigStore } from "@/store/sourceConfigStore";
 
 const mocks = vi.hoisted(() => ({ push: vi.fn() }));
 
@@ -69,6 +70,10 @@ describe("AppleUnifiedNavIsland library navigation", () => {
   beforeEach(() => {
     mocks.push.mockClear();
     usePanelStore.getState().closeAllPanels();
+    useSourceConfigStore.setState({
+      isManagementModalOpen: false,
+      activeManagementTab: "lx_scripts",
+    });
     stubViewport(false);
   });
 
@@ -225,5 +230,33 @@ describe("AppleUnifiedNavIsland library navigation", () => {
     );
     expect(container.querySelectorAll('button[title="键盘快捷键"]')).toHaveLength(1);
     expect(container.querySelectorAll('button[title="偏好设置"]')).toHaveLength(1);
+  });
+
+  it("routes the stage 音源 action directly to the unified SourceManagementModal", async () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    stubViewport(false);
+    await act(async () => root.render(<AppleUnifiedNavIsland />));
+
+    const stageHub = Array.from(container.querySelectorAll("button")).find(
+      (button) => button.textContent?.trim() === "舞台"
+    );
+    expect(stageHub).toBeDefined();
+    await act(async () =>
+      stageHub?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))
+    );
+
+    const sourceBtn = Array.from(container.querySelectorAll("div.z-\\[9999\\] button")).find(
+      (button) => button.querySelector("span.text-\\[12\\.5px\\]")?.textContent?.trim() === "音源"
+    );
+    expect(sourceBtn).toBeDefined();
+    await act(async () =>
+      sourceBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))
+    );
+
+    expect(useSourceConfigStore.getState().isManagementModalOpen).toBe(true);
+    expect(useSourceConfigStore.getState().activeManagementTab).toBe("matrix");
   });
 });
