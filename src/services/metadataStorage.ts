@@ -349,7 +349,10 @@ export async function clearAllMetadataCache(): Promise<void> {
  * Save song emotions to local disk via Electron IPC
  */
 export async function saveSongEmotions(
-  emotions: Record<string, { x: number; y: number; description?: string }>
+  emotions: Record<
+    string,
+    { x: number; y: number; description?: string; source?: "local" | "ai" | "manual" }
+  >
 ): Promise<void> {
   if (typeof window !== "undefined" && window.electronAPI) {
     try {
@@ -367,7 +370,7 @@ export async function saveSongEmotions(
  * Load song emotions from local disk via Electron IPC
  */
 export async function loadSongEmotions(): Promise<
-  Record<string, { x: number; y: number; description?: string }>
+  Record<string, { x: number; y: number; description?: string; source?: "local" | "ai" | "manual" }>
 > {
   if (typeof window !== "undefined" && window.electronAPI) {
     try {

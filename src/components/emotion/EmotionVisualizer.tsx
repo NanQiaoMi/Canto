@@ -8,6 +8,7 @@ import { selectSongs } from "@/store/selectors/playlistSelectors";
 import { Music2 } from "lucide-react";
 import { motion } from "framer-motion";
 import type { EmotionPoint } from "@/types/emotion";
+import { getEmotionSourceLabel } from "@/lib/emotion/localEmotionEstimator";
 import { cancelRaf, requestRaf } from "@/lib/perf/rafScheduler";
 
 const SAFE_PADDING = 80;
@@ -585,6 +586,11 @@ const EmotionVisualizer: React.FC = () => {
                   {hoveredPoint.x.toFixed(2)}, {hoveredPoint.y.toFixed(2)}
                 </span>
               </div>
+              <div className="px-2 py-1 bg-white/5 rounded-lg border border-white/5">
+                <span className="text-[9px] font-medium text-white/50">
+                  {getEmotionSourceLabel(hoveredPoint.source)}
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -642,7 +648,8 @@ const EmotionVisualizer: React.FC = () => {
                         维度 DOMAIN
                       </div>
                       <div className="text-xs font-mono text-emerald-400/80">
-                        {p.x >= 0 ? "BRIGHT" : "DARK"} / {p.y >= 0 ? "ENERGY" : "CALM"}
+                        {p.x >= 0 ? "BRIGHT" : "DARK"} / {p.y >= 0 ? "ENERGY" : "CALM"} ·{" "}
+                        {getEmotionSourceLabel(p.source)}
                       </div>
                     </div>
                   </div>

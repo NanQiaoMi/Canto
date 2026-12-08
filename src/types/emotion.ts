@@ -1,7 +1,11 @@
+export type EmotionSource = "local" | "ai" | "manual";
+
 export interface EmotionCoordinate {
   x: number; // Valence: -1 to 1
   y: number; // Arousal: -1 to 1
-  description?: string; // Poetic description
+  description?: string; // Concise mood label
+  /** Provenance of the coordinate; additive optional field for persistence compatibility. */
+  source?: EmotionSource;
 }
 
 export interface EmotionPoint extends EmotionCoordinate {

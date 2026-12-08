@@ -1,5 +1,11 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import {
+  decollideEmotionCoordinate,
+  EMOTION_LOCAL_ESTIMATE_NOTICE,
+  estimateSongEmotion,
+  parseAIEmotionPayload,
+} from "@/lib/emotion/localEmotionEstimator";
 import { loadSongEmotions } from "@/services/metadataStorage";
 import { toast } from "@/store/actions/uiActions";
 import { noteChatKeyOutcome } from "@/store/aiStore";
@@ -47,13 +53,13 @@ export const useEmotionStore = create<EmotionState>()(
         set({ realtimeCoordinates: { x, y } });
       },
 
-      saveSongEmotion: (songId, x, y, description) => {
+      saveSongEmotion: (songId, x, y, description, source) => {
         const clampedX = Math.max(-1, Math.min(1, x));
         const clampedY = Math.max(-1, Math.min(1, y));
-        const newMap = {
-          ...get().emotionMap,
-          [songId]: { x: clampedX, y: clampedY, description },
-        };
+        const coord = source
+          ? { x: clampedX, y: clampedY, description, source }
+          : { x: clampedX, y: clampedY, description };
+        const newMap = { ...get().emotionMap, [songId]: coord };
 
         set({
           emotionMap: newMap,
@@ -65,9 +71,18 @@ export const useEmotionStore = create<EmotionState>()(
         const { points } = get();
         if (points.length > 0) {
           const updatedPoints = points.map((p) =>
-            p.id === songId ? { ...p, x: clampedX, y: clampedY, description, isTagged: true } : p
+            p.id === songId
+              ? {
+                  ...p,
+                  x: clampedX,
+                  y: clampedY,
+                  description,
+                  ...(source ? { source } : {}),
+                  isTagged: true,
+                }
+              : p
           );
-          updatedPoints.sort((a, b) => (b.isTagged ? 1 : 0) - (a.isTagged ? 1 : 0));
+          updatedPoints.sort((a, b) => (b.source === "ai" ? 1 : 0) - (a.source === "ai" ? 1 : 0));
           set({ points: updatedPoints });
         }
 
@@ -150,27 +165,30 @@ export const useEmotionStore = create<EmotionState>()(
       setDragPointId: (dragPointId) => set({ dragPointId }),
 
       autoTagSong: async (songId, signal) => {
-        try {
-          const { isEnabled, config } = getEmotionCallbacks().getAIConfig();
-          if (!isEnabled || !config) return;
-          const songs = getEmotionCallbacks().getSongs();
-          const song = songs.find((s) => s.id === songId);
+        const callbacks = getEmotionCallbacks();
+        const song = callbacks.getSongs().find((s) => s.id === songId);
+        if (!song) return;
 
-          if (!song || !config.apiKey) {
-            console.error("Missing song, config or API key", { song, config });
-            if (!config.apiKey) toast.warning("未配置有效的 AI 接口");
+        const saveLocalEstimate = () => {
+          const estimate = estimateSongEmotion(song, { bpmInfo: callbacks.getBPMInfo?.(songId) });
+          get().saveSongEmotion(songId, estimate.x, estimate.y, estimate.description, "local");
+        };
+
+        try {
+          const { isEnabled, config } = callbacks.getAIConfig();
+          if (!isEnabled || !config || !config.apiKey?.trim()) {
+            saveLocalEstimate();
             return;
           }
 
           const prompt = buildEmotionPrompt(song);
-
           const isBrowser = typeof window !== "undefined";
           const baseUrl = config.baseUrl.replace(/\/$/, "");
           const url = isBrowser
             ? "/api/ai/chat"
             : baseUrl.endsWith("/v1")
               ? `${baseUrl}/chat/completions`
-              : `${baseUrl}/v1/chat/completions`;
+              : `${baseUrl}/chat/completions`;
 
           const response = await fetch(url, {
             method: "POST",
@@ -196,66 +214,23 @@ export const useEmotionStore = create<EmotionState>()(
 
           const data = await response.json();
           const rawContent = data.choices[0].message.content.trim();
+          const parsed = parseAIEmotionPayload(rawContent);
+          if (!parsed) throw new Error("No JSON found");
 
-          try {
-            const jsonMatch = rawContent.match(/\{[\s\S]*\}/);
-            if (!jsonMatch) throw new Error("No JSON found");
-            const result = JSON.parse(jsonMatch[0]) as {
-              v?: number;
-              valence?: number;
-              e?: number;
-              energy?: number;
-              d?: string;
-              description?: string;
-            };
-
-            let v = Number(result.v ?? result.valence ?? 0);
-            let e = Number(result.e ?? result.energy ?? 0);
-
-            if (isNaN(v)) v = 0;
-            if (isNaN(e)) e = 0;
-            const d = String(result.d ?? result.description ?? "AI 暂无描述");
-
-            const { points } = get();
-
-            const minDistance = 0.08;
-            let iteration = 0;
-            const idHash = songId.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
-            let angle = (idHash % 360) * (Math.PI / 180);
-
-            while (iteration < 20) {
-              const tooClose = points.some(
-                (p) =>
-                  p.id !== songId &&
-                  p.isTagged &&
-                  Math.sqrt((p.x - v) ** 2 + (p.y - e) ** 2) < minDistance
-              );
-              if (!tooClose) break;
-              v += Math.cos(angle) * 0.02;
-              e += Math.sin(angle) * 0.02;
-              angle += 2.4;
-              iteration++;
-            }
-
-            v = Math.max(-1, Math.min(1, v));
-            e = Math.max(-1, Math.min(1, e));
-
-            get().saveSongEmotion(songId, v, e, d);
-          } catch (parseError) {
-            if ((parseError as LegacyAny).name === "AbortError") return;
-            console.warn("Parse Failed:", rawContent);
-          }
+          const pos = decollideEmotionCoordinate(songId, parsed.v, parsed.e, get().points);
+          get().saveSongEmotion(songId, pos.x, pos.y, parsed.d, "ai");
         } catch (error) {
           if ((error as LegacyAny).name === "AbortError") return;
           console.error("Auto-tagging failed:", error);
+          if (!get().emotionMap[songId]) saveLocalEstimate();
         }
       },
 
       autoTagBatch: async (songIds) => {
-        const { isEnabled } = getEmotionCallbacks().getAIConfig();
-        if (!isEnabled) return;
-
-        const songs = getEmotionCallbacks().getSongs();
+        const callbacks = getEmotionCallbacks();
+        const { isEnabled, config } = callbacks.getAIConfig();
+        const hasAI = Boolean(isEnabled && config?.apiKey?.trim());
+        const songs = callbacks.getSongs();
         const abortController = new AbortController();
         set({
           taggingStatus: { current: 0, total: songIds.length, currentTitle: "" },
@@ -263,7 +238,7 @@ export const useEmotionStore = create<EmotionState>()(
           _abortController: abortController,
         });
 
-        const CONCURRENCY = 3;
+        const CONCURRENCY = hasAI ? 3 : 1;
         let index = 0;
         let finished = 0;
 
@@ -278,9 +253,6 @@ export const useEmotionStore = create<EmotionState>()(
               continue;
             }
 
-            console.log(
-              `[Batch Tagging] Processing ${currentIndex + 1}/${songIds.length}: ${song.title}`
-            );
             set({
               taggingStatus: {
                 ...get().taggingStatus!,
@@ -308,6 +280,10 @@ export const useEmotionStore = create<EmotionState>()(
         if (get()._isStopRequested) {
           set({ taggingStatus: { ...get().taggingStatus!, isStopping: true } });
           await new Promise((r) => setTimeout(r, 1000));
+        }
+
+        if (!hasAI && songIds.length > 0 && !get()._isStopRequested) {
+          toast.info(EMOTION_LOCAL_ESTIMATE_NOTICE);
         }
 
         set({ taggingStatus: null });
