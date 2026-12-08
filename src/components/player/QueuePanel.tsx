@@ -10,12 +10,11 @@ import {
   Play,
   Trash2,
   Volume2,
-  Sparkles,
   Search,
-  Disc3,
   CornerDownRight,
   Download,
 } from "lucide-react";
+import { Button, surfaceClassName } from "@/components/ui/base";
 import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { usePlaybackClock } from "@/hooks/usePlaybackClock";
@@ -32,7 +31,6 @@ import { featureFlags } from "@/lib/perf/featureFlags";
 const QUEUE_ROW_CONTENT_HEIGHT = 66;
 const QUEUE_ROW_HEIGHT = 72;
 
-// Apple Vision Pro spring physics
 const DRAWER_SPRING = {
   type: "spring" as const,
   stiffness: 380,
@@ -41,11 +39,11 @@ const DRAWER_SPRING = {
 };
 
 const ROW_CLASS =
-  "group relative flex items-center gap-3 px-3 rounded-2xl cursor-pointer transition-all duration-200 border";
+  "group relative flex items-center gap-3 px-3 rounded-card cursor-pointer transition-colors border";
 const ROW_CURRENT_CLASS =
-  "bg-gradient-to-r from-[#0071e3]/20 via-white/[0.08] to-purple-900/15 border-[#2997ff]/40 shadow-[0_4px_24px_rgba(0,0,0,0.5)] ring-1 ring-[#2997ff]/30 text-white";
+  "bg-white/[0.06] border-line text-fg before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-emphasis";
 const ROW_IDLE_CLASS =
-  "bg-white/[0.02] hover:bg-white/[0.07] border-white/[0.03] hover:border-white/[0.1] text-white/75 hover:text-white";
+  "bg-surface-content/60 hover:bg-white/[0.06] border-transparent hover:border-line text-fg-secondary hover:text-fg";
 
 interface QueuePanelProps {
   isOpen: boolean;
@@ -85,32 +83,25 @@ const QueueRow = memo(function QueueRow({
       style={{ height: QUEUE_ROW_CONTENT_HEIGHT }}
       className={[ROW_CLASS, isCurrent ? ROW_CURRENT_CLASS : ROW_IDLE_CLASS].join(" ")}
     >
-      {/* Active Left Pill Accent Indicator */}
-      {isCurrent && (
-        <div className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[#2997ff] shadow-[0_0_12px_rgba(41,151,255,0.8)]" />
-      )}
-
-      {/* Playing State / Equalizer Bars / Index */}
+      {/* Playing State / Index */}
       <div className="w-6 shrink-0 flex items-center justify-center">
         {isCurrent ? (
-          isPlaying ? (
-            <div className="flex items-end gap-0.5 h-3.5">
-              <span className="w-0.5 bg-[#2997ff] rounded-full animate-[bounce_0.8s_infinite_100ms] h-full shadow-[0_0_6px_rgba(41,151,255,0.8)]" />
-              <span className="w-0.5 bg-[#2997ff] rounded-full animate-[bounce_0.8s_infinite_300ms] h-2/3 shadow-[0_0_6px_rgba(41,151,255,0.8)]" />
-              <span className="w-0.5 bg-[#2997ff] rounded-full animate-[bounce_0.8s_infinite_200ms] h-4/5 shadow-[0_0_6px_rgba(41,151,255,0.8)]" />
-              <span className="w-0.5 bg-[#2997ff] rounded-full animate-[bounce_0.8s_infinite_400ms] h-1/2 shadow-[0_0_6px_rgba(41,151,255,0.8)]" />
-            </div>
-          ) : (
-            <Volume2 className="w-4 h-4 text-[#2997ff]" />
-          )
+          <Volume2
+            className={isPlaying ? "w-4 h-4 text-fg" : "w-4 h-4 text-fg-secondary"}
+            aria-label={isPlaying ? "正在播放" : "已暂停"}
+          />
         ) : (
-          <span className="text-xs font-mono text-white/35 group-hover:hidden">{index + 1}</span>
+          <>
+            <span className="text-caption font-mono text-fg-tertiary group-hover:hidden">
+              {index + 1}
+            </span>
+            <Play className="w-3.5 h-3.5 text-fg hidden group-hover:block" />
+          </>
         )}
-        {!isCurrent && <Play className="w-3.5 h-3.5 text-white/80 hidden group-hover:block" />}
       </div>
 
-      {/* Album Art Cover with Glass Relief Shadow */}
-      <div className="relative w-11 h-11 rounded-xl overflow-hidden bg-black/40 shrink-0 border border-white/10 shadow-md shadow-black/60 group-hover:scale-105 transition-transform duration-200">
+      {/* Album Art Cover */}
+      <div className="relative w-11 h-11 rounded-control overflow-hidden bg-surface-base shrink-0 border border-line">
         <CoverImage
           src={song.cover?.trim()}
           alt={song.title}
@@ -118,8 +109,6 @@ const QueueRow = memo(function QueueRow({
           sizes="44px"
           className="object-cover"
         />
-        {/* Luminous gloss sheen overlay */}
-        <div className="absolute inset-0 bg-gradient-to-tr from-black/20 via-transparent to-white/20 pointer-events-none" />
       </div>
 
       {/* Track Title & Artist Metadata */}
@@ -128,32 +117,27 @@ const QueueRow = memo(function QueueRow({
           <span
             className={
               isCurrent
-                ? "text-sm font-medium tracking-tight truncate text-white font-semibold drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]"
-                : "text-sm font-medium tracking-tight truncate text-white/90"
+                ? "text-body font-semibold truncate text-fg"
+                : "text-body font-medium truncate text-fg-secondary group-hover:text-fg"
             }
           >
             {song.title}
           </span>
-          {isCurrent && (
-            <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-[#2997ff]/20 border border-[#2997ff]/40 text-[#2997ff] shrink-0">
-              PLAYING
-            </span>
-          )}
         </div>
-        <div className="flex items-center gap-1.5 text-xs text-white/45 truncate mt-0.5">
+        <div className="flex items-center gap-1.5 text-caption text-fg-tertiary truncate mt-0.5">
           <span className="truncate">{song.artist}</span>
           {song.album && (
             <>
-              <span className="text-white/20">·</span>
-              <span className="truncate text-white/30">{song.album}</span>
+              <span className="opacity-50">·</span>
+              <span className="truncate">{song.album}</span>
             </>
           )}
         </div>
       </div>
 
       {/* Duration & Hover Quick Actions */}
-      <div className="shrink-0 flex items-center gap-1.5">
-        <span className="text-[11px] font-mono text-white/40 group-hover:text-white/60 transition-colors">
+      <div className="shrink-0 flex items-center gap-1">
+        <span className="text-[11px] font-mono text-fg-tertiary group-hover:text-fg-secondary transition-colors">
           {formatTime(song.duration || 0)}
         </span>
 
@@ -165,10 +149,11 @@ const QueueRow = memo(function QueueRow({
               e.stopPropagation();
               onMoveNext(index);
             }}
-            className="opacity-0 group-hover:opacity-100 w-6 h-6 rounded-lg bg-white/5 hover:bg-white/15 text-white/50 hover:text-white flex items-center justify-center transition-all"
+            className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 w-6 h-6 rounded-control hover:bg-white/[0.08] text-fg-secondary hover:text-fg flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60"
             title="下一首播放"
+            aria-label="下一首播放"
           >
-            <CornerDownRight className="w-3 h-3" />
+            <CornerDownRight className="w-3.5 h-3.5" />
           </button>
         )}
 
@@ -179,10 +164,11 @@ const QueueRow = memo(function QueueRow({
             e.stopPropagation();
             onRemove(index);
           }}
-          className="opacity-0 group-hover:opacity-100 w-6 h-6 rounded-lg bg-white/5 hover:bg-red-500/20 text-white/40 hover:text-red-300 flex items-center justify-center transition-all"
+          className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 w-6 h-6 rounded-control hover:bg-white/[0.08] text-fg-tertiary hover:text-danger flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60"
           title="移出队列"
+          aria-label="移出队列"
         >
-          <X className="w-3 h-3" />
+          <X className="w-3.5 h-3.5" />
         </button>
       </div>
     </div>
@@ -328,120 +314,103 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({ isOpen, onClose }) => {
   return (
     <AnimatePresence>
       <div className="fixed inset-0 z-[200] flex justify-end pointer-events-auto select-none">
-        {/* Dark Fluid Backdrop (Click to dismiss) */}
+        {/* Backdrop (Click to dismiss) */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.25 }}
+          transition={{ duration: 0.2 }}
           onClick={onClose}
-          className="absolute inset-0 bg-black/60 backdrop-blur-md"
+          className="absolute inset-0 bg-black/60"
         />
 
-        {/* VisionOS High-End Luxury Glass Drawer */}
-        <motion.div
-          initial={{ x: "100%", opacity: 0.8 }}
+        {/* Float Drawer */}
+        <motion.aside
+          role="dialog"
+          aria-modal="true"
+          aria-label="播放队列"
+          initial={{ x: "100%", opacity: 0.85 }}
           animate={{ x: 0, opacity: 1 }}
           exit={{ x: "100%", opacity: 0 }}
           transition={DRAWER_SPRING}
-          className="relative z-10 w-full md:w-[440px] max-w-full h-full bg-[#08080c]/92 border-l border-white/[0.08] shadow-[-30px_0_80px_rgba(0,0,0,0.85)] backdrop-blur-3xl flex flex-col overflow-hidden text-white"
+          className={`${surfaceClassName("float")} relative z-10 w-full md:w-[440px] max-w-full h-full rounded-r-none border-r-0 flex flex-col overflow-hidden text-fg`}
         >
-          {/* Ambient Radial Color Mesh Glow */}
-          <div className="absolute top-0 right-0 left-0 h-64 overflow-hidden pointer-events-none z-0">
-            <div className="absolute -top-16 right-10 w-72 h-72 rounded-full bg-gradient-to-br from-[#0071e3]/20 via-[#2997ff]/10 to-purple-600/10 blur-[70px] opacity-70" />
-            <div className="absolute top-20 -left-10 w-48 h-48 rounded-full bg-cyan-500/10 blur-[60px] opacity-40" />
-            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-          </div>
-
-          {/* Master Glass Header */}
-          <div className="relative z-10 px-5 pt-5 pb-4 border-b border-white/[0.06] bg-white/[0.01]">
+          {/* Header */}
+          <div className="px-5 pt-5 pb-4 border-b border-line shrink-0">
             <div className="flex items-center justify-between gap-3">
-              {/* Left: Animated Icon + Title + Count Badge */}
-              <div className="flex items-center gap-3">
-                <div className="relative w-10 h-10 rounded-2xl bg-gradient-to-br from-white/10 to-white/[0.03] border border-white/10 flex items-center justify-center shadow-inner shadow-white/10">
-                  <Disc3 className="w-5 h-5 text-[#2997ff] animate-[spin_8s_linear_infinite]" />
-                  <div className="absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/10" />
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-title font-semibold text-fg">播放队列</h2>
+                  <span className="px-2 py-0.5 rounded-control text-caption font-mono text-fg-secondary bg-surface-content border border-line">
+                    {queue.length} 首
+                  </span>
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-base font-semibold tracking-tight text-white/95">
-                      播放队列
-                    </h2>
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-gradient-to-r from-white/10 to-white/[0.04] border border-white/10 text-white/80">
-                      {queue.length} 首
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-white/40 font-mono mt-0.5">
-                    总时长 {totalDurationText}
-                  </p>
-                </div>
+                <p className="text-caption text-fg-tertiary font-mono mt-0.5">
+                  总时长 {totalDurationText}
+                </p>
               </div>
 
-              {/* Right: 3D Spatial Shelf Button + Offline Button + Action Icons */}
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                {/* Offline Vault Quick Play Button */}
+              {/* Right: Offline Button + 3D Shelf Button + Action Icons */}
+              <div className="flex items-center gap-1.5 shrink-0">
                 {offlineRecords.length > 0 && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={handlePlayOfflineLibrary}
-                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/30 text-cyan-300 text-xs font-medium transition-all active:scale-95 cursor-pointer shadow-sm"
+                    icon={<Download className="w-3.5 h-3.5" />}
                     title="一键载入并播放所有离线缓存歌曲"
                   >
-                    <Download className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">离线</span>
-                    <span className="text-[10px] font-mono px-1 rounded bg-cyan-400/20 text-cyan-200">
-                      {offlineRecords.length}
-                    </span>
-                  </button>
+                    <span className="font-mono text-fg-secondary">{offlineRecords.length}</span>
+                  </Button>
                 )}
 
-                {/* Fullscreen 3D Spatial Shelf Trigger Button */}
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={handleOpen3DShelf}
-                  className="relative group flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#0071e3]/20 via-cyan-500/15 to-indigo-500/20 border border-cyan-400/35 hover:border-cyan-400/70 text-cyan-300 hover:text-white shadow-[0_0_20px_rgba(6,182,212,0.15)] hover:shadow-[0_0_25px_rgba(6,182,212,0.4)] transition-all duration-300 text-xs font-medium overflow-hidden"
+                  icon={<Box className="w-3.5 h-3.5" />}
                   title="进入全屏 Mineradio 3D 空间唱片架"
                 >
-                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 pointer-events-none" />
-                  <Box className="w-3.5 h-3.5 text-cyan-400 group-hover:rotate-12 group-hover:scale-110 transition-transform" />
-                  <span className="tracking-wide hidden sm:inline">3D 唱片架</span>
-                </button>
+                  <span className="hidden sm:inline">3D 唱片架</span>
+                </Button>
 
-                {/* Search Toggle */}
                 <button
                   type="button"
                   onClick={() => setIsSearchOpen((prev) => !prev)}
-                  className={
+                  aria-label="过滤队列曲目"
+                  aria-pressed={isSearchOpen}
+                  className={`w-7 h-7 rounded-control flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                     isSearchOpen
-                      ? "w-8 h-8 rounded-xl flex items-center justify-center transition-all bg-[#0071e3] text-white"
-                      : "w-8 h-8 rounded-xl flex items-center justify-center transition-all bg-white/[0.04] hover:bg-white/[0.08] text-white/60 hover:text-white border border-white/[0.06]"
-                  }
+                      ? "bg-emphasis text-emphasis-contrast"
+                      : "text-fg-secondary hover:bg-white/[0.06] hover:text-fg"
+                  }`}
                   title="过滤队列曲目"
                 >
                   <Search className="w-3.5 h-3.5" />
                 </button>
 
-                {/* Clear Queue Button */}
                 {queue.length > 0 && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="danger"
+                    size="sm"
                     onClick={clearQueue}
-                    className="w-8 h-8 rounded-xl bg-white/[0.04] hover:bg-red-500/20 text-white/50 hover:text-red-300 border border-white/[0.06] hover:border-red-500/30 flex items-center justify-center transition-all"
+                    aria-label="清空当前队列"
                     title="清空当前队列"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                    icon={<Trash2 className="w-3.5 h-3.5" />}
+                    className="w-7 px-0"
+                  />
                 )}
 
-                {/* Close Button */}
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={onClose}
-                  className="w-8 h-8 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-white/70 hover:text-white border border-white/10 flex items-center justify-center transition-all"
+                  aria-label="收起播放列表"
                   title="收起播放列表 (Esc / Q)"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                  icon={<X className="w-4 h-4" />}
+                  className="w-7 px-0"
+                />
               </div>
             </div>
 
@@ -455,22 +424,24 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({ isOpen, onClose }) => {
                   className="overflow-hidden"
                 >
                   <div className="relative flex items-center">
-                    <Search className="absolute left-3 w-3.5 h-3.5 text-white/40 pointer-events-none" />
+                    <Search className="absolute left-3 w-3.5 h-3.5 text-fg-tertiary pointer-events-none" />
                     <input
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="在队列中搜索歌曲、歌手..."
-                      className="w-full h-9 pl-9 pr-8 bg-white/[0.06] border border-white/10 rounded-xl text-xs text-white placeholder-white/30 focus:outline-none focus:border-[#2997ff]/60 focus:bg-white/[0.08] transition-all"
+                      aria-label="在队列中搜索歌曲或歌手"
+                      className="w-full h-9 pl-9 pr-8 bg-surface-content border border-line rounded-control text-body text-fg placeholder:text-fg-tertiary focus:outline-none focus:border-emphasis/60 transition-colors"
                       autoFocus
                     />
                     {searchQuery && (
                       <button
                         type="button"
                         onClick={() => setSearchQuery("")}
-                        className="absolute right-2.5 w-4 h-4 rounded-full bg-white/10 hover:bg-white/20 text-white/60 flex items-center justify-center text-[10px]"
+                        aria-label="清空搜索"
+                        className="absolute right-2 w-5 h-5 rounded-control hover:bg-white/[0.08] text-fg-tertiary hover:text-fg flex items-center justify-center text-caption"
                       >
-                        ×
+                        <X className="w-3 h-3" />
                       </button>
                     )}
                   </div>
@@ -479,28 +450,29 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({ isOpen, onClose }) => {
             </AnimatePresence>
           </div>
 
-          {/* Master Track List Content (virtualized) */}
-          <div className="relative z-10 flex-1 min-h-0 flex flex-col">
+          {/* Track List Content (virtualized) */}
+          <div className="flex-1 min-h-0 flex flex-col">
             {filteredQueue.length === 0 ? (
-              <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-8 text-center text-white/40">
-                <div className="w-16 h-16 rounded-3xl bg-white/[0.03] border border-white/[0.06] flex items-center justify-center mb-4 text-white/20 shadow-inner">
-                  <ListMusic className="w-8 h-8" />
+              <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-8 text-center text-fg-tertiary">
+                <div className="w-14 h-14 rounded-card bg-surface-content border border-line flex items-center justify-center mb-4 text-fg-tertiary">
+                  <ListMusic className="w-6 h-6" />
                 </div>
-                <p className="text-sm font-medium text-white/60">
+                <p className="text-subhead font-medium text-fg-secondary">
                   {searchQuery ? "未找到匹配的歌曲" : "播放队列为空"}
                 </p>
-                <p className="text-xs text-white/30 mt-1 max-w-[220px]">
+                <p className="text-caption text-fg-tertiary mt-1 max-w-[220px]">
                   {searchQuery ? "请尝试其他关键词过滤" : "在曲库或搜索中点击歌曲开始播放"}
                 </p>
                 {offlineRecords.length > 0 && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="primary"
+                    size="md"
                     onClick={handlePlayOfflineLibrary}
-                    className="mt-4 flex items-center gap-2 px-4 py-2 rounded-2xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 text-xs font-bold transition-all active:scale-95 cursor-pointer shadow-lg"
+                    icon={<Download className="w-4 h-4" />}
+                    className="mt-4"
                   >
-                    <Download className="w-4 h-4" />
-                    <span>载入并播放离线下载歌曲 ({offlineRecords.length} 首)</span>
-                  </button>
+                    载入并播放离线歌曲 ({offlineRecords.length} 首)
+                  </Button>
                 )}
               </div>
             ) : featureFlags.virtualListQueue ? (
@@ -524,27 +496,28 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({ isOpen, onClose }) => {
             )}
           </div>
 
-          {/* Footer Dock Bar */}
-          <div className="relative z-10 px-5 py-3 border-t border-white/[0.06] bg-black/50 backdrop-blur-xl flex items-center justify-between text-[11px] text-white/40 font-mono">
+          {/* Footer Bar */}
+          <div className="px-5 py-3 border-t border-line flex items-center justify-between text-caption text-fg-tertiary shrink-0">
             <div className="flex items-center gap-2">
-              <span className="px-1.5 py-0.5 rounded bg-white/10 text-white/70 text-[10px]">Q</span>
+              <kbd className="px-1.5 py-0.5 rounded-control bg-surface-content border border-line text-fg-secondary font-mono text-caption">
+                Q
+              </kbd>
               <span>唤出 / 收起</span>
-              <span className="text-white/20">·</span>
-              <span className="px-1.5 py-0.5 rounded bg-white/10 text-white/70 text-[10px]">
+              <span className="opacity-50">·</span>
+              <kbd className="px-1.5 py-0.5 rounded-control bg-surface-content border border-line text-fg-secondary font-mono text-caption">
                 ESC
-              </span>
+              </kbd>
               <span>退出</span>
             </div>
             <button
               type="button"
               onClick={handleOpen3DShelf}
-              className="flex items-center gap-1 text-cyan-400/90 hover:text-cyan-300 transition-colors"
+              className="text-fg-secondary hover:text-fg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 rounded-control px-1.5 py-0.5"
             >
-              <Sparkles className="w-3 h-3 text-cyan-400" />
-              <span>全屏 3D 唱片架</span>
+              全屏 3D 唱片架
             </button>
           </div>
-        </motion.div>
+        </motion.aside>
       </div>
     </AnimatePresence>
   );
