@@ -9,6 +9,7 @@ import { usePlayerStore } from "@/store/playerStore";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { useQueueStore } from "@/store/queueStore";
 import { useUIStore } from "@/store/uiStore";
+import { useUiShellStore } from "@/store/uiShellStore";
 import { useToastStore } from "@/store/toastStore";
 import type { Song } from "@/types/song";
 type MockImageProps = ImgHTMLAttributes<HTMLImageElement> & {
@@ -89,6 +90,7 @@ const audioInitialState = useAudioStore.getInitialState();
 const playerInitialState = usePlayerStore.getInitialState();
 const queueInitialState = useQueueStore.getInitialState();
 const uiInitialState = useUIStore.getInitialState();
+const uiShellInitialState = useUiShellStore.getInitialState();
 const toastInitialState = useToastStore.getState();
 
 function demoSong(): Song {
@@ -115,6 +117,7 @@ describe("MusicCardStack", () => {
     usePlayerStore.setState(playerInitialState, true);
     useQueueStore.setState(queueInitialState, true);
     useUIStore.setState(uiInitialState, true);
+    useUiShellStore.setState(uiShellInitialState, true);
     useToastStore.setState(toastInitialState, true);
     usePlaylistStore.setState({ songs: [demoSong()], filteredSongs: [demoSong()] });
     container = document.createElement("div");
@@ -204,5 +207,158 @@ describe("MusicCardStack", () => {
     });
 
     expect(useAudioStore.getState().currentSong?.id).toBe("song-real-1");
+  });
+
+  it("renders matte-graphite SVG vinyl grooves and spins only while actively playing", async () => {
+    const playableSong: Song = {
+      id: "song-vinyl-1",
+      title: "Midnight Groove",
+      artist: "Studio Band",
+      album: "Mono LP",
+      cover: "https://example.com/vinyl.jpg",
+      audioUrl: "https://example.com/vinyl.mp3",
+      duration: 240,
+      source: "local",
+    };
+
+    usePlaylistStore.setState({
+      songs: [playableSong],
+      filteredSongs: [playableSong],
+    });
+    usePlayerStore.setState({ currentSong: playableSong });
+
+    const { MusicCardStack } = await import("./MusicCardStack");
+
+    await act(async () => {
+      root.render(<MusicCardStack />);
+    });
+
+    const disc = container.querySelector('[data-testid="home-vinyl-disc"]');
+    const rotor = container.querySelector('[data-testid="home-vinyl-rotor"]');
+    expect(disc).not.toBeNull();
+    expect(rotor).not.toBeNull();
+    expect(disc?.querySelectorAll("svg circle").length).toBeGreaterThan(20);
+    expect(rotor?.className).not.toContain("vinyl-rotating-active");
+
+    await act(async () => {
+      useAudioStore.setState({ currentSong: playableSong, isPlaying: true });
+    });
+
+    expect(container.querySelector('[data-testid="home-vinyl-rotor"]')?.className).toContain(
+      "vinyl-rotating-active"
+    );
+  });
+
+  it("keeps the album jacket unobstructed and places title, artist, and details action below it", async () => {
+    const song: Song = {
+      id: "song-editorial-1",
+      title: "Pure Cover Art",
+      artist: "Editorial Artist",
+      album: "Gallery Edition",
+      cover: "https://example.com/art.jpg",
+      audioUrl: "https://example.com/art.mp3",
+      duration: 200,
+      source: "local",
+    };
+
+    usePlaylistStore.setState({
+      songs: [song],
+      filteredSongs: [song],
+    });
+
+    const { MusicCardStack } = await import("./MusicCardStack");
+
+    await act(async () => {
+      root.render(<MusicCardStack />);
+    });
+
+    const jacket = container.querySelector('[data-testid="active-album-jacket"]');
+    const caption = container.querySelector('[data-testid="active-album-caption"]');
+    expect(jacket).not.toBeNull();
+    expect(caption).not.toBeNull();
+
+    // Jacket uses crisp LP corner radius and has no title/details text overlaid on top
+    expect(jacket?.className).toContain("rounded-card");
+    expect(jacket?.querySelector("h3")).toBeNull();
+    expect(jacket?.textContent?.trim()).toBe("");
+
+    // Caption holds song title, artist, and details button
+    expect(caption?.querySelector("h3")?.textContent).toBe("Pure Cover Art");
+    expect(caption?.textContent).toContain("Editorial Artist");
+
+    const detailsBtn = Array.from(caption?.querySelectorAll("button") ?? []).find((btn) =>
+      btn.textContent?.includes("详情")
+    );
+    expect(detailsBtn).toBeDefined();
+
+    await act(async () => {
+      detailsBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+
+    expect(useUiShellStore.getState().currentView).toBe("player");
+    expect(useAudioStore.getState().currentSong).toBeNull();
+  });
+
+  it("navigates between tracks with keyboard arrows and updates the caption", async () => {
+    const tracks: Song[] = [
+      {
+        id: "track-a",
+        title: "First Track",
+        artist: "Artist A",
+        album: "Album A",
+        cover: "https://example.com/a.jpg",
+        audioUrl: "https://example.com/a.mp3",
+        duration: 180,
+        source: "local",
+      },
+      {
+        id: "track-b",
+        title: "Second Track",
+        artist: "Artist B",
+        album: "Album B",
+        cover: "https://example.com/b.jpg",
+        audioUrl: "https://example.com/b.mp3",
+        duration: 190,
+        source: "local",
+      },
+      {
+        id: "track-c",
+        title: "Third Track",
+        artist: "Artist C",
+        album: "Album C",
+        cover: "https://example.com/c.jpg",
+        audioUrl: "https://example.com/c.mp3",
+        duration: 200,
+        source: "local",
+      },
+    ];
+
+    usePlaylistStore.setState({ songs: tracks, filteredSongs: tracks });
+
+    const { MusicCardStack } = await import("./MusicCardStack");
+
+    await act(async () => {
+      root.render(<MusicCardStack />);
+    });
+
+    expect(container.querySelector('[data-testid="active-album-caption"] h3')?.textContent).toBe(
+      "First Track"
+    );
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    });
+
+    expect(container.querySelector('[data-testid="active-album-caption"] h3')?.textContent).toBe(
+      "Second Track"
+    );
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft" }));
+    });
+
+    expect(container.querySelector('[data-testid="active-album-caption"] h3')?.textContent).toBe(
+      "First Track"
+    );
   });
 });
