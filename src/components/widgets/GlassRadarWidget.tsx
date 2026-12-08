@@ -5,6 +5,7 @@ import { motion, useMotionValue, useTransform, AnimatePresence } from "framer-mo
 import { Radar } from "lucide-react";
 import { useEmotionStore } from "@/store/emotionStore";
 import { usePlayerStore } from "@/store/playerStore";
+import { estimateSongEmotion } from "@/lib/emotion/localEmotionEstimator";
 import { toast } from "@/components/shared/GlassToast";
 
 const DEBOUNCE_TIME = 500;
@@ -35,7 +36,7 @@ export const GlassRadarWidget: React.FC = () => {
   const currentEmotion = useMemo(
     () =>
       currentSong
-        ? emotionMap[currentSong.id] || DEFAULT_EMOTION
+        ? emotionMap[currentSong.id] || estimateSongEmotion(currentSong)
         : globalEmotion || DEFAULT_EMOTION,
     [currentSong, emotionMap, globalEmotion]
   );
@@ -66,7 +67,7 @@ export const GlassRadarWidget: React.FC = () => {
 
     debounceTimerRef.current = setTimeout(() => {
       if (currentSong) {
-        saveSongEmotion(currentSong.id, finalX, finalY);
+        saveSongEmotion(currentSong.id, finalX, finalY, undefined, "manual");
         const q = getQuadrant(finalX, finalY);
         const labels: Record<string, string> = {
           Q1: "高能明亮",

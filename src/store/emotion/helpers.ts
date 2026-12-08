@@ -2,8 +2,10 @@
 // emotionStore.ts stays inside the 400-line store budget (scripts/check-store-budgets.mjs).
 // The store re-exports the public emotion entry points, so its public surface is unchanged.
 
+import type { BPMInfo } from "@/lib/audio/bpmInfo";
+import { buildEmotionPointsFromSongs } from "@/lib/emotion/localEmotionEstimator";
 import { saveSongEmotions } from "@/services/metadataStorage";
-import type { EmotionCoordinate, EmotionPoint } from "@/types/emotion";
+import type { EmotionCoordinate, EmotionPoint, EmotionSource } from "@/types/emotion";
 import type { Song } from "@/types/song";
 
 export interface AIConfig {
@@ -17,6 +19,7 @@ export interface EmotionCallbacks {
   getSongs: () => Song[];
   getAIConfig: () => { isEnabled: boolean; config: AIConfig | null };
   onEmotionSaved: (songId: string) => void;
+  getBPMInfo?: (songId: string) => BPMInfo | undefined;
 }
 
 let emotionCallbacks: EmotionCallbacks = {
@@ -53,7 +56,13 @@ export interface EmotionState {
   dragPointId: string | null;
 
   updateRealtimeCoordinates: (x: number, y: number) => void;
-  saveSongEmotion: (songId: string, x: number, y: number, description?: string) => void;
+  saveSongEmotion: (
+    songId: string,
+    x: number,
+    y: number,
+    description?: string,
+    source?: EmotionSource
+  ) => void;
   setEmotionMap: (map: Record<string, EmotionCoordinate>) => void;
   initializeEmotions: () => Promise<void>;
   initializePoints: (songs: Song[]) => void;
@@ -129,31 +138,7 @@ export function buildEmotionPoints(
   songs: Song[],
   emotionMap: Record<string, EmotionCoordinate>
 ): EmotionPoint[] {
-  return songs
-    .map((song) => {
-      let coords = emotionMap[song.id];
-      if (!coords) {
-        let hash = 0;
-        for (let i = 0; i < song.id.length; i++) {
-          hash = (Math.imul(31, hash) + song.id.charCodeAt(i)) | 0;
-        }
-        const randX = (Math.abs(hash) % 1000) / 500 - 1;
-        const randY = (Math.abs(hash * 13) % 1000) / 500 - 1;
-        coords = { x: randX, y: randY };
-      }
-      return {
-        id: song.id,
-        title: song.title || "Unknown Title",
-        artist: song.artist || "Unknown Artist",
-        cover: song.cover,
-        tags: song.genre ? [song.genre] : undefined,
-        x: coords.x,
-        y: coords.y,
-        description: coords.description,
-        isTagged: !!emotionMap[song.id],
-      };
-    })
-    .sort((a, b) => (b.isTagged ? 1 : 0) - (a.isTagged ? 1 : 0));
+  return buildEmotionPointsFromSongs(songs, emotionMap, emotionCallbacks.getBPMInfo);
 }
 
 export function buildEmotionPrompt(song: Song): string {
