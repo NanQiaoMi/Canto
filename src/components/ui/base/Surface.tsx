@@ -16,8 +16,9 @@ export interface SurfaceProps extends React.HTMLAttributes<HTMLDivElement> {
 
 const LEVEL_CLASS: Record<SurfaceLevel, string> = {
   base: "bg-surface-base",
-  content: "rounded-card bg-surface-content",
-  float: "rounded-float border border-line bg-surface-float shadow-float backdrop-blur-float",
+  content: "rounded-card border border-line bg-surface-content shadow-raise",
+  float:
+    "rounded-float border border-line-strong bg-surface-float shadow-float backdrop-blur-float backdrop-saturate-150",
 };
 
 export function surfaceClassName(level: SurfaceLevel = "content"): string {
