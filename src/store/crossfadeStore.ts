@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { AudioEngine } from "@/lib/audio/AudioEngine";
-import type { BPMInfo } from "@/lib/audio/bpmInfo";
+import { detectBPMFromBlob } from "@/lib/audio/bpmDetector";
+import { isDetectedBPM, type BPMInfo } from "@/lib/audio/bpmInfo";
 
 export type { BPMInfo };
 
@@ -151,87 +151,14 @@ export const useCrossfadeStore = create<CrossfadeState>()(
       },
 
       analyzeSongBPM: async (songId: string, audioBlob: Blob): Promise<BPMInfo> => {
-        const arrayBuffer = await audioBlob.arrayBuffer();
-        const engine = AudioEngine.getInstance();
-        const audioContext = engine.getContext();
-
-        if (!audioContext) {
-          throw new Error("Audio context not available");
-        }
-
-        const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
-
-        const channelData = audioBuffer.getChannelData(0);
-        const sampleRate = audioBuffer.sampleRate;
-
-        const downsampleFactor = 4;
-        const downsampledLength = Math.floor(channelData.length / downsampleFactor);
-        const downsampled = new Float32Array(downsampledLength);
-
-        for (let i = 0; i < downsampledLength; i++) {
-          downsampled[i] = Math.abs(channelData[i * downsampleFactor]);
-        }
-
-        const windowSize = Math.floor(sampleRate / downsampleFactor);
-        const hopSize = Math.floor(windowSize / 4);
-        const numWindows = Math.floor((downsampled.length - windowSize) / hopSize);
-
-        const onsetStrengths: number[] = [];
-
-        for (let i = 0; i < numWindows; i++) {
-          const start = i * hopSize;
-          let energy = 0;
-          const prevEnergy = i > 0 ? onsetStrengths[i - 1] : 0;
-
-          for (let j = 0; j < windowSize; j++) {
-            energy += downsampled[start + j] * downsampled[start + j];
-          }
-          energy /= windowSize;
-
-          const onset = Math.max(0, energy - prevEnergy);
-          onsetStrengths.push(onset);
-        }
-
-        const minBPM = 60;
-        const maxBPM = 200;
-        const minLag = Math.floor(((60 / maxBPM) * sampleRate) / downsampleFactor / hopSize);
-        const maxLag = Math.floor(((60 / minBPM) * sampleRate) / downsampleFactor / hopSize);
-
-        const correlations: number[] = new Array(maxLag - minLag).fill(0);
-
-        for (let lag = minLag; lag < maxLag; lag++) {
-          let correlation = 0;
-          let norm1 = 0;
-          let norm2 = 0;
-
-          for (let i = 0; i < numWindows - lag; i++) {
-            correlation += onsetStrengths[i] * onsetStrengths[i + lag];
-            norm1 += onsetStrengths[i] * onsetStrengths[i];
-            norm2 += onsetStrengths[i + lag] * onsetStrengths[i + lag];
-          }
-
-          correlations[lag - minLag] = correlation / (Math.sqrt(norm1 * norm2) + 1e-10);
-        }
-
-        let bestLag = minLag;
-        let bestCorrelation = correlations[0];
-
-        for (let i = 1; i < correlations.length; i++) {
-          if (correlations[i] > bestCorrelation) {
-            bestCorrelation = correlations[i];
-            bestLag = i + minLag;
-          }
-        }
-
-        const bestBPM = (60 * sampleRate) / downsampleFactor / hopSize / bestLag;
-        const clampedBPM = Math.max(60, Math.min(200, bestBPM));
-        const confidence = Math.min(1, bestCorrelation);
+        const result = await detectBPMFromBlob(audioBlob);
 
         const bpmInfo: BPMInfo = {
           songId,
-          bpm: clampedBPM,
-          confidence,
+          bpm: result.bpm,
+          confidence: result.confidence,
           timestamp: Date.now(),
+          detector: result.detector,
         };
 
         get().addBPMInfo(bpmInfo);
@@ -334,12 +261,14 @@ export const useCrossfadeStore = create<CrossfadeState>()(
 
         for (let i = 0; i < songs.length; i++) {
           const song1 = songs[i];
-          const bpm1 = state.getBPMInfo(song1.id)?.bpm || song1.bpm;
+          const info1 = state.getBPMInfo(song1.id);
+          const bpm1 = (isDetectedBPM(info1) ? info1.bpm : undefined) || song1.bpm;
           if (!bpm1) continue;
 
           for (let j = i + 1; j < songs.length; j++) {
             const song2 = songs[j];
-            const bpm2 = state.getBPMInfo(song2.id)?.bpm || song2.bpm;
+            const info2 = state.getBPMInfo(song2.id);
+            const bpm2 = (isDetectedBPM(info2) ? info2.bpm : undefined) || song2.bpm;
             if (!bpm2) continue;
 
             const score = state.calculateBPMMatchScore(bpm1, bpm2);

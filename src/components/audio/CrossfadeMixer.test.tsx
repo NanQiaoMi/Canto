@@ -45,6 +45,7 @@ const CROSSFADE_SONG_ROW_HEIGHT = 72;
 const mocks = vi.hoisted(() => ({
   renderCrossfadePreview: vi.fn(),
   resolveAudioSourceBlob: vi.fn(),
+  detectBPMFromBlob: vi.fn(),
 }));
 
 vi.mock("framer-motion", () => ({
@@ -64,6 +65,10 @@ vi.mock("@/lib/audio/audioSource", () => ({
 
 vi.mock("@/lib/audio/crossfadeRenderer", () => ({
   renderCrossfadePreview: mocks.renderCrossfadePreview,
+}));
+
+vi.mock("@/lib/audio/bpmDetector", () => ({
+  detectBPMFromBlob: mocks.detectBPMFromBlob,
 }));
 
 function clickButton(button: Element | undefined) {
@@ -101,6 +106,7 @@ describe("CrossfadeMixer", () => {
     songs = baseSongs;
     mocks.renderCrossfadePreview.mockReset();
     mocks.resolveAudioSourceBlob.mockReset();
+    mocks.detectBPMFromBlob.mockReset();
     originalClientHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientHeight");
     Object.defineProperty(HTMLElement.prototype, "clientHeight", {
       configurable: true,
@@ -258,6 +264,65 @@ describe("CrossfadeMixer", () => {
       button.textContent?.includes("分析 BPM")
     );
     expect(analyze?.hasAttribute("disabled")).toBe(true);
+
+    await act(async () => root.unmount());
+  });
+
+  it("analyzes selected songs via real BPM detector and surfaces low-confidence results", async () => {
+    vi.stubGlobal("OfflineAudioContext", function OfflineAudioContext() {});
+    const blobA = new Blob([new Uint8Array([1, 2])], { type: "audio/mp3" });
+    const blobB = new Blob([new Uint8Array([3, 4])], { type: "audio/mp3" });
+    mocks.resolveAudioSourceBlob
+      .mockResolvedValueOnce({ blob: blobA, sourceLabel: "a.mp3", inferredFormat: "mp3" })
+      .mockResolvedValueOnce({ blob: blobB, sourceLabel: "b.mp3", inferredFormat: "mp3" });
+    mocks.detectBPMFromBlob
+      .mockResolvedValueOnce({ bpm: 124.5, confidence: 0.86, detector: "onset-autocorr-v1" })
+      .mockResolvedValueOnce({ bpm: 92.0, confidence: 0.18, detector: "onset-autocorr-v1" });
+
+    const { container, root } = await renderMixer();
+
+    const selectAll = Array.from(container.querySelectorAll("button")).find(
+      (button) => button.textContent?.trim() === "全选"
+    );
+    await act(async () => clickButton(selectAll));
+
+    const analyze = Array.from(container.querySelectorAll("button")).find((button) =>
+      button.textContent?.includes("分析 BPM")
+    );
+    expect(analyze?.hasAttribute("disabled")).toBe(false);
+
+    await act(async () => clickButton(analyze));
+
+    expect(mocks.resolveAudioSourceBlob).toHaveBeenCalledTimes(2);
+    expect(mocks.detectBPMFromBlob).toHaveBeenCalledWith(blobA);
+    expect(mocks.detectBPMFromBlob).toHaveBeenCalledWith(blobB);
+    expect(container.textContent).toContain("124.5");
+    expect(container.textContent).toContain("92.0");
+    expect(container.textContent).toContain("低置信度");
+    expect(container.textContent).toContain("2 首已检测 BPM");
+    expect(container.textContent).toContain("已完成 2 首节拍检测，其中 1 首低置信度");
+
+    await act(async () => root.unmount());
+  });
+
+  it("handles missing or unreadable audio gracefully during BPM analysis", async () => {
+    vi.stubGlobal("OfflineAudioContext", function OfflineAudioContext() {});
+    mocks.resolveAudioSourceBlob.mockRejectedValueOnce(new Error("No audio source available"));
+
+    const { container, root } = await renderMixer();
+
+    const firstRow = container.querySelector('[data-crossfade-index="0"]');
+    await act(async () => {
+      firstRow?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+
+    const analyze = Array.from(container.querySelectorAll("button")).find((button) =>
+      button.textContent?.includes("分析 BPM")
+    );
+    await act(async () => clickButton(analyze));
+
+    expect(container.textContent).toContain("检测失败（No audio source available）");
+    expect(container.textContent).toContain("0 首已检测 BPM");
 
     await act(async () => root.unmount());
   });

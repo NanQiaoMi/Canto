@@ -1,10 +1,10 @@
 "use client";
 
-import React, { memo, useState, useCallback, useEffect } from "react";
+import React, { memo, useState, useCallback, useEffect, useRef } from "react";
 import { resolveAudioSourceBlob } from "@/lib/audio/audioSource";
 import { renderCrossfadePreview } from "@/lib/audio/crossfadeRenderer";
 import { canRenderCrossfadePreview, detect } from "@/lib/audio/processingCapabilities";
-import { isDetectedBPM } from "@/lib/audio/bpmInfo";
+import { isDetectedBPM, isLowConfidenceBPM, type BPMInfo } from "@/lib/audio/bpmInfo";
 import { useCrossfadeStore } from "@/store/crossfadeStore";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
@@ -38,7 +38,7 @@ interface CrossfadeSongRowProps {
   song: { id: string; title: string; artist: string };
   index: number;
   selected: boolean;
-  bpm?: number;
+  bpmInfo?: BPMInfo;
   onToggle: (songId: string) => void;
 }
 
@@ -47,9 +47,11 @@ const CrossfadeSongRow = memo(function CrossfadeSongRow({
   song,
   index,
   selected,
-  bpm,
+  bpmInfo,
   onToggle,
 }: CrossfadeSongRowProps) {
+  const lowConfidence = isLowConfidenceBPM(bpmInfo);
+
   return (
     <div
       data-crossfade-index={index}
@@ -74,10 +76,28 @@ const CrossfadeSongRow = memo(function CrossfadeSongRow({
         <div className="text-sm font-medium text-white truncate">{song.title}</div>
         <div className="text-xs text-gray-400 truncate">{song.artist}</div>
       </div>
-      {bpm ? (
+      {bpmInfo ? (
         <div className="flex items-center gap-2">
-          <span className="text-emerald-400 font-mono text-sm font-bold">{bpm.toFixed(1)}</span>
-          <span className="text-gray-500 text-xs">BPM</span>
+          {bpmInfo.bpm > 0 && (
+            <>
+              <span
+                className={`font-mono text-sm font-bold ${
+                  lowConfidence ? "text-amber-300" : "text-emerald-400"
+                }`}
+              >
+                {bpmInfo.bpm.toFixed(1)}
+              </span>
+              <span className="text-gray-500 text-xs">BPM</span>
+            </>
+          )}
+          {lowConfidence && (
+            <span
+              className="text-xs text-amber-400"
+              title={`置信度 ${Math.round(bpmInfo.confidence * 100)}%`}
+            >
+              低置信度
+            </span>
+          )}
         </div>
       ) : (
         <span className="text-xs text-gray-500">未检测</span>
@@ -95,6 +115,7 @@ const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
   const presets = useCrossfadeStore((state) => state.presets);
   const setSettings = useCrossfadeStore((state) => state.setSettings);
   const getBPMInfo = useCrossfadeStore((state) => state.getBPMInfo);
+  const analyzeSongBPM = useCrossfadeStore((state) => state.analyzeSongBPM);
   const addToQueue = useCrossfadeStore((state) => state.addToQueue);
   const updateQueueItemStatus = useCrossfadeStore((state) => state.updateQueueItemStatus);
   const incrementProcessed = useCrossfadeStore((state) => state.incrementProcessed);
@@ -106,31 +127,123 @@ const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
   const songs = usePlaylistStore(selectSongs);
   const [activeTab, setActiveTab] = useState<"analyze" | "queue" | "settings">("analyze");
   const [selectedSongs, setSelectedSongs] = useState<string[]>([]);
-  const [previewBPM, setPreviewBPM] = useState<Record<string, number>>({});
+  const [previewBPM, setPreviewBPM] = useState<Record<string, BPMInfo>>({});
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analyzeProgress, setAnalyzeProgress] = useState<{
+    completed: number;
+    total: number;
+  } | null>(null);
+  const [analyzeFeedback, setAnalyzeFeedback] = useState<{
+    kind: "info" | "error";
+    message: string;
+  } | null>(null);
+  const mountedRef = useRef(true);
   const capabilities = detect();
   const crossfadePreviewAvailable = canRenderCrossfadePreview(capabilities);
 
   useEffect(() => {
-    const bpmMap: Record<string, number> = {};
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const bpmMap: Record<string, BPMInfo> = {};
     songs.forEach((song) => {
       const info = getBPMInfo(song.id);
       if (isDetectedBPM(info)) {
-        bpmMap[song.id] = info.bpm;
+        bpmMap[song.id] = info;
       }
     });
-    queueMicrotask(() => setPreviewBPM(bpmMap));
+    queueMicrotask(() => {
+      if (mountedRef.current) {
+        setPreviewBPM(bpmMap);
+      }
+    });
   }, [songs, bpmDatabase, getBPMInfo]);
+
+  const handleAnalyzeBPM = useCallback(async () => {
+    if (isAnalyzing || selectedSongs.length === 0) return;
+    if (!crossfadePreviewAvailable) {
+      setAnalyzeFeedback({
+        kind: "error",
+        message: "当前浏览器不支持离线音频解码，无法检测 BPM",
+      });
+      return;
+    }
+
+    const targets = selectedSongs.slice();
+    setIsAnalyzing(true);
+    setAnalyzeFeedback(null);
+    setAnalyzeProgress({ completed: 0, total: targets.length });
+
+    let succeeded = 0;
+    let lowConfidenceCount = 0;
+    let failed = 0;
+    let firstError = "";
+
+    for (let index = 0; index < targets.length; index += 1) {
+      const songId = targets[index];
+      const song = songs.find((item) => item.id === songId);
+      if (!song) {
+        failed += 1;
+        if (!firstError) firstError = "曲库中未找到歌曲";
+      } else {
+        try {
+          const source = await resolveAudioSourceBlob(song);
+          const result = await analyzeSongBPM(song.id, source.blob);
+          succeeded += 1;
+          if (isLowConfidenceBPM(result)) {
+            lowConfidenceCount += 1;
+          }
+        } catch (error) {
+          failed += 1;
+          if (!firstError) {
+            firstError = error instanceof Error ? error.message : "音频解码失败";
+          }
+        }
+      }
+
+      if (mountedRef.current) {
+        setAnalyzeProgress({ completed: index + 1, total: targets.length });
+      }
+    }
+
+    if (!mountedRef.current) return;
+
+    setIsAnalyzing(false);
+    setAnalyzeProgress(null);
+
+    if (failed === 0) {
+      const suffix = lowConfidenceCount > 0 ? `，其中 ${lowConfidenceCount} 首低置信度` : "";
+      setAnalyzeFeedback({
+        kind: "info",
+        message: `已完成 ${succeeded} 首节拍检测${suffix}`,
+      });
+    } else if (succeeded > 0) {
+      setAnalyzeFeedback({
+        kind: "error",
+        message: `已完成 ${succeeded} 首，${failed} 首失败（${firstError}）`,
+      });
+    } else {
+      setAnalyzeFeedback({
+        kind: "error",
+        message: `检测失败（${firstError}）`,
+      });
+    }
+  }, [isAnalyzing, selectedSongs, crossfadePreviewAvailable, songs, analyzeSongBPM]);
 
   const handleFindPairs = useCallback(() => {
     const songsWithBPM = songs
-      .filter((song) => previewBPM[song.id])
-      .map((song) => ({ id: song.id, bpm: previewBPM[song.id] }));
+      .filter((song) => (previewBPM[song.id]?.bpm ?? 0) > 0)
+      .map((song) => ({ id: song.id, bpm: previewBPM[song.id].bpm }));
 
     const pairs = findCompatiblePairs(songsWithBPM);
 
     pairs.forEach((pair) => {
-      const fromBPM = previewBPM[pair.from] || 0;
-      const toBPM = previewBPM[pair.to] || 0;
+      const fromBPM = previewBPM[pair.from]?.bpm || 0;
+      const toBPM = previewBPM[pair.to]?.bpm || 0;
       addToQueue(pair.from, pair.to, fromBPM, toBPM);
     });
   }, [songs, previewBPM, findCompatiblePairs, addToQueue]);
@@ -158,7 +271,7 @@ const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
         song={song}
         index={index}
         selected={selectedSongs.includes(song.id)}
-        bpm={previewBPM[song.id]}
+        bpmInfo={previewBPM[song.id]}
         onToggle={toggleSongSelection}
       />
     ),
@@ -374,12 +487,27 @@ const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
                         </button>
                         <button
                           type="button"
-                          disabled
-                          title="节拍检测正在重写，暂不可用"
-                          className="px-4 py-1.5 text-xs bg-gray-600 cursor-not-allowed rounded-lg text-white/70 font-medium flex items-center gap-2"
+                          onClick={handleAnalyzeBPM}
+                          disabled={
+                            isAnalyzing || selectedSongs.length === 0 || !crossfadePreviewAvailable
+                          }
+                          title={
+                            !crossfadePreviewAvailable
+                              ? "当前浏览器不支持离线音频解码"
+                              : selectedSongs.length === 0
+                                ? "请先选择需要检测的歌曲"
+                                : "对已选歌曲进行节拍检测"
+                          }
+                          className="px-4 py-1.5 text-xs bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg transition-colors text-white font-medium flex items-center gap-2"
                         >
-                          <Activity className="w-3 h-3" />
-                          分析 BPM（暂不可用）
+                          {isAnalyzing ? (
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                          ) : (
+                            <Activity className="w-3 h-3" />
+                          )}
+                          {isAnalyzing && analyzeProgress
+                            ? `分析中 (${analyzeProgress.completed}/${analyzeProgress.total})`
+                            : "分析 BPM"}
                         </button>
                         <button
                           onClick={handleFindPairs}
@@ -391,6 +519,19 @@ const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
                         </button>
                       </div>
                     </div>
+
+                    {analyzeFeedback && (
+                      <div
+                        role="status"
+                        className={`rounded-lg border px-3 py-2 text-xs ${
+                          analyzeFeedback.kind === "error"
+                            ? "border-amber-500/30 bg-amber-500/10 text-amber-200"
+                            : "border-white/15 bg-white/5 text-gray-200"
+                        }`}
+                      >
+                        {analyzeFeedback.message}
+                      </div>
+                    )}
 
                     {featureFlags.virtualListBatch ? (
                       <div
@@ -418,7 +559,7 @@ const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
                             song={song}
                             index={index}
                             selected={selectedSongs.includes(song.id)}
-                            bpm={previewBPM[song.id]}
+                            bpmInfo={previewBPM[song.id]}
                             onToggle={toggleSongSelection}
                           />
                         ))}
