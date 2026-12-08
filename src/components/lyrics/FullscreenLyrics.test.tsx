@@ -159,14 +159,121 @@ describe("FullscreenLyrics", () => {
     expectRestrainedClasses();
   });
 
-  it("纯音乐 / 短歌词展示 2px 中性白下划线且无发光渐变", () => {
+  it("纯音乐 / 短歌词展示液态玻璃音符容器与柔光中性白下划线", () => {
     const shortLyrics = "[00:00.00]纯音乐，请欣赏";
     mount(<FullscreenLyrics isOpen={true} onClose={() => {}} lyrics={shortLyrics} />);
 
     expect(container.textContent).toContain("纯音乐，请欣赏");
-    const underline = container.querySelector(".h-0\\.5.bg-fg");
+    const iconBox = container.querySelector("[data-instrumental-icon]");
+    expect(iconBox).not.toBeNull();
+    expect(iconBox?.className).toContain("bg-surface-float");
+    expect(iconBox?.className).toContain("backdrop-blur-glass");
+    expect(iconBox?.className).toContain("border-line-strong");
+    expect(iconBox?.className).toContain("shadow-float");
+
+    const underline = container.querySelector("[data-instrumental-underline]");
     expect(underline).not.toBeNull();
-    expect(container.innerHTML).not.toContain("bg-gradient-to-r");
+    expect(underline?.className).toContain("bg-gradient-to-r");
+    expect(underline?.className).toContain("via-white/90");
+    expect(underline?.className).toContain("shadow-glow");
+    expectRestrainedClasses();
+  });
+
+  it("同步歌词按距离应用光学景深模糊，并在 reduced-motion 下关闭模糊", () => {
+    const syncedLyrics = [
+      "[00:00.00]第一行",
+      "[00:05.00]第二行",
+      "[00:10.00]第三行（当前）",
+      "[00:15.00]第四行",
+      "[00:20.00]第五行",
+      "[00:25.00]第六行",
+      "[00:30.00]第七行（远距）",
+    ].join("\n");
+
+    mount(<FullscreenLyrics isOpen={true} onClose={() => {}} lyrics={syncedLyrics} />);
+
+    const lines = Array.from(container.querySelectorAll("[data-lyric-line]"));
+    expect(lines).toHaveLength(7);
+    // currentTime = 12 => idx 2 是当前行
+    expect(lines[2].getAttribute("data-active")).toBe("true");
+    expect(lines[2].getAttribute("data-blur")).toBe("blur(0px)");
+    expect(lines[1].getAttribute("data-blur")).toBe("blur(0.45px)");
+    expect(lines[0].getAttribute("data-blur")).toBe("blur(0.9px)");
+    expect(lines[5].getAttribute("data-blur")).toBe("blur(1.35px)");
+    expect(lines[6].getAttribute("data-blur")).toBe("blur(2.8px)");
+
+    // 模拟 prefers-reduced-motion: reduce
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(prefers-reduced-motion: reduce)",
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    try {
+      mount(<FullscreenLyrics isOpen={true} onClose={() => {}} lyrics={syncedLyrics} />);
+      const reducedLines = Array.from(container.querySelectorAll("[data-lyric-line]"));
+      for (const line of reducedLines) {
+        expect(line.getAttribute("data-blur")).toBe("blur(0px)");
+      }
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+
+    expectRestrainedClasses();
+  });
+
+  it("当前行具备柔和发光对比阴影，顶部按钮与底部进度条采用液态玻璃与微光样式", () => {
+    const syncedLyrics = [
+      "[00:00.00]第一行",
+      "[00:05.00]第二行",
+      "[00:10.00]当前发光行",
+      "[00:15.00]第四行",
+    ].join("\n");
+
+    // 默认柔和暗+亮对比阴影
+    useLyricSettingsStore.getState().setTextShadow(false);
+    mount(<FullscreenLyrics isOpen={true} onClose={() => {}} lyrics={syncedLyrics} />);
+
+    const activeLineParagraph = container.querySelector('[data-lyric-line][data-active="true"] p');
+    expect(activeLineParagraph).not.toBeNull();
+    expect((activeLineParagraph as HTMLElement).style.textShadow).toContain("rgba(0,0,0,0.72)");
+    expect((activeLineParagraph as HTMLElement).style.textShadow).toContain(
+      "rgba(255,255,255,0.22)"
+    );
+
+    // 开启自定义 textShadow 时使用 store 参数
+    act(() => {
+      useLyricSettingsStore.getState().setTextShadow(true);
+      useLyricSettingsStore.getState().setTextShadowBlur(18);
+      useLyricSettingsStore.getState().setTextShadowColor("rgba(255,255,255,0.4)");
+    });
+    const customShadowParagraph = container.querySelector(
+      '[data-lyric-line][data-active="true"] p'
+    );
+    expect((customShadowParagraph as HTMLElement).style.textShadow).toContain("18px");
+
+    // 丝绒暗角遮罩、顶部浮层液态玻璃控制按钮与发光进度条
+    expect(container.querySelector("[data-backdrop-vignette]")).not.toBeNull();
+
+    const settingsBtn = container.querySelector("[data-settings-button]");
+    const closeBtn = container.querySelector("[data-close-button]");
+    for (const btn of [settingsBtn, closeBtn]) {
+      expect(btn).not.toBeNull();
+      expect(btn?.className).toContain("backdrop-blur-float");
+      expect(btn?.className).toContain("border-line-strong");
+      expect(btn?.className).toContain("shadow-float");
+      expect(btn?.className).toContain("hover:shadow-glow");
+    }
+
+    const progressFill = container.querySelector("[data-progress-fill]");
+    expect(progressFill).not.toBeNull();
+    expect(progressFill?.className).toContain("shadow-glow");
     expectRestrainedClasses();
   });
 
