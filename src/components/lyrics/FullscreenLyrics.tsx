@@ -7,6 +7,7 @@ import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import { useBilingualLyricParser } from "@/hooks/useBilingualLyricParser";
 import { useLyricSettingsStore } from "@/store/lyricSettingsStore";
 import { useAlbumTheme } from "@/hooks/useAlbumTheme";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { surfaceClassName } from "@/components/ui/base";
 
 import { Settings, ChevronDown, Music2, X } from "lucide-react";
@@ -36,6 +37,7 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
   const duration = usePlaybackClock((state) => state.duration);
 
   const { themeColors } = useAlbumTheme(currentSong?.cover);
+  const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
 
   const showTranslation = useLyricSettingsStore((state) => state.showTranslation);
   const showTransliteration = useLyricSettingsStore((state) => state.showTransliteration);
@@ -190,17 +192,20 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
 
   // 滚动过渡配置
   const scrollTransition = React.useMemo(
-    () => ({
-      type: "spring" as const,
-      stiffness: 80,
-      damping: 25,
-      mass: 1,
-      restDelta: 0.01,
-    }),
-    []
+    () =>
+      prefersReducedMotion
+        ? { duration: 0.15 }
+        : {
+            type: "spring" as const,
+            stiffness: 80,
+            damping: 25,
+            mass: 1,
+            restDelta: 0.01,
+          },
+    [prefersReducedMotion]
   );
 
-  const floatingButtonClass = `${surfaceClassName("float")} rounded-full p-3 text-fg-secondary hover:text-fg hover:bg-white/10 transition-colors active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60`;
+  const floatingButtonClass = `${surfaceClassName("float")} rounded-full p-3 text-fg-secondary hover:text-fg hover:bg-white/15 hover:border-white/25 hover:shadow-glow transition-all duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60`;
 
   const hasCustomInactiveColor =
     Boolean(inactiveLineColor) && inactiveLineColor !== DEFAULT_INACTIVE_COLOR;
@@ -249,6 +254,16 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
           />
 
           <div className="absolute inset-0 bg-black/25" />
+
+          {/* 丝绒暗角遮罩 - 保证明暗封面下白色歌词均清晰易读 */}
+          <div
+            data-backdrop-vignette
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background:
+                "radial-gradient(ellipse at center, rgba(11,11,12,0.08) 0%, rgba(11,11,12,0.52) 100%)",
+            }}
+          />
         </div>
 
         {/* 左上角：歌词设置按钮 */}
@@ -291,7 +306,7 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
             <div
               className={`h-full flex flex-col justify-center items-center ${alignmentClass} space-y-4`}
             >
-              <div className="w-16 h-16 rounded-card bg-surface-content border border-line flex items-center justify-center mb-2 text-fg">
+              <div className="w-16 h-16 rounded-float bg-surface-float backdrop-blur-glass border border-line-strong shadow-float flex items-center justify-center mb-2 text-fg">
                 <Music2 className="w-8 h-8" />
               </div>
               <p className={`${fontFamilyClass} text-fg text-display font-bold tracking-tight`}>
@@ -309,7 +324,10 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
               transition={{ duration: 0.3, ease: "easeOut" }}
               className="w-full h-full flex flex-col justify-center items-center text-center px-4"
             >
-              <div className="w-16 h-16 rounded-card bg-surface-content border border-line flex items-center justify-center mb-8 text-fg">
+              <div
+                data-instrumental-icon
+                className="w-16 h-16 rounded-float bg-surface-float backdrop-blur-glass border border-line-strong shadow-float flex items-center justify-center mb-8 text-fg"
+              >
                 <Music2 className="w-8 h-8" />
               </div>
 
@@ -330,8 +348,10 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
                           fontWeight: isCurrent ? Math.max(700, fontWeight) : 500,
                           color: isCurrent ? currentLineColor || undefined : undefined,
                           textShadow: isCurrent
-                            ? "0 2px 12px rgba(0,0,0,0.65)"
-                            : "0 1px 6px rgba(0,0,0,0.4)",
+                            ? textShadow
+                              ? `0 2px 16px rgba(0,0,0,0.75), 0 0 ${textShadowBlur}px ${textShadowColor || "rgba(255,255,255,0.3)"}`
+                              : "0 2px 16px rgba(0,0,0,0.75), 0 0 32px rgba(255,255,255,0.26)"
+                            : "0 1px 8px rgba(0,0,0,0.45)",
                         }}
                       >
                         {lyric.original}
@@ -340,7 +360,8 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
                       {isCurrent && (
                         <motion.div
                           layoutId="fullscreenInstrumentalUnderline"
-                          className="mt-4 h-0.5 bg-fg"
+                          data-instrumental-underline
+                          className="mt-4 h-0.5 rounded-full bg-gradient-to-r from-transparent via-white/90 to-transparent shadow-glow"
                           style={{ width: "48%" }}
                         />
                       )}
@@ -362,19 +383,38 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
             >
               {lyrics.merged.map((lyric, idx) => {
                 const isCurrent = idx === currentIndex;
+                const distance = Math.abs(idx - currentIndex);
+                const isNear = distance <= 3;
+                const targetOpacity = isCurrent
+                  ? 1
+                  : isNear
+                    ? Math.max(0.35, 0.65 - distance * 0.12)
+                    : 0.2;
+                const targetFilter =
+                  prefersReducedMotion || isCurrent
+                    ? "blur(0px)"
+                    : isNear
+                      ? `blur(${Math.min(distance * 0.45, 1.8)}px)`
+                      : "blur(2.8px)";
 
                 return (
                   <motion.div
                     key={`${lyric.time}-${idx}`}
+                    data-lyric-line
+                    data-active={isCurrent ? "true" : "false"}
+                    data-blur={targetFilter}
                     ref={(el) => {
                       lyricRefs.current[idx] = el;
                     }}
                     initial={false}
                     animate={{
-                      scale: isCurrent ? 1.04 : 1,
-                      opacity: isCurrent ? 1 : 0.45,
+                      scale: isCurrent ? (prefersReducedMotion ? 1 : 1.04) : 1,
+                      opacity: targetOpacity,
+                      filter: targetFilter,
                     }}
-                    transition={{ duration: 0.35, ease: "easeOut" }}
+                    transition={
+                      prefersReducedMotion ? { duration: 0.15 } : { duration: 0.4, ease: "easeOut" }
+                    }
                     className={`flex flex-col ${alignmentClass}`}
                   >
                     {/* 原文 */}
@@ -395,9 +435,9 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
                             : undefined,
                         textShadow: isCurrent
                           ? textShadow
-                            ? `0 2px 12px rgba(0,0,0,0.65), 0 0 ${textShadowBlur}px ${textShadowColor || "rgba(0,0,0,0.3)"}`
-                            : "0 2px 12px rgba(0,0,0,0.65)"
-                          : "0 1px 6px rgba(0,0,0,0.4)",
+                            ? `0 2px 14px rgba(0,0,0,0.72), 0 0 ${textShadowBlur}px ${textShadowColor || "rgba(255,255,255,0.28)"}`
+                            : "0 2px 14px rgba(0,0,0,0.72), 0 0 28px rgba(255,255,255,0.22)"
+                          : "0 1px 6px rgba(0,0,0,0.45)",
                         WebkitTextStroke:
                           isCurrent && textStroke
                             ? `${textStrokeWidth}px ${textStrokeColor}`
@@ -472,7 +512,8 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
         {/* 进度指示器 */}
         <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/10">
           <div
-            className="h-full bg-fg/60"
+            data-progress-fill
+            className="h-full bg-fg/75 shadow-glow transition-[width] duration-150"
             style={{
               width: `${progressPercent}%`,
             }}
