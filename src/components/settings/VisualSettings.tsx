@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Sparkles, Gauge, RotateCcw, X, Check, Activity } from "lucide-react";
+import { Gauge, RotateCcw, X, Check, Activity } from "lucide-react";
+import { Button, surfaceClassName } from "@/components/ui/base";
 import {
   applyVisualQualityPreset,
   presetForLevel,
@@ -20,9 +21,9 @@ interface VisualSettingsPanelProps {
 const visualModes = [
   {
     id: "heavy" as const,
-    name: "液态玻璃 (Glass)",
-    subtitle: "Apple Vision 质感",
-    description: "深度磨砂景深与高动态微光透射，营造通透悬浮层级",
+    name: "磨砂玻璃",
+    subtitle: "深度磨砂层级",
+    description: "保留完整浮层磨砂与柔和投影，呈现清晰空间层次",
     blur: 30,
     shadow: 25,
     speed: 0.8,
@@ -30,9 +31,9 @@ const visualModes = [
   },
   {
     id: "light" as const,
-    name: "轻盈通透 (Light)",
+    name: "轻盈通透",
     subtitle: "均衡高频响应",
-    description: "适度模糊与低运算开销，保障轻快灵动的界面交互",
+    description: "适度模糊与低运算开销，保障轻快流畅的界面交互",
     blur: 10,
     shadow: 10,
     speed: 1.2,
@@ -40,9 +41,9 @@ const visualModes = [
   },
   {
     id: "minimal" as const,
-    name: "极简纯享 (Minimal)",
+    name: "极简纯享",
     subtitle: "纯净低耗电",
-    description: "移除多余装饰光效，极速响应并最大化续航时间",
+    description: "移除多余模糊与阴影开销，优先响应速度与续航",
     blur: 0,
     shadow: 0,
     speed: 1.5,
@@ -54,7 +55,7 @@ const performancePresetMeta: Record<string, { title: string; subtitle: string; d
   cinematic: {
     title: "电影画质",
     subtitle: "60 FPS · 高清细节",
-    desc: "全粒子流场地貌、光晕泛光与高动态空间运镜后处理",
+    desc: "完整粒子流场、光晕与空间运镜后处理",
   },
   balanced: {
     title: "均衡体验",
@@ -64,11 +65,11 @@ const performancePresetMeta: Record<string, { title: string; subtitle: string; d
   battery: {
     title: "省电模式",
     subtitle: "15 FPS · 极低功耗",
-    desc: "轻量化粒子计算与极简后处理，适合移动及电池供电场景",
+    desc: "轻量化粒子计算与精简后处理，适合移动及电池供电场景",
   },
 };
 
-function AppleRangeControl({
+function RangeControl({
   label,
   valueLabel,
   description,
@@ -89,26 +90,27 @@ function AppleRangeControl({
 }) {
   return (
     <div className="space-y-2">
-      <div className="flex justify-between items-baseline">
-        <div>
-          <span className="text-[14px] font-medium text-white tracking-tight">{label}</span>
+      <div className="flex justify-between items-baseline gap-2">
+        <div className="min-w-0">
+          <span className="text-body font-medium text-fg">{label}</span>
           {description && (
-            <span className="text-[12px] text-[#86868b] ml-2 font-normal hidden sm:inline">
+            <span className="text-caption text-fg-tertiary ml-2 hidden sm:inline">
               {description}
             </span>
           )}
         </div>
-        <span className="font-mono text-[#2997ff] font-semibold text-[13px]">{valueLabel}</span>
+        <span className="font-mono text-fg font-medium text-body shrink-0">{valueLabel}</span>
       </div>
       <div className="relative flex items-center py-1">
         <input
           type="range"
+          aria-label={label}
           min={min}
           max={max}
           step={step}
           value={value}
           onChange={(e) => onChange(Number(e.target.value))}
-          className="w-full h-2 bg-white/10 rounded-full appearance-none cursor-pointer accent-[#0071e3]"
+          className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60"
         />
       </div>
     </div>
@@ -144,6 +146,18 @@ export const VisualSettingsPanel: React.FC<VisualSettingsPanelProps> = ({ isOpen
     return () => media.removeEventListener?.("change", handleChange);
   }, []);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
   const handleModeSelect = (mode: (typeof visualModes)[number]) => {
     setVisualMode(mode.id);
     setBlurIntensity(mode.blur);
@@ -159,108 +173,104 @@ export const VisualSettingsPanel: React.FC<VisualSettingsPanelProps> = ({ isOpen
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 md:p-8 bg-black/70 backdrop-blur-md select-none font-sans antialiased">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 md:p-8 bg-black/60 select-none font-sans antialiased"
+      onClick={onClose}
+    >
       <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 16 }}
+        role="dialog"
+        aria-modal="true"
+        aria-label="视觉效果与渲染性能"
+        initial={{ opacity: 0, scale: 0.96, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 16 }}
+        exit={{ opacity: 0, scale: 0.96, y: 12 }}
         transition={{ type: "spring", stiffness: 350, damping: 30, mass: 0.8 }}
-        className="relative w-full max-w-[720px] bg-[#1c1c1e]/95 rounded-[28px] shadow-[0_32px_96px_rgba(0,0,0,0.7)] border border-white/[0.08] overflow-hidden flex flex-col max-h-[88vh] text-[#f5f5f7]"
+        onClick={(e) => e.stopPropagation()}
+        className={`${surfaceClassName("float")} relative w-full max-w-[720px] overflow-hidden flex flex-col max-h-[88vh] text-fg`}
       >
-        {/* 顶部标题栏 (Apple Spacious Header) */}
-        <div className="flex items-center justify-between px-8 py-6 border-b border-white/[0.06] bg-white/[0.02]">
-          <div className="flex items-center gap-4">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-[18px] font-semibold text-white tracking-[-0.02em] leading-tight">
-                视觉效果与渲染性能
-              </h3>
-              <p className="text-[13px] text-[#86868b] mt-1 tracking-tight">
-                调节界面玻璃深度、渲染引擎负载与动画物理效果
-              </p>
-            </div>
+        {/* 顶部标题栏 */}
+        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-line">
+          <div>
+            <h3 className="text-title font-semibold text-fg">视觉效果与渲染性能</h3>
+            <p className="text-body text-fg-secondary mt-1">
+              调节界面磨砂深度、渲染引擎负载与动画物理效果
+            </p>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={onClose}
             aria-label="关闭"
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white/70 hover:text-white flex items-center justify-center transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
+            icon={<X className="w-4 h-4" />}
+          />
         </div>
 
-        {/* 主体滚动区 (Spacious Inset Sections) */}
-        <div className="px-8 py-7 overflow-y-auto space-y-8 flex-1 text-left">
-          {/* 1. 界面视觉风格 (Visual Appearance) */}
+        {/* 主体滚动区 */}
+        <div className="px-6 py-6 overflow-y-auto space-y-7 flex-1 text-left custom-scrollbar">
+          {/* 1. 界面视觉风格 */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between px-1">
-              <span className="text-[12px] font-semibold text-[#86868b] uppercase tracking-wider">
+            <div className="flex items-center justify-between px-0.5">
+              <span className="text-caption font-semibold text-fg-tertiary uppercase tracking-wider">
                 界面视觉风格
               </span>
-              <span className="text-[12px] text-[#86868b]">即时生效</span>
+              <span className="text-caption text-fg-tertiary">即时生效</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {visualModes.map((mode) => {
                 const isSelected = visualMode === mode.id;
                 return (
-                  <motion.button
+                  <button
                     type="button"
                     key={mode.id}
-                    whileHover={{ y: -2 }}
-                    whileTap={{ scale: 0.98 }}
+                    aria-pressed={isSelected}
                     onClick={() => handleModeSelect(mode)}
-                    className={`p-5 rounded-[20px] text-left transition-all relative border flex flex-col justify-between min-h-[116px] ${
+                    className={`p-4 rounded-card text-left transition-colors relative border flex flex-col justify-between min-h-[112px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                       isSelected
-                        ? "bg-[#0071e3]/15 border-[#0071e3] text-white shadow-[0_4px_20px_rgba(0,113,227,0.2)]"
-                        : "bg-white/[0.04] border-white/[0.06] text-[#86868b] hover:bg-white/[0.06] hover:text-white hover:border-white/15"
+                        ? "bg-white/[0.06] border-emphasis text-fg"
+                        : "bg-surface-content border-line text-fg-secondary hover:border-white/20 hover:text-fg"
                     }`}
                   >
                     <div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[14px] font-semibold tracking-tight text-white">
-                          {mode.name}
-                        </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-subhead font-semibold text-fg">{mode.name}</span>
                         {isSelected && (
-                          <div className="w-5 h-5 rounded-full bg-[#0071e3] flex items-center justify-center">
-                            <Check className="w-3 h-3 text-white stroke-[3]" />
-                          </div>
+                          <span className="w-5 h-5 rounded-full bg-emphasis text-emphasis-contrast flex items-center justify-center shrink-0">
+                            <Check className="w-3 h-3 stroke-[3]" />
+                          </span>
                         )}
                       </div>
-                      <span className="text-[11px] font-medium text-[#2997ff] mt-0.5 block">
+                      <span className="text-caption text-fg-secondary mt-0.5 block">
                         {mode.subtitle}
                       </span>
                     </div>
-                    <p className="text-[12px] text-[#86868b] leading-relaxed mt-3">
+                    <p className="text-caption text-fg-tertiary leading-relaxed mt-3">
                       {mode.description}
                     </p>
-                  </motion.button>
+                  </button>
                 );
               })}
             </div>
           </div>
 
-          {/* 2. 渲染引擎性能档位 (Performance Presets) */}
+          {/* 2. 渲染引擎性能档位 */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between px-1">
-              <span className="text-[12px] font-semibold text-[#86868b] uppercase tracking-wider">
+            <div className="flex items-center justify-between px-0.5">
+              <span className="text-caption font-semibold text-fg-tertiary uppercase tracking-wider">
                 渲染引擎性能档位
               </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-white/10 text-white/80 border border-white/10">
-                WebGL 2.0 高精度加速
+              <span className="px-2 py-0.5 rounded-control text-caption font-mono text-fg-secondary bg-surface-content border border-line">
+                WebGL 2.0
               </span>
             </div>
 
             {prefersReducedMotion && (
-              <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-4 text-[13px] text-amber-200">
+              <div className="rounded-card border border-line bg-surface-content px-4 py-3 text-body text-warning">
                 已启用系统「减弱动态效果」，部分高负载 3D 效果将自动平滑降级
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {VISUAL_PERFORMANCE_PRESETS.map((preset) => {
                 const isActive = activePreset === preset.id;
                 const meta = performancePresetMeta[preset.id] || {
@@ -269,93 +279,88 @@ export const VisualSettingsPanel: React.FC<VisualSettingsPanelProps> = ({ isOpen
                   desc: preset.description,
                 };
                 return (
-                  <motion.button
+                  <button
                     type="button"
                     key={preset.id}
-                    whileHover={{ y: -2 }}
-                    whileTap={{ scale: 0.98 }}
+                    aria-pressed={isActive}
                     onClick={() => handlePerformancePreset(preset.id)}
-                    className={`p-5 rounded-[20px] text-left transition-all border flex flex-col justify-between min-h-[116px] ${
+                    className={`p-4 rounded-card text-left transition-colors border flex flex-col justify-between min-h-[112px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                       isActive
-                        ? "bg-[#34c759]/15 border-[#34c759] text-white shadow-[0_4px_20px_rgba(52,199,89,0.2)]"
-                        : "bg-white/[0.04] border-white/[0.06] text-[#86868b] hover:bg-white/[0.06] hover:text-white hover:border-white/15"
+                        ? "bg-white/[0.06] border-emphasis text-fg"
+                        : "bg-surface-content border-line text-fg-secondary hover:border-white/20 hover:text-fg"
                     }`}
                   >
                     <div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[14px] font-semibold text-white tracking-tight">
-                          {meta.title}
-                        </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-subhead font-semibold text-fg">{meta.title}</span>
                         {isActive && (
-                          <div className="w-5 h-5 rounded-full bg-[#34c759] flex items-center justify-center">
-                            <Check className="w-3 h-3 text-white stroke-[3]" />
-                          </div>
+                          <span className="w-5 h-5 rounded-full bg-emphasis text-emphasis-contrast flex items-center justify-center shrink-0">
+                            <Check className="w-3 h-3 stroke-[3]" />
+                          </span>
                         )}
                       </div>
-                      <span className="text-[11px] font-medium text-[#34c759] mt-0.5 block">
+                      <span className="text-caption text-fg-secondary mt-0.5 block">
                         {meta.subtitle}
                       </span>
                     </div>
-                    <p className="text-[12px] text-[#86868b] leading-relaxed mt-3">{meta.desc}</p>
-                  </motion.button>
+                    <p className="text-caption text-fg-tertiary leading-relaxed mt-3">
+                      {meta.desc}
+                    </p>
+                  </button>
                 );
               })}
             </div>
 
             {/* 实时硬件指标看板 */}
-            <div className="grid grid-cols-2 gap-3.5 pt-1">
-              <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/[0.06] flex items-center justify-between">
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <div className="p-4 rounded-card bg-surface-content border border-line flex items-center justify-between">
                 <div>
-                  <div className="text-[12px] text-[#86868b]">目标渲染帧率</div>
-                  <div className="text-[18px] font-mono font-bold text-[#2997ff] mt-0.5">
+                  <div className="text-caption text-fg-tertiary">目标渲染帧率</div>
+                  <div className="text-title font-mono font-semibold text-fg mt-0.5">
                     {config.targetFPS} FPS
                   </div>
                 </div>
-                <div className="w-9 h-9 rounded-xl bg-[#0071e3]/10 flex items-center justify-center text-[#2997ff]">
-                  <Gauge className="w-4 h-4" />
-                </div>
+                <Gauge className="w-4 h-4 text-fg-tertiary shrink-0" />
               </div>
 
-              <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/[0.06] flex items-center justify-between">
+              <div className="p-4 rounded-card bg-surface-content border border-line flex items-center justify-between">
                 <div>
-                  <div className="text-[12px] text-[#86868b]">粒子计算预算</div>
-                  <div className="text-[18px] font-mono font-bold text-[#34c759] mt-0.5">
+                  <div className="text-caption text-fg-tertiary">粒子计算预算</div>
+                  <div className="text-title font-mono font-semibold text-fg mt-0.5">
                     {config.maxParticles.toLocaleString()}
                   </div>
                 </div>
-                <div className="w-9 h-9 rounded-xl bg-[#34c759]/10 flex items-center justify-center text-[#34c759]">
-                  <Activity className="w-4 h-4" />
-                </div>
+                <Activity className="w-4 h-4 text-fg-tertiary shrink-0" />
               </div>
             </div>
           </div>
 
-          {/* 3. 参数微调 (Custom Tuning) */}
+          {/* 3. 参数自定义微调 */}
           <div className="space-y-3">
-            <span className="text-[12px] font-semibold text-[#86868b] uppercase tracking-wider px-1">
+            <span className="text-caption font-semibold text-fg-tertiary uppercase tracking-wider px-0.5">
               参数自定义微调
             </span>
 
-            <div className="p-6 rounded-[22px] bg-white/[0.04] border border-white/[0.06] space-y-6">
-              <AppleRangeControl
+            <div className="p-5 rounded-card bg-surface-content border border-line space-y-5">
+              <RangeControl
                 label="界面磨砂景深"
-                description="毛玻璃深度滤镜模糊半径"
+                description="浮层模糊半径"
                 valueLabel={`${blurIntensity} px`}
                 value={blurIntensity}
                 min={0}
                 max={50}
                 onChange={(val) => setBlurIntensity(val)}
               />
-              <AppleRangeControl
+              <RangeControl
                 label="环境阴影层次"
-                description="界面浮层柔光阴影扩散度"
+                description="浮层阴影扩散度"
                 valueLabel={`${shadowDepth} px`}
                 value={shadowDepth}
                 min={0}
                 max={40}
                 onChange={(val) => setShadowDepth(val)}
               />
-              <AppleRangeControl
+              <RangeControl
                 label="动画阻尼速率"
                 description="弹簧物理效果与过渡倍率"
                 valueLabel={`${animationSpeed.toFixed(1)}x`}
@@ -365,7 +370,7 @@ export const VisualSettingsPanel: React.FC<VisualSettingsPanelProps> = ({ isOpen
                 step={0.1}
                 onChange={(val) => setAnimationSpeed(val)}
               />
-              <AppleRangeControl
+              <RangeControl
                 label="3D 空间视差焦距"
                 description="唱片架与粒子流场透视距离"
                 valueLabel={`${perspectiveIntensity} px`}
@@ -379,23 +384,14 @@ export const VisualSettingsPanel: React.FC<VisualSettingsPanelProps> = ({ isOpen
           </div>
         </div>
 
-        {/* 底部操作栏 (Apple Standard Footer) */}
-        <div className="px-8 py-5 border-t border-white/[0.06] bg-white/[0.02] flex items-center justify-between">
-          <button
-            type="button"
-            onClick={resetSettings}
-            className="flex items-center gap-2 text-[14px] text-[#86868b] hover:text-white transition-colors"
-          >
-            <RotateCcw className="w-4 h-4" />
+        {/* 底部操作栏 */}
+        <div className="px-6 py-4 border-t border-line flex items-center justify-between">
+          <Button variant="ghost" onClick={resetSettings} icon={<RotateCcw className="w-4 h-4" />}>
             还原默认设置
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-7 py-2.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[14px] font-semibold tracking-tight shadow-md transition-transform active:scale-[0.97]"
-          >
+          </Button>
+          <Button variant="primary" onClick={onClose}>
             完成
-          </button>
+          </Button>
         </div>
       </motion.div>
     </div>

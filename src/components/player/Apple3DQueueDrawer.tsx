@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { motion } from "framer-motion";
 import { Box } from "lucide-react";
+import { surfaceClassName } from "@/components/ui/base";
 import { usePanelStore } from "@/store/panelStore";
 
 export function Apple3DQueueDrawer() {
@@ -108,17 +109,25 @@ export function Apple3DQueueDrawer() {
 
   return (
     <>
-      {/* ─── Apple-Style Right Edge Smart Handle (Desktop only) ─── */}
+      {/* Right Edge Handle (Desktop only) */}
       {isDesktop && !isOpen && (
         <div
+          role="button"
+          tabIndex={0}
+          aria-label="打开 3D 空间唱片架"
           onMouseEnter={handleHandleMouseEnter}
           onMouseLeave={handleHandleMouseLeave}
           onMouseMove={handleHandleMouseMove}
           onClick={handleToggle}
-          className="fixed top-1/2 -translate-y-1/2 right-0 z-40 h-36 flex items-center justify-end pointer-events-auto cursor-pointer select-none group"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              handleToggle();
+            }
+          }}
+          className="fixed top-1/2 -translate-y-1/2 right-0 z-40 h-36 flex items-center justify-end pointer-events-auto cursor-pointer select-none group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 rounded-l-float"
           title="点击或停驻呼出 3D 空间唱片架 (快捷键 Q / ⌘L)"
         >
-          {/* Subtle micro-glow translucent pill */}
           <motion.div
             animate={{
               width: isHandleHovered ? 44 : 5,
@@ -127,20 +136,20 @@ export function Apple3DQueueDrawer() {
               x: 0,
             }}
             transition={{ type: "spring", stiffness: 400, damping: 28 }}
-            className={`rounded-l-2xl border-y border-l flex items-center justify-center overflow-hidden transition-colors ${
+            className={`flex items-center justify-center overflow-hidden transition-colors ${
               isHandleHovered
-                ? "bg-black/85 backdrop-blur-2xl border-cyan-400/40 shadow-[0_0_28px_rgba(6,182,212,0.5)]"
-                : "bg-white/20 border-white/10 hover:bg-white/30"
+                ? `${surfaceClassName("float")} rounded-r-none border-r-0`
+                : "rounded-l-control border-y border-l border-line bg-white/20 hover:bg-white/30"
             }`}
           >
             {isHandleHovered && (
               <motion.div
-                initial={{ opacity: 0, scale: 0.8 }}
+                initial={{ opacity: 0, scale: 0.85 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="flex flex-col items-center gap-1.5 text-white/90"
+                className="flex flex-col items-center gap-1.5 text-fg"
               >
-                <Box className="w-4 h-4 text-cyan-400 animate-pulse" />
-                <span className="text-[9px] font-mono font-bold leading-none text-cyan-200">
+                <Box className="w-4 h-4 text-fg" />
+                <span className="text-caption font-mono font-semibold leading-none text-fg-secondary">
                   3D
                 </span>
               </motion.div>
