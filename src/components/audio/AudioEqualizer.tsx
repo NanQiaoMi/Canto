@@ -5,7 +5,8 @@ import { motion } from "framer-motion";
 import { useEQStore, type EQPresetId } from "@/store/eqStore";
 import { useAudioPlayer } from "@/hooks/useAudioPlayer";
 import { AudioEngine } from "@/lib/audio/AudioEngine";
-import { Waves, X, RotateCcw } from "lucide-react";
+import { X, RotateCcw } from "lucide-react";
+import { Button, Surface } from "@/components/ui/base";
 
 export interface EQPresetUI {
   id: EQPresetId;
@@ -131,178 +132,155 @@ export const AudioEqualizer: React.FC<AudioEqualizerProps> = ({ isOpen, onClose 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 md:p-8 bg-black/70 backdrop-blur-md select-none font-sans antialiased">
+    <div className="fixed inset-0 z-50 flex select-none items-center justify-center bg-black/60 p-4 font-sans antialiased sm:p-6 md:p-8">
       <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 16 }}
+        initial={{ opacity: 0, scale: 0.96, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 16 }}
+        exit={{ opacity: 0, scale: 0.96, y: 12 }}
         transition={{ type: "spring", stiffness: 350, damping: 30, mass: 0.8 }}
-        className="relative w-full max-w-[720px] bg-[#1c1c1e]/95 rounded-[28px] shadow-[0_32px_96px_rgba(0,0,0,0.7)] border border-white/[0.08] overflow-hidden flex flex-col max-h-[88vh] text-[#f5f5f7]"
+        className="relative flex max-h-[88vh] w-full max-w-[720px] flex-col"
       >
-        {/* 顶部标题栏 */}
-        <div className="flex items-center justify-between px-8 py-6 border-b border-white/[0.06] bg-white/[0.02]">
-          <div className="flex items-center gap-4">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#0071e3] to-[#2997ff] flex items-center justify-center text-white shadow-md shadow-[#0071e3]/30">
-              <Waves className="w-5 h-5" />
-            </div>
+        <Surface
+          level="float"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="audio-equalizer-title"
+          className="flex max-h-[88vh] flex-col overflow-hidden text-fg"
+        >
+          {/* 顶部标题栏 */}
+          <div className="flex items-center justify-between border-b border-line px-6 py-5">
             <div>
-              <h3 className="text-[18px] font-semibold text-white tracking-[-0.02em] leading-tight">
-                专业音频均衡器 (Studio EQ)
+              <h3 id="audio-equalizer-title" className="text-title font-semibold text-fg">
+                音频均衡器
               </h3>
-              <p className="text-[13px] text-[#86868b] mt-1 tracking-tight">
-                10 段高精度双二阶频段增益 · 纯净硬件级音效补偿
-              </p>
+              <p className="mt-0.5 text-caption text-fg-tertiary">10 段双二阶频段增益</p>
             </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="关闭"
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white/70 hover:text-white flex items-center justify-center transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* 主体滚动区 */}
-        <div className="px-8 py-7 overflow-y-auto space-y-7 flex-1 text-left">
-          {/* 1. 实时频率响应曲线 (Live Frequency Response Curve) */}
-          <div className="p-5 rounded-[22px] bg-white/[0.04] border border-white/[0.06] space-y-2">
-            <div className="flex items-center justify-between px-1">
-              <span className="text-[12px] font-semibold text-[#86868b] uppercase tracking-wider">
-                滤波器频率响应拓扑 (Frequency Response)
-              </span>
-              <span className="text-[11px] font-mono text-[#2997ff]">实时硬件插值</span>
-            </div>
-
-            <div className="relative w-full h-[90px] rounded-xl overflow-hidden bg-black/30 border border-white/5">
-              {/* 零刻度虚线 */}
-              <div className="absolute top-1/2 left-0 right-0 h-[1px] bg-white/10 border-dashed" />
-              <div className="absolute top-2 left-3 text-[10px] font-mono text-white/30">
-                +12 dB
-              </div>
-              <div className="absolute bottom-2 left-3 text-[10px] font-mono text-white/30">
-                -12 dB
-              </div>
-              <div className="absolute top-1/2 -translate-y-1/2 left-3 text-[10px] font-mono text-[#2997ff]/60">
-                0 dB
-              </div>
-
-              {/* 动态 SVG 曲线 */}
-              <svg className="w-full h-full" viewBox="0 0 640 90" preserveAspectRatio="none">
-                <defs>
-                  <linearGradient id="eqCurveGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor="#bf5af2" />
-                    <stop offset="50%" stopColor="#2997ff" />
-                    <stop offset="100%" stopColor="#30d158" />
-                  </linearGradient>
-                  <linearGradient id="eqAreaGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stopColor="#2997ff" stopOpacity="0.25" />
-                    <stop offset="100%" stopColor="#2997ff" stopOpacity="0.0" />
-                  </linearGradient>
-                </defs>
-                <path d={areaPath} fill="url(#eqAreaGradient)" />
-                <path
-                  d={curvePath}
-                  fill="none"
-                  stroke="url(#eqCurveGradient)"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onClose}
+              aria-label="关闭"
+              icon={<X className="h-4 w-4" />}
+              className="h-8 w-8 px-0"
+            />
           </div>
 
-          {/* 2. 调音风格预设 (Segmented Preset Grid) */}
-          <div className="space-y-3">
-            <span className="text-[12px] font-semibold text-[#86868b] uppercase tracking-wider px-1">
-              调音风格预设
-            </span>
-            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
-              {EQ_PRESETS_UI.map((preset) => {
-                const isSelected = selectedPreset === preset.id;
-                return (
-                  <motion.button
-                    key={preset.id}
-                    type="button"
-                    whileHover={{ y: -2 }}
-                    whileTap={{ scale: 0.97 }}
-                    onClick={() => handlePresetSelect(preset.id)}
-                    className={`p-3 rounded-2xl text-center transition-all border ${
-                      isSelected
-                        ? "bg-[#0071e3] border-[#0071e3] text-white shadow-md font-semibold"
-                        : "bg-white/[0.04] border-white/[0.06] text-[#86868b] hover:bg-white/[0.06] hover:text-white"
-                    }`}
-                  >
-                    <div className="text-[13px] tracking-tight">{preset.name}</div>
-                    <div className="text-[10px] opacity-70 font-mono mt-0.5 tracking-wider">
-                      {preset.badge}
-                    </div>
-                  </motion.button>
-                );
-              })}
-            </div>
-          </div>
+          {/* 主体滚动区 */}
+          <div className="flex-1 space-y-6 overflow-y-auto px-6 py-6 text-left">
+            {/* 1. 实时频率响应曲线 */}
+            <Surface level="content" className="space-y-3 border border-line p-5">
+              <div className="flex items-center justify-between">
+                <span className="text-subhead font-semibold text-fg">频率响应</span>
+                <span className="font-mono text-caption text-fg-tertiary">10 段插值</span>
+              </div>
 
-          {/* 3. 10 段专业频段垂直推子 (Apple Studio Tactile Faders) */}
-          <div className="p-6 rounded-[22px] bg-white/[0.04] border border-white/[0.06] space-y-4">
-            <div className="flex items-center justify-between text-[12px] text-[#86868b] font-mono px-2">
-              <span>+12 dB</span>
-              <span className="text-white/40">0 dB (基准)</span>
-              <span>-12 dB</span>
-            </div>
-
-            {/* 推子网格 */}
-            <div className="grid grid-cols-10 gap-2 sm:gap-3">
-              {displayBands.map((gain, index) => (
-                <div key={index} className="flex flex-col items-center gap-2.5">
-                  <span className="text-[12px] font-mono font-semibold text-white/90">
-                    {gain > 0 ? `+${gain}` : gain}
-                  </span>
-
-                  <div className="relative h-40 flex items-center justify-center">
-                    <input
-                      type="range"
-                      min="-12"
-                      max="12"
-                      step="1"
-                      value={gain}
-                      onChange={(e) => handleBandChange(index, parseInt(e.target.value))}
-                      className="h-36 w-2 bg-white/10 rounded-full appearance-none cursor-pointer accent-[#0071e3] hover:accent-[#2997ff] transition-all"
-                      style={{
-                        writingMode: "vertical-lr",
-                        direction: "rtl",
-                      }}
-                    />
-                  </div>
-
-                  <span className="text-[11px] font-mono text-[#86868b] whitespace-nowrap">
-                    {BAND_FREQUENCIES[index]}
-                  </span>
+              <div className="relative h-[90px] w-full overflow-hidden rounded-control border border-line bg-surface-base">
+                {/* 零刻度参考线 */}
+                <div className="absolute left-0 right-0 top-1/2 h-px bg-white/10" />
+                <div className="absolute left-3 top-1.5 font-mono text-caption text-fg-tertiary">
+                  +12 dB
                 </div>
-              ))}
-            </div>
-          </div>
-        </div>
+                <div className="absolute bottom-1.5 left-3 font-mono text-caption text-fg-tertiary">
+                  -12 dB
+                </div>
+                <div className="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-caption text-fg-secondary">
+                  0 dB
+                </div>
 
-        {/* 底部操作栏 */}
-        <div className="px-8 py-5 border-t border-white/[0.06] bg-white/[0.02] flex items-center justify-between">
-          <button
-            type="button"
-            onClick={handleReset}
-            className="flex items-center gap-2 text-[14px] text-[#86868b] hover:text-white transition-colors"
-          >
-            <RotateCcw className="w-4 h-4" />
-            还原默认 (平坦)
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-7 py-2.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[14px] font-semibold tracking-tight shadow-md transition-transform active:scale-[0.97]"
-          >
-            完成
-          </button>
-        </div>
+                {/* 动态 SVG 曲线 */}
+                <svg className="h-full w-full" viewBox="0 0 640 90" preserveAspectRatio="none">
+                  <path d={areaPath} fill="rgba(255, 255, 255, 0.08)" />
+                  <path
+                    d={curvePath}
+                    fill="none"
+                    stroke="rgba(255, 255, 255, 0.9)"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </div>
+            </Surface>
+
+            {/* 2. 调音预设 */}
+            <div className="space-y-3">
+              <span className="block text-subhead font-semibold text-fg">调音预设</span>
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                {EQ_PRESETS_UI.map((preset) => {
+                  const isSelected = selectedPreset === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => handlePresetSelect(preset.id)}
+                      className={`rounded-control border p-3 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                        isSelected
+                          ? "border-line border-b-2 border-b-emphasis bg-surface-content font-semibold text-fg"
+                          : "border-line bg-surface-content/60 text-fg-secondary hover:bg-surface-content hover:text-fg"
+                      }`}
+                    >
+                      <div className="text-body">{preset.name}</div>
+                      <div className="mt-0.5 font-mono text-caption text-fg-tertiary">
+                        {preset.badge}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 3. 10 段频段垂直推子 */}
+            <Surface level="content" className="space-y-4 border border-line p-5">
+              <div className="flex items-center justify-between px-2 font-mono text-caption text-fg-tertiary">
+                <span>+12 dB</span>
+                <span>0 dB</span>
+                <span>-12 dB</span>
+              </div>
+
+              {/* 推子网格 */}
+              <div className="grid grid-cols-10 gap-2 sm:gap-3">
+                {displayBands.map((gain, index) => (
+                  <div key={index} className="flex flex-col items-center gap-2.5">
+                    <span className="font-mono text-caption font-semibold tabular-nums text-fg">
+                      {gain > 0 ? `+${gain}` : gain}
+                    </span>
+
+                    <div className="relative flex h-40 items-center justify-center">
+                      <input
+                        type="range"
+                        min="-12"
+                        max="12"
+                        step="1"
+                        value={gain}
+                        aria-label={`${BAND_FREQUENCIES[index]} 增益`}
+                        onChange={(e) => handleBandChange(index, parseInt(e.target.value, 10))}
+                        className="h-36 w-2 cursor-pointer rounded-full bg-white/15 accent-emphasis focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60"
+                        style={{
+                          writingMode: "vertical-lr",
+                          direction: "rtl",
+                        }}
+                      />
+                    </div>
+
+                    <span className="whitespace-nowrap font-mono text-caption text-fg-tertiary">
+                      {BAND_FREQUENCIES[index]}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </Surface>
+          </div>
+
+          {/* 底部操作栏 */}
+          <div className="flex items-center justify-between border-t border-line px-6 py-4">
+            <Button variant="ghost" onClick={handleReset} icon={<RotateCcw className="h-4 w-4" />}>
+              还原默认
+            </Button>
+            <Button variant="primary" onClick={onClose}>
+              完成
+            </Button>
+          </div>
+        </Surface>
       </motion.div>
     </div>
   );
