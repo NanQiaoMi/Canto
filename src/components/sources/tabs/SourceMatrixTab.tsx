@@ -16,6 +16,7 @@ import {
   type StatusKind,
 } from "@/components/ui/settings";
 import { EmptyState, LoadingSkeleton } from "@/components/shared/Glass";
+import { Surface, Button } from "@/components/ui/base";
 
 const QUALITY_OPTIONS: { value: QualityTier; label: string; tag: string }[] = [
   { value: "auto", label: "自适应最高 (Auto)", tag: "AUTO" },
@@ -68,13 +69,9 @@ export function SourceMatrixTab({
   // （本地 store 里本就有的音源数据应当照常显示，仅额外提示上游故障）。
   const errorBanner = error ? (
     <ErrorBanner message={error} onRetry={onRetry}>
-      <button
-        type="button"
-        onClick={resetToDefaults}
-        className="h-7 px-3 rounded-full bg-white/[0.06] hover:bg-white/10 text-[12px] text-white/70 transition-colors"
-      >
+      <Button variant="secondary" size="sm" onClick={resetToDefaults}>
         恢复默认
-      </button>
+      </Button>
     </ErrorBanner>
   ) : null;
 
@@ -155,8 +152,8 @@ export function SourceMatrixTab({
             type="button"
             onClick={handleToggle}
             aria-label={`${src.name} 开关`}
-            className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer shrink-0 ${
-              isEnabled ? "bg-cyan-500" : "bg-white/15"
+            className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+              isEnabled ? "bg-emphasis" : "bg-white/15"
             }`}
           >
             <motion.div
@@ -166,8 +163,8 @@ export function SourceMatrixTab({
                   ? { duration: 0 }
                   : { type: "spring", stiffness: 500, damping: 30 }
               }
-              className={`w-4 h-4 rounded-full bg-white absolute top-1 shadow-md ${
-                isEnabled ? "right-1" : "left-1"
+              className={`w-4 h-4 rounded-full absolute top-1 ${
+                isEnabled ? "bg-emphasis-contrast right-1" : "bg-fg left-1"
               }`}
             />
           </button>
@@ -177,32 +174,32 @@ export function SourceMatrixTab({
         onToggle={() => setExpandedId((prev) => (prev === id ? null : id))}
       >
         {/* 以下全部只在展开态渲染，保证默认态每行等高 */}
-        <p className="text-[12px] leading-relaxed text-white/50 mb-3">{src.description}</p>
+        <p className="text-caption leading-relaxed text-fg-secondary mb-3">{src.description}</p>
 
         {!isLogged && (
           <div className="flex items-center gap-2 mb-3">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={openLogin}
-              className="px-2 py-1 rounded-lg bg-[#0071e3]/20 hover:bg-[#0071e3]/30 text-[#2997ff] text-[11px] font-medium border border-[#0071e3]/40 transition-colors flex items-center gap-1.5 cursor-pointer"
+              icon={<Lock className="w-3 h-3" />}
             >
-              <Lock className="w-3 h-3" />
-              <span>去登录</span>
-            </button>
+              去登录
+            </Button>
           </div>
         )}
 
         {isEnabled && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-3 border-t border-white/10 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3 border-t border-line text-caption">
             <div>
-              <label className="text-[10px] text-white/40 block mb-1">音质偏好</label>
+              <label className="text-caption text-fg-tertiary block mb-1">音质偏好</label>
               <select
                 value={src.qualityPreference}
                 onChange={(e) => setSourceQuality(src.id, e.target.value as QualityTier)}
-                className="w-full bg-white/5 border border-white/10 rounded-lg px-2 py-1 text-white text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/80 focus-visible:border-cyan-300/50 cursor-pointer"
+                className="w-full bg-surface-base border border-line rounded-control px-2.5 py-1.5 text-fg text-caption focus:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 focus-visible:border-emphasis/50 cursor-pointer"
               >
                 {QUALITY_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value} className="bg-[#121626]">
+                  <option key={opt.value} value={opt.value} className="bg-surface-content">
                     {opt.label}
                   </option>
                 ))}
@@ -210,19 +207,19 @@ export function SourceMatrixTab({
             </div>
 
             <div>
-              <label className="text-[10px] text-white/40 block mb-1">抢答优先级 (1-10)</label>
+              <label className="text-caption text-fg-tertiary block mb-1">抢答优先级 (1-10)</label>
               <input
                 type="number"
                 min={1}
                 max={10}
                 value={src.priority}
                 onChange={(e) => setSourcePriority(src.id, parseInt(e.target.value, 10) || 1)}
-                className="w-full bg-white/5 border border-white/10 rounded-lg px-2 py-1 text-white text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/80 focus-visible:border-cyan-300/50"
+                className="w-full bg-surface-base border border-line rounded-control px-2.5 py-1.5 text-fg text-caption focus:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 focus-visible:border-emphasis/50"
               />
             </div>
 
             <div className="col-span-1 sm:col-span-2">
-              <label className="text-[10px] text-white/40 block mb-1">
+              <label className="text-caption text-fg-tertiary block mb-1">
                 自定义镜像 / 反代 API 基址 (可选)
               </label>
               <input
@@ -230,7 +227,7 @@ export function SourceMatrixTab({
                 placeholder="留空使用默认服务端代理 (如 https://proxy.music.com)"
                 value={src.customApiBase}
                 onChange={(e) => setSourceConfig(src.id, { customApiBase: e.target.value })}
-                className="w-full bg-white/5 border border-white/10 rounded-lg px-2 py-1 text-white text-[11px] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/80 focus-visible:border-cyan-300/50 placeholder-white/25"
+                className="w-full bg-surface-base border border-line rounded-control px-2.5 py-1.5 text-fg text-caption focus:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 focus-visible:border-emphasis/50 placeholder:text-fg-tertiary"
               />
             </div>
           </div>
@@ -258,55 +255,61 @@ export function SourceMatrixTab({
 
       {/* TAB 1: 音源矩阵控制台 */}
       <div className="space-y-5">
-        {/* 🚀 解析链路通道选择器 */}
-        <div className="p-4 rounded-2xl bg-gradient-to-r from-cyan-950/30 to-purple-950/30 border border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-inner">
+        {/* 解析链路通道选择器 */}
+        <Surface
+          level="content"
+          className="p-4 border border-line flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
+        >
           <div>
             <div className="flex items-center gap-2">
-              <Zap className="w-4 h-4 text-cyan-400" />
-              <span className="text-sm font-bold text-white">核心播放链路模式</span>
+              <Zap className="w-4 h-4 text-fg-secondary" />
+              <span className="text-body font-semibold text-fg">核心播放链路模式</span>
             </div>
-            <p className="text-xs text-white/50 mt-1">选择歌曲播放时的底层音源嗅探与解析策略</p>
+            <p className="text-caption text-fg-tertiary mt-1">
+              选择歌曲播放时的底层音源嗅探与解析策略
+            </p>
           </div>
 
-          <div className="flex items-center bg-black/50 border border-white/10 p-1 rounded-2xl shrink-0">
+          <div className="flex items-center bg-surface-base border border-line p-1 rounded-card shrink-0">
             <button
               type="button"
               onClick={() => setResolutionMode("hybrid_racing")}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-control text-caption transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                 resolutionMode === "hybrid_racing"
-                  ? "bg-gradient-to-r from-cyan-500/80 to-blue-500/80 text-white shadow-md shadow-cyan-500/25 border border-cyan-400/40"
-                  : "text-white/60 hover:text-white"
+                  ? "bg-emphasis text-emphasis-contrast font-semibold"
+                  : "text-fg-secondary font-medium hover:text-fg"
               }`}
             >
-              <span>通道一：全网智能聚合竞速</span>
+              通道一：全网聚合竞速
             </button>
             <button
               type="button"
               onClick={() => setResolutionMode("lx_only")}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-control text-caption transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                 resolutionMode === "lx_only"
-                  ? "bg-gradient-to-r from-purple-500/80 to-pink-500/80 text-white shadow-md shadow-purple-500/25 border border-purple-400/40"
-                  : "text-white/60 hover:text-white"
+                  ? "bg-emphasis text-emphasis-contrast font-semibold"
+                  : "text-fg-secondary font-medium hover:text-fg"
               }`}
             >
-              <span>通道二：纯粹落雪音源专属</span>
+              通道二：洛雪音源专属
             </button>
           </div>
-        </div>
+        </Surface>
 
         <div className="flex items-center justify-between">
-          <span className="text-xs text-white/50 font-medium">
+          <span className="text-caption text-fg-tertiary font-medium">
             已启用 {sourceList.filter((s) => s.enabled).length} / {sourceList.length} 个音源通道
           </span>
           <div className="flex items-center gap-2">
-            <button
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={onRunDiagnose}
               disabled={isDiagnosing}
-              className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs flex items-center gap-1.5 transition-all cursor-pointer"
+              icon={<RefreshCw className={`w-3 h-3 ${isDiagnosing ? "animate-spin" : ""}`} />}
             >
-              <RefreshCw className={`w-3 h-3 ${isDiagnosing ? "animate-spin" : ""}`} />
-              <span>实时测速</span>
-            </button>
+              实时测速
+            </Button>
           </div>
         </div>
 
