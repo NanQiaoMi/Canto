@@ -5,6 +5,7 @@ import { SingleSourceConfig } from "@/types/sourceConfig";
 import { useSourceConfigStore } from "@/store/sourceConfigStore";
 import { ErrorBanner } from "@/components/ui/settings";
 import { EmptyState, LoadingSkeleton } from "@/components/shared/Glass";
+import { Surface, Button } from "@/components/ui/base";
 import { CircuitBreakerSection } from "./CircuitBreakerSection";
 
 interface DiagnosticsTabProps {
@@ -49,22 +50,25 @@ export function DiagnosticsTab({
     <>
       {/* TAB 3: 一键健康诊断 */}
       <div className="space-y-4">
-        <div className="p-4 rounded-2xl bg-gradient-to-r from-cyan-500/10 to-blue-500/10 border border-cyan-500/20 flex items-center justify-between">
+        <Surface
+          level="content"
+          className="p-4 border border-line flex items-center justify-between gap-4"
+        >
           <div>
-            <h3 className="text-sm font-bold text-white">多音源全链路健康体检仪</h3>
-            <p className="text-xs text-white/60 mt-0.5">
-              毫秒级测试每个音源的实时网络延迟与可用状态
+            <h3 className="text-body font-semibold text-fg">多音源全链路健康体检仪</h3>
+            <p className="text-caption text-fg-tertiary mt-0.5">
+              测试每个音源的实时网络延迟与可用状态
             </p>
           </div>
-          <button
+          <Button
+            variant="primary"
             onClick={onRunDiagnose}
             disabled={isDiagnosing}
-            className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-bold text-xs flex items-center gap-2 shadow-lg shadow-cyan-500/20 cursor-pointer disabled:opacity-50"
+            icon={<Activity className="w-4 h-4" />}
           >
-            <Activity className={`w-4 h-4 ${isDiagnosing ? "animate-pulse" : ""}`} />
-            <span>{isDiagnosing ? "诊断中..." : "一键全面体检"}</span>
-          </button>
-        </div>
+            {isDiagnosing ? "诊断中..." : "一键全面体检"}
+          </Button>
+        </Surface>
 
         {isDiagnosing && (
           <div className="flex items-center gap-3" role="status" aria-live="polite">
@@ -77,30 +81,26 @@ export function DiagnosticsTab({
               {...(clampedProgress === null ? {} : { "aria-valuenow": percent })}
             >
               <div
-                className={`h-full bg-[#2997ff] ${
-                  clampedProgress === null
-                    ? "w-full animate-pulse"
-                    : "transition-[width] duration-200"
+                className={`h-full bg-emphasis ${
+                  clampedProgress === null ? "w-full" : "transition-[width] duration-200"
                 }`}
                 style={clampedProgress === null ? undefined : { width: `${percent}%` }}
               />
             </div>
             {clampedProgress !== null && (
-              <span className="text-[11px] tabular-nums text-white/55">{percent}%</span>
+              <span className="text-caption tabular-nums text-fg-secondary">{percent}%</span>
             )}
             {onCancel && (
-              <button
-                type="button"
-                onClick={onCancel}
-                className="text-[12px] text-white/60 hover:text-white transition-colors cursor-pointer"
-              >
+              <Button variant="ghost" size="sm" onClick={onCancel}>
                 取消
-              </button>
+              </Button>
             )}
           </div>
         )}
 
-        {diagnoseMessage && <div className="text-xs text-cyan-300/90 px-1">{diagnoseMessage}</div>}
+        {diagnoseMessage && (
+          <div className="text-caption text-fg-secondary px-1">{diagnoseMessage}</div>
+        )}
 
         {/* 三态分派（优先级 loading > 横幅 + （空态 | 网格））。
             顶部标题与进度条保留，仅替换音源网格，保证 Task 7 的进度条逻辑不受影响。
@@ -128,35 +128,46 @@ export function DiagnosticsTab({
                   const isError = health.status === "error";
 
                   return (
-                    <div
+                    <Surface
                       key={src.id}
-                      className="p-3.5 rounded-xl bg-white/[0.03] border border-white/10 flex items-center justify-between"
+                      level="content"
+                      className="p-3.5 border border-line flex items-center justify-between gap-3"
                     >
-                      <div className="flex items-center gap-2.5">
-                        <span className={`w-2.5 h-2.5 rounded-full ${src.dotColor}`} />
-                        <div>
-                          <div className="text-xs font-semibold text-white">{src.name}</div>
-                          <div className="text-[10px] text-white/40">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`w-2 h-2 rounded-full shrink-0 ${
+                            isNormal
+                              ? "bg-emphasis"
+                              : isDegraded
+                                ? "bg-warning"
+                                : isError
+                                  ? "bg-danger"
+                                  : "bg-white/25"
+                          }`}
+                        />
+                        <div className="min-w-0">
+                          <div className="text-body font-medium text-fg truncate">{src.name}</div>
+                          <div className="text-caption text-fg-tertiary truncate">
                             {health.message || "就绪"}
                           </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 shrink-0">
                         {health.latencyMs > 0 && (
-                          <span className="font-mono text-xs text-white/80">
+                          <span className="font-mono text-caption text-fg-secondary">
                             {health.latencyMs} ms
                           </span>
                         )}
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border flex items-center gap-1 ${
+                          className={`px-2 py-0.5 rounded-control text-caption font-medium border border-line bg-surface-base flex items-center gap-1 ${
                             isNormal
-                              ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+                              ? "text-fg"
                               : isDegraded
-                                ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
+                                ? "text-warning"
                                 : isError
-                                  ? "bg-rose-500/20 text-rose-300 border-rose-500/30"
-                                  : "bg-white/10 text-white/60 border-white/10"
+                                  ? "text-danger"
+                                  : "text-fg-tertiary"
                           }`}
                         >
                           {isNormal && <CheckCircle2 className="w-3 h-3" />}
@@ -165,7 +176,7 @@ export function DiagnosticsTab({
                           {isNormal ? "优质" : isDegraded ? "良好" : isError ? "异常" : "未测试"}
                         </span>
                       </div>
-                    </div>
+                    </Surface>
                   );
                 })}
               </div>

@@ -197,40 +197,40 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
 
   return (
     <div
-      className={`w-full h-full min-h-screen min-w-0 bg-[#07080c] text-white flex flex-col overflow-hidden font-sans select-none ${
+      className={`w-full h-full min-h-screen min-w-0 bg-surface-base text-fg flex flex-col overflow-hidden font-sans select-none ${
         isStandalonePage ? "relative" : "fixed inset-0 z-50"
       }`}
     >
       {/* ── 顶部主导航栏 ── */}
-      <header className="relative z-30 flex min-w-0 items-center justify-between gap-2 px-4 md:px-8 py-3.5 bg-[#090a0f]/80 border-b border-white/[0.08] backdrop-blur-[40px] shadow-[0_4px_30px_rgba(0,0,0,0.4)] shrink-0">
+      <header className="relative z-30 flex min-w-0 items-center justify-between gap-2 px-4 md:px-8 py-3 bg-surface-base border-b border-line shrink-0">
         {/* 左侧：返回主页 & 标题 */}
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <button
             type="button"
             onClick={handleClose}
-            className="p-2 rounded-2xl bg-white/[0.06] hover:bg-white/[0.14] text-white/80 hover:text-white border border-white/[0.10] transition-all active:scale-90 cursor-pointer shadow-sm"
+            aria-label={isStandalonePage ? "返回主播放器" : "关闭曲库"}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-control border border-line bg-surface-content text-fg-secondary hover:bg-white/[0.06] hover:text-fg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 cursor-pointer shrink-0"
             title="返回主播放器 (ESC)"
           >
             {isStandalonePage ? <Home className="w-4 h-4" /> : <X className="w-4 h-4" />}
           </button>
 
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="w-8 h-8 rounded-2xl bg-white/[0.08] border border-white/[0.15] flex items-center justify-center text-white/90 shadow-sm shrink-0">
-              <Music2 className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-sm font-bold text-white tracking-tight flex min-w-0 items-center gap-1.5 leading-tight whitespace-nowrap">
-                <span className="min-w-0 truncate">曲库</span>
-              </h2>
-              <p className="hidden min-[460px]:block text-caption text-fg-tertiary leading-none mt-0.5 truncate">
-                导入 · 歌曲 · 歌单 · 云端 · 存储
-              </p>
-            </div>
+          <div className="min-w-0">
+            <h2 className="text-subhead font-semibold text-fg tracking-tight leading-tight whitespace-nowrap truncate">
+              曲库
+            </h2>
+            <p className="hidden min-[460px]:block text-caption text-fg-tertiary leading-none mt-0.5 truncate">
+              导入 · 歌曲 · 歌单 · 云端 · 存储
+            </p>
           </div>
         </div>
 
-        {/* 中间：5 大分类 Tab Pills */}
-        <div className="hidden min-[1400px]:flex items-center gap-1 p-1 rounded-2xl bg-black/40 border border-white/[0.08] shadow-inner backdrop-blur-md">
+        {/* 中间：5 大分类 Tab */}
+        <div
+          role="tablist"
+          aria-label="曲库分区"
+          className="hidden min-[1400px]:flex items-center gap-1 p-1 rounded-card bg-surface-content border border-line"
+        >
           {navTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -238,27 +238,35 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
               <button
                 key={tab.id}
                 type="button"
+                role="tab"
+                aria-selected={isActive}
                 onClick={() => handleSelectTab(tab.id)}
-                className={`relative flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-xl transition-all duration-150 cursor-pointer whitespace-nowrap select-none active:scale-95 ${
+                className={`relative flex items-center gap-1.5 text-caption px-3.5 py-1.5 rounded-control transition-colors cursor-pointer whitespace-nowrap select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                   isActive
-                    ? "bg-white/[0.14] text-white font-bold border border-white/[0.20] shadow-[0_4px_16px_rgba(255,255,255,0.08),inset_0_1px_1px_rgba(255,255,255,0.25)] backdrop-blur-md"
-                    : "text-white/55 hover:text-white hover:bg-white/[0.06] border border-transparent"
+                    ? "bg-white/[0.08] text-fg font-semibold"
+                    : "text-fg-secondary font-medium hover:text-fg hover:bg-white/[0.04]"
                 }`}
               >
                 <Icon
-                  className={`w-3.5 h-3.5 transition-colors ${isActive ? "text-white scale-105" : "text-white/60"}`}
+                  className={`w-3.5 h-3.5 shrink-0 ${isActive ? "text-fg" : "text-fg-tertiary"}`}
                 />
                 <span>{tab.label}</span>
                 {tab.badge && (
                   <span
-                    className={`text-caption font-mono px-1.5 rounded-full border font-medium transition-all ${
+                    className={`text-caption font-mono px-1.5 rounded-control ${
                       isActive
-                        ? "bg-white text-black border-white"
-                        : "bg-white/[0.08] text-white/70 border-white/[0.15]"
+                        ? "bg-emphasis text-emphasis-contrast font-medium"
+                        : "bg-white/[0.06] text-fg-tertiary"
                     }`}
                   >
                     {tab.badge}
                   </span>
+                )}
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-2 -bottom-1 h-0.5 bg-emphasis"
+                  />
                 )}
               </button>
             );
@@ -267,29 +275,29 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
 
         {/* 右侧：实时微型状态指示器 */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-white/[0.04] border border-white/[0.08] text-xs font-mono">
-            <HardDrive className="w-3.5 h-3.5 text-white/60" />
-            <span className="text-white/80">
+          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-control bg-surface-content border border-line text-caption font-mono">
+            <HardDrive className="w-3.5 h-3.5 text-fg-tertiary" />
+            <span className="text-fg-secondary">
               {formatStorageBytes(storageDetails.totalUsageBytes)}
             </span>
-            <span className="text-white/30">/</span>
-            <span className="text-white/50">{usagePercent.toFixed(0)}%</span>
+            <span className="text-fg-tertiary">/</span>
+            <span className="text-fg-tertiary">{usagePercent.toFixed(0)}%</span>
           </div>
 
           {activeCount > 0 && (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-white/[0.10] border border-white/[0.15] text-white text-xs font-mono animate-pulse shadow-sm">
-              <Download className="w-3.5 h-3.5" />
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-control bg-surface-content border border-line text-fg text-caption font-mono">
+              <Download className="w-3.5 h-3.5 text-fg-secondary" />
               <span>{totalSpeedFormatted}</span>
             </div>
           )}
         </div>
       </header>
 
-      {/* 二级分类 Tab：顶栏 Pill 放不下时（<1400px）横向滚动接管 */}
+      {/* 二级分类 Tab：顶栏放不下时（<1400px）横向滚动接管 */}
       <div
         role="navigation"
         aria-label="曲库分区"
-        className="flex min-w-0 min-[1400px]:hidden overflow-x-auto px-4 py-2 bg-black/40 border-b border-white/[0.08] gap-1.5 shrink-0 custom-scrollbar z-20"
+        className="flex min-w-0 min-[1400px]:hidden overflow-x-auto px-4 py-2 bg-surface-base border-b border-line gap-1.5 shrink-0 custom-scrollbar z-20"
       >
         {navTabs.map((tab) => {
           const Icon = tab.icon;
@@ -298,15 +306,24 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
             <button
               key={tab.id}
               type="button"
+              aria-current={isActive ? "page" : undefined}
               onClick={() => handleSelectTab(tab.id)}
-              className={`relative flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl whitespace-nowrap cursor-pointer transition-all duration-150 active:scale-95 ${
+              className={`relative flex items-center gap-1.5 text-caption px-3 py-1.5 rounded-control whitespace-nowrap cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                 isActive
-                  ? "bg-white/[0.15] text-white font-bold border border-white/[0.20] shadow-sm"
-                  : "bg-white/[0.04] text-white/60 hover:text-white"
+                  ? "bg-surface-content text-fg font-semibold border border-line"
+                  : "text-fg-secondary font-medium hover:text-fg hover:bg-white/[0.04] border border-transparent"
               }`}
             >
-              <Icon className={`w-3.5 h-3.5 ${isActive ? "text-white" : ""}`} />
+              <Icon
+                className={`w-3.5 h-3.5 shrink-0 ${isActive ? "text-fg" : "text-fg-tertiary"}`}
+              />
               <span>{tab.label}</span>
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-2 -bottom-0.5 h-0.5 bg-emphasis"
+                />
+              )}
             </button>
           );
         })}

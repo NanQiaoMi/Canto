@@ -123,7 +123,7 @@ describe("SourceManagementModal 外观与可访问性", () => {
     expect(html).toContain("min-h-0 overflow-y-auto");
     expect(html).toContain('aria-label="关闭音源管理"');
     expect(html).toContain('aria-pressed="true"');
-    expect(html).toContain("from-cyan-500 to-blue-500");
+    expect(html).toContain('data-surface="float"');
     expect(html).toContain("focus-visible:ring-2");
   });
 
