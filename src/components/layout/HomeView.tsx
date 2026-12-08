@@ -33,7 +33,7 @@ export function HomeView() {
 
   return (
     <>
-      {/* Apple 极简高奢时钟 */}
+      {/* 顶部时钟 */}
       <AnimatePresence>
         {currentView === "home" && (
           <motion.div
@@ -43,7 +43,7 @@ export function HomeView() {
             transition={APPLE_SPRING_CONFIG}
             style={{
               zIndex: 10,
-              top: "14%",
+              top: "clamp(64px, 9vh, 104px)",
               left: "50%",
               position: "absolute",
             }}
@@ -77,7 +77,7 @@ export function HomeView() {
 
         {/* 1:1 实体黑胶 3D Cover Flow 唱片流动区 */}
         <div
-          className="absolute inset-0 pt-28"
+          className="absolute inset-0 pt-40 pb-16"
           style={{
             opacity: currentView === "home" ? 1 : 0,
             transform:
@@ -105,7 +105,7 @@ export function HomeView() {
               onClick={() => openPanel("shelf3D")}
               title="歌单架 (⌘L)"
               aria-label={`打开歌单架，共 ${totalPlaylistsCount} 张歌单`}
-              className={`${surfaceClassName("float")} h-9 px-4 rounded-full hover:border-line-strong flex items-center gap-2 text-caption font-medium text-fg-secondary hover:text-fg transition-colors`}
+              className={`${surfaceClassName("float")} h-9 px-4 rounded-full hover:border-white/20 flex items-center gap-2 text-caption font-medium text-fg-secondary hover:text-fg transition-colors`}
             >
               <Disc3 className="w-3.5 h-3.5 text-fg-secondary shrink-0" />
               <span>歌单架</span>

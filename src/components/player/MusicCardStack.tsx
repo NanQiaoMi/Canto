@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { motion, useMotionValue, useSpring, AnimatePresence } from "framer-motion";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
+import { surfaceClassName } from "@/components/ui/base/Surface";
+import { HomeVinylDisc } from "./HomeVinylDisc";
 import { Play, Pause, Disc, Plus } from "lucide-react";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -28,8 +30,8 @@ const COVER_FLOW_SPRING = {
 };
 
 const DEFAULT_COVER_SRC = "/default-cover.svg";
-const SLEEVE_SIZE = 360;
-const DISC_SIZE = 305;
+const SLEEVE_SIZE = 324;
+const DISC_SIZE = 294;
 const MAX_VISIBLE_HALF = 3; // 左右各显示 3 张，共 7 张黄金视野，大幅降低 3D 渲染开销
 
 export const MusicCardStack: React.FC = () => {
@@ -318,7 +320,7 @@ export const MusicCardStack: React.FC = () => {
           <div className="w-20 h-20 rounded-full bg-surface-content border border-line flex items-center justify-center mb-6">
             <Disc className="w-9 h-9 text-fg-tertiary" />
           </div>
-          <h2 className="text-heading font-semibold text-fg mb-2 tracking-tight">曲库暂无音乐</h2>
+          <h2 className="text-title font-semibold text-fg mb-2 tracking-tight">曲库暂无音乐</h2>
           <p className="text-body text-fg-secondary mb-6 leading-relaxed">
             导入本地音频文件或文件夹即可开始收听
           </p>
@@ -338,17 +340,20 @@ export const MusicCardStack: React.FC = () => {
     );
   }
 
+  const activeCard = displaySongs[centerIndex] ?? displaySongs[0];
+  const isActivePlaying = Boolean(activeCard && isPlaying && currentSong?.id === activeCard.id);
+
   return (
     <div
       ref={containerRef}
       onWheel={handleWheel}
-      className="relative w-full h-full flex items-center justify-center select-none overflow-visible"
+      className="relative w-full h-full flex flex-col items-center justify-center select-none overflow-visible"
       style={{ perspective: 1200 }}
     >
       <div
         className="relative flex items-center justify-center w-full"
         style={{
-          height: SLEEVE_SIZE + 160,
+          height: Math.round(SLEEVE_SIZE * 1.12),
           transformStyle: "preserve-3d",
         }}
       >
@@ -358,16 +363,16 @@ export const MusicCardStack: React.FC = () => {
             const absOffset = Math.abs(card.offset);
             const isPlayingThis = isCenter && isPlaying && currentSong?.id === card.id;
 
-            // 黄金两翼展布参数：间距 195px, 侧转倾角 38°
-            const x = card.offset * 195;
+            // 右侧为露出的黑胶唱片留出呼吸空间，避免右侧邻卡与碟片重叠
+            const x = card.offset > 0 ? card.offset * 215 + 56 : card.offset * 215;
             const z = isCenter ? 50 : -absOffset * 110;
             const rotateY = isCenter ? 0 : card.offset < 0 ? 38 : -38;
             const scale = isCenter
               ? isCenterHovered
-                ? 1.2
-                : 1.18
-              : Math.max(0.64, 0.82 - absOffset * 0.08);
-            const opacity = isCenter ? 1 : Math.max(0.28, 0.72 - absOffset * 0.16);
+                ? 1.1
+                : 1.08
+              : Math.max(0.66, 0.82 - absOffset * 0.08);
+            const opacity = isCenter ? 1 : Math.max(0.32, 0.72 - absOffset * 0.16);
             const zIndex = 30 - absOffset;
 
             return (
@@ -430,53 +435,22 @@ export const MusicCardStack: React.FC = () => {
                   onMouseEnter={isCenter ? handleMouseEnterCard : undefined}
                   onMouseLeave={isCenter ? handleMouseLeaveCard : undefined}
                 >
-                  {/* ─── 1. 极简唱片轮廓（仅播放中缓慢旋转，空闲静止） ─── */}
-                  <motion.div
-                    initial={false}
-                    animate={{
-                      x: isCenter ? (isCenterHovered ? 156 : 142) : 0,
-                      opacity: isCenter ? 1 : 0,
-                      scale: isCenter ? 1 : 0.9,
-                    }}
-                    transition={COVER_FLOW_SPRING}
-                    style={{
-                      position: "absolute",
-                      top: (SLEEVE_SIZE - DISC_SIZE) / 2,
-                      left: (SLEEVE_SIZE - DISC_SIZE) / 2,
-                      width: DISC_SIZE,
-                      height: DISC_SIZE,
-                      zIndex: 0,
-                      pointerEvents: "none",
-                      willChange: "transform, opacity",
-                      backfaceVisibility: "hidden",
-                    }}
-                    className={`rounded-full transform-gpu bg-[#0c0c0e] border border-line ${
-                      isCenter ? "shadow-float" : ""
-                    }`}
-                  >
-                    <div
-                      className={`relative w-full h-full rounded-full flex items-center justify-center ${
-                        isPlayingThis ? "vinyl-rotating-active" : ""
-                      }`}
-                      style={{ willChange: isPlayingThis ? "transform" : "auto" }}
-                    >
-                      <div className="relative w-24 h-24 rounded-full overflow-hidden border border-line">
-                        <CoverImage
-                          src={card.cover}
-                          alt="label"
-                          fill
-                          size="lg"
-                          sizes="96px"
-                          className="object-cover"
-                        />
-                        <div className="absolute inset-0 m-auto w-3.5 h-3.5 rounded-full bg-surface-base border border-line-strong" />
-                      </div>
-                    </div>
-                  </motion.div>
+                  {/* ─── 1. 哑光黑胶唱片（仅播放中缓慢旋转，空闲静止） ─── */}
+                  <HomeVinylDisc
+                    cover={card.cover}
+                    size={DISC_SIZE}
+                    sleeveSize={SLEEVE_SIZE}
+                    isCenter={isCenter}
+                    isHovered={isCenterHovered}
+                    isPlaying={isPlayingThis}
+                  />
 
-                  {/* ─── 2. 1:1 专辑封面 ─── */}
+                  {/* ─── 2. 1:1 纯净专辑封套（静置无遮挡） ─── */}
                   <div
-                    className="relative rounded-float overflow-hidden bg-surface-content shadow-float border border-line z-10 transform-gpu"
+                    data-testid={isCenter ? "active-album-jacket" : undefined}
+                    className={`relative rounded-card overflow-hidden bg-surface-content border border-white/15 z-10 transform-gpu ${
+                      isCenter ? "shadow-float" : "shadow-raise"
+                    }`}
                     style={{
                       width: SLEEVE_SIZE,
                       height: SLEEVE_SIZE,
@@ -490,66 +464,36 @@ export const MusicCardStack: React.FC = () => {
                       alt={card.title}
                       fill
                       size="lg"
-                      sizes="360px"
+                      sizes="324px"
                       priority={isCenter}
                       className="object-cover"
                     />
 
-                    {/* 焦点封面：底部遮罩与歌名信息 */}
+                    {/* 封套左侧 1px 微光折痕，还原实体纸套质感 */}
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-y-0 left-0 w-px bg-white/10 pointer-events-none z-10"
+                    />
+
                     {isCenter ? (
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent flex flex-col justify-between p-6 z-20 pointer-events-auto">
-                        <div className="flex items-center justify-between">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setCurrentView("player");
-                            }}
-                            className="px-3 py-1 rounded-full bg-surface-float hover:border-line-strong border border-line text-caption font-medium text-fg-secondary hover:text-fg transition-colors active:scale-95 flex items-center gap-1.5"
-                            title="双击卡片或点击此按钮进入播放页"
-                          >
-                            <span>查看详情</span>
-                          </button>
-
-                          {isPlayingThis && (
-                            <div
-                              className="flex items-center gap-1 bg-surface-float px-2.5 py-1 rounded-full border border-line"
-                              aria-label="正在播放"
-                            >
-                              <span className="w-0.5 h-2.5 bg-fg rounded-full animate-[pulse_0.8s_ease-in-out_infinite]" />
-                              <span className="w-0.5 h-3.5 bg-fg rounded-full animate-[pulse_1.2s_ease-in-out_infinite]" />
-                              <span className="w-0.5 h-2 bg-fg rounded-full animate-[pulse_0.6s_ease-in-out_infinite]" />
-                            </div>
+                      /* 仅悬停或聚焦时浮现居中播放/暂停控件，静置时保持封面 100% 完整可见 */
+                      <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 pointer-events-none z-20">
+                        <div
+                          className={`${surfaceClassName("float")} w-14 h-14 rounded-full border-white/20 flex items-center justify-center text-fg transform scale-95 group-hover:scale-100 transition-transform duration-200`}
+                        >
+                          {isPlayingThis ? (
+                            <Pause className="w-6 h-6 fill-current" />
+                          ) : (
+                            <Play className="w-6 h-6 fill-current ml-0.5" />
                           )}
-                        </div>
-
-                        {/* 中间播放/暂停按钮 */}
-                        <div className="flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-200 transform scale-95 group-hover:scale-100 pointer-events-none">
-                          <div className="w-14 h-14 rounded-full bg-surface-float border border-line-strong flex items-center justify-center text-fg shadow-float transition-colors pointer-events-auto">
-                            {isPlayingThis ? (
-                              <Pause className="w-6 h-6 fill-current" />
-                            ) : (
-                              <Play className="w-6 h-6 fill-current ml-0.5" />
-                            )}
-                          </div>
-                        </div>
-
-                        {/* 底部歌名与歌手 */}
-                        <div className="min-w-0 text-left">
-                          <h3 className="text-heading font-semibold text-fg tracking-tight truncate leading-snug">
-                            {card.title}
-                          </h3>
-                          <p className="text-body text-fg-secondary font-medium truncate mt-0.5">
-                            {card.artist}
-                          </p>
                         </div>
                       </div>
                     ) : (
-                      <div className="absolute inset-0 bg-black/55 flex items-end p-4 z-20">
-                        <p className="text-caption text-fg-secondary truncate font-medium">
-                          {card.title}
-                        </p>
-                      </div>
+                      /* 侧翼封套仅做克制景深压暗，不堆叠杂乱文字 */
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-black/45 pointer-events-none z-20"
+                      />
                     )}
                   </div>
                 </motion.div>
@@ -558,6 +502,51 @@ export const MusicCardStack: React.FC = () => {
           })}
         </AnimatePresence>
       </div>
+
+      {/* ─── 3. 封面下方独立排版的曲目说明栏（不遮挡封面，不随 3D 倾斜变形） ─── */}
+      {activeCard && (
+        <div
+          data-testid="active-album-caption"
+          className="relative z-30 mt-7 flex flex-col items-center text-center max-w-md px-4"
+        >
+          <div
+            onClick={() => handlePlayCard(activeCard, centerIndex)}
+            className="cursor-pointer max-w-full"
+          >
+            <h3 className="text-title font-semibold text-fg tracking-tight truncate leading-snug">
+              {activeCard.title}
+            </h3>
+          </div>
+
+          <div className="mt-1.5 flex items-center justify-center gap-2.5 max-w-full">
+            {isActivePlaying && (
+              <div className="flex items-center gap-0.5 shrink-0" aria-label="正在播放">
+                <span className="w-0.5 h-2.5 bg-fg rounded-full animate-[pulse_0.8s_ease-in-out_infinite]" />
+                <span className="w-0.5 h-3.5 bg-fg rounded-full animate-[pulse_1.2s_ease-in-out_infinite]" />
+                <span className="w-0.5 h-2 bg-fg rounded-full animate-[pulse_0.6s_ease-in-out_infinite]" />
+              </div>
+            )}
+
+            <p className="text-body text-fg-secondary font-medium truncate">{activeCard.artist}</p>
+
+            <span aria-hidden="true" className="text-fg-tertiary text-caption select-none">
+              ·
+            </span>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setCurrentView("player");
+              }}
+              className="px-2.5 py-0.5 rounded-full bg-surface-content hover:bg-surface-float border border-line hover:border-white/20 text-caption font-medium text-fg-secondary hover:text-fg transition-colors active:scale-95 shrink-0"
+              title="双击卡片或点击此按钮进入播放页"
+            >
+              详情
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
