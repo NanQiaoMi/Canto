@@ -493,7 +493,7 @@ export const LocalMusicManager: React.FC = () => {
       {/* Upload Area */}
       <div
         className={`relative border-2 border-dashed rounded-2xl p-8 text-center transition-all ${
-          dragActive ? "border-pink-500 bg-pink-500/10" : "border-white/20 hover:border-white/40"
+          dragActive ? "border-emphasis bg-white/10" : "border-white/20 hover:border-white/40"
         }`}
         onDragEnter={handleDrag}
         onDragLeave={handleDrag}
@@ -523,7 +523,7 @@ export const LocalMusicManager: React.FC = () => {
           <div className="flex justify-center gap-3">
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="px-4 py-2 bg-pink-500 hover:bg-pink-600 text-white rounded-lg transition-colors"
+              className="px-4 py-2 bg-emphasis hover:bg-white/90 text-emphasis-contrast rounded-lg transition-colors"
             >
               选择文件
             </button>
@@ -754,7 +754,7 @@ export const LocalMusicManager: React.FC = () => {
                       <div className="w-5 h-5 rounded-full border-2 border-white/20" />
                     )}
                     {pf.status === "processing" && (
-                      <div className="w-5 h-5 border-2 border-pink-500 border-t-transparent rounded-full animate-spin" />
+                      <div className="w-5 h-5 border-2 border-white/80 border-t-transparent rounded-full animate-spin" />
                     )}
                     {pf.status === "done" && (
                       <svg
@@ -825,7 +825,7 @@ export const LocalMusicManager: React.FC = () => {
                     setShowProcessModal(false);
                     setProcessingFiles([]);
                   }}
-                  className="w-full px-4 py-2 bg-pink-500 hover:bg-pink-600 text-white rounded-lg transition-colors"
+                  className="w-full px-4 py-2 bg-emphasis hover:bg-white/90 text-emphasis-contrast rounded-lg transition-colors"
                 >
                   完成
                 </button>

@@ -83,7 +83,7 @@ export const AIImportExportModal: React.FC<AIImportExportModalProps> = ({
               onClick={() => setActiveTab("export")}
               className={`px-3 py-1 rounded-lg text-[12px] font-medium flex items-center gap-1.5 transition-all ${
                 activeTab === "export"
-                  ? "bg-purple-600 text-white shadow-sm"
+                  ? "bg-emphasis text-emphasis-contrast shadow-sm"
                   : "text-white/60 hover:text-white"
               }`}
             >
@@ -95,7 +95,7 @@ export const AIImportExportModal: React.FC<AIImportExportModalProps> = ({
               onClick={() => setActiveTab("import")}
               className={`px-3 py-1 rounded-lg text-[12px] font-medium flex items-center gap-1.5 transition-all ${
                 activeTab === "import"
-                  ? "bg-purple-600 text-white shadow-sm"
+                  ? "bg-emphasis text-emphasis-contrast shadow-sm"
                   : "text-white/60 hover:text-white"
               }`}
             >
@@ -172,7 +172,7 @@ export const AIImportExportModal: React.FC<AIImportExportModalProps> = ({
                 <button
                   type="button"
                   onClick={handleDownloadFile}
-                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-[12px] font-semibold flex items-center gap-1.5 shadow-md transition-all active:scale-95"
+                  className="px-4 py-2 rounded-xl bg-emphasis hover:bg-white/90 text-emphasis-contrast text-[12px] font-semibold flex items-center gap-1.5 shadow-md transition-all active:scale-95"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>下载 .json 文件</span>
@@ -190,7 +190,7 @@ export const AIImportExportModal: React.FC<AIImportExportModalProps> = ({
                   value={importJsonText}
                   onChange={(e) => setImportJsonText(e.target.value)}
                   placeholder='[ { "name": "...", "baseUrl": "...", "apiKey": "...", "model": "..." } ]'
-                  className="w-full p-3 rounded-xl bg-white/[0.04] border border-white/[0.08] text-[11px] font-mono text-white placeholder-white/20 outline-none focus:border-purple-500/60 transition-all resize-none"
+                  className="w-full p-3 rounded-xl bg-white/[0.04] border border-white/[0.08] text-[11px] font-mono text-white placeholder-white/20 outline-none focus:border-white/40 transition-all resize-none"
                 />
               </div>
 
@@ -210,7 +210,7 @@ export const AIImportExportModal: React.FC<AIImportExportModalProps> = ({
                     onClick={() => setImportMode("merge")}
                     className={`px-3 py-1 rounded-lg text-[11px] font-medium transition-all ${
                       importMode === "merge"
-                        ? "bg-purple-600 text-white"
+                        ? "bg-emphasis text-emphasis-contrast"
                         : "bg-white/[0.06] text-white/50"
                     }`}
                   >
@@ -245,7 +245,7 @@ export const AIImportExportModal: React.FC<AIImportExportModalProps> = ({
                   className={`px-5 py-2 rounded-xl text-[12px] font-semibold flex items-center gap-1.5 transition-all ${
                     !importJsonText.trim()
                       ? "bg-white/[0.06] text-white/30 cursor-not-allowed"
-                      : "bg-purple-600 hover:bg-purple-500 text-white shadow-md active:scale-95"
+                      : "bg-emphasis hover:bg-white/90 text-emphasis-contrast shadow-md active:scale-95"
                   }`}
                 >
                   <Upload className="w-3.5 h-3.5" />

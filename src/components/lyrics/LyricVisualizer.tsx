@@ -157,7 +157,7 @@ export const LyricVisualizer: React.FC<LyricVisualizerProps> = ({
             <Music2 className="w-6 h-6" />
           </div>
           <p className="text-xs uppercase tracking-[0.2em] text-white/50 mb-2 font-semibold">
-            No Synced Lyrics
+            暂无同步歌词
           </p>
           <p className="text-2xl font-bold text-white mb-2 tracking-tight">
             {currentSong?.title || "暂无歌词同步"}

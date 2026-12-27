@@ -73,7 +73,7 @@ export function LazyPanel({
               <div className="flex flex-col items-center gap-4">
                 <div className="w-10 h-10 border-2 border-white/20 border-t-white/80 rounded-full animate-spin" />
                 <span className="text-white/40 text-xs uppercase tracking-widest font-bold">
-                  Loading...
+                  正在加载
                 </span>
               </div>
             </div>

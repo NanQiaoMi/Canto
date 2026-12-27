@@ -32,6 +32,7 @@ import {
   getSmartPlaylistOperatorOptions,
   normalizeSmartPlaylistOperator,
   SMART_PLAYLIST_FIELD_OPTIONS,
+  SMART_PLAYLIST_OPERATOR_OPTIONS,
 } from "@/lib/library/smartPlaylistRules";
 import { evaluateSmartPlaylistRules } from "@/lib/smart-playlist/ruleEngine";
 import type { Song } from "@/types/song";
@@ -46,9 +47,9 @@ type TabId = "system" | "custom" | "import";
 type RuleField = SmartPlaylistRule["field"];
 
 const TAB_ITEMS: { id: TabId; label: string }[] = [
-  { id: "system", label: "System" },
-  { id: "custom", label: "Rules" },
-  { id: "import", label: "Import / Export" },
+  { id: "system", label: "系统歌单" },
+  { id: "custom", label: "自定义规则" },
+  { id: "import", label: "导入导出" },
 ];
 
 const FORMAT_OPTIONS: { value: PlaylistExportFormat; label: string; ext: string; type: string }[] =
@@ -61,23 +62,39 @@ const FORMAT_OPTIONS: { value: PlaylistExportFormat; label: string; ext: string;
     { value: "txt", label: "TXT", ext: "txt", type: "text/plain" },
   ];
 
+/** 系统歌单的显示文案；store 里的原始名称不动，避免影响已保存的数据。 */
+const SYSTEM_PLAYLIST_COPY: Record<string, { name: string; description: string }> = {
+  "recently-added": { name: "最近添加", description: "最近 30 天加入曲库的歌曲" },
+  "recently-played": { name: "最近播放", description: "来自最近的播放队列" },
+  "most-played": { name: "播放最多", description: "播放次数最多的 50 首" },
+  "least-played": { name: "播放最少", description: "播放次数最少的歌曲" },
+  favorites: { name: "统计常听", description: "听歌统计中排名靠前的歌曲" },
+  "never-played": { name: "从未播放", description: "还没有播放记录的歌曲" },
+  "emotion-energetic": { name: "活力情绪（Q1）", description: "积极、高能量的歌曲" },
+  "emotion-calm": { name: "平静情绪（Q4）", description: "积极、低能量的歌曲" },
+};
+
+function optionLabel(options: { value: string; label: string }[], value: string) {
+  return options.find((option) => option.value === value)?.label ?? value;
+}
+
 function nextRuleId() {
   return `rule-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function playlistSummary(playlist: SmartPlaylist) {
-  if (playlist.rules.length === 0) return "No rules";
-  return `${playlist.rules.length} rule${playlist.rules.length === 1 ? "" : "s"}`;
+  if (playlist.rules.length === 0) return "暂无规则";
+  return `${playlist.rules.length} 条规则`;
 }
 
 function playSongs(songs: Song[]) {
   if (songs.length === 0) {
-    toast.info("No matching songs");
+    toast.info("没有匹配的歌曲");
     return;
   }
   setPlaybackQueue(songs);
   playQueue(songs, 0);
-  toast.success(`Queued ${songs.length} songs`);
+  toast.success(`已将 ${songs.length} 首歌曲加入队列`);
 }
 
 export const SmartPlaylistPanel: React.FC<SmartPlaylistPanelProps> = ({ isOpen, onClose }) => {
@@ -114,20 +131,18 @@ export const SmartPlaylistPanel: React.FC<SmartPlaylistPanelProps> = ({ isOpen, 
       >
         <header className="flex items-center justify-between border-b border-white/10 p-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-rose-500/15 text-rose-200">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-surface-content text-fg-secondary">
               <ListMusic className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-xl font-semibold text-white">Smart Playlists</h2>
-              <p className="text-sm text-white/50">
-                Generate queues from system lists, custom rules, and playlist files.
-              </p>
+              <h2 className="text-xl font-semibold text-white">智能歌单</h2>
+              <p className="text-sm text-white/50">用系统歌单、自定义规则或歌单文件生成播放队列</p>
             </div>
           </div>
           <button
             onClick={onClose}
             className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white/70 transition-colors hover:bg-white/20 hover:text-white"
-            aria-label="Close smart playlists"
+            aria-label="关闭智能歌单"
           >
             <X className="h-5 w-5" />
           </button>
@@ -140,7 +155,7 @@ export const SmartPlaylistPanel: React.FC<SmartPlaylistPanelProps> = ({ isOpen, 
               onClick={() => setActiveTab(tab.id)}
               className={`flex-1 px-4 py-3 text-sm font-medium transition-colors ${
                 activeTab === tab.id
-                  ? "border-b-2 border-rose-400 bg-white/5 text-white"
+                  ? "border-b-2 border-emphasis bg-white/5 text-white"
                   : "text-white/55 hover:bg-white/5 hover:text-white"
               }`}
             >
@@ -204,44 +219,43 @@ function SystemPlaylistsTab({
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h3 className="text-lg font-semibold text-white">System lists</h3>
-          <p className="text-sm text-white/50">
-            Ready-made playlists based on library, queue history, stats, and emotion tags.
-          </p>
+          <h3 className="text-lg font-semibold text-white">系统歌单</h3>
+          <p className="text-sm text-white/50">根据曲库、播放历史、统计和情绪标记自动生成</p>
         </div>
         <div className="rounded-lg bg-white/5 px-3 py-2 text-sm text-white/60">
-          {songs.length} songs
+          共 {songs.length} 首
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {playlists.map((playlist) => {
           const preview = generatePlaylist(playlist, songs, { emotions: emotionMap });
+          const copy = SYSTEM_PLAYLIST_COPY[playlist.id] ?? playlist;
           return (
             <section
               key={playlist.id}
               className="rounded-xl border border-white/10 bg-white/[0.04] p-4"
             >
               <div className="mb-4 flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-rose-500/15 text-rose-200">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-content text-fg-secondary">
                   <Sparkles className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">
-                  <h4 className="truncate font-semibold text-white">{playlist.name}</h4>
-                  <p className="mt-1 text-sm text-white/50">{playlist.description}</p>
+                  <h4 className="truncate font-semibold text-white">{copy.name}</h4>
+                  <p className="mt-1 text-sm text-white/50">{copy.description}</p>
                 </div>
               </div>
               <div className="mb-4 flex items-center justify-between rounded-lg bg-black/20 px-3 py-2 text-sm text-white/60">
-                <span>Preview count</span>
+                <span>匹配歌曲</span>
                 <span className="font-semibold text-white">{preview.length}</span>
               </div>
               <button
                 onClick={() => playSongs(preview)}
                 disabled={preview.length === 0}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-rose-500 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-rose-400 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/40"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emphasis px-4 py-2 text-sm font-semibold text-emphasis-contrast transition-colors hover:bg-white/90 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/40"
               >
                 <Play className="h-4 w-4" />
-                Play now
+                播放
               </button>
             </section>
           );
@@ -278,7 +292,7 @@ function CustomRulesTab({
     inputs?: { emotions?: typeof emotionMap }
   ) => Song[];
 }) {
-  const [newPlaylistName, setNewPlaylistName] = useState("Focus mix");
+  const [newPlaylistName, setNewPlaylistName] = useState("专注时听");
   const [selectedId, setSelectedId] = useState<string | null>(playlists[0]?.id ?? null);
   const [draftRule, setDraftRule] = useState<Omit<SmartPlaylistRule, "id">>(
     DEFAULT_SMART_PLAYLIST_RULE_DRAFT
@@ -301,13 +315,13 @@ function CustomRulesTab({
   const createPlaylist = () => {
     const name = newPlaylistName.trim();
     if (!name) {
-      toast.warning("Enter a playlist name");
+      toast.warning("请输入歌单名称");
       return;
     }
     const playlist = createSmartPlaylist(name, "custom");
     setSelectedId(playlist.id);
     setNewPlaylistName("");
-    toast.success("Smart playlist created");
+    toast.success("已创建歌单");
   };
 
   const updateDraftField = (field: RuleField) => {
@@ -321,16 +335,16 @@ function CustomRulesTab({
 
   const saveRule = () => {
     if (!selectedPlaylist) {
-      toast.warning("Create a playlist first");
+      toast.warning("请先创建歌单");
       return;
     }
     if (draftRule.value === "") {
-      toast.warning("Enter a rule value");
+      toast.warning("请输入规则的值");
       return;
     }
     addRule(selectedPlaylist.id, buildSmartPlaylistRule(nextRuleId(), draftRule));
     setDraftRule(DEFAULT_SMART_PLAYLIST_RULE_DRAFT);
-    toast.success("Rule saved");
+    toast.success("已添加规则");
   };
 
   return (
@@ -338,19 +352,19 @@ function CustomRulesTab({
       <aside className="space-y-4">
         <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
           <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-white/45">
-            New playlist
+            新建歌单
           </label>
           <div className="flex gap-2">
             <input
               value={newPlaylistName}
               onChange={(event) => setNewPlaylistName(event.target.value)}
-              className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white outline-none focus:border-rose-300/60"
-              placeholder="Playlist name"
+              className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white outline-none focus:border-white/40"
+              placeholder="歌单名称"
             />
             <button
               onClick={createPlaylist}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-rose-500 text-white hover:bg-rose-400"
-              aria-label="Create smart playlist"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emphasis text-emphasis-contrast hover:bg-white/90"
+              aria-label="创建歌单"
             >
               <Plus className="h-4 w-4" />
             </button>
@@ -360,7 +374,7 @@ function CustomRulesTab({
         <div className="space-y-2">
           {playlists.length === 0 ? (
             <div className="rounded-xl border border-dashed border-white/15 p-5 text-center text-sm text-white/45">
-              No custom playlists yet.
+              还没有自定义歌单
             </div>
           ) : (
             playlists.map((playlist) => (
@@ -369,7 +383,7 @@ function CustomRulesTab({
                 onClick={() => setSelectedId(playlist.id)}
                 className={`w-full rounded-xl border p-3 text-left transition-colors ${
                   selectedPlaylist?.id === playlist.id
-                    ? "border-rose-300/50 bg-rose-500/10"
+                    ? "border-white/40 bg-white/10"
                     : "border-white/10 bg-white/[0.04] hover:bg-white/[0.07]"
                 }`}
               >
@@ -384,7 +398,7 @@ function CustomRulesTab({
       <section className="space-y-5">
         {!selectedPlaylist ? (
           <div className="rounded-xl border border-dashed border-white/15 p-8 text-center text-white/50">
-            Create a playlist to start adding rules.
+            先创建一个歌单，再添加规则
           </div>
         ) : (
           <>
@@ -392,28 +406,28 @@ function CustomRulesTab({
               <div>
                 <h3 className="text-lg font-semibold text-white">{selectedPlaylist.name}</h3>
                 <p className="text-sm text-white/50">
-                  {preview.length} matching songs from {songs.length} total
+                  共 {songs.length} 首，匹配 {preview.length} 首
                 </p>
               </div>
               <div className="flex gap-2">
                 <button
                   onClick={() => playSongs(preview)}
                   disabled={preview.length === 0}
-                  className="inline-flex items-center gap-2 rounded-lg bg-rose-500 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-400 disabled:bg-white/10 disabled:text-white/40"
+                  className="inline-flex items-center gap-2 rounded-lg bg-emphasis px-3 py-2 text-sm font-semibold text-emphasis-contrast hover:bg-white/90 disabled:bg-white/10 disabled:text-white/40"
                 >
                   <Play className="h-4 w-4" />
-                  Play now
+                  播放
                 </button>
                 <button
                   onClick={() => {
                     deleteSmartPlaylist(selectedPlaylist.id);
                     setSelectedId(null);
-                    toast.success("Playlist deleted");
+                    toast.success("已删除歌单");
                   }}
                   className="inline-flex items-center gap-2 rounded-lg bg-red-500/15 px-3 py-2 text-sm font-semibold text-red-200 hover:bg-red-500/25"
                 >
                   <Trash2 className="h-4 w-4" />
-                  Delete
+                  删除
                 </button>
               </div>
             </div>
@@ -421,15 +435,15 @@ function CustomRulesTab({
             <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
               <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                  <Save className="h-4 w-4 text-rose-200" />
-                  Add rule
+                  <Save className="h-4 w-4 text-fg-secondary" />
+                  添加规则
                 </div>
-                <div className="rounded-lg border border-rose-300/20 bg-rose-500/10 px-3 py-2 text-right">
-                  <div className="text-[10px] font-semibold uppercase tracking-wide text-rose-100/70">
-                    Draft preview
+                <div className="rounded-lg border border-line bg-surface-content px-3 py-2 text-right">
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-fg-tertiary">
+                    规则预览
                   </div>
                   <div className="text-sm font-semibold text-white">
-                    {draftPreviewCount} songs would match this rule
+                    匹配 {draftPreviewCount} 首歌曲
                   </div>
                 </div>
               </div>
@@ -437,7 +451,7 @@ function CustomRulesTab({
                 <select
                   value={draftRule.field}
                   onChange={(event) => updateDraftField(event.target.value as RuleField)}
-                  className="rounded-lg border border-white/10 bg-zinc-900 px-3 py-2 text-sm text-white outline-none focus:border-rose-300/60"
+                  className="rounded-lg border border-white/10 bg-zinc-900 px-3 py-2 text-sm text-white outline-none focus:border-white/40"
                 >
                   {SMART_PLAYLIST_FIELD_OPTIONS.map((field) => (
                     <option key={field.value} value={field.value}>
@@ -451,12 +465,12 @@ function CustomRulesTab({
                     onChange={(event) =>
                       setDraftRule((current) => ({ ...current, value: event.target.value }))
                     }
-                    className="rounded-lg border border-white/10 bg-zinc-900 px-3 py-2 text-sm text-white outline-none focus:border-rose-300/60"
+                    className="rounded-lg border border-white/10 bg-zinc-900 px-3 py-2 text-sm text-white outline-none focus:border-white/40"
                   >
-                    <option value="Q1">Q1 positive / energetic</option>
-                    <option value="Q2">Q2 tense / energetic</option>
-                    <option value="Q3">Q3 tense / calm</option>
-                    <option value="Q4">Q4 positive / calm</option>
+                    <option value="Q1">Q1 积极、高能量</option>
+                    <option value="Q2">Q2 消极、高能量</option>
+                    <option value="Q3">Q3 消极、低能量</option>
+                    <option value="Q4">Q4 积极、低能量</option>
                   </select>
                 ) : (
                   <input
@@ -464,8 +478,8 @@ function CustomRulesTab({
                     onChange={(event) =>
                       setDraftRule((current) => ({ ...current, value: event.target.value }))
                     }
-                    className="rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white outline-none focus:border-rose-300/60"
-                    placeholder="Value"
+                    className="rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white outline-none focus:border-white/40"
+                    placeholder="值"
                   />
                 )}
                 <button
@@ -473,12 +487,12 @@ function CustomRulesTab({
                   className="inline-flex items-center justify-center gap-2 rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/15"
                 >
                   <Plus className="h-4 w-4" />
-                  Save rule
+                  保存规则
                 </button>
               </div>
               <div className="mt-4">
                 <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-white/45">
-                  Operator chips
+                  匹配方式
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {getSmartPlaylistOperatorOptions(draftRule.field).map((operator) => (
@@ -491,7 +505,7 @@ function CustomRulesTab({
                       className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
                         normalizeSmartPlaylistOperator(draftRule.field, draftRule.operator) ===
                         operator.value
-                          ? "border-rose-300/60 bg-rose-500/20 text-rose-50"
+                          ? "border-white/40 bg-white/10 text-fg"
                           : "border-white/10 bg-white/5 text-white/55 hover:bg-white/10 hover:text-white"
                       }`}
                       aria-pressed={
@@ -509,7 +523,7 @@ function CustomRulesTab({
             <div className="space-y-2">
               {selectedPlaylist.rules.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-white/15 p-5 text-center text-sm text-white/45">
-                  This playlist has no rules. It will match every song until you add one.
+                  还没有规则，目前会匹配全部歌曲
                 </div>
               ) : (
                 selectedPlaylist.rules.map((rule) => (
@@ -518,13 +532,16 @@ function CustomRulesTab({
                     className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3"
                   >
                     <div className="min-w-0 text-sm text-white/75">
-                      <span className="font-semibold text-white">{rule.field}</span> {rule.operator}{" "}
+                      <span className="font-semibold text-white">
+                        {optionLabel(SMART_PLAYLIST_FIELD_OPTIONS, rule.field)}
+                      </span>{" "}
+                      {optionLabel(SMART_PLAYLIST_OPERATOR_OPTIONS, rule.operator)}{" "}
                       <span className="font-semibold text-white">{String(rule.value)}</span>
                     </div>
                     <button
                       onClick={() => deleteRule(selectedPlaylist.id, rule.id)}
                       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-500/15 text-red-200 hover:bg-red-500/25"
-                      aria-label="Delete rule"
+                      aria-label="删除规则"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -565,7 +582,7 @@ function ImportExportTab({
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    toast.success(`Exported ${format.label}`);
+    toast.success(`已导出 ${format.label} 歌单`);
   };
 
   const previewImport = () => {
@@ -573,9 +590,9 @@ function ImportExportTab({
     setImportedCount(matched.length);
     if (matched.length > 0) {
       setPlaybackQueue(matched);
-      toast.success(`Imported ${matched.length} songs into the queue`);
+      toast.success(`已将 ${matched.length} 首歌曲加入队列`);
     } else {
-      toast.info("No library songs matched the imported playlist");
+      toast.info("曲库中没有与导入歌单匹配的歌曲");
     }
   };
 
@@ -583,12 +600,10 @@ function ImportExportTab({
     <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
       <section className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
         <div className="mb-4 flex items-center gap-2">
-          <Download className="h-4 w-4 text-rose-200" />
-          <h3 className="font-semibold text-white">Export library</h3>
+          <Download className="h-4 w-4 text-fg-secondary" />
+          <h3 className="font-semibold text-white">导出曲库</h3>
         </div>
-        <p className="mb-4 text-sm text-white/50">
-          Export the current library list in a playlist format.
-        </p>
+        <p className="mb-4 text-sm text-white/50">把当前曲库导出为歌单文件</p>
         <div className="mb-4 flex flex-wrap gap-2">
           {FORMAT_OPTIONS.map((format) => (
             <button
@@ -596,7 +611,7 @@ function ImportExportTab({
               onClick={() => setExportFormat(format.value)}
               className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
                 exportFormat === format.value
-                  ? "border-rose-300/50 bg-rose-500/15 text-rose-100"
+                  ? "border-white/40 bg-white/10 text-fg"
                   : "border-white/10 bg-white/5 text-white/55 hover:bg-white/10"
               }`}
             >
@@ -607,17 +622,17 @@ function ImportExportTab({
         <button
           onClick={exportCurrent}
           disabled={songs.length === 0}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-rose-500 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-400 disabled:bg-white/10 disabled:text-white/40"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emphasis px-4 py-2 text-sm font-semibold text-emphasis-contrast hover:bg-white/90 disabled:bg-white/10 disabled:text-white/40"
         >
           <FileInput className="h-4 w-4" />
-          Export {songs.length} songs
+          导出 {songs.length} 首歌曲
         </button>
       </section>
 
       <section className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
         <div className="mb-4 flex items-center gap-2">
-          <Upload className="h-4 w-4 text-rose-200" />
-          <h3 className="font-semibold text-white">Import playlist text</h3>
+          <Upload className="h-4 w-4 text-fg-secondary" />
+          <h3 className="font-semibold text-white">导入歌单</h3>
         </div>
         <div className="mb-3 flex flex-wrap gap-2">
           {FORMAT_OPTIONS.filter((format) => format.value !== "txt").map((format) => (
@@ -626,7 +641,7 @@ function ImportExportTab({
               onClick={() => setImportFormat(format.value)}
               className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
                 importFormat === format.value
-                  ? "border-rose-300/50 bg-rose-500/15 text-rose-100"
+                  ? "border-white/40 bg-white/10 text-fg"
                   : "border-white/10 bg-white/5 text-white/55 hover:bg-white/10"
               }`}
             >
@@ -637,8 +652,8 @@ function ImportExportTab({
         <textarea
           value={importText}
           onChange={(event) => setImportText(event.target.value)}
-          className="mb-3 h-36 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white outline-none placeholder:text-white/30 focus:border-rose-300/60"
-          placeholder="Paste playlist contents here"
+          className="mb-3 h-36 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white outline-none placeholder:text-white/30 focus:border-white/40"
+          placeholder="在这里粘贴歌单内容"
         />
         <button
           onClick={previewImport}
@@ -646,10 +661,10 @@ function ImportExportTab({
           className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/15 disabled:cursor-not-allowed disabled:text-white/35"
         >
           <Upload className="h-4 w-4" />
-          Match and queue songs
+          匹配并加入队列
         </button>
         {importedCount !== null && (
-          <p className="mt-3 text-sm text-white/50">Last import matched {importedCount} songs.</p>
+          <p className="mt-3 text-sm text-white/50">上次导入匹配 {importedCount} 首歌曲</p>
         )}
       </section>
     </div>

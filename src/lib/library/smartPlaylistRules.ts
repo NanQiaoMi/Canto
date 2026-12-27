@@ -10,25 +10,25 @@ export interface SmartPlaylistRuleOption<T extends string> {
 }
 
 export const SMART_PLAYLIST_FIELD_OPTIONS: SmartPlaylistRuleOption<SmartPlaylistRuleField>[] = [
-  { value: "title", label: "Title" },
-  { value: "artist", label: "Artist" },
-  { value: "album", label: "Album" },
-  { value: "genre", label: "Genre" },
-  { value: "duration", label: "Duration" },
-  { value: "playCount", label: "Play count" },
-  { value: "addedTime", label: "Added time" },
-  { value: "emotion", label: "Emotion" },
+  { value: "title", label: "歌名" },
+  { value: "artist", label: "歌手" },
+  { value: "album", label: "专辑" },
+  { value: "genre", label: "流派" },
+  { value: "duration", label: "时长（秒）" },
+  { value: "playCount", label: "播放次数" },
+  { value: "addedTime", label: "添加时间" },
+  { value: "emotion", label: "情绪" },
 ];
 
 export const SMART_PLAYLIST_OPERATOR_OPTIONS: SmartPlaylistRuleOption<SmartPlaylistRuleOperator>[] =
   [
-    { value: "contains", label: "contains" },
-    { value: "equals", label: "equals" },
-    { value: "notContains", label: "does not contain" },
-    { value: "notEquals", label: "does not equal" },
-    { value: "greaterThan", label: "greater than" },
-    { value: "lessThan", label: "less than" },
-    { value: "inQuadrant", label: "in quadrant" },
+    { value: "contains", label: "包含" },
+    { value: "equals", label: "等于" },
+    { value: "notContains", label: "不包含" },
+    { value: "notEquals", label: "不等于" },
+    { value: "greaterThan", label: "大于" },
+    { value: "lessThan", label: "小于" },
+    { value: "inQuadrant", label: "属于象限" },
   ];
 
 export const DEFAULT_SMART_PLAYLIST_RULE_DRAFT: SmartPlaylistRuleDraft = {

@@ -100,7 +100,8 @@ vi.mock("@/store/smartPlaylistStore", async (importOriginal) => {
       playlist.rules.length === 0 ? songs : songs.filter((song) => song.artist === "M83"),
     exportPlaylist: vi.fn(),
     importPlaylist: vi.fn(),
-    getDefaultSmartPlaylists: () => [],
+    getDefaultSmartPlaylists: () =>
+      actual.useSmartPlaylistStore.getInitialState().getDefaultSmartPlaylists(),
   };
 
   return {
@@ -115,6 +116,24 @@ afterEach(() => {
 });
 
 describe("SmartPlaylistPanel", () => {
+  it("shows every tab and system list in Chinese", async () => {
+    const { SmartPlaylistPanel } = await import("./SmartPlaylistPanel");
+    const container = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(container);
+    await act(async () => root.render(<SmartPlaylistPanel isOpen onClose={() => undefined} />));
+
+    expect(container.querySelectorAll("section h4")).toHaveLength(8);
+    for (const tab of ["系统歌单", "自定义规则", "导入导出"]) {
+      const button = [...container.querySelectorAll("button")].find(
+        (item) => item.textContent?.trim() === tab
+      );
+      await act(async () => button?.click());
+      const copy = container.textContent?.replace(/M3U8?|PLS|XSPF|WPL|TXT|Night drive|M83/g, "");
+      expect(copy).not.toMatch(/[A-Za-z]{3,}/);
+    }
+    await act(async () => root.unmount());
+  });
+
   it("shows operator chips and a live draft preview count in the rule editor", async () => {
     const { SmartPlaylistPanel } = await import("./SmartPlaylistPanel");
     const container = document.createElement("div");
@@ -126,18 +145,20 @@ describe("SmartPlaylistPanel", () => {
     });
 
     const rulesTab = Array.from(container.querySelectorAll("button")).find(
-      (button) => button.textContent?.trim() === "Rules"
+      (button) => button.textContent?.trim() === "自定义规则"
     );
 
     await act(async () => {
       rulesTab?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
 
-    expect(container.textContent).toContain("Operator chips");
-    expect(container.textContent).toContain("contains");
-    expect(container.textContent).toContain("equals");
-    expect(container.textContent).toContain("Draft preview");
-    expect(container.textContent).toContain("2 songs would match this rule");
+    expect(container.textContent).toContain("匹配方式");
+    expect(container.textContent).toContain("包含");
+    expect(container.textContent).toContain("等于");
+    expect(container.textContent).toContain("规则预览");
+    expect(container.textContent).toContain("匹配 2 首歌曲");
+    // 已有规则也显示中文字段与匹配方式，而不是内部键名
+    expect(container.textContent).toContain("歌手 包含 M83");
 
     await act(async () => {
       root.unmount();
