@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { ParsedCUE } from "@/lib/audio/cueParser";
+import { ParsedCUE, generateTrackList } from "@/lib/audio/cueParser";
 
 export interface CutTrack {
   trackNumber: number;
@@ -121,32 +121,12 @@ export const useTrackCuttingStore = create<TrackCuttingState>()(
 
       setParsedCUE: (taskId: string, parsedCUE: ParsedCUE) =>
         set((state) => {
-          const tracks: CutTrack[] = parsedCUE.tracks.map((track, index) => {
-            const nextTrack = parsedCUE.tracks[index + 1];
-            const startTime =
-              track.indices.length > 0
-                ? track.indices[0].minutes * 60 +
-                  track.indices[0].seconds +
-                  track.indices[0].frames / 75
-                : 0;
-            const endTime =
-              nextTrack && nextTrack.indices.length > 0
-                ? nextTrack.indices[0].minutes * 60 +
-                  nextTrack.indices[0].seconds +
-                  nextTrack.indices[0].frames / 75
-                : startTime + 180;
-
-            return {
-              trackNumber: track.number,
-              title: track.title || `Track ${track.number}`,
-              performer: track.performer || parsedCUE.performer || "Unknown Artist",
-              startTime,
-              duration: endTime - startTime,
-              selected: true,
-              status: "pending",
-              progress: 0,
-            };
-          });
+          const tracks: CutTrack[] = generateTrackList(parsedCUE).map((track) => ({
+            ...track,
+            selected: true,
+            status: "pending",
+            progress: 0,
+          }));
 
           return {
             tasks: state.tasks.map((task) =>

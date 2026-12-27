@@ -10,6 +10,27 @@ vi.mock("framer-motion", () => ({
   },
 }));
 
+const cutting = vi.hoisted(() => ({ run: vi.fn(), terminateAll: vi.fn() }));
+
+vi.mock("@/lib/audio/trackCutting", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/audio/trackCutting")>()),
+  runTrackCuttingWorkerTask: cutting.run,
+}));
+
+vi.mock("@/lib/audio/workerPool", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/audio/workerPool")>()),
+  createAudioWorkerPool: () => ({ terminateAll: cutting.terminateAll }),
+}));
+
+const CUE_TEXT = `PERFORMER "Test Artist"
+FILE "album.wav" WAVE
+TRACK 01 AUDIO
+TITLE "Intro"
+INDEX 01 00:00:00
+TRACK 02 AUDIO
+TITLE "Finale/Live"
+INDEX 01 03:00:00`;
+
 function setInputFile(input: HTMLInputElement, file: File) {
   Object.defineProperty(input, "files", {
     value: [file],
@@ -19,8 +40,22 @@ function setInputFile(input: HTMLInputElement, file: File) {
 }
 
 async function flushFileInput() {
-  await Promise.resolve();
-  await Promise.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+}
+
+const findButton = (container: HTMLElement, text: string) =>
+  [...container.querySelectorAll("button")].find((item) => item.textContent?.includes(text));
+
+/** Chooses the CUE sheet first, then the album: either order has to work. */
+async function loadAlbum(container: HTMLElement) {
+  await act(async () => {
+    setInputFile(container.querySelector('input[accept=".cue"]')!, new File([CUE_TEXT], "a.cue"));
+    await flushFileInput();
+  });
+  await act(async () => {
+    setInputFile(container.querySelector('input[accept^="audio/*"]')!, new File(["x"], "a.flac"));
+    await flushFileInput();
+  });
 }
 
 async function renderTrackCutter() {
@@ -83,14 +118,14 @@ describe("TrackCutter", () => {
 
     expect(window.alert).not.toHaveBeenCalled();
     expect(container.textContent).toContain("CUE \u6587\u4ef6\u65e0\u6548");
-    expect(container.textContent).toContain("CUE file is empty");
+    expect(container.textContent).toContain("文件是空的");
 
     await act(async () => root.unmount());
   });
 
   it("keeps the no-selected-tracks state visible next to the disabled cut action", async () => {
     const { container, root } = await renderTrackCutter();
-    const audioInput = container.querySelector('input[accept="audio/*"]') as HTMLInputElement;
+    const audioInput = container.querySelector('input[accept^="audio/*"]') as HTMLInputElement;
 
     await act(async () => {
       setInputFile(
@@ -115,6 +150,64 @@ describe("TrackCutter", () => {
     expect(container.textContent).toContain(
       "\u8bf7\u9009\u62e9\u81f3\u5c11\u4e00\u4e2a\u8981\u5207\u5272\u7684\u97f3\u8f68"
     );
+
+    await act(async () => root.unmount());
+  });
+
+  it("cuts the selected tracks, shows failures, and downloads the finished files", async () => {
+    const { container, root } = await renderTrackCutter();
+    await loadAlbum(container);
+
+    cutting.run.mockImplementationOnce(async ({ onTrackCompleted, onTrackError }) => {
+      onTrackError(1, "音频可能不完整");
+      onTrackCompleted(2, new Blob(["cut"], { type: "audio/flac" }));
+    });
+    await act(async () => findButton(container, "开始切割 (2)")?.click());
+
+    expect(cutting.run.mock.calls[0][0].request).toMatchObject({
+      sourceFormat: "flac",
+      totalTracks: 2,
+      tracks: [
+        { trackNumber: 1, startTime: 0, duration: 180 },
+        { trackNumber: 2, startTime: 180, duration: 0 },
+      ],
+    });
+    expect(container.textContent).toContain("1 首切割失败");
+    expect(container.textContent).toContain("音频可能不完整");
+    expect(container.textContent).toContain("1 成功，1 失败");
+
+    const names: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement
+    ) {
+      names.push(this.download);
+    });
+    URL.createObjectURL = vi.fn(() => "blob:mock");
+    await act(async () => findButton(container, "全部下载 (1)")?.click());
+    expect(names).toEqual(["02 - Finale_Live.flac"]);
+
+    await act(async () => root.unmount());
+  });
+
+  it("returns unfinished tracks to pending when the user cancels", async () => {
+    const { container, root } = await renderTrackCutter();
+    await loadAlbum(container);
+
+    cutting.run.mockImplementationOnce(({ onTrackCutting }) => {
+      onTrackCutting(1, 0);
+      return new Promise((_resolve, reject) => {
+        cutting.terminateAll.mockImplementationOnce(() => reject(new Error("terminated")));
+      });
+    });
+    await act(async () => findButton(container, "开始切割")?.click());
+    await act(async () => findButton(container, "取消切割")?.click());
+
+    const { useTrackCuttingStore } = await import("@/store/trackCuttingStore");
+    const { tasks, totalFailed } = useTrackCuttingStore.getState();
+    expect(tasks[0].status).toBe("ready");
+    expect(tasks[0].tracks.map((track) => track.status)).toEqual(["pending", "pending"]);
+    expect(totalFailed).toBe(0);
+    expect(findButton(container, "开始切割 (2)")).toBeDefined();
 
     await act(async () => root.unmount());
   });

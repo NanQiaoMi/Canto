@@ -1,6 +1,16 @@
 /// <reference lib="webworker" />
 
-import { FFmpeg } from "@ffmpeg/ffmpeg";
+import { FFmpeg, type FFFSType } from "@ffmpeg/ffmpeg";
+import {
+  buildCutArgs,
+  getCutOutput,
+  getExpectedDuration,
+  parseProbeLog,
+  type CutRequest,
+  type CutTrackRequest,
+  type CutTrackUpdate,
+  type ProbedAudio,
+} from "@/lib/audio/trackCutting";
 
 export type FFmpegCoreSource = "local" | "cdn";
 
@@ -9,6 +19,9 @@ export const CDN_FFMPEG_CORE_BASE_URL = "https://unpkg.com/@ffmpeg/core@0.12.6/d
 
 let ffmpeg: FFmpeg | null = null;
 let coreSource: FFmpegCoreSource | null = null;
+/** Log of the current exec; stream details and failure reasons are only reported there. */
+let execLog: string[] = [];
+let onEncodedTime: ((seconds: number) => void) | null = null;
 
 interface ConversionMessage {
   type: "convert";
@@ -22,6 +35,11 @@ interface ConversionMessage {
     channels: number;
     preserveMetadata: boolean;
   };
+}
+
+interface CutMessage {
+  type: "cut";
+  data: CutRequest;
 }
 
 interface ConversionReply {
@@ -73,8 +91,10 @@ const toBlobURL = async (url: string, mimeType: string) => {
 const loadCore = async (baseURL: string): Promise<FFmpeg> => {
   const instance = new FFmpeg();
   instance.on("log", ({ message }) => {
+    execLog.push(message);
     console.log("[FFmpeg Worker Log]:", message);
   });
+  instance.on("progress", ({ time }) => onEncodedTime?.(time / 1_000_000));
   await instance.load({
     coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, "text/javascript"),
     wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, "application/wasm"),
@@ -152,7 +172,143 @@ const convertAudio = async (
   return { outputBuffer, outputType: `audio/${targetFormat}`, coreSource: source };
 };
 
-self.onmessage = async (event: MessageEvent<ConversionMessage>) => {
+const CUT_MOUNT = "/cut-source";
+// Type-only import: the package's Node build, used while prerendering, does not export the enum.
+const WORKERFS = "WORKERFS" as FFFSType;
+
+/** A problem with one track; the FFmpeg instance is still usable afterwards. */
+class TrackCutError extends Error {}
+
+const runFFmpeg = async (instance: FFmpeg, args: string[]) => {
+  execLog = [];
+  const exitCode = await instance.exec(args);
+  return { exitCode, log: execLog };
+};
+
+const discardFFmpeg = () => {
+  ffmpeg?.terminate();
+  ffmpeg = null;
+};
+
+const openCutSource = async (request: CutRequest) => {
+  const { instance } = await loadFFmpeg();
+  const extension = /^[a-z0-9]{1,5}$/.test(request.sourceFormat) ? request.sourceFormat : "bin";
+  const name = `source.${extension}`;
+  await instance.createDir(CUT_MOUNT);
+  await instance.mount(WORKERFS, { blobs: [{ name, data: request.file }] }, CUT_MOUNT);
+
+  const input = `${CUT_MOUNT}/${name}`;
+  const source = parseProbeLog((await runFFmpeg(instance, ["-hide_banner", "-i", input])).log);
+  if (!source) throw new Error("无法识别这个音频文件，格式可能不受支持或文件已损坏");
+  return { instance, input, source };
+};
+
+const closeCutSource = async () => {
+  try {
+    await ffmpeg?.unmount(CUT_MOUNT);
+    await ffmpeg?.deleteDir(CUT_MOUNT);
+  } catch {
+    // Without a clean unmount the next cut could not mount its file.
+    discardFFmpeg();
+  }
+};
+
+const cutTrack = async (
+  { instance, input, source }: { instance: FFmpeg; input: string; source: ProbedAudio },
+  request: CutRequest,
+  track: CutTrackRequest,
+  onProgress: (progress: number) => void
+): Promise<ArrayBuffer> => {
+  if (source.duration !== null && track.startTime >= source.duration) {
+    throw new TrackCutError("起始时间超出音频长度，CUE 可能与音频不匹配");
+  }
+  const expected = getExpectedDuration(track, source);
+  const output = `cut.${getCutOutput(request.format).extension}`;
+
+  try {
+    onEncodedTime = (seconds) => {
+      if (expected) onProgress(Math.max(0, Math.min(99, (seconds / expected) * 100)));
+    };
+    const { exitCode, log } = await runFFmpeg(
+      instance,
+      buildCutArgs(request, track, source, input, output)
+    );
+    onEncodedTime = null;
+    if (exitCode !== 0) {
+      const reason = log.findLast((line) => /error|invalid|not supported|failed/i.test(line));
+      throw new TrackCutError(reason?.trim() || "FFmpeg 处理失败");
+    }
+
+    // FFmpeg also exits with 0 for damaged or too short sources, so check what was written.
+    const written = parseProbeLog((await runFFmpeg(instance, ["-hide_banner", "-i", output])).log);
+    if (!written?.duration) throw new TrackCutError("没有切出任何声音");
+    if (expected !== null && written.duration < expected - 0.5) {
+      throw new TrackCutError(
+        `只切出 ${written.duration.toFixed(1)} 秒，应为 ${expected.toFixed(1)} 秒，音频可能不完整`
+      );
+    }
+
+    const bytes = await instance.readFile(output);
+    return toTransferableBuffer(
+      typeof bytes === "string" ? new TextEncoder().encode(bytes) : bytes
+    );
+  } finally {
+    onEncodedTime = null;
+    await instance.deleteFile(output).catch(() => undefined);
+  }
+};
+
+const cutTracks = async (request: CutRequest) => {
+  const report = (index: number, track: CutTrackUpdate) => {
+    const done = (index + (track.progress ?? 100) / 100) / request.tracks.length;
+    self.postMessage(
+      { type: "progress", data: { progress: done * 100, track } },
+      track.outputBuffer ? [track.outputBuffer] : []
+    );
+  };
+
+  let session: Awaited<ReturnType<typeof openCutSource>> | null = null;
+  try {
+    session = await openCutSource(request);
+    for (const [index, track] of request.tracks.entries()) {
+      const { trackNumber } = track;
+      const onProgress = (progress: number) =>
+        report(index, { trackNumber, status: "cutting", progress });
+      try {
+        onProgress(0);
+        session ??= await openCutSource(request);
+        const outputBuffer = await cutTrack(session, request, track, onProgress);
+        report(index, { trackNumber, status: "completed", outputBuffer });
+      } catch (error) {
+        if (!(error instanceof TrackCutError)) {
+          // The wasm instance may have aborted (e.g. out of memory): reload it for the next track.
+          discardFFmpeg();
+          session = null;
+        }
+        const message = error instanceof Error ? error.message : String(error);
+        report(index, { trackNumber, status: "error", error: message });
+      }
+    }
+  } finally {
+    await closeCutSource();
+  }
+};
+
+self.onmessage = async (event: MessageEvent<ConversionMessage | CutMessage>) => {
+  if (event.data.type === "cut") {
+    try {
+      await cutTracks(event.data.data);
+      self.postMessage({ type: "complete", data: { coreSource } });
+    } catch (error) {
+      console.error("[Track Cutting Worker Error]:", error);
+      self.postMessage({
+        type: "error",
+        data: { error: error instanceof Error ? error.message : String(error) },
+      });
+    }
+    return;
+  }
+
   const { type, data } = event.data;
 
   if (type === "convert") {

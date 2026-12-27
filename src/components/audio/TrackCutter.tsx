@@ -1,8 +1,21 @@
 "use client";
 
-import React, { useState, useCallback, useRef } from "react";
-import { useTrackCuttingStore, CutTrack } from "@/store/trackCuttingStore";
-import { parseCUEFile, validateCUEFile, secondsToTime } from "@/lib/audio/cueParser";
+import React, { useState, useCallback, useEffect, useRef } from "react";
+import { useTrackCuttingStore, CutTrack, CuttingTask } from "@/store/trackCuttingStore";
+import {
+  decodeCUE,
+  parseCUEFile,
+  validateCUEFile,
+  secondsToTime,
+  type ParsedCUE,
+} from "@/lib/audio/cueParser";
+import {
+  buildCutFileName,
+  getCutExtension,
+  runTrackCuttingWorkerTask,
+} from "@/lib/audio/trackCutting";
+import { AudioWorkerPool, createAudioWorkerPool } from "@/lib/audio/workerPool";
+import { usePanelBusy } from "@/components/shared/panelLifecycle";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Scissors,
@@ -15,6 +28,21 @@ import {
   Trash2,
   Check,
 } from "lucide-react";
+
+/** Album files by task id. Tasks live in memory only, so a reload clears both together. */
+const sourceFiles = new Map<string, File>();
+
+const AUDIO_ACCEPT = "audio/*,.flac,.wav,.mp3,.m4a,.ogg,.wv,.ape,.dsf";
+
+const TASK_STATUS_LABELS: Record<CuttingTask["status"], string> = {
+  loading: "待导入 CUE",
+  ready: "待切割",
+  cutting: "切割中",
+  completed: "已完成",
+  error: "有失败",
+};
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 interface TrackCutterProps {
   isOpen: boolean;
@@ -34,10 +62,10 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
   const deselectAllTracks = useTrackCuttingStore((state) => state.deselectAllTracks);
   const updateTrackStatus = useTrackCuttingStore((state) => state.updateTrackStatus);
   const removeTask = useTrackCuttingStore((state) => state.removeTask);
-  const _clearCompletedTasks = useTrackCuttingStore((state) => state.clearCompletedTasks);
+  const updateTrackProgress = useTrackCuttingStore((state) => state.updateTrackProgress);
   const setSettings = useTrackCuttingStore((state) => state.setSettings);
   const incrementCut = useTrackCuttingStore((state) => state.incrementCut);
-  const _incrementFailed = useTrackCuttingStore((state) => state.incrementFailed);
+  const incrementFailed = useTrackCuttingStore((state) => state.incrementFailed);
 
   const [activeTab, setActiveTab] = useState<"upload" | "tracks" | "settings">("upload");
   const [currentTaskId, setCurrentLocalTaskId] = useState<string | null>(null);
@@ -45,76 +73,179 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cueInputRef = useRef<HTMLInputElement>(null);
 
+  const pendingCueRef = useRef<ParsedCUE | null>(null);
+  const poolRef = useRef<AudioWorkerPool | null>(null);
+  const cancelledRef = useRef(false);
+  const [isCutting, setIsCutting] = useState(false);
+  usePanelBusy(isCutting);
+
   const currentTask = tasks.find((t) => t.id === currentTaskId);
+  const finishedTracks = currentTask?.tracks.filter((track) => track.outputBlob) ?? [];
   const selectedTrackCount = currentTask?.tracks.filter((track) => track.selected).length ?? 0;
 
-  const handleFileUpload = useCallback(
-    async (e: React.ChangeEvent<HTMLInputElement>, isAudioFile: boolean) => {
+  const cancelCutting = useCallback(() => {
+    cancelledRef.current = true;
+    poolRef.current?.terminateAll();
+    poolRef.current = null;
+  }, []);
+
+  useEffect(() => cancelCutting, [cancelCutting]);
+
+  const handleAudioUpload = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
+      e.target.value = "";
       if (!file) return;
 
       setFeedback(null);
+      const taskId = createTask(file.name, "");
+      sourceFiles.set(taskId, file);
+      setCurrentLocalTaskId(taskId);
+      if (pendingCueRef.current) {
+        setParsedCUE(taskId, pendingCueRef.current);
+        pendingCueRef.current = null;
+      }
+      setActiveTab("tracks");
+    },
+    [createTask, setParsedCUE]
+  );
 
-      if (isAudioFile) {
-        const taskId = createTask(file.name, "");
-        setCurrentLocalTaskId(taskId);
-        updateTaskStatus(taskId, "ready");
+  const handleCueUpload = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file) return;
 
-        if (cueInputRef.current?.files?.[0]) {
-          const cueContent = await cueInputRef.current.files[0].text();
-          const validation = validateCUEFile(cueContent);
-          if (validation.valid) {
-            const parsed = parseCUEFile(cueContent);
-            if (parsed) {
-              setParsedCUE(taskId, parsed);
-            }
-          }
-        }
+      setFeedback(null);
+      const cueContent = decodeCUE(await file.arrayBuffer());
+      const validation = validateCUEFile(cueContent);
+      const parsed = validation.valid ? parseCUEFile(cueContent) : null;
+      if (!parsed) {
+        setFeedback(`CUE 文件无效：${validation.error ?? "无法解析"}`);
+        return;
+      }
 
+      if (currentTaskId) {
+        setParsedCUE(currentTaskId, parsed);
         setActiveTab("tracks");
       } else {
-        const cueContent = await file.text();
-        const validation = validateCUEFile(cueContent);
-        if (!validation.valid) {
-          setFeedback(`CUE 文件无效: ${validation.error}`);
-          return;
-        }
-
-        const parsed = parseCUEFile(cueContent);
-        if (parsed && currentTaskId) {
-          setParsedCUE(currentTaskId, parsed);
-          setFeedback(null);
-        } else if (parsed) {
-          setFeedback("请先上传整轨音频文件，再上传 CUE 分割表文件");
-        }
+        pendingCueRef.current = parsed;
+        setFeedback("已读取 CUE，请再选择整轨音频文件");
       }
     },
-    [createTask, updateTaskStatus, setParsedCUE, currentTaskId]
+    [setParsedCUE, currentTaskId]
   );
 
   const startCutting = useCallback(async () => {
-    if (!currentTask) return;
+    if (!currentTask || isCutting) return;
 
+    const taskId = currentTask.id;
     const selectedTracks = currentTask.tracks.filter((t) => t.selected);
+    const file = sourceFiles.get(taskId);
     if (selectedTracks.length === 0) {
       setFeedback("请选择至少一个要切割的音轨");
       return;
     }
-
-    setFeedback(null);
-    updateTaskStatus(currentTask.id, "cutting");
-
-    for (const track of selectedTracks) {
-      updateTrackStatus(currentTask.id, track.trackNumber, "cutting");
-
-      await new Promise((resolve) => setTimeout(resolve, 500));
-
-      updateTrackStatus(currentTask.id, track.trackNumber, "completed");
-      incrementCut();
+    if (!file) {
+      setFeedback("找不到整轨音频，请重新选择文件");
+      return;
     }
 
-    updateTaskStatus(currentTask.id, "completed");
-  }, [currentTask, updateTaskStatus, updateTrackStatus, incrementCut]);
+    setFeedback(null);
+    setIsCutting(true);
+    cancelledRef.current = false;
+    updateTaskStatus(taskId, "cutting");
+    for (const track of selectedTracks) {
+      updateTrackStatus(taskId, track.trackNumber, "pending");
+      updateTrackProgress(taskId, track.trackNumber, 0);
+    }
+
+    const pool = createAudioWorkerPool(
+      () =>
+        new Worker(new URL("../../workers/conversion.worker.ts", import.meta.url), {
+          type: "module",
+        }),
+      { maxWorkers: 1 }
+    );
+    poolRef.current = pool;
+
+    const unfinished = new Set(selectedTracks.map((track) => track.trackNumber));
+    let failed = 0;
+    const fail = (trackNumber: number, error: string) => {
+      unfinished.delete(trackNumber);
+      failed += 1;
+      updateTrackStatus(taskId, trackNumber, "error", undefined, error);
+      incrementFailed();
+    };
+
+    try {
+      await runTrackCuttingWorkerTask({
+        pool,
+        request: {
+          file,
+          sourceFormat: file.name.split(".").pop()?.toLowerCase() ?? "",
+          tracks: selectedTracks.map(({ trackNumber, title, performer, startTime, duration }) => ({
+            trackNumber,
+            title,
+            performer,
+            startTime,
+            duration,
+          })),
+          format: settings.outputFormat,
+          bitrate: settings.bitrate,
+          writeMetadata: settings.preserveMetadata,
+          album: currentTask.parsedCUE?.title,
+          albumPerformer: currentTask.parsedCUE?.performer,
+          totalTracks: currentTask.tracks.length,
+        },
+        onTrackCutting: (trackNumber, progress) => {
+          if (progress === 0) updateTrackStatus(taskId, trackNumber, "cutting");
+          updateTrackProgress(taskId, trackNumber, progress);
+        },
+        onTrackCompleted: (trackNumber, output) => {
+          unfinished.delete(trackNumber);
+          updateTrackStatus(taskId, trackNumber, "completed", output);
+          incrementCut();
+        },
+        onTrackError: fail,
+      });
+      updateTaskStatus(taskId, failed > 0 ? "error" : "completed");
+      if (failed > 0) setFeedback(`${failed} 首切割失败，原因见列表`);
+    } catch (error) {
+      if (cancelledRef.current) {
+        for (const trackNumber of unfinished) updateTrackStatus(taskId, trackNumber, "pending");
+        updateTaskStatus(taskId, "ready");
+      } else {
+        const reason = error instanceof Error ? error.message : "切割失败";
+        for (const trackNumber of [...unfinished]) fail(trackNumber, reason);
+        updateTaskStatus(taskId, "error", reason);
+        setFeedback(reason);
+      }
+    } finally {
+      // Releases the FFmpeg memory right away instead of waiting for the idle timeout.
+      pool.terminateAll();
+      if (poolRef.current === pool) poolRef.current = null;
+      setIsCutting(false);
+    }
+  }, [
+    currentTask,
+    isCutting,
+    settings,
+    updateTaskStatus,
+    updateTrackStatus,
+    updateTrackProgress,
+    incrementCut,
+    incrementFailed,
+  ]);
+
+  const removeCurrentTask = useCallback(() => {
+    if (!currentTaskId) return;
+    sourceFiles.delete(currentTaskId);
+    removeTask(currentTaskId);
+    setCurrentLocalTaskId(null);
+    setFeedback(null);
+    setActiveTab("upload");
+  }, [currentTaskId, removeTask]);
 
   const downloadTrack = useCallback(
     (track: CutTrack) => {
@@ -123,14 +254,27 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
       const url = URL.createObjectURL(track.outputBlob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${track.trackNumber.toString().padStart(2, "0")} - ${track.title}.${settings.outputFormat}`;
+      a.download = buildCutFileName(
+        track,
+        settings.outputNaming,
+        getCutExtension(track.outputBlob)
+      );
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      // Large files are still being written when click() returns.
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
     },
-    [settings.outputFormat]
+    [settings.outputNaming]
   );
+
+  const downloadAll = async () => {
+    for (const track of finishedTracks) {
+      downloadTrack(track);
+      // Browsers drop downloads that are started in the same instant.
+      await wait(300);
+    }
+  };
 
   const getStatusIcon = (status: CutTrack["status"]) => {
     switch (status) {
@@ -160,7 +304,7 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
-            className="fixed left-1/2 top-20 -translate-x-1/2 z-50 w-full max-w-2xl"
+            className="fixed inset-x-0 top-20 z-50 mx-auto w-full max-w-2xl"
           >
             <div className="bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-2xl mx-4 overflow-hidden">
               <div className="flex items-center justify-between p-4 border-b border-white/10">
@@ -233,38 +377,39 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
                   </div>
                 )}
 
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept={AUDIO_ACCEPT}
+                  className="hidden"
+                  onChange={handleAudioUpload}
+                />
+                <input
+                  ref={cueInputRef}
+                  type="file"
+                  accept=".cue"
+                  className="hidden"
+                  onChange={handleCueUpload}
+                />
+
                 {activeTab === "upload" && (
                   <div className="space-y-6">
                     <div
                       className="border-2 border-dashed border-white/20 rounded-xl p-12 text-center hover:border-orange-400/50 transition-colors cursor-pointer"
-                      onClick={() => fileInputRef.current?.click()}
+                      onClick={() => !isCutting && fileInputRef.current?.click()}
                     >
                       <Upload className="w-12 h-12 mx-auto text-gray-400 mb-4" />
                       <p className="text-white font-medium mb-2">点击上传整轨音频文件</p>
-                      <p className="text-gray-400 text-sm">支持 FLAC, WAV, APE, DSF, DFF 等格式</p>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="audio/*"
-                        className="hidden"
-                        onChange={(e) => handleFileUpload(e, true)}
-                      />
+                      <p className="text-gray-400 text-sm">支持 FLAC、WAV、MP3、M4A、OGG、DSF</p>
                     </div>
 
                     <div
                       className="border-2 border-dashed border-white/20 rounded-xl p-8 text-center hover:border-orange-400/50 transition-colors cursor-pointer"
-                      onClick={() => cueInputRef.current?.click()}
+                      onClick={() => !isCutting && cueInputRef.current?.click()}
                     >
                       <FileAudio className="w-10 h-10 mx-auto text-gray-400 mb-4" />
                       <p className="text-white font-medium mb-2">点击上传 CUE 分割表文件</p>
                       <p className="text-gray-400 text-sm">CUE 文件定义了每个音轨的起始时间</p>
-                      <input
-                        ref={cueInputRef}
-                        type="file"
-                        accept=".cue"
-                        className="hidden"
-                        onChange={(e) => handleFileUpload(e, false)}
-                      />
                     </div>
 
                     {tasks.length > 0 && (
@@ -279,15 +424,16 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
                               <div>
                                 <p className="text-white text-sm">{task.sourceFileName}</p>
                                 <p className="text-gray-400 text-xs">
-                                  {task.tracks.length} 音轨 • {task.status}
+                                  {task.tracks.length} 音轨 • {TASK_STATUS_LABELS[task.status]}
                                 </p>
                               </div>
                               <button
+                                disabled={isCutting && task.id !== currentTaskId}
                                 onClick={() => {
                                   setCurrentLocalTaskId(task.id);
                                   setActiveTab("tracks");
                                 }}
-                                className="px-3 py-1 text-xs bg-orange-500/20 hover:bg-orange-500/30 rounded-lg transition-colors text-orange-400"
+                                className="px-3 py-1 text-xs bg-orange-500/20 hover:bg-orange-500/30 disabled:opacity-40 rounded-lg transition-colors text-orange-400"
                               >
                                 查看
                               </button>
@@ -301,7 +447,7 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
 
                 {activeTab === "tracks" && currentTask && (
                   <div className="space-y-4">
-                    <div className="flex justify-between items-center">
+                    <div className="flex flex-wrap justify-between items-center gap-2">
                       <div>
                         <h3 className="text-white font-medium">{currentTask.sourceFileName}</h3>
                         <p className="text-gray-400 text-xs">
@@ -311,31 +457,71 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
                       <div className="flex gap-2">
                         <button
                           onClick={() => selectAllTracks(currentTask.id)}
-                          className="px-3 py-1 text-xs bg-white/10 hover:bg-white/20 rounded-lg transition-colors text-white"
+                          disabled={isCutting}
+                          className="px-3 py-1 text-xs bg-white/10 hover:bg-white/20 disabled:opacity-40 rounded-lg transition-colors text-white"
                         >
                           全选
                         </button>
                         <button
                           onClick={() => deselectAllTracks(currentTask.id)}
-                          className="px-3 py-1 text-xs bg-white/10 hover:bg-white/20 rounded-lg transition-colors text-white"
+                          disabled={isCutting}
+                          className="px-3 py-1 text-xs bg-white/10 hover:bg-white/20 disabled:opacity-40 rounded-lg transition-colors text-white"
                         >
                           清除
+                        </button>
+                        <button
+                          onClick={removeCurrentTask}
+                          disabled={isCutting}
+                          className="px-3 py-1 text-xs bg-white/10 hover:bg-white/20 disabled:opacity-40 rounded-lg transition-colors text-white flex items-center gap-1"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          移除任务
                         </button>
                       </div>
                     </div>
 
-                    {currentTask.status === "ready" && (
+                    {currentTask.tracks.length === 0 && (
                       <button
-                        onClick={startCutting}
-                        disabled={selectedTrackCount === 0}
-                        className="w-full py-3 bg-orange-500 hover:bg-orange-600 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg transition-colors text-white font-medium flex items-center justify-center gap-2"
+                        onClick={() => cueInputRef.current?.click()}
+                        className="w-full py-3 bg-orange-500 hover:bg-orange-600 rounded-lg transition-colors text-white font-medium flex items-center justify-center gap-2"
                       >
-                        <Scissors className="w-4 h-4" />
-                        开始切割 ({currentTask.tracks.filter((t) => t.selected).length})
+                        <FileAudio className="w-4 h-4" />
+                        选择 CUE 分割表
                       </button>
                     )}
 
-                    {currentTask.status === "ready" && selectedTrackCount === 0 && (
+                    {currentTask.tracks.length > 0 && (
+                      <div className="flex gap-2">
+                        {isCutting ? (
+                          <button
+                            onClick={cancelCutting}
+                            className="flex-1 py-3 bg-white/10 hover:bg-white/20 rounded-lg transition-colors text-white font-medium"
+                          >
+                            取消切割
+                          </button>
+                        ) : (
+                          <button
+                            onClick={startCutting}
+                            disabled={selectedTrackCount === 0}
+                            className="flex-1 py-3 bg-orange-500 hover:bg-orange-600 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg transition-colors text-white font-medium flex items-center justify-center gap-2"
+                          >
+                            <Scissors className="w-4 h-4" />
+                            开始切割 ({selectedTrackCount})
+                          </button>
+                        )}
+                        {finishedTracks.length > 0 && !isCutting && (
+                          <button
+                            onClick={downloadAll}
+                            className="flex-1 py-3 bg-white/10 hover:bg-white/20 rounded-lg transition-colors text-white font-medium flex items-center justify-center gap-2"
+                          >
+                            <Download className="w-4 h-4" />
+                            全部下载 ({finishedTracks.length})
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {currentTask.tracks.length > 0 && selectedTrackCount === 0 && (
                       <p className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-3 py-2 text-sm text-yellow-200">
                         {"请选择至少一个要切割的音轨"}
                       </p>
@@ -353,7 +539,9 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
                                 ? "bg-orange-500/20 border border-orange-500/50"
                                 : "bg-white/5 border border-transparent"
                             }`}
-                            onClick={() => toggleTrackSelection(currentTask.id, track.trackNumber)}
+                            onClick={() =>
+                              !isCutting && toggleTrackSelection(currentTask.id, track.trackNumber)
+                            }
                           >
                             <div
                               className={`w-6 h-6 rounded border-2 flex items-center justify-center ${
@@ -376,8 +564,13 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
                               </div>
                               <div className="text-gray-400 text-xs">
                                 {track.performer} • {secondsToTime(track.startTime)} •{" "}
-                                {secondsToTime(track.duration)}
+                                {track.duration > 0 ? secondsToTime(track.duration) : "到结尾"}
                               </div>
+                              {track.error && (
+                                <div className="text-red-300 text-xs break-words">
+                                  {track.error}
+                                </div>
+                              )}
                             </div>
 
                             {track.status === "cutting" && (
@@ -397,22 +590,11 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
                                   downloadTrack(track);
                                 }}
                                 className="p-1.5 bg-green-500/20 hover:bg-green-500/30 rounded-lg transition-colors"
-                                title="下载"
+                                title={`下载 ${track.title}`}
                               >
                                 <Download className="w-4 h-4 text-green-400" />
                               </button>
                             )}
-
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                removeTask(currentTask.id);
-                              }}
-                              className="p-1.5 bg-red-500/20 hover:bg-red-500/30 rounded-lg transition-colors"
-                              title="删除"
-                            >
-                              <Trash2 className="w-4 h-4 text-red-400" />
-                            </button>
                           </motion.div>
                         ))}
                       </AnimatePresence>
@@ -452,17 +634,20 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
                           FLAC
                         </option>
                         <option value="aac" className="bg-gray-800">
-                          AAC
+                          AAC (.m4a)
                         </option>
                       </select>
                     </div>
 
                     <div>
                       <label className="block text-sm font-medium text-gray-300 mb-2">
-                        比特率 (kbps)
+                        比特率 (kbps，仅 MP3 和 AAC)
                       </label>
                       <select
                         value={settings.bitrate}
+                        disabled={
+                          settings.outputFormat === "wav" || settings.outputFormat === "flac"
+                        }
                         onChange={(e) => setSettings({ bitrate: Number(e.target.value) })}
                         className="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                       >
@@ -515,7 +700,7 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
                         className="w-4 h-4 rounded border-gray-600 text-orange-500 focus:ring-orange-500 bg-white/10"
                       />
                       <label htmlFor="preserveMetadata" className="text-sm text-gray-300">
-                        保留元数据（标题、艺术家、专辑信息）
+                        写入歌曲信息（标题、歌手、专辑、曲号）
                       </label>
                     </div>
 
@@ -531,7 +716,9 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
                             <li>• CUE 文件包含每个音轨的起始时间和元数据</li>
                             <li>• 选择要切割的音轨，点击开始切割</li>
                             <li>• 切割后的文件会自动按命名格式命名</li>
-                            <li>• 支持批量下载所有切割完成的音轨</li>
+                            <li>
+                              • 可以单首下载，也可以全部下载；浏览器可能会询问是否允许下载多个文件
+                            </li>
                           </ul>
                         </div>
                       </div>

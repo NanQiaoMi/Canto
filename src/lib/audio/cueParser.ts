@@ -24,6 +24,8 @@ export interface ParsedCUE {
   title?: string;
   performer?: string;
   file?: string;
+  /** Number of FILE entries; cutting supports exactly one. */
+  fileCount?: number;
   tracks: CUETrack[];
   totalDuration: number;
 }
@@ -40,12 +42,27 @@ export const parseCUEIndex = (indexStr: string): CUEIndex | null => {
   };
 };
 
+/** CUE sheets carry no encoding; Chinese rips are usually GBK, newer ones UTF-8 or UTF-16. */
+export const decodeCUE = (bytes: ArrayBuffer): string => {
+  const head = new Uint8Array(bytes.slice(0, 2));
+  if (head[0] === 0xff && head[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
+  if (head[0] === 0xfe && head[1] === 0xff) return new TextDecoder("utf-16be").decode(bytes);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("gb18030").decode(bytes);
+  }
+};
+
+const unquote = (value: string): string => value.trim().replace(/^"(.*)"$/, "$1");
+
 export const parseCUEFile = (content: string): ParsedCUE | null => {
-  const lines = content.split(/\r?\n/);
+  const lines = content.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/);
 
   let title: string | undefined;
   let performer: string | undefined;
   let file: string | undefined;
+  let fileCount = 0;
   const tracks: CUETrack[] = [];
 
   let currentTrack: CUETrack | null = null;
@@ -53,31 +70,22 @@ export const parseCUEFile = (content: string): ParsedCUE | null => {
   for (const line of lines) {
     const trimmedLine = line.trim();
 
-    if (trimmedLine.startsWith("TITLE") || trimmedLine.startsWith("PERFORMER")) {
-      const match = trimmedLine.match(/^(TITLE|PERFORMER)\s+"(.*)"$/);
+    const text = trimmedLine.match(/^(TITLE|PERFORMER)\s+(.+)$/i);
+    if (text) {
+      const value = unquote(text[2]);
+      if (text[1].toUpperCase() === "TITLE") {
+        if (currentTrack) currentTrack.title = value;
+        else title = value;
+      } else if (currentTrack) currentTrack.performer = value;
+      else performer = value;
+    } else if (/^FILE\s/i.test(trimmedLine)) {
+      const match = trimmedLine.match(/^FILE\s+(.+?)(?:\s+\w+)?$/i);
       if (match) {
-        const [, key, value] = match;
-        if (key === "TITLE") {
-          if (currentTrack) {
-            currentTrack.title = value;
-          } else {
-            title = value;
-          }
-        } else {
-          if (currentTrack) {
-            currentTrack.performer = value;
-          } else {
-            performer = value;
-          }
-        }
+        file ??= unquote(match[1]);
+        fileCount += 1;
       }
-    } else if (trimmedLine.startsWith("FILE")) {
-      const match = trimmedLine.match(/^FILE\s+"(.*)"\s+(.+)$/);
-      if (match) {
-        file = match[1];
-      }
-    } else if (trimmedLine.startsWith("TRACK")) {
-      const match = trimmedLine.match(/^TRACK\s+(\d+)\s+(.+)$/);
+    } else if (/^TRACK\s/i.test(trimmedLine)) {
+      const match = trimmedLine.match(/^TRACK\s+(\d+)\s+(.+)$/i);
       if (match) {
         if (currentTrack) {
           tracks.push(currentTrack);
@@ -88,8 +96,8 @@ export const parseCUEFile = (content: string): ParsedCUE | null => {
           indices: [],
         };
       }
-    } else if (trimmedLine.startsWith("INDEX")) {
-      const match = trimmedLine.match(/^INDEX\s+(\d+)\s+(.+)$/);
+    } else if (/^INDEX\s/i.test(trimmedLine)) {
+      const match = trimmedLine.match(/^INDEX\s+(\d+)\s+(.+)$/i);
       if (match && currentTrack) {
         const index = parseCUEIndex(`0 ${match[2]}`);
         if (index) {
@@ -114,20 +122,15 @@ export const parseCUEFile = (content: string): ParsedCUE | null => {
     title,
     performer,
     file,
+    fileCount,
     tracks,
     totalDuration,
   };
 };
 
-export const calculateTotalDuration = (tracks: CUETrack[]): number => {
-  if (tracks.length === 0) return 0;
-
-  const lastTrack = tracks[tracks.length - 1];
-  if (lastTrack.indices.length === 0) return 0;
-
-  const lastIndex = lastTrack.indices[lastTrack.indices.length - 1];
-  return indexToSeconds(lastIndex) + 180;
-};
+/** Start of the last track: the sheet itself does not say where the audio ends. */
+export const calculateTotalDuration = (tracks: CUETrack[]): number =>
+  tracks.length === 0 ? 0 : getTrackStart(tracks[tracks.length - 1]);
 
 export const indexToSeconds = (index: CUEIndex): number => {
   return index.minutes * 60 + index.seconds + index.frames / 75;
@@ -139,18 +142,15 @@ export const secondsToTime = (seconds: number): string => {
   return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
 };
 
-export const getTrackDuration = (track: CUETrack, nextTrack?: CUETrack): number => {
-  if (track.indices.length === 0) return 0;
-
-  const startSeconds = indexToSeconds(track.indices[0]);
-
-  if (nextTrack && nextTrack.indices.length > 0) {
-    const endSeconds = indexToSeconds(nextTrack.indices[0]);
-    return endSeconds - startSeconds;
-  }
-
-  return 180;
+/** Music starts at INDEX 01; INDEX 00 only marks the gap that belongs to the previous track. */
+export const getTrackStart = (track: CUETrack): number => {
+  const index = track.indices.find((item) => item.number === 1) ?? track.indices[0];
+  return index ? indexToSeconds(index) : 0;
 };
+
+/** Seconds until the next track, or 0 for the last one (it runs to the end of the audio). */
+export const getTrackDuration = (track: CUETrack, nextTrack?: CUETrack): number =>
+  nextTrack ? getTrackStart(nextTrack) - getTrackStart(track) : 0;
 
 export const generateTrackList = (
   parsedCUE: ParsedCUE
@@ -173,7 +173,7 @@ export const generateTrackList = (
     const track = parsedCUE.tracks[i];
     const nextTrack = parsedCUE.tracks[i + 1];
 
-    const startTime = track.indices.length > 0 ? indexToSeconds(track.indices[0]) : 0;
+    const startTime = getTrackStart(track);
     const duration = getTrackDuration(track, nextTrack);
 
     trackList.push({
@@ -190,22 +190,29 @@ export const generateTrackList = (
 
 export const validateCUEFile = (content: string): { valid: boolean; error?: string } => {
   if (!content || content.trim().length === 0) {
-    return { valid: false, error: "CUE file is empty" };
+    return { valid: false, error: "文件是空的" };
   }
 
   const parsed = parseCUEFile(content);
 
   if (!parsed) {
-    return { valid: false, error: "Failed to parse CUE file" };
+    return { valid: false, error: "无法解析" };
   }
 
   if (parsed.tracks.length === 0) {
-    return { valid: false, error: "No tracks found in CUE file" };
+    return { valid: false, error: "没有找到音轨" };
   }
 
-  for (const track of parsed.tracks) {
+  if ((parsed.fileCount ?? 0) > 1) {
+    return { valid: false, error: "它对应多个音频文件，目前只支持单个整轨" };
+  }
+
+  for (const [i, track] of parsed.tracks.entries()) {
     if (track.indices.length === 0) {
-      return { valid: false, error: `Track ${track.number} has no indices` };
+      return { valid: false, error: `第 ${track.number} 轨没有起始时间` };
+    }
+    if (i > 0 && getTrackStart(track) <= getTrackStart(parsed.tracks[i - 1])) {
+      return { valid: false, error: `第 ${track.number} 轨的起始时间不晚于上一轨` };
     }
   }
 

@@ -7,6 +7,11 @@ const ffmpegMock = vi.hoisted(() => ({
   exec: vi.fn(async () => 0),
   readFile: vi.fn(async () => new Uint8Array([7, 8])),
   deleteFile: vi.fn(async () => undefined),
+  createDir: vi.fn(async () => true),
+  deleteDir: vi.fn(async () => true),
+  mount: vi.fn(async () => true),
+  unmount: vi.fn(async () => true),
+  terminate: vi.fn(),
 }));
 
 vi.mock("@ffmpeg/ffmpeg", () => ({
@@ -17,6 +22,11 @@ vi.mock("@ffmpeg/ffmpeg", () => ({
     exec = ffmpegMock.exec;
     readFile = ffmpegMock.readFile;
     deleteFile = ffmpegMock.deleteFile;
+    createDir = ffmpegMock.createDir;
+    deleteDir = ffmpegMock.deleteDir;
+    mount = ffmpegMock.mount;
+    unmount = ffmpegMock.unmount;
+    terminate = ffmpegMock.terminate;
   },
 }));
 
@@ -132,5 +142,110 @@ describe("conversion worker FFmpeg core selection", () => {
     const progress = postMessage.mock.calls.filter(([message]) => message.type === "progress");
     expect(progress.at(-1)?.[0].data).toMatchObject({ progress: 100, coreSource: "local" });
     expect(worker.LOCAL_FFMPEG_CORE_BASE_URL).toBe("/ffmpeg-core");
+  });
+});
+
+describe("conversion worker track cutting", () => {
+  type ExecArgs = [args: string[]];
+
+  /** `cut` decides what one cutting run does: seconds written, an exit code, or a wasm abort. */
+  async function runCut(cut: (start: number) => { seconds?: number; exitCode?: number }) {
+    stubFetch(() => ({ ok: true }));
+    const postMessage = vi.fn();
+    vi.stubGlobal("postMessage", postMessage);
+    let written = 0;
+    const log = (message: string) =>
+      ffmpegMock.on.mock.calls
+        .filter(([type]) => type === "log")
+        .forEach(([, listener]) => listener({ message }));
+    const describeAudio = (seconds: number) => {
+      log(`  Duration: 00:00:${seconds.toFixed(2).padStart(5, "0")}, start: 0.000000`);
+      log("  Stream #0:0: Audio: flac, 44100 Hz, stereo, s16");
+    };
+    (ffmpegMock.exec as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+      async (...[args]: ExecArgs) => {
+        if (args[0] === "-hide_banner") {
+          describeAudio(String(args.at(-1)).startsWith("/cut-source") ? 30 : written);
+          return 1;
+        }
+        const result = cut(Number(args[1]));
+        written = result.seconds ?? 0;
+        if (result.exitCode) log("Error while decoding stream");
+        return result.exitCode ?? 0;
+      }
+    );
+    await loadWorker();
+    const track = (trackNumber: number, startTime: number, duration: number) => ({
+      trackNumber,
+      title: "t",
+      performer: "p",
+      startTime,
+      duration,
+    });
+    await (self as unknown as { onmessage: (event: { data: unknown }) => Promise<void> }).onmessage(
+      {
+        data: {
+          type: "cut",
+          data: {
+            file: new Blob(["album"]),
+            sourceFormat: "flac",
+            tracks: [track(1, 0, 10), track(2, 10, 10), track(3, 20, 0)],
+            format: "flac",
+            bitrate: 320,
+            writeMetadata: false,
+            totalTracks: 3,
+          },
+        },
+      }
+    );
+    const messages = postMessage.mock.calls.map(([message]) => message);
+    return {
+      last: messages.at(-1),
+      results: messages
+        .map((message) => message.data.track)
+        .filter((item) => item && item.status !== "cutting")
+        .map((item) => [item.trackNumber, item.status, item.error]),
+    };
+  }
+
+  beforeEach(() => vi.spyOn(console, "log").mockImplementation(() => undefined));
+  afterEach(() => ffmpegMock.exec.mockReset().mockResolvedValue(0));
+
+  it("mounts the album instead of copying it and returns every track", async () => {
+    const { last, results } = await runCut(() => ({ seconds: 10 }));
+
+    expect(results).toEqual([
+      [1, "completed", undefined],
+      [2, "completed", undefined],
+      [3, "completed", undefined],
+    ]);
+    expect(last.type).toBe("complete");
+    expect(ffmpegMock.mount).toHaveBeenCalledTimes(1);
+    expect(ffmpegMock.writeFile).not.toHaveBeenCalled();
+    expect(ffmpegMock.unmount).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports failed or truncated tracks without stopping the others", async () => {
+    const { last, results } = await runCut((start) =>
+      start === 0 ? { exitCode: 1 } : { seconds: start === 10 ? 4 : 10 }
+    );
+
+    expect(results).toEqual([
+      [1, "error", "Error while decoding stream"],
+      [2, "error", expect.stringContaining("只切出 4.0 秒，应为 10.0 秒")],
+      [3, "completed", undefined],
+    ]);
+    expect(last.type).toBe("complete");
+  });
+
+  it("reloads FFmpeg after a crash so the next track can still be cut", async () => {
+    const { results } = await runCut((start) => {
+      if (start === 0) throw new Error("memory access out of bounds");
+      return { seconds: 10 };
+    });
+
+    expect(results.map(([, status]) => status)).toEqual(["error", "completed", "completed"]);
+    expect(ffmpegMock.terminate).toHaveBeenCalledTimes(1);
+    expect(ffmpegMock.load).toHaveBeenCalledTimes(2);
   });
 });
