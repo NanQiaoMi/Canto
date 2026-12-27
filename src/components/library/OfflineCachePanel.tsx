@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { usePanelBusy } from "@/components/shared/panelLifecycle";
 import { useOfflineCache } from "@/hooks/useOfflineCache";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
@@ -35,6 +36,7 @@ export const OfflineCachePanel: React.FC<OfflineCachePanelProps> = ({ isOpen, on
     clearAllCache,
     cacheAllSongs,
   } = useOfflineCache();
+  usePanelBusy(Boolean(isCaching));
 
   const songs = usePlaylistStore(selectSongs);
   const [activeTab, setActiveTab] = useState<"all" | "cached">("all");

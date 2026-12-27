@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { markPanelBusy } from "@/lib/panels/panelExclusivity";
 
 /**
  * Panel lifecycle tier (S3-6).
@@ -57,6 +58,18 @@ export function usePanelDeactivate(callback: () => void) {
   useEffect(() => {
     if (!active) callbackRef.current();
   }, [active]);
+}
+
+/**
+ * Marks the surrounding panel as busy while a task runs, so opening another
+ * panel (or pressing Esc) does not silently close it and abort the task.
+ */
+export function usePanelBusy(busy: boolean) {
+  const { name } = usePanelLifecycle();
+
+  useEffect(() => {
+    if (busy && name) return markPanelBusy(name);
+  }, [busy, name]);
 }
 
 const PanelRetentionContext = createContext<ReadonlySet<string> | null>(null);

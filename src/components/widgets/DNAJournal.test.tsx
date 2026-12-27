@@ -113,6 +113,22 @@ describe("DNAJournal", () => {
     vi.unstubAllGlobals();
   });
 
+  it("renders as a dialog only while open, and closes from the backdrop", async () => {
+    const { DNAJournalPanel } = await import("./DNAJournal");
+    const onClose = vi.fn();
+
+    await act(async () => root.render(<DNAJournalPanel isOpen={false} onClose={onClose} />));
+    expect(container.innerHTML).toBe("");
+
+    await act(async () => root.render(<DNAJournalPanel isOpen onClose={onClose} />));
+    const dialog = container.querySelector<HTMLElement>('[role="dialog"]');
+    expect(dialog?.textContent).toContain("听歌报告");
+    await act(async () => dialog?.click());
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => dialog?.parentElement?.click());
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("renders readable empty-state copy and reports disabled AI clearly", async () => {
     const { DNAJournal } = await import("./DNAJournal");
     useAIStore.getState().setEnabled(false);

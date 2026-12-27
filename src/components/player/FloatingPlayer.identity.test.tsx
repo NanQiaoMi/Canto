@@ -67,6 +67,26 @@ describe("FloatingPlayer identity gating", () => {
     expect(host.querySelector('[aria-label="悬浮音乐播放器"]')).toBeNull();
   });
 
+  it("sits below panel backdrops and follows the window when it shrinks", async () => {
+    const { innerWidth, innerHeight } = window;
+    const resize = async (width: number, height: number) =>
+      act(async () => {
+        Object.assign(window, { innerWidth: width, innerHeight: height });
+        window.dispatchEvent(new Event("resize"));
+      });
+    usePlayerStore.getState().setCurrentSong(song);
+    await act(async () => root.render(<FloatingPlayer />));
+    const pill = host.querySelector<HTMLElement>('[aria-label="悬浮音乐播放器"]');
+
+    expect(pill?.className).toContain("z-30");
+    await resize(1400, 900);
+    expect(pill?.style.top).toBe("816px");
+    await resize(390, 844);
+    expect(pill?.style.left).toBe("12px");
+    expect(pill?.style.top).toBe("716px");
+    await resize(innerWidth, innerHeight);
+  });
+
   it("appears from playerStore alone, with no audioStore identity", async () => {
     await act(async () => root.render(<FloatingPlayer />));
     await act(async () => {

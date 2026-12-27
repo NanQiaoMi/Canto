@@ -9,6 +9,7 @@ import { useFormatConversionStore, ConversionTask } from "@/store/formatConversi
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
 import { motion, AnimatePresence } from "framer-motion";
+import { usePanelBusy } from "@/components/shared/panelLifecycle";
 import {
   Disc3,
   Upload,
@@ -40,6 +41,7 @@ const FormatConverter: React.FC<FormatConverterProps> = ({ isOpen, onClose }) =>
   const removeTask = useFormatConversionStore((state) => state.removeTask);
   const clearCompletedTasks = useFormatConversionStore((state) => state.clearCompletedTasks);
   const setIsConverting = useFormatConversionStore((state) => state.setIsConverting);
+  usePanelBusy(isConverting);
   const incrementConverted = useFormatConversionStore((state) => state.incrementConverted);
   const incrementFailed = useFormatConversionStore((state) => state.incrementFailed);
 

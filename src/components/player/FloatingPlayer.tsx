@@ -9,6 +9,17 @@ import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import { usePlayerStore } from "@/store/playerStore";
 import { useUiShellStore } from "@/store/uiShellStore";
 import { FloatingCompactControlsState } from "./floating/FloatingCompactControlsState";
+import {
+  clampPillPosition,
+  getDefaultPillPosition,
+  type Point,
+  type Size,
+} from "./floating/floatingPosition";
+
+const readViewport = (): Size =>
+  typeof window === "undefined"
+    ? { width: 1280, height: 800 }
+    : { width: window.innerWidth, height: window.innerHeight };
 
 export interface FloatingPlayerProps {
   className?: string;
@@ -33,17 +44,27 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
   const toggleMute = usePlayerStore((state) => state.toggleMute);
   const setCurrentView = useUiShellStore((state) => state.setCurrentView);
 
-  // 物理拖拽坐标管理 (默认停留在左侧中段舒适区 left: 28, top: 280)
-  const [position, setPosition] = useState<{ x: number; y: number }>({ x: 28, y: 280 });
+  // 物理拖拽坐标管理：未拖动过时停在左下角；拖动后记住位置，窗口缩放时收回可视范围
+  const [viewport, setViewport] = useState<Size>(readViewport);
+  const [draggedPosition, setDraggedPosition] = useState<Point | null>(null);
+  const position = draggedPosition
+    ? clampPillPosition(draggedPosition, viewport)
+    : getDefaultPillPosition(viewport);
   const [isDragging, setIsDragging] = useState(false);
   const dragStartPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-  const elementStartPosRef = useRef<{ x: number; y: number }>({ x: 28, y: 280 });
+  const elementStartPosRef = useRef<Point>({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const handleResize = () => setViewport(readViewport());
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
 
   const handlePointerDown = useCallback(
     (clientX: number, clientY: number) => {
       setIsDragging(true);
       dragStartPosRef.current = { x: clientX, y: clientY };
-      elementStartPosRef.current = { ...position };
+      elementStartPosRef.current = { x: position.x, y: position.y };
 
       const handlePointerMove = (e: MouseEvent | TouchEvent) => {
         const curX = "touches" in e ? e.touches[0].clientX : (e as MouseEvent).clientX;
@@ -52,13 +73,12 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
         const dy = curY - dragStartPosRef.current.y;
 
         // 限制在屏幕可视范围内
-        const maxX = typeof window !== "undefined" ? window.innerWidth - 380 : 800;
-        const maxY = typeof window !== "undefined" ? window.innerHeight - 70 : 600;
-
-        const newX = Math.max(12, Math.min(maxX, elementStartPosRef.current.x + dx));
-        const newY = Math.max(12, Math.min(maxY, elementStartPosRef.current.y + dy));
-
-        setPosition({ x: newX, y: newY });
+        setDraggedPosition(
+          clampPillPosition(
+            { x: elementStartPosRef.current.x + dx, y: elementStartPosRef.current.y + dy },
+            readViewport()
+          )
+        );
       };
 
       const handlePointerUp = () => {
@@ -74,7 +94,7 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
       window.addEventListener("touchmove", handlePointerMove, { passive: true });
       window.addEventListener("touchend", handlePointerUp);
     },
-    [position]
+    [position.x, position.y]
   );
 
   const dragHandlers = {
@@ -135,7 +155,7 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
   return (
     <motion.aside
       aria-label="悬浮音乐播放器"
-      className={`fixed z-[99999] select-none ${className}`}
+      className={`fixed z-30 select-none ${className}`}
       style={{
         left: position.x,
         top: position.y,

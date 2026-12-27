@@ -8,6 +8,7 @@ import { shallow } from "zustand/shallow";
 import { createLazyPanelComponent, LazyPanel, prefetchPanel } from "@/components/shared/LazyPanel";
 import { PanelRetentionProvider } from "@/components/shared/panelLifecycle";
 import type { PanelKeepAlive } from "@/components/shared/panelLifecycle";
+import { usePanelEscape } from "@/hooks/usePanelEscape";
 
 // ─── Module Factories (Extracted for prefetching) ─────────────────
 const FACTORIES = {
@@ -92,7 +93,7 @@ const FACTORIES = {
       default: m.SmartMixSessionPanel,
     })),
   dnaJournal: () =>
-    import("@/components/widgets/DNAJournal").then((m) => ({ default: m.DNAJournal })),
+    import("@/components/widgets/DNAJournal").then((m) => ({ default: m.DNAJournalPanel })),
   emotionMatrix: () => import("@/components/emotion/EmotionMatrixView"),
   aiSettings: () => import("@/components/settings/AISettingsPanel"),
   aiAgent: () =>
@@ -204,6 +205,7 @@ export function PanelOrchestrator() {
   const panels = useStoreWithEqualityFn(usePanelStore, (s) => s.panels, shallow);
   const closePanel = usePanelStore((s) => s.closePanel);
   const openPanel = usePanelStore((s) => s.openPanel);
+  usePanelEscape();
 
   // LRU order only tracks lru-tier panels; always/never panels never consume a slot
   const openLruPanels = React.useMemo(

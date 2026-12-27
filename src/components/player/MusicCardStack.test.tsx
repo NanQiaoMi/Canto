@@ -301,9 +301,17 @@ describe("MusicCardStack", () => {
     expect(caption?.querySelector("h3")?.textContent).toBe("Pure Cover Art");
     expect(caption?.textContent).toContain("Editorial Artist");
 
-    const detailsBtn = Array.from(caption?.querySelectorAll("button") ?? []).find((btn) =>
-      btn.textContent?.includes("详情")
-    );
+    const findDetails = () =>
+      Array.from(caption?.querySelectorAll("button") ?? []).find((btn) =>
+        btn.textContent?.includes("详情")
+      );
+    // 没播放、或卡片不是当前歌曲时不给入口
+    expect(findDetails()).toBeUndefined();
+    await act(async () => usePlayerStore.setState({ currentSong: { ...song, id: "other" } }));
+    expect(findDetails()).toBeUndefined();
+
+    await act(async () => usePlayerStore.setState({ currentSong: song }));
+    const detailsBtn = findDetails();
     expect(detailsBtn).toBeDefined();
 
     await act(async () => {
@@ -311,7 +319,6 @@ describe("MusicCardStack", () => {
     });
 
     expect(useUiShellStore.getState().currentView).toBe("player");
-    expect(useAudioStore.getState().currentSong).toBeNull();
   });
 
   it("navigates between tracks with keyboard arrows and updates the caption", async () => {

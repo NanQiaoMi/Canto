@@ -6,6 +6,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { AILinerNotes } from "./AILinerNotes";
 import { useAudioStore } from "@/store/audioStore";
 import { useLinerNotesStore } from "@/store/linerNotesStore";
+import { usePanelStore } from "@/store/panelStore";
+import { useUiShellStore } from "@/store/uiShellStore";
 
 vi.mock("framer-motion", () => ({
   motion: new Proxy(
@@ -63,5 +65,14 @@ describe("AILinerNotes Component", () => {
     });
 
     expect(container.textContent).toContain("AI 情感洞察");
+
+    // 面板打开或离开首页时让位
+    await act(async () => usePanelStore.getState().openPanel("eq"));
+    expect(container.innerHTML).toBe("");
+    await act(async () => usePanelStore.getState().closePanel("eq"));
+    expect(container.textContent).toContain("AI 情感洞察");
+    await act(async () => useUiShellStore.setState({ currentView: "player" }));
+    expect(container.innerHTML).toBe("");
+    await act(async () => useUiShellStore.setState({ currentView: "home" }));
   });
 });

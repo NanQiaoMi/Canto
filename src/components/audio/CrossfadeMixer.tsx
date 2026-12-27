@@ -9,6 +9,7 @@ import { useCrossfadeStore } from "@/store/crossfadeStore";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
 import { motion, AnimatePresence } from "framer-motion";
+import { usePanelBusy } from "@/components/shared/panelLifecycle";
 import { VirtualList } from "@/components/shared/Glass/VirtualList";
 import { featureFlags } from "@/lib/perf/featureFlags";
 import {
@@ -129,6 +130,7 @@ const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
   const [selectedSongs, setSelectedSongs] = useState<string[]>([]);
   const [previewBPM, setPreviewBPM] = useState<Record<string, BPMInfo>>({});
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  usePanelBusy(isAnalyzing);
   const [analyzeProgress, setAnalyzeProgress] = useState<{
     completed: number;
     total: number;

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { usePanelBusy } from "@/components/shared/panelLifecycle";
 import { Clock, Database, Download, Trash2, Upload, X } from "lucide-react";
 import {
   BackupItem,
@@ -36,6 +37,7 @@ export const BackupRestorePanel: React.FC<BackupRestorePanelProps> = ({ isOpen, 
   const backupProgress = useBackupRestoreStore((state) => state.backupProgress);
   const isRestoring = useBackupRestoreStore((state) => state.isRestoring);
   const restoreProgress = useBackupRestoreStore((state) => state.restoreProgress);
+  usePanelBusy(isBackingUp || isRestoring);
   const restoreError = useBackupRestoreStore((state) => state.restoreError);
   const restoreReport = useBackupRestoreStore((state) => state.restoreReport);
   const schedules = useBackupRestoreStore((state) => state.schedules);

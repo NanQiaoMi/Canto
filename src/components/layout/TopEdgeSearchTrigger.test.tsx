@@ -11,8 +11,7 @@ describe("TopEdgeSearchTrigger", () => {
   beforeEach(() => {
     usePanelStore.setState({
       panels: {
-        ...usePanelStore.getState().panels,
-        search: false,
+        ...usePanelStore.getInitialState().panels,
       },
     });
     container = document.createElement("div");
@@ -46,6 +45,19 @@ describe("TopEdgeSearchTrigger", () => {
     });
 
     expect(usePanelStore.getState().panels.search).toBe(true);
+  });
+
+  it("does not stack search over an open panel", async () => {
+    usePanelStore.getState().openPanel("eq");
+    await act(async () => {
+      root.render(<TopEdgeSearchTrigger />);
+    });
+    await act(async () => {
+      window.dispatchEvent(new MouseEvent("mousemove", { clientY: 5, bubbles: true }));
+    });
+
+    expect(usePanelStore.getState().panels.search).toBe(false);
+    expect(usePanelStore.getState().panels.eq).toBe(true);
   });
 
   it("does not open search panel when mouse moves below top 15px", async () => {

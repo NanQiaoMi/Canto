@@ -7,6 +7,7 @@ import { isFavoriteSong, toggleFavoriteSong } from "@/store/actions/serviceActio
 import { showToast } from "@/store/actions/uiActions";
 import {
   closeSettingsOverlays,
+  isAnyPanelOpen,
   getUiShellSnapshot,
   openAiSettingsPanel,
   openSearchPanel,
@@ -217,7 +218,8 @@ export const useKeyboardShortcuts = () => {
 
       if (matchKeys(e, bind("escape"))) {
         e.preventDefault();
-        if (uiShell.currentView === "player") {
+        // 有面板打开时，这次 Esc 只用来关面板，不同时返回首页
+        if (uiShell.currentView === "player" && !isAnyPanelOpen()) {
           uiShell.setCurrentView("home");
         }
         closeSettingsOverlays();

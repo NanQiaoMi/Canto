@@ -294,7 +294,8 @@ export const FloatingSpectrumGlow: React.FC<FloatingSpectrumGlowProps> = ({
   return (
     <div
       ref={containerRef}
-      className={`relative select-none overflow-hidden rounded-xl bg-black/30 backdrop-blur-md p-1 border border-white/[0.06] ${className}`}
+      // overlay 由调用方用 absolute 定位；同时带 relative 会让它占位，把歌名挤没
+      className={`${overlay ? "" : "relative"} select-none overflow-hidden rounded-xl bg-black/30 backdrop-blur-md p-1 border border-white/[0.06] ${className}`}
       style={
         overlay
           ? {

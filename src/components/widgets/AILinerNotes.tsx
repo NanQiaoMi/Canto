@@ -7,6 +7,9 @@ import { useLinerNotesStore } from "@/store/linerNotesStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { useEmotionStore } from "@/store/emotionStore";
 import { useAIAgentStore } from "@/store/useAIAgentStore";
+import { usePanelStore } from "@/store/panelStore";
+import { useUiShellStore } from "@/store/uiShellStore";
+import { hasOpenPanel } from "@/lib/panels/panelExclusivity";
 
 export const AILinerNotes: React.FC = () => {
   const currentSong = usePlayerStore((state) => state.currentSong);
@@ -15,6 +18,10 @@ export const AILinerNotes: React.FC = () => {
   const points = useEmotionStore((state) => state.points);
   const openAIChat = useAIAgentStore((state) => state.openPanel);
   const sendAIMessage = useAIAgentStore((state) => state.sendMessage);
+
+  // 只在首页且没有面板时显示，避免压住播放页控制和面板内容
+  const isHomeView = useUiShellStore((state) => state.currentView === "home");
+  const isPanelOpen = usePanelStore((state) => hasOpenPanel(state.panels));
 
   const [displayNote, setDisplayNote] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
@@ -69,7 +76,7 @@ export const AILinerNotes: React.FC = () => {
     sendAIMessage(prompt);
   };
 
-  if (!mounted || !currentSong) {
+  if (!mounted || !currentSong || !isHomeView || isPanelOpen) {
     return null;
   }
 
@@ -79,7 +86,7 @@ export const AILinerNotes: React.FC = () => {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 16 }}
       transition={{ duration: 0.5, ease: [0.23, 1, 0.32, 1] }}
-      className="fixed bottom-28 left-8 z-40 max-w-[300px] pointer-events-auto select-none"
+      className="fixed bottom-36 min-[1080px]:bottom-28 left-8 z-30 hidden lg:block max-w-[300px] pointer-events-auto select-none"
     >
       <div className="flex flex-col gap-2.5">
         {/* 顶部极简微标 */}

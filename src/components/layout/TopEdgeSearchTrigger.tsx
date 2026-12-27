@@ -1,18 +1,20 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { hasOpenPanel } from "@/lib/panels/panelExclusivity";
 import { usePanelStore } from "@/store/panelStore";
 
 export function TopEdgeSearchTrigger() {
-  const isSearchOpen = usePanelStore((state) => state.panels.search);
+  // 任何面板（含搜索自身）打开时，边缘手势都不再触发，避免误叠一层搜索
+  const isBlocked = usePanelStore((state) => hasOpenPanel(state.panels));
   const openPanel = usePanelStore((state) => state.openPanel);
   const touchStartYRef = useRef<number | null>(null);
 
   useEffect(() => {
     // 1. Mouse top-edge proximity detection
     const handleMouseMove = (e: MouseEvent) => {
-      // If mouse is within top 15px and search panel is not already open
-      if (e.clientY <= 15 && !isSearchOpen) {
+      // If mouse is within top 15px and no panel is open
+      if (e.clientY <= 15 && !isBlocked) {
         openPanel("search");
       }
     };
@@ -29,7 +31,7 @@ export function TopEdgeSearchTrigger() {
     const handleTouchMove = (e: TouchEvent) => {
       if (touchStartYRef.current !== null && e.touches.length > 0) {
         const deltaY = e.touches[0].clientY - touchStartYRef.current;
-        if (deltaY > 30 && !isSearchOpen) {
+        if (deltaY > 30 && !isBlocked) {
           openPanel("search");
           touchStartYRef.current = null;
         }
@@ -51,19 +53,19 @@ export function TopEdgeSearchTrigger() {
       window.removeEventListener("touchmove", handleTouchMove);
       window.removeEventListener("touchend", handleTouchEnd);
     };
-  }, [openPanel, isSearchOpen]);
+  }, [openPanel, isBlocked]);
 
   return (
     // Invisible top edge sensor bar
     <div
       data-testid="top-edge-search-sensor"
       onMouseEnter={() => {
-        if (!isSearchOpen) {
+        if (!isBlocked) {
           openPanel("search");
         }
       }}
       onPointerEnter={() => {
-        if (!isSearchOpen) {
+        if (!isBlocked) {
           openPanel("search");
         }
       }}

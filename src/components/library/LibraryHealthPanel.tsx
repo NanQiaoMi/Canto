@@ -2,6 +2,7 @@
 
 import React, { useCallback, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { usePanelBusy } from "@/components/shared/panelLifecycle";
 import {
   Activity,
   AlertCircle,
@@ -78,6 +79,7 @@ export const LibraryHealthPanel: React.FC<LibraryHealthPanelProps> = ({ isOpen, 
   const [activeTab, setActiveTab] = useState<"scan" | "results" | "settings">("scan");
   const [localScanning, setLocalScanning] = useState(false);
   const [isPurging, setIsPurging] = useState(false);
+  usePanelBusy(isPurging);
   const [purgeFeedback, setPurgeFeedback] = useState<PurgeReport | null>(null);
   const [songsToPurgeConfirm, setSongsToPurgeConfirm] = useState<string[] | null>(null);
 

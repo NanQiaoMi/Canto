@@ -340,7 +340,8 @@ export const MusicCardStack: React.FC = () => {
   }
 
   const activeCard = displaySongs[centerIndex] ?? displaySongs[0];
-  const isActivePlaying = Boolean(activeCard && isPlaying && currentSong?.id === activeCard.id);
+  const isActiveCurrent = Boolean(activeCard && currentSong?.id === activeCard.id);
+  const isActivePlaying = isActiveCurrent && isPlaying;
 
   return (
     <div
@@ -567,21 +568,26 @@ export const MusicCardStack: React.FC = () => {
 
             <p className="text-body text-fg-secondary font-medium truncate">{activeCard.artist}</p>
 
-            <span aria-hidden="true" className="text-fg-tertiary text-caption select-none">
-              ·
-            </span>
+            {/* 播放页展示的是当前歌曲，卡片不是当前歌曲时不给入口 */}
+            {isActiveCurrent && (
+              <>
+                <span aria-hidden="true" className="text-fg-tertiary text-caption select-none">
+                  ·
+                </span>
 
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setCurrentView("player");
-              }}
-              className="px-2.5 py-0.5 rounded-full bg-surface-content hover:bg-surface-float border border-line hover:border-white/20 text-caption font-medium text-fg-secondary hover:text-fg transition-colors active:scale-95 shrink-0"
-              title="双击卡片或点击此按钮进入播放页"
-            >
-              详情
-            </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setCurrentView("player");
+                  }}
+                  className="px-2.5 py-0.5 rounded-full bg-surface-content hover:bg-surface-float border border-line hover:border-white/20 text-caption font-medium text-fg-secondary hover:text-fg transition-colors active:scale-95 shrink-0"
+                  title="双击卡片或点击此按钮进入播放页"
+                >
+                  详情
+                </button>
+              </>
+            )}
           </div>
         </div>
       )}

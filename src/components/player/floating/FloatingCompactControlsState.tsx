@@ -23,6 +23,7 @@ import type { DragHandlers } from "./useFloatingDragPhysics";
 import { Song } from "@/types/song";
 import { FloatingSpeedControl } from "./FloatingSpeedControl";
 import { FloatingSpectrumGlow } from "./FloatingSpectrumGlow";
+import { EDGE_GAP, PILL_HEIGHT, PILL_WIDTH } from "./floatingPosition";
 
 const DEFAULT_COVER_SRC = "/default-cover.svg";
 
@@ -276,8 +277,8 @@ export const FloatingCompactControlsState: React.FC<FloatingCompactControlsState
       <div
         className="drag-handle relative flex items-center justify-between gap-3 px-3.5 py-2 rounded-full shadow-[0_16px_48px_rgba(0,0,0,0.65),inset_0_1px_1.5px_rgba(255,255,255,0.25)] border border-white/[0.18] transition-all"
         style={{
-          width: 404,
-          height: 56,
+          width: `min(${PILL_WIDTH}px, calc(100vw - ${EDGE_GAP * 2}px))`,
+          height: PILL_HEIGHT,
           background:
             "linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(20, 20, 26, 0.88) 100%)",
           backdropFilter: "blur(32px) saturate(190%)",

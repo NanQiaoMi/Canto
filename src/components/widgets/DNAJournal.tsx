@@ -220,3 +220,28 @@ export const DNAJournal: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
     </div>
   );
 };
+
+/** 弹窗外壳：面板关闭后组件可能仍被保活，必须按 isOpen 决定是否渲染。 */
+export const DNAJournalPanel: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
+  isOpen,
+  onClose,
+}) => {
+  if (!isOpen) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="听歌报告"
+        onClick={(event) => event.stopPropagation()}
+        className="max-h-[86vh] w-full max-w-2xl overflow-y-auto rounded-float custom-scrollbar"
+      >
+        <DNAJournal onClose={onClose} />
+      </div>
+    </div>
+  );
+};

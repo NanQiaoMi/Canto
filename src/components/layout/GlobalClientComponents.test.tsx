@@ -154,6 +154,11 @@ describe("GlobalClientComponents player routing", () => {
     expect(mocks.audioPlayerMounts).toBe(1);
     expect(mocks.audioPlayerUnmounts).toBe(0);
 
+    // 播放页同样只隐藏、不卸载
+    mocks.currentView = "player";
+    await act(async () => root?.render(<GlobalClientComponents />));
+    expect(floatingPlayer?.parentElement?.hidden).toBe(true);
+
     mocks.currentView = "home";
     await act(async () => root?.render(<GlobalClientComponents />));
     await act(async () => Promise.resolve());

@@ -15,6 +15,7 @@ import { resolveDSDSourceBlob } from "@/lib/audio/dsdSource";
 import { AudioWorkerPool, createAudioWorkerPool } from "@/lib/audio/workerPool";
 import type { Song } from "@/types/song";
 import { motion, AnimatePresence } from "framer-motion";
+import { usePanelBusy } from "@/components/shared/panelLifecycle";
 import { Cpu, Trash2, CheckCircle, XCircle, Loader2, Download, FileAudio, Zap } from "lucide-react";
 
 interface DSDConverterProps {
@@ -54,6 +55,8 @@ const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
 
   const [selectedSongs, setSelectedSongs] = useState<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState<"select" | "queue" | "settings">("select");
+  const [isRunning, setIsRunning] = useState(false);
+  usePanelBusy(isRunning);
   const poolRef = useRef<AudioWorkerPool | null>(null);
   const processingRef = useRef<Map<string, boolean>>(new Map());
 
@@ -146,6 +149,7 @@ const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
         { onWorkerUnavailable: (reason) => console.warn("[dsd-conversion] " + reason) }
       );
     poolRef.current = pool;
+    setIsRunning(true);
 
     for (const task of pendingTasks) {
       if (processingRef.current.get(task.id)) continue;
@@ -209,6 +213,8 @@ const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
         processingRef.current.delete(task.id);
       }
     }
+    // 重复点击时后一轮会跳过进行中的任务，仍有任务在跑就保持运行态
+    if (processingRef.current.size === 0) setIsRunning(false);
   }, [
     isOpen,
     tasks,
