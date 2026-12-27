@@ -14,9 +14,9 @@ export const toggleShelf3DPanel = (): void => {
   usePanelStore.getState().togglePanel("shelf3D");
 };
 
-export const openAiSettingsPanel = (): void => {
-  usePanelStore.getState().openPanel("aiSettings");
-};
+export const openSearchPanel = (): void => usePanelStore.getState().openPanel("search");
+
+export const openAiSettingsPanel = (): void => usePanelStore.getState().openPanel("aiSettings");
 
 export const toggleAiSettingsPanel = (): void => {
   usePanelStore.getState().togglePanel("aiSettings");

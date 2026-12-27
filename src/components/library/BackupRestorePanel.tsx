@@ -10,6 +10,7 @@ import {
   BackupType,
   useBackupRestoreStore,
 } from "@/store/backupRestoreStore";
+import { toast } from "@/store/actions/uiActions";
 import type { RestoreReport, RestoreSkipReason } from "@/lib/storage/backupSchema";
 
 interface BackupRestorePanelProps {
@@ -155,18 +156,22 @@ function BackupTab({
   onCreateBackup: (type: BackupType, name?: string, description?: string) => Promise<BackupItem>;
 }) {
   const backupTypes = [
-    { id: "full" as BackupType, name: "完整备份", desc: "所有数据、配置、歌单和歌词" },
-    { id: "settings" as BackupType, name: "仅设置", desc: "界面、播放、可视化等偏好" },
+    { id: "full" as BackupType, name: "完整备份", desc: "设置、歌单、收藏、统计、情感数据等" },
+    { id: "settings" as BackupType, name: "仅设置", desc: "播放、可视化与手势偏好" },
     { id: "playlists" as BackupType, name: "仅歌单", desc: "歌单、队列和推荐状态" },
-    { id: "library" as BackupType, name: "仅音乐库", desc: "音乐库索引和元数据" },
+    { id: "library" as BackupType, name: "仅音乐库", desc: "重命名规则、扫描过滤与文件夹监控" },
     { id: "lyrics" as BackupType, name: "仅歌词", desc: "歌词与封面相关数据" },
   ];
+
+  const setIsBackingUp = useBackupRestoreStore((state) => state.setIsBackingUp);
 
   const handleCreateBackup = async (type: BackupType) => {
     try {
       await onCreateBackup(type);
     } catch (error) {
       console.error("Backup failed:", error);
+      setIsBackingUp(false);
+      toast.error("备份失败：浏览器存储空间可能不足，请先下载并删除旧备份");
     }
   };
 
@@ -175,6 +180,9 @@ function BackupTab({
       <div className="py-6 text-center">
         <h3 className="mb-2 text-xl font-semibold text-white">选择备份类型</h3>
         <p className="text-white/60">备份保存在浏览器本地，可下载为 JSON 文件长期保存</p>
+        <p className="mt-1 text-sm text-white/60">
+          不包含：音频文件与曲库歌曲、平台登录信息、AI 密钥与对话、音源脚本
+        </p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">

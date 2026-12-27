@@ -215,7 +215,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({ isOpen, onClose }) => {
       translationLyrics: r.translationLyrics,
       source: (r.source as any) || "offline",
       audioUrl: `offline://${r.songId}`,
-      format: (r as any).format || "mp3",
+      format: (r as any).format,
     }));
     setQueue(offlineSongs);
     playSong(offlineSongs[0]);

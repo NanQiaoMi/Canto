@@ -1168,7 +1168,9 @@ export class MultiSourceResolver {
     }
 
     const numericId = songId ? songId.replace(/^[a-zA-Z_-]+/, "") : "";
-    const effectiveId = numericId || songId;
+    // 本地歌曲的 id 是应用内部编号，不能当作平台歌曲 id 去查歌词。
+    const effectiveId = effectiveSource === "local" ? "" : numericId || songId;
+    const durationParam = query?.duration ? `&duration=${Math.round(query.duration)}` : "";
 
     try {
       let url = `${getApiBase()}/api/lyric?id=${encodeURIComponent(effectiveId)}`;
@@ -1181,6 +1183,7 @@ export class MultiSourceResolver {
         url = `${getApiBase()}/api/lyric?hash=${encodeURIComponent(effectiveId)}&title=${encodeURIComponent(query?.title || "")}&artist=${encodeURIComponent(query?.artist || "")}`;
       else if (effectiveSource === "qishui")
         url = `${getApiBase()}/api/qishui/lyric?id=${encodeURIComponent(effectiveId)}`;
+      if (query?.title && effectiveSource !== "qishui") url += durationParam;
 
       const res = await fetchJson<any>(url, {
         timeoutMs: 3000,

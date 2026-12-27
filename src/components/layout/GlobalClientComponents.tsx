@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useLayoutEffect } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { AchievementToastContainer } from "@/components/shared/AchievementToast";
@@ -9,6 +9,7 @@ import { useMediaSession } from "@/hooks/useMediaSession";
 import { useElectron } from "@/hooks/useElectron";
 import { useStorageDegradedToast } from "@/hooks/useStorageDegradedToast";
 import { bootstrapApp } from "@/lib/bootstrap";
+import { hydrateStores } from "@/lib/bootstrapStores";
 import { compactExistingStorage } from "@/lib/storage/safeStorage";
 import { useUiShellStore } from "@/store/uiShellStore";
 
@@ -33,6 +34,13 @@ import { SourceManagementModal } from "@/components/sources/SourceManagementModa
 import { GlassToastContainer } from "@/components/shared/GlassToast";
 
 export function GlobalClientComponents() {
+  // 必须先于所有 useEffect 恢复持久化数据：useAudioPlayer 的 effect 会写 playerStore，
+  // 若抢在恢复之前，默认值（无当前歌曲、默认音量）会覆盖用户上次的播放状态。
+  useLayoutEffect(() => {
+    void hydrateStores().catch((error: unknown) => {
+      console.error("[Bootstrap] Persisted store hydration failed; keeping default UI.", error);
+    });
+  }, []);
   useAudioPlayer();
   useMediaSession();
   useElectron();

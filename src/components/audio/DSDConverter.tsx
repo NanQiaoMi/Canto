@@ -140,9 +140,11 @@ const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
     // Bounded pool (queue + timeout + restart); unavailable workers reject per task.
     const pool =
       poolRef.current ??
-      createAudioWorkerPool(new URL("../../workers/dsd.worker.ts", import.meta.url), {
-        onWorkerUnavailable: (reason) => console.warn("[dsd-conversion] " + reason),
-      });
+      createAudioWorkerPool(
+        () =>
+          new Worker(new URL("../../workers/dsd.worker.ts", import.meta.url), { type: "module" }),
+        { onWorkerUnavailable: (reason) => console.warn("[dsd-conversion] " + reason) }
+      );
     poolRef.current = pool;
 
     for (const task of pendingTasks) {

@@ -20,6 +20,10 @@ export interface StorageEntry {
   readonly owner: string;
   readonly version: number;
   readonly group: StorageGroup;
+  /**
+   * Included in a full backup. `false` only for secrets (AI keys, platform cookies), the backup
+   * index itself, source scripts (own export), chat bodies (IndexedDB) and rebuildable caches.
+   */
   readonly backup: boolean;
   readonly quotaPolicy: QuotaPolicy;
   readonly pruneFields?: readonly string[];
@@ -39,7 +43,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "audioEffectsStore",
     version: 1,
     group: "playback",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -47,7 +51,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "audioProcessingStore",
     version: 1,
     group: "playback",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -55,7 +59,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "audioSourceStore",
     version: 1,
     group: "playback",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -79,7 +83,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "crossfadeStore",
     version: 1,
     group: "playback",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -87,7 +91,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "dsdProcessingStore",
     version: 1,
     group: "settings",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -95,7 +99,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "emotionStore",
     version: 1,
     group: "ai",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -104,7 +108,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     // S6-5: v2 adds currentEQPreset/customEQPresets and migrates legacy audio-store-v4 EQ fields.
     version: 2,
     group: "playback",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -112,7 +116,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "favoritesStore",
     version: 1,
     group: "library",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -128,7 +132,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "formatConversionStore",
     version: 1,
     group: "settings",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -136,7 +140,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "gestureSettingsStore",
     version: 1,
     group: "settings",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -144,7 +148,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "hiresStore",
     version: 1,
     group: "settings",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -152,7 +156,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "keyboardShortcutsStore",
     version: 1,
     group: "settings",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -160,7 +164,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "knowledgeStore",
     version: 1,
     group: "ai",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -168,7 +172,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "libraryHealthStore",
     version: 1,
     group: "library",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -192,7 +196,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "listeningJournalStore",
     version: 1,
     group: "ai",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -208,7 +212,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "lyricSettingsStore",
     version: 1,
     group: "settings",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -216,7 +220,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "lyricsSearchStore",
     version: 1,
     group: "library",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -224,7 +228,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "metadataEditorStore",
     version: 1,
     group: "settings",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -232,7 +236,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "performanceV8Store",
     version: 1,
     group: "ui",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -240,7 +244,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "playerSkinStore",
     version: 1,
     group: "settings",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -264,7 +268,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "professionalModeStore",
     version: 1,
     group: "settings",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -288,7 +292,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "smartPlaylistStore",
     version: 1,
     group: "library",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -304,7 +308,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "spectrumStore",
     version: 1,
     group: "settings",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -312,7 +316,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "statsAchievementsStore",
     version: 1,
     group: "library",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune",
   },
   {
@@ -320,7 +324,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "trackCuttingStore",
     version: 1,
     group: "settings",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -328,7 +332,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "uiStore",
     version: 2,
     group: "ui",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
   {
@@ -368,7 +372,7 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     owner: "waveformStore",
     version: 1,
     group: "settings",
-    backup: false,
+    backup: true,
     quotaPolicy: "prune-then-memory",
   },
 ] as const;

@@ -1598,6 +1598,7 @@ export const useAudioPlayer = () => {
               title: currentSong.title,
               artist: currentSong.artist,
               album: currentSong.album,
+              duration: currentSong.duration,
             })
             .then(async (lrcData) => {
               if (lrcData.lyrics && isCurrentPlaybackRequest(requestId, songId || undefined)) {

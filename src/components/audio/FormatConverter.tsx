@@ -87,7 +87,8 @@ const FormatConverter: React.FC<FormatConverterProps> = ({ isOpen, onClose }) =>
         title: s.title,
         artist: s.artist,
         path: s.audioUrl || "",
-        format: s.format || "mp3",
+        // 未知就留空，交给 resolveAudioSourceBlob 按文件名/MIME 判断；填 mp3 会误导转换。
+        format: s.format || "",
       })),
       settings.targetFormat
     );
@@ -103,9 +104,13 @@ const FormatConverter: React.FC<FormatConverterProps> = ({ isOpen, onClose }) =>
     // Bounded pool (queue + timeout + restart); unavailable workers reject per task.
     const pool =
       poolRef.current ??
-      createAudioWorkerPool(new URL("../../workers/conversion.worker.ts", import.meta.url), {
-        onWorkerUnavailable: (reason) => console.warn("[format-conversion] " + reason),
-      });
+      createAudioWorkerPool(
+        () =>
+          new Worker(new URL("../../workers/conversion.worker.ts", import.meta.url), {
+            type: "module",
+          }),
+        { onWorkerUnavailable: (reason) => console.warn("[format-conversion] " + reason) }
+      );
     poolRef.current = pool;
 
     setIsConverting(true);
@@ -356,7 +361,7 @@ const FormatConverter: React.FC<FormatConverterProps> = ({ isOpen, onClose }) =>
                               {song.title}
                             </div>
                             <div className="text-xs text-gray-400 truncate">
-                              {song.artist} • MP3
+                              {song.artist} • {song.format?.toUpperCase() || "未知格式"}
                             </div>
                           </div>
                         </motion.div>
@@ -409,7 +414,7 @@ const FormatConverter: React.FC<FormatConverterProps> = ({ isOpen, onClose }) =>
                                   {task.songTitle}
                                 </div>
                                 <div className="text-xs text-gray-400">
-                                  {task.sourceFormat.toUpperCase()} →{" "}
+                                  {task.sourceFormat.toUpperCase() || "未知格式"} →{" "}
                                   {task.targetFormat.toUpperCase()}
                                 </div>
                               </div>

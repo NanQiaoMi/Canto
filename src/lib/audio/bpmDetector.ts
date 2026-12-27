@@ -82,13 +82,10 @@ function getOrCreateBPMWorker(): Worker | null {
   if (sharedWorker) {
     return sharedWorker;
   }
-  try {
-    const workerUrl = new URL("./bpmDetector.worker.ts", import.meta.url);
-    sharedWorker = createAudioWorker(workerUrl);
-    return sharedWorker;
-  } catch {
-    return null;
-  }
+  sharedWorker = createAudioWorker(
+    () => new Worker(new URL("./bpmDetector.worker.ts", import.meta.url), { type: "module" })
+  );
+  return sharedWorker;
 }
 
 function resetSharedWorker(): void {

@@ -387,6 +387,7 @@ export const LocalMusicManager: React.FC = () => {
           lyrics: lyricsContent,
           duration: storedMusic.duration,
           source: "local",
+          format: storedMusic.fileName.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase(),
         };
 
         // Add to playlist

@@ -47,11 +47,21 @@ export const DNAJournal: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
     });
   };
 
-  const handleShare = () => {
-    showToast("正在导出听歌报告...", "info");
-    setTimeout(() => {
-      showToast("报告已保存至剪贴板", "success");
-    }, 1500);
+  const handleShare = async () => {
+    if (!dnaJournal) return;
+    const report = [
+      `听歌报告 ${formattedDate}`,
+      `身份：${dnaJournal.archetype}`,
+      `“${dnaJournal.motto}”`,
+      `主导流派：${dnaJournal.genre}`,
+      dnaJournal.description,
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(report);
+      showToast("报告文字已复制到剪贴板", "success");
+    } catch {
+      showToast("复制失败，请检查浏览器的剪贴板权限", "error");
+    }
   };
 
   const formattedDate = dnaJournal
@@ -91,8 +101,8 @@ export const DNAJournal: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
                 variant="ghost"
                 size="sm"
                 onClick={handleShare}
-                aria-label="分享报告"
-                title="分享报告"
+                aria-label="复制报告"
+                title="复制报告"
                 icon={<Share2 className="h-4 w-4" />}
                 className="h-8 w-8 px-0"
               />

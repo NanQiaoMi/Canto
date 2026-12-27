@@ -103,9 +103,23 @@ describe("storageRegistry", () => {
     }
   });
 
-  it("declares the intended 8 backup keys", () => {
-    expect(BACKUP_KEYS).toHaveLength(8);
+  it("backs up user data but never secrets or the backup index", () => {
+    expect(BACKUP_KEYS).toHaveLength(35);
     for (const key of [
+      "backup-restore-store-v4",
+      "mimi-ai-store",
+      "mimi-user-account-storage",
+      "vibe_source_config_v1",
+    ]) {
+      expect(STORAGE_KEYS.has(key), key).toBe(true);
+      expect(BACKUP_KEYS).not.toContain(key);
+    }
+    for (const key of [
+      "favorites-store",
+      "eq-store",
+      "stats-achievements-store-v4",
+      "vibe-emotion-store-v2",
+      "smart-playlist-store-v4",
       "audio-store-v4",
       "visual-settings-v4",
       "player-store",

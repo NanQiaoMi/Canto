@@ -241,29 +241,27 @@ describe("S1-10b v5 backup restore", () => {
     expect(localStorage.getItem(bodyKey(second.id))).toBeNull();
   });
 
-  it("keeps settings and full scopes distinct and documents createBackupV5 ignoring backup:false", () => {
+  it("keeps settings and full scopes distinct and leaves secrets out of a full backup", () => {
     for (const key of [
       ...BACKUP_KEYS,
-      "mimi-gesture-settings-v1",
-      "eq-store",
+      "mimi-ai-store",
+      "mimi-user-account-storage",
       "backup-restore-store-v4",
     ]) {
       localStorage.setItem(key, envelope({ marker: key }));
     }
-    expect(getStorageEntry("mimi-gesture-settings-v1")?.backup).toBe(false);
 
     const settingsKeys = keysForBackupType("settings");
     const settings = createBackupV5(localStorage, settingsKeys, "settings", 1);
     expect(settings.entries.map((entry) => entry.key)).toEqual([...settingsKeys]);
-    // Known behavior: createBackupV5 filters by registry existence, not by entry.backup,
-    // so the explicit settings scope includes mimi-gesture-settings-v1 although it is backup:false.
-    expect(settings.entries.map((entry) => entry.key)).toContain("mimi-gesture-settings-v1");
+    expect(settings.entries.map((entry) => entry.key)).not.toContain("eq-store");
 
     const full = createBackupV5(localStorage, keysForBackupType("full"), "full", 2);
     expect(full.entries.map((entry) => entry.key).sort()).toEqual([...BACKUP_KEYS].sort());
     expect(full.entries.every((entry) => getStorageEntry(entry.key)?.backup === true)).toBe(true);
-    expect(full.entries.map((entry) => entry.key)).not.toContain("mimi-gesture-settings-v1");
-    expect(full.entries.map((entry) => entry.key)).not.toContain("eq-store");
+    expect(full.entries.map((entry) => entry.key)).toContain("eq-store");
+    expect(full.entries.map((entry) => entry.key)).not.toContain("mimi-ai-store");
+    expect(full.entries.map((entry) => entry.key)).not.toContain("mimi-user-account-storage");
   });
 
   it("snapshots live keys before an atomic failure so the rollback path can recover", async () => {

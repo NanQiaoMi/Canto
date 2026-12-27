@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   useMediaSession: vi.fn(),
   useElectron: vi.fn(),
   bootstrapApp: vi.fn(),
+  startupOrder: [] as string[],
 }));
 
 vi.mock("next/navigation", () => ({
@@ -51,6 +52,7 @@ vi.mock("@/hooks/useAudioPlayer", () => ({
     mocks.useAudioPlayer();
     React.useEffect(() => {
       mocks.audioPlayerMounts += 1;
+      mocks.startupOrder.push("audio-player-effect");
       return () => {
         mocks.audioPlayerUnmounts += 1;
       };
@@ -60,6 +62,11 @@ vi.mock("@/hooks/useAudioPlayer", () => ({
 vi.mock("@/hooks/useMediaSession", () => ({ useMediaSession: mocks.useMediaSession }));
 vi.mock("@/hooks/useElectron", () => ({ useElectron: mocks.useElectron }));
 vi.mock("@/lib/bootstrap", () => ({ bootstrapApp: mocks.bootstrapApp }));
+vi.mock("@/lib/bootstrapStores", () => ({
+  hydrateStores: async () => {
+    mocks.startupOrder.push("hydrate");
+  },
+}));
 vi.mock("@/lib/storage/safeStorage", () => ({ compactExistingStorage: vi.fn() }));
 vi.mock("@/components/player/FloatingPlayer", () => ({
   FloatingPlayer: () => {
@@ -96,6 +103,7 @@ describe("GlobalClientComponents player routing", () => {
   beforeEach(() => {
     mocks.pathname = "/";
     mocks.currentView = "home";
+    mocks.startupOrder.length = 0;
     mocks.audioPlayerMounts = 0;
     mocks.audioPlayerUnmounts = 0;
     mocks.floatingPlayerMounts = 0;
@@ -182,6 +190,13 @@ describe("GlobalClientComponents player routing", () => {
     expect(mocks.useAudioPlayer).toHaveBeenCalledTimes(1);
     expect(mocks.useMediaSession).toHaveBeenCalledTimes(1);
     expect(mocks.useElectron).toHaveBeenCalledTimes(1);
+  });
+
+  // 直接打开 /data-manager 时，播放器 effect 若先写默认值，会清掉上次的歌曲和音量。
+  it("hydrates persisted stores before any audio player effect can write defaults", async () => {
+    mocks.pathname = "/data-manager";
+    await renderRoot();
+    expect(mocks.startupOrder).toEqual(["hydrate", "audio-player-effect"]);
   });
 
   it("initializes shared services on direct manager entry and keeps one audio owner across navigation", async () => {

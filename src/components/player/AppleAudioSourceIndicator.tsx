@@ -1,9 +1,9 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
 import React from "react";
 import { motion } from "framer-motion";
 import { ChevronRight, Disc3 } from "lucide-react";
+import { describeSongQuality } from "@/lib/audio/describeSongQuality";
 import { usePlayerStore } from "@/store/playerStore";
 import { useSourceConfigStore } from "@/store/sourceConfigStore";
 
@@ -17,10 +17,8 @@ export const AppleAudioSourceIndicator: React.FC<AppleAudioSourceIndicatorProps>
   const currentSong = usePlayerStore((state) => state.currentSong);
   const openManagementModal = useSourceConfigStore((state) => state.openManagementModal);
 
-  const format = (currentSong as any)?.format?.toUpperCase() || "FLAC";
-  const quality = (currentSong as any)?.quality || "Hi-Res Lossless";
-  const sourceName =
-    (currentSong as any)?.sourceLabel || (currentSong as any)?.source || "多源聚合";
+  const details = describeSongQuality(currentSong);
+  const labels = details.length > 0 ? details : ["音源管理"];
 
   return (
     <motion.div
@@ -39,14 +37,27 @@ export const AppleAudioSourceIndicator: React.FC<AppleAudioSourceIndicatorProps>
 
       {/* 音质与平台标签 */}
       <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-tight text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
-        <span className="text-[#0071e3] font-bold whitespace-nowrap">{quality}</span>
-        <span className="text-black/30 dark:text-white/30">·</span>
-        <span className="opacity-80 whitespace-nowrap">{format} 24-bit/96kHz</span>
-        <span className="text-black/30 dark:text-white/30">·</span>
-        <span className="opacity-70 flex items-center gap-1 whitespace-nowrap">
-          <Disc3 className="w-3 h-3 text-[#2997ff] shrink-0" />
-          {sourceName}
-        </span>
+        {labels.map((label, index) => (
+          <React.Fragment key={label}>
+            {index > 0 && <span className="text-black/30 dark:text-white/30">·</span>}
+            {index === labels.length - 1 ? (
+              <span className="opacity-70 flex items-center gap-1 whitespace-nowrap">
+                <Disc3 className="w-3 h-3 text-[#2997ff] shrink-0" />
+                {label}
+              </span>
+            ) : (
+              <span
+                className={
+                  index === 0
+                    ? "text-[#0071e3] font-bold whitespace-nowrap"
+                    : "opacity-80 whitespace-nowrap"
+                }
+              >
+                {label}
+              </span>
+            )}
+          </React.Fragment>
+        ))}
       </div>
 
       {/* 交互小箭头 */}

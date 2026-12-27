@@ -482,7 +482,7 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
       translationLyrics: r.translationLyrics,
       source: (r.source as any) || "offline",
       audioUrl: `offline://${r.songId}`,
-      format: (r as any).format || "mp3",
+      format: (r as any).format,
     }));
   }, [offlineRecords]);
 

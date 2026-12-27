@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { X } from "lucide-react";
 import { Button, surfaceClassName } from "@/components/ui/base";
+import { KeyboardShortcutsSettings } from "@/components/settings/KeyboardShortcutsSettings";
 import { useKeyboardShortcutsStore } from "@/store/keyboardShortcutsStore";
 
 interface KeyboardShortcutsHelpProps {
@@ -18,22 +19,27 @@ export const KeyboardShortcutsHelp: React.FC<KeyboardShortcutsHelpProps> = ({
   const defaults = useKeyboardShortcutsStore((state) => state.defaults);
   const getBinding = useKeyboardShortcutsStore((state) => state.getBinding);
 
+  const [isEditing, setIsEditing] = useState(false);
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose();
+        if (isEditing) setIsEditing(false);
+        else onClose();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, isEditing, onClose]);
 
   if (!isOpen) return null;
+  if (isEditing) return <KeyboardShortcutsSettings isOpen onClose={() => setIsEditing(false)} />;
 
   const shortcuts = defaults.map((d) => ({
-    key: getBinding(d.id).join(" / "),
+    id: d.id,
+    key: getBinding(d.id).join(" / ") || "未设置",
     action: d.description,
     category: d.category,
   }));
@@ -82,7 +88,7 @@ export const KeyboardShortcutsHelp: React.FC<KeyboardShortcutsHelpProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {catShortcuts.map((shortcut) => (
                     <div
-                      key={shortcut.key}
+                      key={shortcut.id}
                       className="flex items-center justify-between py-2 px-3 bg-surface-content border border-line rounded-card"
                     >
                       <span className="text-body text-fg-secondary">{shortcut.action}</span>
@@ -97,8 +103,11 @@ export const KeyboardShortcutsHelp: React.FC<KeyboardShortcutsHelpProps> = ({
           })}
         </div>
 
-        <div className="px-6 py-3 border-t border-line">
-          <p className="text-fg-tertiary text-caption text-center">按住 Shift 键可进行大幅度调节</p>
+        <div className="flex items-center justify-between gap-4 px-6 py-3 border-t border-line">
+          <p className="text-fg-tertiary text-caption">按住 Shift 键可进行大幅度调节</p>
+          <Button variant="secondary" size="sm" onClick={() => setIsEditing(true)}>
+            自定义快捷键
+          </Button>
         </div>
       </motion.div>
     </motion.div>

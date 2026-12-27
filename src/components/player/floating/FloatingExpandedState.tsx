@@ -158,7 +158,7 @@ export const FloatingExpandedState: React.FC<FloatingExpandedStateProps> = ({
       >
         {/* Left Lossless & Offline Cache Badge */}
         <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/[0.08] border border-white/[0.14] text-[10px] font-medium text-white/80 tracking-tight shadow-xs">
-          <span>{currentSong?.format?.toUpperCase() || "FLAC"}</span>
+          <span>{currentSong?.format?.toUpperCase() || "未知格式"}</span>
           {isSongCached && (
             <span className="flex items-center gap-1 text-cyan-300 font-semibold pl-1 border-l border-white/10">
               <HardDriveDownload className="w-2.5 h-2.5 text-cyan-400" />

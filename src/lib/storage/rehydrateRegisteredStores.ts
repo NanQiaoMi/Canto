@@ -44,6 +44,48 @@ const STORE_LOADERS: Readonly<Record<string, StoreLoader>> = {
   "lyrics-cover-store-v4": async () =>
     (await import("@/store/lyricsCoverStore")).useLyricsCoverStore,
   "ui-store-v2": async () => (await import("@/store/uiStore")).useUIStore,
+  "audio-effects-store-v2": async () =>
+    (await import("@/store/audioEffectsStore")).useAudioEffectsStore,
+  "audio-processing-store-v5": async () =>
+    (await import("@/store/audioProcessingStore")).useAudioProcessingStore,
+  mimi_audio_source_settings: async () =>
+    (await import("@/store/audioSourceStore")).useAudioSourceStore,
+  "crossfade-store-v5": async () => (await import("@/store/crossfadeStore")).useCrossfadeStore,
+  "dsd-processing-store-v5": async () =>
+    (await import("@/store/dsdProcessingStore")).useDSDProcessingStore,
+  "vibe-emotion-store-v2": async () => (await import("@/store/emotionStore")).useEmotionStore,
+  "eq-store": async () => (await import("@/store/eqStore")).useEQStore,
+  "favorites-store": async () => (await import("@/store/favoritesStore")).useFavoritesStore,
+  "format-conversion-store-v5": async () =>
+    (await import("@/store/formatConversionStore")).useFormatConversionStore,
+  "hires-store-v5": async () => (await import("@/store/hiresStore")).useHiResStore,
+  "keyboard-shortcuts-store-v1": async () =>
+    (await import("@/store/keyboardShortcutsStore")).useKeyboardShortcutsStore,
+  "mimi-knowledge-storage-v3": async () =>
+    (await import("@/store/knowledgeStore")).useKnowledgeStore,
+  "library-health-store-v5": async () =>
+    (await import("@/store/libraryHealthStore")).useLibraryHealthStore,
+  "journal-store-v1": async () =>
+    (await import("@/store/listeningJournalStore")).useListeningJournalStore,
+  "lyric-settings-storage": async () =>
+    (await import("@/store/lyricSettingsStore")).useLyricSettingsStore,
+  "lyrics-search-storage": async () =>
+    (await import("@/store/lyricsSearchStore")).useLyricsSearchStore,
+  "metadata-editor-store-v5": async () =>
+    (await import("@/store/metadataEditorStore")).useMetadataEditorStore,
+  "performance-v8-store": async () =>
+    (await import("@/store/performanceV8Store")).usePerformanceV8Store,
+  "player-skin-store-v1": async () => (await import("@/store/playerSkinStore")).usePlayerSkinStore,
+  "professional-mode-store-v5": async () =>
+    (await import("@/store/professionalModeStore")).useProfessionalModeStore,
+  "smart-playlist-store-v4": async () =>
+    (await import("@/store/smartPlaylistStore")).useSmartPlaylistStore,
+  "spectrum-store-v5": async () => (await import("@/store/spectrumStore")).useSpectrumStore,
+  "stats-achievements-store-v4": async () =>
+    (await import("@/store/statsAchievementsStore")).useStatsAchievementsStore,
+  "track-cutting-store-v5": async () =>
+    (await import("@/store/trackCuttingStore")).useTrackCuttingStore,
+  "waveform-store-v5": async () => (await import("@/store/waveformStore")).useWaveformStore,
 };
 
 export const REHYDRATABLE_KEYS: readonly string[] = Object.keys(STORE_LOADERS);

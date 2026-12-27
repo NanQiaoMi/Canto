@@ -3,11 +3,13 @@
 import { useEffect, useCallback } from "react";
 import { useKeyboardShortcutsStore } from "@/store/keyboardShortcutsStore";
 import { getPlayerSnapshot } from "@/store/actions/playbackActions";
+import { isFavoriteSong, toggleFavoriteSong } from "@/store/actions/serviceActions";
 import { showToast } from "@/store/actions/uiActions";
 import {
   closeSettingsOverlays,
   getUiShellSnapshot,
   openAiSettingsPanel,
+  openSearchPanel,
   toggleAiSettingsPanel,
   toggleShelf3DPanel,
 } from "@/store/actions/shellActions";
@@ -19,10 +21,6 @@ export interface ShortcutValidationResult {
   conflicts: [string, string][];
 }
 
-export function normalizeShortcutValue(value: string | string[]): string {
-  return Array.isArray(value) ? value.join("+") : value;
-}
-
 export function validateShortcutMap(
   shortcuts: Record<string, string | string[]>
 ): ShortcutValidationResult {
@@ -30,16 +28,15 @@ export function validateShortcutMap(
   const conflicts: [string, string][] = [];
 
   Object.entries(shortcuts).forEach(([id, value]) => {
-    const normalized = normalizeShortcutValue(value).trim();
-    if (!normalized) return;
+    // 数组里每个元素都是一条独立绑定（见 matchKeys），逐条查重。
+    for (const spec of Array.isArray(value) ? value : [value]) {
+      const normalized = spec.trim().toLowerCase();
+      if (!normalized) continue;
 
-    const existing = seen.get(normalized);
-    if (existing) {
-      conflicts.push([existing, id]);
-      return;
+      const existing = seen.get(normalized);
+      if (existing === undefined) seen.set(normalized, id);
+      else if (existing !== id) conflicts.push([existing, id]);
     }
-
-    seen.set(normalized, id);
   });
 
   return {
@@ -166,9 +163,19 @@ export const useKeyboardShortcuts = () => {
 
       if (matchKeys(e, bind("favorite"))) {
         e.preventDefault();
-        if (playerStore.currentSong) {
-          showToast("收藏快捷键已触发", "success");
+        const song = playerStore.currentSong;
+        if (!song) {
+          showToast("当前没有播放歌曲", "info");
+          return;
         }
+        toggleFavoriteSong(song);
+        showToast(isFavoriteSong(song.id) ? "已收藏" : "已取消收藏", "success");
+        return;
+      }
+
+      if (matchKeys(e, bind("open-search"))) {
+        e.preventDefault();
+        openSearchPanel();
         return;
       }
 

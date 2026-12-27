@@ -44,7 +44,7 @@ export const PlaylistHubTab: React.FC = () => {
       translationLyrics: r.translationLyrics,
       source: r.source || "offline",
       audioUrl: `offline://${r.songId}`,
-      format: (r as { format?: string }).format || "mp3",
+      format: (r as { format?: string }).format,
     }));
   }, [offlineRecords]);
 

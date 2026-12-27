@@ -84,6 +84,35 @@ describe("DNAJournal", () => {
     vi.restoreAllMocks();
   });
 
+  it("reports a copy only when the clipboard write succeeded", async () => {
+    const { DNAJournal } = await import("./DNAJournal");
+    const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error());
+    vi.stubGlobal(
+      "navigator",
+      Object.assign(Object.create(navigator), { clipboard: { writeText } })
+    );
+    useKnowledgeStore.setState({
+      dnaJournal: {
+        archetype: "夜行者",
+        motto: "听见夜色",
+        genre: "Jazz",
+        description: "偏爱慢板",
+      },
+    } as Partial<ReturnType<typeof useKnowledgeStore.getState>>);
+    await act(async () => root.render(<DNAJournal />));
+    const share = container.querySelector<HTMLButtonElement>('[aria-label="复制报告"]');
+    const lastToast = () => useToastStore.getState().toasts.at(-1);
+
+    await act(async () => share?.click());
+    expect(writeText.mock.calls[0][0]).toContain("夜行者");
+    expect(writeText.mock.calls[0][0]).toContain("偏爱慢板");
+    expect(lastToast()).toMatchObject({ type: "success" });
+
+    await act(async () => share?.click());
+    expect(lastToast()).toMatchObject({ type: "error" });
+    vi.unstubAllGlobals();
+  });
+
   it("renders readable empty-state copy and reports disabled AI clearly", async () => {
     const { DNAJournal } = await import("./DNAJournal");
     useAIStore.getState().setEnabled(false);

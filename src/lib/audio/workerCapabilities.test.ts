@@ -31,7 +31,9 @@ describe("workerCapabilities", () => {
     }
     vi.stubGlobal("Worker", RecordingWorker);
 
-    const worker = createAudioWorker(new URL("https://example.test/worker.js"));
+    const worker = createAudioWorker(
+      () => new Worker(new URL("https://example.test/worker.js"), { type: "module" })
+    );
 
     expect(worker).toBeInstanceOf(RecordingWorker);
     expect(instances).toHaveLength(1);
@@ -40,7 +42,7 @@ describe("workerCapabilities", () => {
 
   it("returns null instead of throwing when Worker is undefined", () => {
     vi.stubGlobal("Worker", undefined);
-    expect(createAudioWorker("worker.js")).toBeNull();
+    expect(createAudioWorker(() => new Worker("worker.js"))).toBeNull();
   });
 
   it("returns null instead of throwing when worker construction fails", () => {
@@ -51,7 +53,7 @@ describe("workerCapabilities", () => {
     }
     vi.stubGlobal("Worker", ThrowingWorker);
 
-    expect(createAudioWorker("worker.js")).toBeNull();
+    expect(createAudioWorker(() => new Worker("worker.js"))).toBeNull();
   });
 
   it("exposes an explicit unavailable message for the fallback path", () => {

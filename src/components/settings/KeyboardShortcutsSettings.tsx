@@ -1,10 +1,23 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect } from "react";
 import { useKeyboardShortcutsStore } from "@/store/keyboardShortcutsStore";
 import { GlassPanel } from "@/components/shared/Glass";
 import { GlassButton } from "@/components/shared/GlassButton";
 import { validateShortcutMap } from "@/hooks/useKeyboardShortcuts";
+
+const MODIFIER_KEYS = new Set(["Control", "Shift", "Alt", "Meta", "AltGraph"]);
+
+/** 录制结果必须是一条 "Ctrl+Shift+K" 形式的绑定串；拆成数组会被当成多条独立快捷键。 */
+function toShortcutSpec(e: KeyboardEvent): string | null {
+  if (MODIFIER_KEYS.has(e.key) || e.key === "Dead" || e.key === "Process") return null;
+  const parts: string[] = [];
+  if (e.ctrlKey || e.metaKey) parts.push("Ctrl");
+  if (e.shiftKey) parts.push("Shift");
+  if (e.altKey) parts.push("Alt");
+  parts.push(e.key === " " ? "Space" : e.key.length === 1 ? e.key.toUpperCase() : e.key);
+  return parts.join("+");
+}
 
 interface KeyboardShortcutsSettingsProps {
   isOpen: boolean;
@@ -20,37 +33,40 @@ export const KeyboardShortcutsSettings: React.FC<KeyboardShortcutsSettingsProps>
   const setBinding = useKeyboardShortcutsStore((state) => state.setBinding);
   const resetBinding = useKeyboardShortcutsStore((state) => state.resetBinding);
   const resetAll = useKeyboardShortcutsStore((state) => state.resetAll);
-  const getBinding = useKeyboardShortcutsStore((state) => state.getBinding);
   const [recordingId, setRecordingId] = useState<string | null>(null);
-  const [conflictMsg, setConflictMsg] = useState<string>("");
-  const [pendingKeys, setPendingKeys] = useState<string[]>([]);
+  const [message, setMessage] = useState("");
+  const [pendingSpec, setPendingSpec] = useState<string | null>(null);
 
   const categories = Array.from(new Set(defaults.map((d) => d.category)));
-  const currentShortcutMap = useMemo(
-    () => Object.fromEntries(defaults.map((binding) => [binding.id, getBinding(binding.id)])),
-    [defaults, getBinding]
+  const currentShortcutMap: Record<string, string[]> = Object.fromEntries(
+    defaults.map((d) => [d.id, overrides.find((o) => o.id === d.id)?.keys ?? d.keys])
   );
-  const globalValidation = validateShortcutMap(currentShortcutMap);
-  const pendingValidation = useMemo(
-    () =>
-      recordingId && pendingKeys.length > 0
-        ? validateShortcutMap({ ...currentShortcutMap, [recordingId]: pendingKeys })
-        : { valid: true, conflicts: [] },
-    [currentShortcutMap, pendingKeys, recordingId]
+  const { valid, conflicts } = validateShortcutMap(
+    recordingId && pendingSpec
+      ? { ...currentShortcutMap, [recordingId]: [pendingSpec] }
+      : currentShortcutMap
   );
+  const labelOf = (id: string) => defaults.find((d) => d.id === id)?.label ?? id;
 
   useEffect(() => {
     if (!recordingId) return;
     const handler = (e: KeyboardEvent) => {
       e.preventDefault();
-      e.stopPropagation();
-      const mods: string[] = [];
-      if (e.ctrlKey || e.metaKey) mods.push("Ctrl");
-      if (e.shiftKey) mods.push("Shift");
-      if (e.altKey) mods.push("Alt");
-      const key = e.key === " " ? "Space" : e.key;
-      const keys = mods.length > 0 ? [...mods, key] : [key];
-      setPendingKeys(keys);
+      e.stopImmediatePropagation();
+      if (e.key === "Escape") {
+        setRecordingId(null);
+        setPendingSpec(null);
+        return;
+      }
+      // "+" 是绑定串的分隔符，无法作为按键保存。
+      if (e.key === "+") {
+        setMessage("不支持使用“+”键");
+        return;
+      }
+      const spec = toShortcutSpec(e);
+      if (!spec) return;
+      setMessage("");
+      setPendingSpec(spec);
     };
     window.addEventListener("keydown", handler, true);
     return () => window.removeEventListener("keydown", handler, true);
@@ -58,37 +74,26 @@ export const KeyboardShortcutsSettings: React.FC<KeyboardShortcutsSettingsProps>
 
   const handleStartRecord = (id: string) => {
     setRecordingId(id);
-    setPendingKeys([]);
-    setConflictMsg("");
+    setPendingSpec(null);
+    setMessage("");
   };
-
-  const handleConfirm = useCallback(() => {
-    if (!recordingId || pendingKeys.length === 0) return;
-    if (!pendingValidation.valid) {
-      setConflictMsg(
-        "Shortcut conflicts: " +
-          pendingValidation.conflicts.map((pair) => pair.join(" / ")).join(", ")
-      );
-      return;
-    }
-
-    const result = setBinding(recordingId, pendingKeys);
-    if (!result.success) {
-      setConflictMsg("与以下快捷键冲突: " + result.conflicts.join(", "));
-    }
-    setRecordingId(null);
-    setPendingKeys([]);
-  }, [pendingValidation, recordingId, pendingKeys, setBinding]);
 
   const handleCancel = () => {
     setRecordingId(null);
-    setPendingKeys([]);
-    setConflictMsg("");
+    setPendingSpec(null);
+    setMessage("");
+  };
+
+  const handleConfirm = () => {
+    if (!recordingId || !pendingSpec) return;
+    const result = setBinding(recordingId, [pendingSpec]);
+    handleCancel();
+    if (!result.success) setMessage("与以下快捷键冲突：" + result.conflicts.join("、"));
   };
 
   const isDefault = (id: string) => !overrides.some((o) => o.id === id);
 
-  const formatKeys = (keys: string[]) => keys.join(" + ");
+  const formatKeys = (keys: string[]) => keys.join(" / ") || "未设置";
 
   return (
     <GlassPanel
@@ -116,7 +121,7 @@ export const KeyboardShortcutsSettings: React.FC<KeyboardShortcutsSettingsProps>
               {defaults
                 .filter((d) => d.category === category)
                 .map((binding) => {
-                  const currentKeys = getBinding(binding.id);
+                  const currentKeys = currentShortcutMap[binding.id];
                   const isRecording = recordingId === binding.id;
                   return (
                     <div
@@ -131,23 +136,21 @@ export const KeyboardShortcutsSettings: React.FC<KeyboardShortcutsSettingsProps>
                         {isRecording ? (
                           <div className="flex items-center gap-2">
                             <kbd className="px-2.5 py-1 bg-white/20 rounded-lg text-white text-xs font-mono min-w-[60px] text-center">
-                              {pendingKeys.length > 0 ? formatKeys(pendingKeys) : "..."}
+                              {pendingSpec ?? "请按键…"}
                             </kbd>
-                            {pendingKeys.length > 0 && (
-                              <>
-                                <GlassButton
-                                  size="sm"
-                                  variant="primary"
-                                  onClick={handleConfirm}
-                                  disabled={!pendingValidation.valid}
-                                >
-                                  确认
-                                </GlassButton>
-                                <GlassButton size="sm" variant="ghost" onClick={handleCancel}>
-                                  取消
-                                </GlassButton>
-                              </>
+                            {pendingSpec && (
+                              <GlassButton
+                                size="sm"
+                                variant="primary"
+                                onClick={handleConfirm}
+                                disabled={!valid}
+                              >
+                                确认
+                              </GlassButton>
                             )}
+                            <GlassButton size="sm" variant="ghost" onClick={handleCancel}>
+                              取消
+                            </GlassButton>
                           </div>
                         ) : (
                           <>
@@ -179,7 +182,7 @@ export const KeyboardShortcutsSettings: React.FC<KeyboardShortcutsSettingsProps>
                               onClick={() => setBinding(binding.id, [])}
                               className="text-white/30 hover:text-white/60 text-[11px] transition-colors"
                             >
-                              Clear
+                              清除
                             </button>
                           </>
                         )}
@@ -191,18 +194,16 @@ export const KeyboardShortcutsSettings: React.FC<KeyboardShortcutsSettingsProps>
           </div>
         ))}
 
-        {conflictMsg && (
+        {message && (
           <div className="mx-3 px-3 py-2 bg-red-500/10 border border-red-500/20 rounded-xl">
-            <p className="text-red-400 text-xs">{conflictMsg}</p>
+            <p className="text-red-400 text-xs">{message}</p>
           </div>
         )}
-        {(!globalValidation.valid || !pendingValidation.valid) && (
+        {!valid && (
           <div className="mx-3 px-3 py-2 bg-amber-500/10 border border-amber-500/20 rounded-xl">
             <p className="text-amber-300 text-xs">
-              Shortcut conflict:{" "}
-              {[...globalValidation.conflicts, ...pendingValidation.conflicts]
-                .map((pair) => pair.join(" / "))
-                .join(", ")}
+              快捷键冲突：
+              {conflicts.map((pair) => pair.map(labelOf).join(" / ")).join("、")}
             </p>
           </div>
         )}
