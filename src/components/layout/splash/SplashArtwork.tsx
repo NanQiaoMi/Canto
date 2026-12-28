@@ -22,6 +22,7 @@ import {
 import {
   LETTER_STEP,
   LOCK_MARK_LEN,
+  PULSE_STEP,
   SPEAR_STEP,
   SPLASH_CUES,
   SPLASH_STEPS,
@@ -86,37 +87,41 @@ export function SplashArtwork({ live, idPrefix }: CompositionProps) {
 
   return (
     <div className={cx(styles.stage, !live && styles.static)} aria-hidden="true">
-      {/* 外框角标 */}
-      {(["cornerTL", "cornerTR", "cornerBL", "cornerBR"] as const).map((corner) => (
-        <span
-          key={corner}
-          className={cx(styles.corner, styles[corner], styles.cue)}
-          style={timed(C.frame)}
-        />
-      ))}
-
-      {/* 步骤索引 */}
-      <ol className={cx(styles.steps, styles.mono)}>
-        {SPLASH_STEPS.map((step, i) => (
-          <li key={step.id} className={styles.step}>
-            <span className={styles.stepMark}>
-              <span
-                className={cx(styles.stepFill, styles.cue)}
-                style={timed({ at: step.at, len: 0.5 })}
-              />
-            </span>
+      {/* 过程信息（角标、步骤、节拍数）：徽标成形后整组淡出，终态不再出现 */}
+      {live && (
+        <div className={cx(styles.layer, styles.vanish, styles.cue)} style={timed(C.chromeOut)}>
+          {(["cornerTL", "cornerTR", "cornerBL", "cornerBR"] as const).map((corner) => (
             <span
-              className={cx(styles.stepLabel, styles.cue)}
-              style={timed({ at: step.at, len: 0.5 })}
-            >
-              {String(i + 1).padStart(2, "0")} {step.label}
-            </span>
-          </li>
-        ))}
-      </ol>
-      <span className={cx(styles.meta, styles.mono, styles.cue)} style={timed(C.frame)}>
-        {SPLASH_META}
-      </span>
+              key={corner}
+              className={cx(styles.corner, styles[corner], styles.cue)}
+              style={timed(C.frame)}
+            />
+          ))}
+
+          {/* 步骤索引 */}
+          <ol className={cx(styles.steps, styles.mono)}>
+            {SPLASH_STEPS.map((step, i) => (
+              <li key={step.id} className={styles.step}>
+                <span className={styles.stepMark}>
+                  <span
+                    className={cx(styles.stepFill, styles.cue)}
+                    style={timed({ at: step.at, len: 0.5 })}
+                  />
+                </span>
+                <span
+                  className={cx(styles.stepLabel, styles.cue)}
+                  style={timed({ at: step.at, len: 0.5 })}
+                >
+                  {String(i + 1).padStart(2, "0")} {step.label}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <span className={cx(styles.meta, styles.mono, styles.cue)} style={timed(C.frame)}>
+            {SPLASH_META}
+          </span>
+        </div>
+      )}
 
       {/* 网格 + 基准轴：徽标成形时淡出 */}
       <div className={cx(styles.ghost, styles.cue)} style={timed(C.ghost)}>
@@ -138,11 +143,17 @@ export function SplashArtwork({ live, idPrefix }: CompositionProps) {
       </div>
 
       {/* 斜杠 → 下划线（在徽标之下，被停泊的内孔「切」出一个缺口） */}
-      <div className={cx(styles.bar, styles.cue)} style={timed(C.barMorph)}>
-        <div className={cx(styles.barInner, styles.cue)} style={timed(C.bar)} />
-      </div>
+      {live && (
+        <div className={cx(styles.layer, styles.vanish, styles.cue)} style={timed(C.barOut)}>
+          <div className={cx(styles.bar, styles.cue)} style={timed(C.barMorph)}>
+            <div className={cx(styles.barInner, styles.cue)} style={timed(C.bar)} />
+          </div>
+        </div>
+      )}
 
       <div className={styles.emblem} data-part="emblem">
+        {/* 鼓点光晕：垫在徽标下面 */}
+        {live && <div className={cx(styles.halo, styles.cue)} style={timed(C.pulse)} />}
         {live && (
           <>
             {/* 基准原点准星 */}
@@ -272,9 +283,17 @@ export function SplashArtwork({ live, idPrefix }: CompositionProps) {
               ...timed(staggerCue(C.spears, spear.fanOrder, SPEAR_STEP)),
             }}
           >
-            <svg className={styles.svg} viewBox="0 0 100 100">
-              <path d={spear.d} fill={TERRA} data-part="spear" />
-            </svg>
+            <div
+              className={cx(styles.layer, styles.pulse, styles.cue)}
+              style={{
+                transformOrigin: `${spear.base.x}% ${spear.base.y}%`,
+                ...timed(staggerCue(C.pulse, spear.fanOrder, PULSE_STEP)),
+              }}
+            >
+              <svg className={styles.svg} viewBox="0 0 100 100">
+                <path d={spear.d} fill={TERRA} data-part="spear" />
+              </svg>
+            </div>
           </div>
         ))}
 
@@ -320,17 +339,24 @@ export function SplashArtwork({ live, idPrefix }: CompositionProps) {
         })}
       </div>
 
-      {/* 字标：逐字从基准线下方升起 */}
-      <div className={styles.wordmark}>
-        {WORDMARK.split("").map((letter, i) => (
-          <span
-            key={`${letter}-${i}`}
-            className={cx(styles.letter, styles.cue)}
-            style={timed(staggerCue(C.letters, i, LETTER_STEP), { "--i": i })}
-          >
-            {letter}
-          </span>
-        ))}
+      {/* 字标：逐字从下划线上升起；下划线按字标实际宽度延展，换字体也对得齐 */}
+      <div className={styles.lockup}>
+        <div className={styles.wordmark}>
+          {WORDMARK.split("").map((letter, i) => (
+            <span
+              key={`${letter}-${i}`}
+              className={cx(styles.letter, styles.cue)}
+              style={timed(staggerCue(C.letters, i, LETTER_STEP), { "--i": i })}
+            >
+              {letter}
+            </span>
+          ))}
+        </div>
+        <span
+          className={cx(styles.underline, styles.cue)}
+          style={timed(C.underline)}
+          data-part="underline"
+        />
       </div>
       <span className={cx(styles.caption, styles.mono, styles.cue)} style={timed(C.caption)}>
         {SPLASH_CAPTION}

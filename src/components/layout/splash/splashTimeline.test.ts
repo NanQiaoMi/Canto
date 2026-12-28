@@ -59,7 +59,7 @@ describe("splashTimeline", () => {
     expect(c.hole.at + c.hole.len).toBeLessThanOrEqual(c.carve.at);
   });
 
-  it("keeps the full run around 2.95s with a ~0.45s hold", () => {
+  it("keeps the full run around 2.95s with a ~0.4s hold", () => {
     const ends = listAllCueEnds(SPLASH_SPEARS.map((s) => s.fanOrder));
     const holdMs = toMs(SPLASH_TOTAL_HALF_BEATS - Math.max(...ends));
     expect(SPLASH_TIMING.fullMs).toBe(toMs(11));
@@ -69,8 +69,10 @@ describe("splashTimeline", () => {
   });
 
   it("settles the underline before the first letter rises", () => {
-    const { barMorph, letters } = SPLASH_CUES;
+    const { barMorph, underline, letters } = SPLASH_CUES;
     expect(barMorph.at + barMorph.len).toBeLessThanOrEqual(letters.at);
+    expect(underline.at).toBeLessThan(letters.at);
+    expect(underline.at + underline.len).toBeLessThanOrEqual(SPLASH_CUES.barOut.at);
   });
 
   it("serialises cues as CSS custom properties", () => {

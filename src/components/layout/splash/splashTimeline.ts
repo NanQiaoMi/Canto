@@ -58,13 +58,21 @@ const ACT_LOCK = {
   stars: cue(5.25, 1.25),
   ghost: cue(5.25, 1.5),
   transientOut: cue(5.25, 0.75),
+  /** 角标、步骤索引、节拍数退场：最后只留徽标、字标、副标题 */
+  chromeOut: cue(6.25, 1.25),
 } as const;
 
 /** 第 5 幕：字标与说明 */
 const ACT_TYPE = {
+  /** 斜杠快落稳时，下划线从它底下继续延展到与字标同宽 */
+  underline: cue(6.25, 1),
+  /** 延展完成后斜杠退场，只留一条线，避免两层叠出 1px 接缝 */
+  barOut: cue(7.25, 0.25),
   /** 下划线落稳（第 6.5 半拍）后第一个字母才升起；之后每个字母晚 LETTER_STEP 半拍 */
   letters: cue(6.5, 1.75),
   caption: cue(7.75, 1.5),
+  /** 鼓点：最后一个字母落定时，光晕亮起，光矛从正中向两侧依次一振 */
+  pulse: cue(7.75, 1.25),
 } as const;
 
 export const SPLASH_CUES = {
@@ -79,6 +87,7 @@ export type SplashCueName = keyof typeof SPLASH_CUES;
 
 export const SPEAR_STEP = 0.25;
 export const LETTER_STEP = 0.25;
+export const PULSE_STEP = 0.125;
 export const WORDMARK = "CANTO";
 
 /** 每个基本形落位时在网格交点闪一次的「+」定位记号 */
@@ -94,9 +103,9 @@ export const SPLASH_STEPS = [
 ] as const;
 
 /** 所有动作结束的时刻：画面从此静止，主界面在这时开始在开屏底下绘制 */
-export const SPLASH_REVEAL_HALF_BEATS = 9.25;
+export const SPLASH_REVEAL_HALF_BEATS = 9.5;
 
-/** 完整构图至少静止约 470ms；退场从这里开始（主界面没画好会再等） */
+/** 完整构图至少静止约 400ms；退场从这里开始（主界面没画好会再等） */
 export const SPLASH_TOTAL_HALF_BEATS = 11;
 
 /** 月牙成形之前跳过 → 用淡出而非裂开，避免看到半成品被劈开 */
@@ -127,6 +136,8 @@ export const SPLASH_TIMING = {
   splitExitMs: 800,
   /** 退场时先淡出字标，纸面晚这么久再拉开 */
   splitDelayMs: 160,
+  /** 落地时首页小 logo 轻弹一下 */
+  landBounceMs: 220,
   /** 早期跳过 / reduced-motion 的淡出 */
   fadeExitMs: 320,
 } as const;
@@ -149,6 +160,8 @@ export function listAllCueEnds(spearOrders: readonly number[]): number[] {
   spearOrders.forEach((order) => {
     const c = staggerCue(SPLASH_CUES.spears, order, SPEAR_STEP);
     ends.push(c.at + c.len);
+    const p = staggerCue(SPLASH_CUES.pulse, order, PULSE_STEP);
+    ends.push(p.at + p.len);
   });
   for (let i = 0; i < WORDMARK.length; i++) {
     const c = staggerCue(SPLASH_CUES.letters, i, LETTER_STEP);

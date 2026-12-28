@@ -15,6 +15,7 @@ import {
   SPLASH_T0_ATTR,
   isSplashBypassed,
 } from "./splashBoot";
+import { SPLASH_CAPTION } from "./splashComposition";
 import { SPLASH_TIMING } from "./splashTimeline";
 
 const EMBLEM_PATHS = [
@@ -132,6 +133,8 @@ describe("CantoSplashScreen", () => {
     // 两半只是空白纸面，徽标不再被切开；完整徽标只有一份，且不含过渡元素
     expect(splash()?.querySelectorAll('[data-part="emblem"]')).toHaveLength(1);
     expect(splash()?.querySelectorAll("circle")).toHaveLength(0);
+    // 终态只留徽标、字标、副标题
+    expect(splash()?.textContent).toBe(`CANTO${SPLASH_CAPTION}`);
     halves.forEach((half) => {
       expect(half.querySelector("svg")).toBeNull();
       expect(half.querySelector('[data-testid="canto-splash-seam"]')).not.toBeNull();
@@ -299,11 +302,24 @@ describe("CantoSplashScreen", () => {
       expect(splash()?.style.getPropertyValue("--fly-x")).toBe("-260px");
       expect(splash()?.style.getPropertyValue("--fly-y")).toBe("-230px");
       expect(splash()?.style.getPropertyValue("--fly-s")).toBe("0.05");
+
+      const bounce = vi.fn();
+      home.querySelector("svg")!.animate = bounce;
+      advance(SPLASH_TIMING.splitExitMs - 1);
+      expect(bounce).not.toHaveBeenCalled();
+      advance(1);
+      expect(splash()).toBeNull();
+      expect(bounce).toHaveBeenCalledTimes(1);
     });
 
     it("fades the emblem in place when the home logo is off screen", () => {
       playThrough(rect(-80, 20, 20));
       expect(splash()?.dataset.flight).toBeUndefined();
+      const bounce = vi.fn();
+      home.querySelector("svg")!.animate = bounce;
+      advance(SPLASH_TIMING.splitExitMs);
+      expect(splash()).toBeNull();
+      expect(bounce).not.toHaveBeenCalled();
     });
   });
 

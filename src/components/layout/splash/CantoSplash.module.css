@@ -286,6 +286,24 @@
   animation-timing-function: var(--ease-fan);
 }
 
+/* 鼓点：光矛向外一振再收回 */
+.pulse {
+  animation-name: spearPulse;
+  animation-timing-function: ease-in-out;
+}
+
+.halo {
+  position: absolute;
+  left: calc(var(--u) * -14);
+  top: calc(var(--u) * -20);
+  width: calc(var(--u) * 140);
+  height: calc(var(--u) * 140);
+  background: radial-gradient(circle, rgb(217 119 87 / 0.34) 0%, rgb(217 119 87 / 0) 66%);
+  opacity: 0;
+  animation-name: haloPulse;
+  animation-timing-function: ease-out;
+}
+
 .draw {
   stroke-dashoffset: 0;
   animation-name: drawStroke;
@@ -377,15 +395,30 @@
 
 /* ---------- 字标与说明 ---------- */
 
-.wordmark {
+.lockup {
   position: absolute;
   left: var(--wm-x);
   top: calc(var(--rule-y) - var(--u) * var(--bar-thick) * 0.5);
   transform: translateY(-100%);
+  font-size: var(--wm-size);
+}
+
+/* 与斜杠落点同色同厚：从它底下继续长出去，直到与字标同宽（右侧减去末尾字距） */
+.underline {
+  position: absolute;
+  left: 0;
+  right: 0.14em;
+  top: 100%;
+  height: calc(var(--u) * var(--bar-thick));
+  background: var(--terra);
+  transform-origin: 0 50%;
+  animation-name: scaleInX;
+}
+
+.wordmark {
   /* 只裁底边：字母从基准线下方升起；留出底部内边距避免裁切 C/O 下沿圆弧 */
   clip-path: inset(-50% -50% 0 -50%);
   padding-bottom: 0.08em;
-  font-size: var(--wm-size);
   font-weight: 500;
   line-height: 0.96;
   letter-spacing: 0.14em;
@@ -402,6 +435,8 @@
   left: var(--wm-x);
   top: calc(var(--rule-y) + var(--u) * 4);
   opacity: 0.78;
+  /* 随字标缩放，整行略短于下划线 */
+  font-size: clamp(10.5px, calc(var(--wm-size) * 0.135), 14px);
   white-space: nowrap;
   animation-name: wipe;
   animation-timing-function: var(--ease-draw);
@@ -533,9 +568,17 @@
     --wm-size: min(calc(var(--s) * 0.26), 12vw);
   }
 
-  .wordmark {
+  .lockup {
     left: 50vw;
     transform: translate(-50%, -100%);
+  }
+
+  .underline {
+    left: 0.14em;
+    transform-origin: 50% 50%;
+  }
+
+  .wordmark {
     /* 字距尾巴会让视觉中心偏左，补回半个字距 */
     padding-left: 0.14em;
   }
@@ -543,7 +586,7 @@
   .caption {
     left: 50vw;
     transform: translateX(-50%);
-    font-size: clamp(8.5px, 2.5vw, 10.5px);
+    font-size: clamp(8.5px, 2.8vw, 12px);
     letter-spacing: 0.16em;
   }
 
@@ -695,6 +738,28 @@
 
   30% {
     opacity: 1;
+  }
+}
+
+@keyframes spearPulse {
+  40% {
+    transform: scale(1.14);
+  }
+}
+
+@keyframes haloPulse {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+
+  35% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.08);
   }
 }
 

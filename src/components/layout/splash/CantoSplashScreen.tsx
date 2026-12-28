@@ -75,6 +75,16 @@ function isSkipKey(event: KeyboardEvent): boolean {
   return !MODIFIER_KEYS.has(event.key);
 }
 
+/** 徽标与首页小 logo 重合的瞬间，小 logo 轻轻一弹作为收尾 */
+function bounceHomeLogo() {
+  document
+    .querySelector(HOME_LOGO_SELECTOR)
+    ?.animate?.(
+      [{ transform: "scale(1)" }, { transform: "scale(1.2)" }, { transform: "scale(1)" }],
+      { duration: SPLASH_TIMING.landBounceMs, easing: "ease-out" }
+    );
+}
+
 function rewindAnimations(el: HTMLElement | null) {
   el?.getAnimations?.({ subtree: true }).forEach((animation) => {
     animation.currentTime = 0;
@@ -175,7 +185,11 @@ export function CantoSplashScreen() {
   useEffect(() => {
     if (phase !== "split" && phase !== "fade") return;
     const ms = phase === "split" ? SPLASH_TIMING.splitExitMs : SPLASH_TIMING.fadeExitMs;
-    let timer = window.setTimeout(() => setPhase("done"), ms);
+    const finish = () => {
+      if (flight) bounceHomeLogo();
+      setPhase("done");
+    };
+    let timer = window.setTimeout(finish, ms);
     // 退场起步卡住时同样从头来，免得纸面和徽标跳一截
     const stopWatching = watchFrames({
       stallMs: SPLASH_TIMING.exitStallMs,
@@ -184,14 +198,14 @@ export function CantoSplashScreen() {
       onStall: () => {
         rewindAnimations(rootRef.current);
         window.clearTimeout(timer);
-        timer = window.setTimeout(() => setPhase("done"), ms);
+        timer = window.setTimeout(finish, ms);
       },
     });
     return () => {
       stopWatching();
       window.clearTimeout(timer);
     };
-  }, [phase]);
+  }, [phase, flight]);
 
   if (phase === "done") return null;
 
