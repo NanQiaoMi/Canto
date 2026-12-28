@@ -90,6 +90,7 @@ describe("processing and professional stores", () => {
   it("tracks DSD conversion task state, bounds progress, and persists settings only", () => {
     const store = useDSDProcessingStore.getState();
 
+    expect(store.settings.targetSampleRate).toBe(176400);
     store.setEnabled(true);
     store.setSettings({ outputMode: "dop", dsdQuality: "ultra" });
     store.addTask("song-1", "DSD Song", "dsd64");
