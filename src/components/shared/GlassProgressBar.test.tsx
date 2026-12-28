@@ -92,4 +92,12 @@ describe("GlassProgressBar component", () => {
     expect(html).toContain("animate-pulse");
     expect(html).toContain("opacity-40 cursor-not-allowed");
   });
+
+  it("does not animate when the loading shimmer is turned off", () => {
+    const html = renderToStaticMarkup(
+      <GlassProgressBar currentTime={0} duration={0} onSeek={vi.fn()} loadingShimmer={false} />
+    );
+
+    expect(html).not.toContain("animate-pulse");
+  });
 });

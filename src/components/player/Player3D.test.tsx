@@ -131,7 +131,9 @@ vi.mock("@/components/player/AppleAudioSourceIndicator", () => ({
 }));
 
 vi.mock("@/components/shared/GlassProgressBar", () => ({
-  GlassProgressBar: () => null,
+  GlassProgressBar: ({ loadingShimmer }: { loadingShimmer?: boolean }) => (
+    <div data-testid="progress" data-shimmer={String(loadingShimmer)} />
+  ),
 }));
 
 import { Player3D } from "./Player3D";
@@ -456,6 +458,22 @@ describe("Player3D", () => {
     await act(async () => root.render(<Player3D />));
 
     expect(requestFrame).not.toHaveBeenCalled();
+  });
+
+  it("allows the loading shimmer only while the player view is showing a song", async () => {
+    await act(async () => root.render(<Player3D />));
+    const shimmer = () =>
+      document.querySelector('[data-testid="progress"]')?.getAttribute("data-shimmer");
+    expect(shimmer()).toBe("true");
+
+    await act(async () => useUIStore.getState().setCurrentView("home"));
+    expect(shimmer()).toBe("false");
+
+    await act(async () => {
+      useUIStore.getState().setCurrentView("player");
+      usePlayerStore.getState().setCurrentSong(null);
+    });
+    expect(shimmer()).toBe("false");
   });
 
   it("keeps one analyser loop when a new cover enters", async () => {

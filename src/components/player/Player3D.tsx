@@ -663,6 +663,7 @@ export const Player3D: React.FC = () => {
                       : undefined
                   }
                   disabled={!currentSong}
+                  loadingShimmer={isPlayerViewActive && Boolean(currentSong)}
                 />
               </div>
 

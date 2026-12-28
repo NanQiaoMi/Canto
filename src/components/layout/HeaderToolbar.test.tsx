@@ -147,6 +147,11 @@ describe("HeaderToolbar", () => {
       expect(html).toContain(">音源管理<");
     });
 
+    // 常驻顶栏里的无限循环动画会让首页闲置时也每帧重绘，白白占用显卡
+    it("has no always-running animation", async () => {
+      expect(await renderAt(1600)).not.toMatch(/animate-(pulse|ping|spin|bounce)/);
+    });
+
     it("falls back to icon-only at 1599, keeping the title for hover", async () => {
       const html = await renderAt(1599);
       // 用 >标签< 形式判定：title 属性里本来就含「管理曲库」这几个字

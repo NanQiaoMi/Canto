@@ -16,6 +16,8 @@ export interface GlassProgressBarProps {
   className?: string;
   showTimeLabels?: boolean;
   disabled?: boolean;
+  /** 时长未知时的加载流光；隐藏或没有歌曲时要关掉，否则看不见也会一直重绘整个页面。 */
+  loadingShimmer?: boolean;
 }
 
 const TIME_DISPLAY_STORAGE_KEY = "mimi-time-display-mode";
@@ -41,6 +43,7 @@ export const GlassProgressBar: React.FC<GlassProgressBarProps> = memo(
     className = "",
     showTimeLabels = true,
     disabled = false,
+    loadingShimmer = true,
   }) => {
     const storeCurrentTime = usePlaybackClock((state) => state.currentTime);
     const currentTime = propCurrentTime !== undefined ? propCurrentTime : storeCurrentTime;
@@ -277,7 +280,7 @@ export const GlassProgressBar: React.FC<GlassProgressBarProps> = memo(
             }`}
           >
             {/* Loading Breathing Shimmer when Duration is 0 */}
-            {!hasValidDuration && (
+            {!hasValidDuration && loadingShimmer && (
               <div className="absolute inset-0 rounded-full bg-gradient-to-r from-transparent via-white/20 to-transparent animate-pulse" />
             )}
 

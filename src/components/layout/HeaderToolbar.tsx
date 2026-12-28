@@ -85,9 +85,7 @@ export function HeaderToolbar() {
             }`}
             title="AI 找歌助手"
           >
-            {!isVeryNarrow && (
-              <div className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse shrink-0" />
-            )}
+            {!isVeryNarrow && <div className="w-1.5 h-1.5 rounded-full bg-purple-400 shrink-0" />}
             <Sparkles className="w-3.5 h-3.5 text-purple-400" />
             {!isVeryNarrow && (
               <span className="text-[12px] font-medium text-white/90 group-hover:text-white whitespace-nowrap">
@@ -105,9 +103,7 @@ export function HeaderToolbar() {
             }`}
             title="音源"
           >
-            {!isVeryNarrow && (
-              <div className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse shrink-0" />
-            )}
+            {!isVeryNarrow && <div className="w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0" />}
             <Radio className="w-3.5 h-3.5 text-cyan-400" />
             {!isVeryNarrow && (
               <span className="text-[12px] font-medium text-white/90 group-hover:text-white whitespace-nowrap">
