@@ -67,6 +67,7 @@ export function PaperLyrics({ song, fontSize, emptyHint }: PaperLyricsProps) {
 
   const boxRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const isPlaced = useRef(false);
   const place = useCallback(() => {
     const box = boxRef.current;
     const list = listRef.current;
@@ -75,7 +76,17 @@ export function PaperLyrics({ song, fontSize, emptyHint }: PaperLyricsProps) {
     const y = isShort
       ? (box.clientHeight - list.offsetHeight) / 2
       : box.clientHeight * ANCHOR - (line ? line.offsetTop + line.offsetHeight / 2 : 0);
-    list.style.transform = `translateY(${Math.round(y)}px)`;
+    const transform = `translateY(${Math.round(y)}px)`;
+    if (!isPlaced.current) {
+      // 刚打开时直接停在当前句，不从开头滑过来
+      isPlaced.current = true;
+      list.style.transition = "none";
+      list.style.transform = transform;
+      void list.offsetHeight;
+      list.style.transition = "";
+      return;
+    }
+    list.style.transform = transform;
   }, [index, isShort]);
 
   useLayoutEffect(place, [place, lines]);
@@ -129,6 +140,7 @@ export function PaperLyrics({ song, fontSize, emptyHint }: PaperLyricsProps) {
               tabIndex={-1}
               data-lyric-line
               data-active={isActive}
+              data-fly={isActive ? "line" : undefined}
               title="跳到这一句"
               onClick={() => seekTo(line.time)}
               className={`${styles.line} ${align}`}

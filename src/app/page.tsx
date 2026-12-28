@@ -40,6 +40,7 @@ const MusicLibrarySyncProvider = dynamic(
   { ssr: false }
 );
 
+import { useShownView, useViewTravel } from "@/hooks/useShownView";
 import { bootstrapApp } from "@/lib/bootstrap";
 import { hydrateStores } from "@/lib/bootstrapStores";
 import { getHydrationStatus } from "@/lib/hydrationStatus";
@@ -56,7 +57,8 @@ import { getHydrationStatus } from "@/lib/hydrationStatus";
  * - HomeView / PlayerView: Decoupled UI modules for different application states.
  */
 export default function Home() {
-  const currentView = useUiShellStore((state) => state.currentView);
+  useViewTravel();
+  const { view, lyrics } = useShownView();
   const isTransitioning = useUiShellStore((state) => state.isTransitioning);
 
   // Initialize Global Services & Hooks
@@ -82,7 +84,10 @@ export default function Home() {
   });
 
   return (
-    <main className="relative w-full h-full overflow-hidden bg-paper fixed inset-0">
+    <main
+      data-scene={lyrics ? "lyrics" : view}
+      className="relative w-full h-full overflow-hidden bg-paper fixed inset-0"
+    >
       {/* Design System Tokens：主题色变量已迁到 globals.css（首帧默认）+ useThemeVars
           （运行期唯一写入方），这里不再内联覆盖（S6-7）。 */}
       <VisualTokens />
@@ -90,8 +95,8 @@ export default function Home() {
       {/* ─── Primary View Content ─────────────────────────────────── */}
       <HomeView />
       <PlayerView />
-      {(currentView === "home" || currentView === "player") && <TopBar page={currentView} />}
-      {currentView === "player" && <PlayBar />}
+      {(view === "home" || view === "player") && <TopBar page={view} />}
+      {view === "player" && <PlayBar />}
 
       {/* ─── Global Visualization & HUD ───────────────────────────── */}
       {/* 常驻挂载，由 VisualizationView 内部用透明度 / 可见性切换。

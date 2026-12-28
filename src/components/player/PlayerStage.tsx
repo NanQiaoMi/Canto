@@ -61,20 +61,22 @@ export function PlayerStage() {
 
   return (
     <div className={styles.player}>
-      <div className={styles.field} aria-hidden="true" />
+      <div data-fly="field" className={styles.field} aria-hidden="true" />
       {song && (
-        <EngravedDisc
-          id={song.id}
-          cover={song.cover}
-          title={`${song.title}的唱片`}
-          stage
-          className={styles.disc}
-        />
+        <div data-fly="disc" className={styles.disc}>
+          <EngravedDisc
+            id={song.id}
+            cover={song.cover}
+            title={`${song.title}的唱片`}
+            stage
+            className={styles.fill}
+          />
+        </div>
       )}
 
-      <div className={styles.meta}>
+      <div data-fly="player-side" className={styles.meta}>
         {song && (
-          <span className={styles.cover}>
+          <span data-fly="cover" className={styles.cover}>
             <CoverImage
               src={song.cover}
               alt={song.title}
@@ -85,7 +87,7 @@ export function PlayerStage() {
           </span>
         )}
         <div className={styles.names}>
-          <h1>{song?.title ?? "还没有播放歌曲"}</h1>
+          <h1 data-fly="title">{song?.title ?? "还没有播放歌曲"}</h1>
           {song ? (
             <>
               <p>{(song.artist || "未知歌手").replace(/;/g, "、")}</p>
@@ -140,6 +142,7 @@ export function PlayerStage() {
 
       <button
         type="button"
+        data-fly="lyric-settings"
         onClick={() => openPanel("lyricSettings")}
         className={styles.lyricSettings}
       >
@@ -148,6 +151,7 @@ export function PlayerStage() {
       {/* 点空白处进全屏；点歌词行只跳转，点按钮只做按钮的事 */}
       <div
         data-testid="player-lyrics-area"
+        data-fly="lyrics"
         className={styles.lyrics}
         title="点空白处进入全屏歌词"
         onClick={(event) => {

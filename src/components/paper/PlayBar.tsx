@@ -108,7 +108,12 @@ export function PlayBar() {
   const status = errorMessage ? `播放错误：${errorMessage}` : isLoading ? "正在加载" : null;
 
   return (
-    <aside aria-label="播放控制" data-testid="play-bar" className={`paper ${styles.dock}`}>
+    <aside
+      data-fly="playbar"
+      aria-label="播放控制"
+      data-testid="play-bar"
+      className={`paper ${styles.dock}`}
+    >
       <PaperProgress loop={isAbLoop ? { a: pointA, b: pointB } : null} />
       <div className={styles.row}>
         <button

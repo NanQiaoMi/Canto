@@ -1,6 +1,6 @@
 # Canto 第二轮：让唱片动起来
 
-> 状态：待确认，未改任何应用代码。
+> 状态：第 1–2 步已完成（底子、A6、A1、A2、B1），等确认后做第 3 步。
 > 前一轮：`docs/nbl/plans/2026-12-28-canto-paper-and-ink-redesign.md`（已完成）；样式规则照 `docs/nbl/DESIGN.md`。
 
 ## 1. 现状

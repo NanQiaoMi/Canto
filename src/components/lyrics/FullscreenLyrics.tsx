@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
 import { EngravedDisc } from "@/components/paper/EngravedDisc";
 import { PaperLyrics } from "@/components/paper/PaperLyrics";
 import { PaperProgress, PaperTime } from "@/components/paper/PaperProgress";
@@ -80,13 +79,11 @@ export function FullscreenLyrics({ onClose }: { onClose: () => void }) {
 
   return (
     <>
-      <motion.div
+      <div
         data-testid="fullscreen-lyrics"
         data-idle={controlsHidden || undefined}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.2 }}
+        data-fly="field"
+        data-fly-top
         className={`paper ${styles.screen}`}
         onPointerDownCapture={(event) => {
           tapOnlyWakes.current = controlsHidden && event.pointerType !== "mouse";
@@ -94,12 +91,13 @@ export function FullscreenLyrics({ onClose }: { onClose: () => void }) {
       >
         <div className={styles.inked} data-record={hasRecord || undefined}>
           {hasRecord && (
-            <div className={styles.record} onClick={handleLyricsClick}>
+            <div data-fly="disc" className={styles.record} onClick={handleLyricsClick}>
               <EngravedDisc id={song.id} cover={song.cover} stage full className={styles.disc} />
             </div>
           )}
           <div
             data-testid="fullscreen-lyrics-area"
+            data-fly="lyrics"
             className={styles.lyrics}
             onClick={handleLyricsClick}
           >
@@ -115,7 +113,11 @@ export function FullscreenLyrics({ onClose }: { onClose: () => void }) {
             />
           </div>
 
-          <div data-keep-visible className={`${styles.head} ${styles.controls}`}>
+          <div
+            data-keep-visible
+            data-fly="lyrics-head"
+            className={`${styles.head} ${styles.controls}`}
+          >
             <button type="button" onClick={() => setShowSettings(true)}>
               歌词设置
             </button>
@@ -125,7 +127,11 @@ export function FullscreenLyrics({ onClose }: { onClose: () => void }) {
             </button>
           </div>
 
-          <div data-keep-visible className={`${styles.foot} ${styles.controls}`}>
+          <div
+            data-keep-visible
+            data-fly="lyrics-foot"
+            className={`${styles.foot} ${styles.controls}`}
+          >
             <PaperProgress />
             <div className={styles.row}>
               <p className={styles.song}>
@@ -150,7 +156,7 @@ export function FullscreenLyrics({ onClose }: { onClose: () => void }) {
             </div>
           </div>
         </div>
-      </motion.div>
+      </div>
 
       <LyricSettingsPanel isOpen={showSettings} onClose={() => setShowSettings(false)} />
     </>

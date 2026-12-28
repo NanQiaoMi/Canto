@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { getShownSong, releaseShownSong, setShownSong } from "@/hooks/useShownSong";
 import { inkPalette, type InkPalette } from "@/lib/theme/coverInk";
-import { canWipe, wipeTo } from "@/lib/theme/songWipe";
+import { canAnimateScreen, changeScreen } from "@/lib/theme/screenChange";
 import { listenForDisc, warmStageDisc } from "@/services/discEngraver";
 import { usePlayerStore } from "@/store/playerStore";
 import { useQueueStore } from "@/store/queueStore";
@@ -41,7 +41,7 @@ export function useCoverInk(): void {
       });
 
     const isSwitch = song !== null && getShownSong() !== null && song.id !== getShownSong()?.id;
-    if (!isSwitch || !canWipe()) {
+    if (!isSwitch || !canAnimateScreen()) {
       setShownSong(song);
       applyLate();
     } else {
@@ -57,7 +57,7 @@ export function useCoverInk(): void {
           setShownSong(song);
           if (ready) applyInkPalette(ready);
         };
-        if (canWipe()) wipeTo(update);
+        if (canAnimateScreen()) changeScreen("wipe", update);
         else update();
         if (!ready) applyLate();
       });

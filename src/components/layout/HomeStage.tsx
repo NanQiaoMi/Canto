@@ -50,7 +50,7 @@ function ClockLine() {
   }, []);
 
   return (
-    <div className={styles.clock}>
+    <div data-fly="home-clock" className={styles.clock}>
       <time className="tabular-nums">
         {now?.toLocaleString("zh-CN", {
           month: "long",
@@ -92,7 +92,7 @@ function Title({ text }: { text: string }) {
     };
   }, [text]);
   return (
-    <h1 ref={ref} className={styles.title}>
+    <h1 ref={ref} data-fly="title" className={styles.title}>
       {text}
     </h1>
   );
@@ -182,9 +182,9 @@ export function HomeStage() {
     if (!isHydrated) return <div className={styles.home} />;
     return (
       <div className={styles.home}>
-        <div className={styles.band} aria-hidden="true" />
+        <div data-fly="field" className={styles.band} aria-hidden="true" />
         <div className={`${styles.disc} ${styles.emptyDisc}`} aria-hidden="true" />
-        <div className={styles.hero}>
+        <div data-fly="home-side" className={styles.hero}>
           <Title text="曲库是空的" />
           <div className={styles.rule} />
           <div className={styles.row}>
@@ -207,25 +207,26 @@ export function HomeStage() {
 
   return (
     <div className={styles.home} onWheel={handleWheel}>
-      <div className={styles.band} aria-hidden="true" />
+      <div data-fly="field" className={styles.band} aria-hidden="true" />
       <button
         type="button"
         onClick={() => (isIdle ? play(0) : setCurrentView("player"))}
         aria-label={isIdle ? "播放" : "打开播放页"}
         title={isIdle ? "播放" : "打开播放页"}
+        data-fly="disc"
         className={styles.disc}
       >
         <EngravedDisc id={song.id} cover={cover} stage className={styles.fill} />
       </button>
 
-      <div className={styles.hero}>
+      <div data-fly="home-side" className={styles.hero}>
         <Title text={song.title} />
         {/* data-canto-home-rule：开屏字标下的粗线落到这里 */}
         <div data-canto-home-rule>
           <PaperProgress className={styles.progress} />
         </div>
         <div className={styles.by}>
-          <span className={styles.cover}>
+          <span data-fly="cover" className={styles.cover}>
             <CoverImage
               src={cover}
               alt={song.title}
@@ -262,7 +263,7 @@ export function HomeStage() {
       </div>
 
       {next.length > 0 && (
-        <section className={styles.next} aria-label={nextLabel}>
+        <section data-fly="home-next" className={styles.next} aria-label={nextLabel}>
           <h2>{nextLabel}</h2>
           <div className={styles.covers}>
             {next.map(({ item, index }) => (

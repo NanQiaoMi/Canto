@@ -40,6 +40,17 @@ describe("discEngraver", () => {
     expect(peekDisc({ id: "a" }, size)).toBe(first);
   });
 
+  it("lends the largest record cut from the same cover until the new size is ready", async () => {
+    const { engraveDisc, peekSimilarDisc } = await load();
+    const song = { id: "a", cover: createPlaceholderCover("a", "b") };
+    expect(peekSimilarDisc(song)).toBeNull();
+    await engraveDisc(song, { size: 120, gap: 3 });
+    const large = await engraveDisc(song, size);
+    await engraveDisc(song, { size: 200, gap: 3 });
+    expect(peekSimilarDisc(song)).toBe(large);
+    expect(peekSimilarDisc({ id: "b", cover: "https://example.com/other.jpg" })).toBeNull();
+  });
+
   it("engraves again once the loudness of the song is known", async () => {
     storage.getStoredMusic.mockResolvedValueOnce({ fileData: new ArrayBuffer(8) });
     vi.stubGlobal(

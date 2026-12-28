@@ -111,6 +111,7 @@ export function TopBar({ page }: TopBarProps) {
   return (
     <header
       ref={rootRef}
+      data-fly="bar"
       className={`paper ${styles.top}`}
       data-page={page}
       data-menu-open={menu !== null || undefined}

@@ -58,6 +58,17 @@ export function peekDisc(song: DiscSong, size: DiscSize): EngravedDisc | null {
   return disc;
 }
 
+/** 这张封面刻过的别的尺寸里最大的一张：新尺寸刻好之前先放大顶着，换页时唱片不会空一下 */
+export function peekSimilarDisc(song: DiscSong): EngravedDisc | null {
+  const cover = `|${coverKey(song.cover)}`;
+  let best: EngravedDisc | null = null;
+  for (const [key, disc] of discs) {
+    if (!key.endsWith(cover) || !(key.startsWith("|") || key.startsWith(`${song.id}|`))) continue;
+    if (!best || disc.bitmap.width > best.bitmap.width) best = disc;
+  }
+  return best;
+}
+
 function remember(key: string, disc: EngravedDisc): void {
   discs.set(key, disc);
   let pixels = 0;

@@ -19,6 +19,10 @@
   width: var(--s);
   height: var(--s);
 }
+.fill {
+  width: 100%;
+  height: 100%;
+}
 .cover {
   position: absolute;
   width: 72px;

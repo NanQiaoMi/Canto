@@ -1,0 +1,72 @@
+/** 转一圈的时间。慢到看得清封面，又看得出在转 */
+const TURN_MS = 26_000;
+/** 从静止到匀速、从匀速到停下 */
+const START_MS = 1200;
+const STOP_MS = 1800;
+
+/**
+ * 全站只有一台转盘：首页、播放页、全屏歌词上的大唱片都从这里取角度，
+ * 换页时接着转，不会跳回原位。匀速时由浏览器合成器转，不占主线程。
+ */
+const discs = new Set<Animation>();
+let loadedId: string | null = null;
+/** 停在一圈里的哪儿（毫秒） */
+let position = 0;
+let rate = 0;
+let target = 0;
+let frame = 0;
+
+const apply = (disc: Animation) => {
+  if (rate === 0) {
+    disc.pause();
+    return;
+  }
+  disc.playbackRate = rate;
+  if (disc.playState !== "running") disc.play();
+};
+
+export function setTurning(isTurning: boolean): void {
+  const next = isTurning ? 1 : 0;
+  if (next === target) return;
+  target = next;
+  cancelAnimationFrame(frame);
+  const from = rate;
+  const length = Math.abs(target - from) * (isTurning ? START_MS : STOP_MS);
+  const startedAt = performance.now();
+  const step = (now: number) => {
+    const done = length === 0 ? 1 : Math.min(1, Math.max(0, now - startedAt) / length);
+    rate = done === 1 ? target : from + (target - from) * done;
+    discs.forEach(apply);
+    if (done < 1) frame = requestAnimationFrame(step);
+  };
+  frame = requestAnimationFrame(step);
+}
+
+const readPosition = (disc: Animation) => Number(disc.currentTime ?? 0) % TURN_MS;
+
+/** 把一张大唱片放上转盘；换了歌就从正面朝上开始。返回拿下来的函数。 */
+export function putOnTurntable(el: HTMLElement, songId: string): () => void {
+  if (
+    typeof el.animate !== "function" ||
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+  ) {
+    return () => undefined;
+  }
+  const other = discs.values().next().value;
+  if (loadedId !== songId) position = 0;
+  else if (other) position = readPosition(other);
+  loadedId = songId;
+
+  const disc = el.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], {
+    duration: TURN_MS,
+    iterations: Infinity,
+  });
+  disc.currentTime = position;
+  apply(disc);
+  discs.add(disc);
+  return () => {
+    if (loadedId === songId) position = readPosition(disc);
+    discs.delete(disc);
+    disc.cancel();
+  };
+}

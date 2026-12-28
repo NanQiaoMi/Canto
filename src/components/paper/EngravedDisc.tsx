@@ -2,11 +2,15 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePlaybackProgress } from "@/components/paper/PaperProgress";
+import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import { gapFor } from "@/lib/disc/engrave";
+import { putOnTurntable, setTurning } from "@/lib/disc/turntable";
+import { whenScreenSettled } from "@/lib/theme/screenChange";
 import {
   engraveDisc,
   listenForDisc,
   peekDisc,
+  peekSimilarDisc,
   registerStageDisc,
   type DiscSize,
   type EngravedDisc as Engraved,
@@ -44,6 +48,14 @@ function Unprinted() {
       style={{ transform: `scale(${Math.sqrt(1 - played).toFixed(4)})` }}
     />
   );
+}
+
+/** 播放时转起来，暂停时慢慢停下 */
+function Turntable({ id, disc }: { id: string; disc: React.RefObject<HTMLElement | null> }) {
+  const isPlaying = usePlaybackClock((state) => state.isPlaying);
+  useEffect(() => setTurning(isPlaying), [isPlaying]);
+  useLayoutEffect(() => (disc.current ? putOnTurntable(disc.current, id) : undefined), [disc, id]);
+  return null;
 }
 
 /** 一首歌的唱片：一根线刻出它的封面（画法见 lib/disc/engrave.ts） */
@@ -128,8 +140,12 @@ export function EngravedDisc({
     const ready = peekDisc(song, size);
     if (ready) show(ready);
     else {
-      canvas.width = 0;
-      void engraveDisc(song, size).then(show);
+      const stand = stage ? peekSimilarDisc(song) : null;
+      show(stand);
+      void engraveDisc(song, size).then(async (disc) => {
+        if (stand) await whenScreenSettled();
+        show(disc);
+      });
     }
     if (!stage) {
       return () => {
@@ -154,6 +170,7 @@ export function EngravedDisc({
     >
       {stage && !full && <Unprinted key={id} />}
       <canvas ref={canvasRef} />
+      {stage && <Turntable id={id} disc={canvasRef} />}
     </span>
   );
 }

@@ -1,0 +1,197 @@
+/* 整屏的两种大动作（lib/theme/screenChange.ts 按 html 的 data-screen-change 选用）。
+   切换期间照样能点，点了就去新目标。 */
+::view-transition {
+  pointer-events: none;
+}
+
+/* ─── 斜扫：换歌，新的一张从左下斜着盖过来，角度取开屏那条 -42° ─── */
+[data-screen-change="wipe"]::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+[data-screen-change="wipe"]::view-transition-new(root) {
+  animation: song-wipe var(--sweep) cubic-bezier(0.7, 0, 0.2, 1);
+  mix-blend-mode: normal;
+}
+@keyframes song-wipe {
+  from {
+    clip-path: polygon(-300vmax 0, 0 0, -111vh 100vh, -300vmax 100vh);
+  }
+  to {
+    clip-path: polygon(-300vmax 0, calc(100vw + 111vh) 0, 100vw 100vh, -300vmax 100vh);
+  }
+}
+
+/* ─── 搬家：首页、播放页、全屏歌词之间，唱片和歌名从原位去新位置 ───
+   会搬的元素写 data-fly="名字"，只在搬家时起名，平时和换歌时不受影响。 */
+[data-fly="field"] {
+  --fly: canto-field;
+}
+[data-fly="disc"] {
+  --fly: canto-disc;
+}
+[data-fly="title"] {
+  --fly: canto-title;
+}
+[data-fly="cover"] {
+  --fly: canto-cover;
+}
+[data-fly="line"] {
+  --fly: canto-line;
+}
+[data-fly="bar"] {
+  --fly: canto-bar;
+}
+[data-fly="playbar"] {
+  --fly: canto-playbar;
+}
+[data-fly="lyrics"] {
+  --fly: canto-lyrics;
+}
+[data-fly="home-side"] {
+  --fly: canto-home-side;
+}
+[data-fly="home-next"] {
+  --fly: canto-home-next;
+}
+[data-fly="home-clock"] {
+  --fly: canto-home-clock;
+}
+[data-fly="player-side"] {
+  --fly: canto-player-side;
+}
+[data-fly="lyric-settings"] {
+  --fly: canto-lyric-settings;
+}
+[data-fly="lyrics-head"] {
+  --fly: canto-lyrics-head;
+}
+[data-fly="lyrics-foot"] {
+  --fly: canto-lyrics-foot;
+}
+[data-screen-change="travel"] [data-fly] {
+  view-transition-name: var(--fly);
+}
+/* 全屏歌词盖在播放页上：下面那层先让开，否则同一个名字会有两份 */
+[data-screen-change="travel"]
+  [data-scene="lyrics"]
+  [data-fly]:not([data-fly-top], [data-fly-top] *) {
+  visibility: hidden;
+  view-transition-name: none;
+}
+
+[data-screen-change="travel"] {
+  --travel-ease: cubic-bezier(0.6, 0, 0.15, 1);
+}
+[data-screen-change="travel"]::view-transition-group(*) {
+  animation-duration: var(--move);
+  animation-timing-function: var(--travel-ease);
+}
+[data-screen-change="travel"]::view-transition-old(*) {
+  animation: travel-out 0.12s linear both;
+}
+[data-screen-change="travel"]::view-transition-new(*) {
+  animation: travel-in 0.2s 0.25s ease-out both;
+}
+[data-screen-change="travel"]::view-transition-old(root) {
+  display: none;
+}
+[data-screen-change="travel"]::view-transition-new(root) {
+  animation: none;
+}
+
+/* 色块不用截图，直接把颜色从旧形状推到新形状 */
+[data-screen-change="travel"]::view-transition-group(canto-field) {
+  width: 100vw;
+  height: 100vh;
+  transform: none;
+  animation: travel-field var(--move) var(--travel-ease) both;
+}
+[data-screen-change="travel"]::view-transition-image-pair(canto-field) {
+  display: none;
+}
+
+/* 两边是同一样东西：新的盖在旧的上面渐渐显出来，中途不会透；只有一边有时才淡入淡出 */
+[data-screen-change="travel"]::view-transition-old(canto-disc),
+[data-screen-change="travel"]::view-transition-new(canto-disc),
+[data-screen-change="travel"]::view-transition-old(canto-cover),
+[data-screen-change="travel"]::view-transition-new(canto-cover) {
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: normal;
+}
+[data-screen-change="travel"]::view-transition-old(canto-disc),
+[data-screen-change="travel"]::view-transition-old(canto-cover) {
+  animation: none;
+}
+[data-screen-change="travel"]::view-transition-new(canto-disc),
+[data-screen-change="travel"]::view-transition-new(canto-cover) {
+  animation: travel-in 0.2s linear both;
+}
+[data-screen-change="travel"]::view-transition-old(canto-disc):only-child,
+[data-screen-change="travel"]::view-transition-old(canto-cover):only-child {
+  animation: travel-out 0.12s linear both;
+}
+[data-screen-change="travel"]::view-transition-new(canto-disc):only-child,
+[data-screen-change="travel"]::view-transition-new(canto-cover):only-child {
+  animation: travel-in 0.2s 0.25s ease-out both;
+}
+/* 顶栏的字压在色块上时换成墨色，跟着色块一起过渡 */
+[data-screen-change="travel"]::view-transition-old(canto-bar) {
+  animation: travel-out var(--move) var(--travel-ease) both;
+}
+[data-screen-change="travel"]::view-transition-new(canto-bar) {
+  animation: travel-in var(--move) var(--travel-ease) both;
+}
+
+/* 字号和折行两边不同：保持比例缩放，中途交叠着换过去 */
+[data-screen-change="travel"]::view-transition-old(canto-title),
+[data-screen-change="travel"]::view-transition-new(canto-title),
+[data-screen-change="travel"]::view-transition-old(canto-line),
+[data-screen-change="travel"]::view-transition-new(canto-line) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: left center;
+}
+[data-screen-change="travel"]::view-transition-old(canto-title),
+[data-screen-change="travel"]::view-transition-old(canto-line) {
+  animation: travel-out 0.12s 0.14s linear both;
+}
+[data-screen-change="travel"]::view-transition-new(canto-title),
+[data-screen-change="travel"]::view-transition-new(canto-line) {
+  animation: travel-in 0.12s 0.14s linear both;
+}
+
+[data-screen-change="travel"]::view-transition-old(canto-playbar) {
+  animation: travel-sink var(--move) var(--travel-ease) both;
+}
+[data-screen-change="travel"]::view-transition-new(canto-playbar) {
+  animation: travel-sink var(--move) var(--travel-ease) reverse both;
+}
+
+@keyframes travel-field {
+  from {
+    clip-path: var(--field-from);
+    background-color: var(--field-from-color);
+  }
+  to {
+    clip-path: var(--field-to);
+    background-color: var(--field-to-color);
+  }
+}
+@keyframes travel-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes travel-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes travel-sink {
+  to {
+    transform: translateY(100%);
+  }
+}
