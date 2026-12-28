@@ -21,6 +21,10 @@ vi.mock("framer-motion", () => ({
   ),
 }));
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => "/",
+}));
 vi.mock("next/image", () => ({
   default: ({
     fill: _fill,
@@ -94,17 +98,17 @@ const resetPlaybackStores = () => {
 };
 
 const loadDock = async () => {
-  const module = await import("./DataManagerPlayerDock").catch(() => null);
-  const component = module?.DataManagerPlayerDock;
-  expect(component, "DataManagerPlayerDock should be exported").toBeTypeOf("function");
-  if (!component) throw new Error("DataManagerPlayerDock should be exported");
+  const module = await import("./PlayBar").catch(() => null);
+  const component = module?.PlayBar;
+  expect(component, "PlayBar should be exported").toBeTypeOf("function");
+  if (!component) throw new Error("PlayBar should be exported");
   return component;
 };
 
 const renderDock = async (container: HTMLDivElement) => {
-  const DataManagerPlayerDock = await loadDock();
+  const PlayBar = await loadDock();
   const root = createRoot(container);
-  await act(async () => root.render(<DataManagerPlayerDock />));
+  await act(async () => root.render(<PlayBar />));
   return root;
 };
 
@@ -115,7 +119,7 @@ const clickButton = async (button: HTMLButtonElement | null) => {
   );
 };
 
-describe("DataManagerPlayerDock", () => {
+describe("PlayBar", () => {
   let container: HTMLDivElement;
   let root: Root | undefined;
 
@@ -169,7 +173,7 @@ describe("DataManagerPlayerDock", () => {
     expect(container.querySelector<HTMLInputElement>('[aria-label="播放进度"]')?.value).toBe("31");
     expect(container.querySelector<HTMLButtonElement>('[aria-label="暂停"]')).not.toBeNull();
     expect(
-      container.querySelector<HTMLButtonElement>('[aria-label^="播放队列"]')?.textContent
+      container.querySelector<HTMLButtonElement>('[aria-label^="播放列表"]')?.textContent
     ).toContain("2");
 
     await act(async () => {
@@ -186,27 +190,28 @@ describe("DataManagerPlayerDock", () => {
     expect(container.querySelector<HTMLInputElement>('[aria-label="播放进度"]')?.value).toBe("57");
     expect(container.querySelector<HTMLButtonElement>('[aria-label="播放"]')).not.toBeNull();
     expect(
-      container.querySelector<HTMLButtonElement>('[aria-label^="播放队列"]')?.textContent
+      container.querySelector<HTMLButtonElement>('[aria-label^="播放列表"]')?.textContent
     ).toContain("3");
   });
 
-  it("keeps controls interactive and the compact row shrinkable on narrow screens", async () => {
+  it("commits a drag once, on release", async () => {
     useAudioStore.setState({
       currentSong: firstSong,
       currentTime: 31,
       duration: firstSong.duration,
       isPlaying: true,
     });
-    useQueueStore.setState({ queue: [firstSong, secondSong], currentIndex: 0 });
     root = await renderDock(container);
+    const progress = container.querySelector<HTMLInputElement>('[aria-label="播放进度"]')!;
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
 
-    const dock = container.querySelector<HTMLElement>('[data-testid="data-manager-player-dock"]');
-    const controls = dock?.firstElementChild;
-    expect(controls?.classList.contains("pointer-events-auto")).toBe(true);
-    expect(controls?.classList.contains("min-w-0")).toBe(true);
-    expect(controls?.classList.contains("w-full")).toBe(true);
-    expect(container.querySelector('[aria-label="播放进度"]')).not.toBeNull();
-    expect(container.querySelector('[aria-label^="播放队列"]')).not.toBeNull();
+    await act(async () => progress.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+    setValue?.call(progress, "90");
+    await act(async () => progress.dispatchEvent(new Event("input", { bubbles: true })));
+    expect(progress.value).toBe("90");
+    expect(useAudioStore.getState().currentTime).toBe(31);
+    await act(async () => progress.dispatchEvent(new Event("pointerup", { bubbles: true })));
+    expect(useAudioStore.getState().currentTime).toBe(90);
   });
 
   it("uses the existing audio and queue actions for playback controls", async () => {
@@ -243,7 +248,7 @@ describe("DataManagerPlayerDock", () => {
     }
     expect(useAudioStore.getState().currentTime).toBe(52);
 
-    await clickButton(container.querySelector<HTMLButtonElement>('[aria-label^="播放队列"]'));
+    await clickButton(container.querySelector<HTMLButtonElement>('[aria-label^="播放列表"]'));
     expect(usePanelStore.getState().panels.queue).toBe(true);
   });
 

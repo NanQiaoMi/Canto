@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import { useUiShellStore } from "@/store/uiShellStore";
-import { useDynamicTheme } from "@/hooks/useDynamicTheme";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { useRestoreAfterHydration } from "@/hooks/useRestoreAfterHydration";
 import { useAmbientMotionGate } from "@/hooks/useAmbientMotionGate";
@@ -12,6 +11,8 @@ import dynamic from "next/dynamic";
 
 // Core Layout Modules (Static for fast initial paint)
 import { HomeView } from "@/components/layout/HomeView";
+import { PlayBar } from "@/components/paper/PlayBar";
+import { TopBar } from "@/components/paper/TopBar";
 import { Apple3DQueueDrawer } from "@/components/player/Apple3DQueueDrawer";
 import { PanelOrchestrator } from "@/components/layout/PanelOrchestrator";
 import { LibraryLoadErrorBanner } from "@/components/library/LibraryLoadErrorBanner";
@@ -55,10 +56,10 @@ import { getHydrationStatus } from "@/lib/hydrationStatus";
  * - HomeView / PlayerView: Decoupled UI modules for different application states.
  */
 export default function Home() {
+  const currentView = useUiShellStore((state) => state.currentView);
   const isTransitioning = useUiShellStore((state) => state.isTransitioning);
 
   // Initialize Global Services & Hooks
-  useDynamicTheme();
   useKeyboardShortcuts();
   useAmbientMotionGate();
   useRestoreLocalSongDetails();
@@ -89,6 +90,12 @@ export default function Home() {
       {/* ─── Primary View Content ─────────────────────────────────── */}
       <HomeView />
       <PlayerView />
+      {currentView === "home" && (
+        <>
+          <TopBar page="home" />
+          <PlayBar />
+        </>
+      )}
 
       {/* ─── Global Visualization & HUD ───────────────────────────── */}
       {/* 常驻挂载，由 VisualizationView 内部用透明度 / 可见性切换。

@@ -205,8 +205,8 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
 
   return (
     <div
-      className={`w-full h-full min-h-screen min-w-0 bg-surface-base text-fg flex flex-col overflow-hidden font-sans select-none ${
-        isStandalonePage ? "relative" : "fixed inset-0 z-50"
+      className={`w-full h-full min-w-0 bg-surface-base text-fg flex flex-col overflow-hidden font-sans select-none ${
+        isStandalonePage ? "relative" : "fixed inset-0 z-50 min-h-screen"
       }`}
     >
       {/* ── 顶部主导航栏 ── */}
@@ -342,9 +342,7 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
       {/* ── 核心工作区主视口 ── */}
       <main
         aria-label="曲库工作区"
-        className={`relative z-10 flex-1 min-w-0 overflow-x-hidden overflow-y-auto p-4 md:p-6 w-full max-w-[1720px] mx-auto custom-scrollbar ${
-          isStandalonePage ? "pb-32 md:pb-32" : "pb-4 md:pb-6"
-        }`}
+        className="relative z-10 flex-1 min-w-0 overflow-x-hidden overflow-y-auto p-4 md:p-6 w-full max-w-[1720px] mx-auto custom-scrollbar"
       >
         {shouldRenderTab("local") && (
           <div

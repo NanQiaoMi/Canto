@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Song } from "@/types/song";
-import { DataManagerPlayerDock } from "./DataManagerPlayerDock";
+import { PlayBar } from "./PlayBar";
 
 const mocks = vi.hoisted(() => ({
   audioState: {
@@ -45,6 +45,13 @@ vi.mock("@/store/panelStore", () => ({
   usePanelStore: (selector: (state: { openPanel: typeof mocks.openPanel }) => unknown) =>
     selector({ openPanel: mocks.openPanel }),
 }));
+vi.mock("@/components/player/floating/FloatingSpeedControl", () => ({
+  FloatingSpeedControl: () => null,
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => "/",
+}));
 vi.mock("next/image", () => ({
   default: ({
     fill: _fill,
@@ -73,7 +80,7 @@ const fallbackSong: Song = {
   audioUrl: "file:///player-store-track.mp3",
 };
 
-describe("DataManagerPlayerDock player store identity", () => {
+describe("PlayBar player store identity", () => {
   let container: HTMLDivElement;
   let root: Root | undefined;
 
@@ -107,7 +114,7 @@ describe("DataManagerPlayerDock player store identity", () => {
   // S6-4: currentSong 只有 playerStore 一个权威，audioStore 侧没有歌也必须照常渲染
   it("uses PlayerStore as the single identity source when AudioStore has no current song", async () => {
     root = createRoot(container);
-    await act(async () => root?.render(<DataManagerPlayerDock />));
+    await act(async () => root?.render(<PlayBar />));
 
     expect(mocks.audioState.currentSong).toBeNull();
     expect(container.textContent).toContain("Player Store Track");

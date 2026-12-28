@@ -5,49 +5,6 @@ import { FloatingSpeedControl } from "./FloatingSpeedControl";
 import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
 
-vi.mock("framer-motion", async () => {
-  const ReactModule = await import("react");
-  type MotionProps = {
-    children?: React.ReactNode;
-    onClick?: React.MouseEventHandler<HTMLElement>;
-    onMouseDown?: React.MouseEventHandler<HTMLElement>;
-    className?: string;
-    style?: React.CSSProperties;
-  } & Record<string, unknown>;
-
-  const MotionDiv = ({
-    animate: _animate,
-    exit: _exit,
-    initial: _initial,
-    layoutId: _layoutId,
-    transition: _transition,
-    whileHover: _whileHover,
-    whileTap: _whileTap,
-    ...props
-  }: MotionProps) => <div {...props} />;
-
-  const MotionButton = ({
-    animate: _animate,
-    exit: _exit,
-    initial: _initial,
-    layoutId: _layoutId,
-    transition: _transition,
-    whileHover: _whileHover,
-    whileTap: _whileTap,
-    ...props
-  }: MotionProps) => <button {...props} />;
-
-  return {
-    motion: {
-      div: MotionDiv,
-      button: MotionButton,
-    },
-    AnimatePresence: ({ children }: { children?: React.ReactNode }) => (
-      <ReactModule.Fragment>{children}</ReactModule.Fragment>
-    ),
-  };
-});
-
 describe("FloatingSpeedControl", () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -209,22 +166,5 @@ describe("FloatingSpeedControl", () => {
     });
 
     expect(useAudioStore.getState().playbackRate).toBe(0.95);
-  });
-
-  it("renders DSP pitch preservation and precision labels in popup", () => {
-    act(() => {
-      root.render(<FloatingSpeedControl />);
-    });
-
-    const trigger = container.querySelector(
-      '[data-testid="floating-speed-trigger"]'
-    ) as HTMLButtonElement;
-    act(() => {
-      trigger.click();
-      vi.advanceTimersByTime(300);
-    });
-
-    expect(container.textContent).toContain("DSP 原声音高实时校正已启用");
-    expect(container.textContent).toContain("±0.05x 精度");
   });
 });

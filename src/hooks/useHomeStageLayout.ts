@@ -8,8 +8,9 @@ export const BASE_SLEEVE_SIZE = 324;
 /** 大窗口里封套随宽度放大（1920 宽约 +20%），到这个尺寸为止 */
 const MAX_SLEEVE_SIZE = 460;
 
-/** 底部歌单架入口（高 36，距底 20）加留白 */
-const SHELF_RESERVE = 72;
+/** 底部播放条加留白；手机上播放条下面还有主导航 */
+const BAR_RESERVE = 100;
+const PHONE_BAR_RESERVE = 146;
 /** 封面下方到歌手名底部的高度（间距 36 + 歌名 28 + 歌手 26 + 余量 8） */
 const CAPTION_HEIGHT = 98;
 /** 封面流一行的高度 = 封套 × 1.12（居中卡片会放大到 1.08） */
@@ -28,18 +29,19 @@ export interface HomeStageLayout {
 }
 
 /**
- * 主界面竖向排布：时钟 → 封面 → 歌名 → 歌单架，依次占位，互不重叠。
+ * 主界面竖向排布：时钟 → 封面 → 歌名 → 播放条，依次占位，互不重叠。
  * 尺寸由窗口宽高推出，而不是写死，否则矮窗口里封面会盖住日期。
  */
 export function computeHomeStageLayout(width: number, height: number): HomeStageLayout {
   const showClock = height >= 520;
-  const clockTop = Math.round(clamp(64, height * 0.09, 104));
+  const stageBottom = width < 760 ? PHONE_BAR_RESERVE : BAR_RESERVE;
+  const clockTop = Math.round(clamp(width < 760 ? 64 : 80, height * 0.09, 104));
   const clockFontSize = Math.round(clamp(44, height * 0.0845, 76));
   // 时钟行高 1.5 倍字号，日期行约 24
   const clockHeight = Math.round(clockFontSize * 1.5) + 24;
   const stageTop = showClock ? clockTop + clockHeight + 16 : 64;
 
-  const fitHeight = (height - stageTop - SHELF_RESERVE - CAPTION_HEIGHT) / STAGE_ROW_RATIO;
+  const fitHeight = (height - stageTop - stageBottom - CAPTION_HEIGHT) / STAGE_ROW_RATIO;
   // 手机上给两侧邻卡和露出的唱片留位置
   const fitWidth = width * 0.66;
   const preferred = clamp(BASE_SLEEVE_SIZE, width * 0.2025, MAX_SLEEVE_SIZE);
@@ -50,7 +52,7 @@ export function computeHomeStageLayout(width: number, height: number): HomeStage
     clockTop,
     clockFontSize,
     stageTop,
-    stageBottom: SHELF_RESERVE,
+    stageBottom,
     sleeveSize,
   };
 }

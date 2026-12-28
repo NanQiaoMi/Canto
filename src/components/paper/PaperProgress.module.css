@@ -1,0 +1,46 @@
+.bar {
+  position: relative;
+  height: var(--bar, 6px);
+}
+.track {
+  position: absolute;
+  inset: 0;
+  background: var(--bar-rest, rgb(var(--c-ink) / 0.16));
+}
+.fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--bar-fill, rgb(var(--c-spot)));
+}
+.bar[data-disabled] .track {
+  opacity: 0.5;
+}
+.mark {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: rgb(var(--c-ink));
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  text-indent: 6px;
+}
+/* 透明的原生滑块负责点按、拖动、键盘和读屏；上下多出的部分是手指的余量 */
+.input {
+  position: absolute;
+  inset: -10px 0;
+  width: 100%;
+  height: calc(100% + 20px);
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  touch-action: none;
+}
+.input:disabled {
+  cursor: default;
+}
+.bar:has(.input:focus-visible) {
+  outline: 3px solid rgb(var(--c-ink));
+  outline-offset: 3px;
+}

@@ -292,6 +292,9 @@ export const useKeyboardShortcuts = () => {
         toggleAiSettingsPanel();
         return;
       }
+
+      // 单按 M 一直能静音（原先由悬浮播放器监听）；放在最后，用户自定义的绑定优先
+      if (matchKeys(e, ["M"])) playbackCommands.toggleMute();
     },
     [getBinding]
   );

@@ -385,6 +385,11 @@ body {
   }
 }
 
+.paper :focus-visible {
+  outline: 3px solid rgb(var(--c-spot));
+  outline-offset: 3px;
+}
+
 /* 纸面上的滑块：方形墨块 */
 .paper input[type="range"]::-webkit-slider-thumb {
   border: 0;

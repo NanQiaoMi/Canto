@@ -155,16 +155,4 @@ describe("UnifiedDataManagerHub", () => {
     expect(wideNavigation).toBeDefined();
     expect(compactNavigation).toBeDefined();
   });
-
-  it("reserves manager dock space only on the standalone page", async () => {
-    await act(async () => {
-      root.render(<UnifiedDataManagerHub initialTab="dashboard" isStandalonePage />);
-    });
-    expect(container.querySelector("main")?.className.split(" ")).toContain("pb-32");
-
-    await act(async () => {
-      root.render(<UnifiedDataManagerHub initialTab="dashboard" />);
-    });
-    expect(container.querySelector("main")?.className.split(" ")).not.toContain("pb-32");
-  });
 });
