@@ -15,6 +15,7 @@ import styles from "./CantoSplash.module.css";
  * 2) 挂载后等浏览器真正画出首帧，再锚定播放起点并解除暂停（data-armed="true"），确保
  *    CSS 动画与 JS 退场计时器同步，不被漫长水合吃掉播放时长；
  * 3) 状态机 playing → reveal → split | fade → done（done 后整体卸载，不留任何 DOM）。
+ *    split：纸面沿 -42° 斜着揭开，徽标飞成左上角小 logo，字标下的粗线落成首页的进度条。
  *    playing 时主界面不绘制（见 CSS），reveal 是徽标静止、主界面在底下画好的那一小段。
  *
  * 播不播由 <head> 里的 CantoSplashBootScript 在首帧前决定；要播就每次都播完整版，
@@ -39,26 +40,61 @@ interface PlaybackContext {
   leaveBy: "split" | "fade";
 }
 
-const HOME_LOGO_SELECTOR = "[data-canto-home-logo] svg";
+/** 字标下的粗线落到首页进度条的位置（起点矩形 + 位移与缩放） */
+interface RuleFlight {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+  scaleX: number;
+  scaleY: number;
+}
 
-/** 首页小 logo 不在画面里（别的视图、窗口太窄）时返回 null，徽标改为原地淡出 */
-function measureFlight(splashRoot: HTMLElement | null): Flight | null {
-  const target = document.querySelector(HOME_LOGO_SELECTOR);
-  const emblem = splashRoot?.querySelector('[data-part="emblem"]');
-  if (!target || !emblem) return null;
+const HOME_LOGO_SELECTOR = "[data-canto-home-logo] svg";
+const HOME_RULE_SELECTOR = "[data-canto-home-rule]";
+
+/** 首页上对应的元素不在画面里（别的视图、窗口太窄）时返回 null，改为原地淡出 */
+function measurePair(splashRoot: HTMLElement | null, part: string, homeSelector: string) {
+  const target = document.querySelector(homeSelector);
+  const source = splashRoot?.querySelector(`[data-part="${part}"]`);
+  if (!target || !source) return null;
   if (target.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) === false) {
     return null;
   }
   const to = target.getBoundingClientRect();
-  const from = emblem.getBoundingClientRect();
+  const from = source.getBoundingClientRect();
   const onScreen =
     to.width > 0 &&
     to.left >= 0 &&
     to.top >= 0 &&
     to.right <= window.innerWidth &&
     to.bottom <= window.innerHeight;
-  if (!onScreen || from.width === 0) return null;
+  return onScreen && from.width > 0 ? { from, to } : null;
+}
+
+function measureFlight(splashRoot: HTMLElement | null): Flight | null {
+  const pair = measurePair(splashRoot, "emblem", HOME_LOGO_SELECTOR);
+  if (!pair) return null;
+  const { from, to } = pair;
   return { x: to.left - from.left, y: to.top - from.top, scale: to.width / from.width };
+}
+
+function measureRule(splashRoot: HTMLElement | null): RuleFlight | null {
+  const pair = measurePair(splashRoot, "underline", HOME_RULE_SELECTOR);
+  if (!pair || pair.from.height === 0) return null;
+  const { from, to } = pair;
+  return {
+    left: from.left,
+    top: from.top,
+    width: from.width,
+    height: from.height,
+    x: to.left - from.left,
+    y: to.top - from.top,
+    scaleX: to.width / from.width,
+    scaleY: to.height / from.height,
+  };
 }
 
 function prefersReducedMotion(): boolean {
@@ -94,6 +130,7 @@ function rewindAnimations(el: HTMLElement | null) {
 export function CantoSplashScreen() {
   const [phase, setPhase] = useState<Phase>("playing");
   const [flight, setFlight] = useState<Flight | null>(null);
+  const [rule, setRule] = useState<RuleFlight | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const ctxRef = useRef<PlaybackContext | null>(null);
   const idPrefix = `canto-splash-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -166,6 +203,7 @@ export function CantoSplashScreen() {
     let timer: number | undefined;
     const leave = () => {
       setFlight(ctx.leaveBy === "split" ? measureFlight(rootRef.current) : null);
+      setRule(ctx.leaveBy === "split" ? measureRule(rootRef.current) : null);
       setPhase(ctx.leaveBy);
     };
     const stopWatching = watchFrames({
@@ -233,29 +271,29 @@ export function CantoSplashScreen() {
       style={{ ...SPLASH_ROOT_VARS, ...flightVars }}
       onClick={() => exit()}
     >
-      {(phase === "reveal" || phase === "split") &&
-        (["top", "bottom"] as const).map((side) => {
-          const isTop = side === "top";
-          return (
-            <div
-              key={side}
-              data-testid="canto-splash-half"
-              data-half={side}
-              className={cx(styles.half, isTop ? styles.halfTop : styles.halfBottom)}
-              aria-hidden="true"
-            >
-              <div
-                className={cx(styles.halfClip, isTop ? styles.halfClipTop : styles.halfClipBottom)}
-              />
-              <span
-                data-testid="canto-splash-seam"
-                data-seam={side}
-                className={cx(styles.seam, isTop ? styles.seamTop : styles.seamBottom)}
-              />
-            </div>
-          );
-        })}
+      {(phase === "reveal" || phase === "split") && (
+        <div data-testid="canto-splash-sheet" className={styles.sheet} aria-hidden="true" />
+      )}
       <SplashArtwork key="artwork" live={phase !== "split"} idPrefix={idPrefix} />
+      {rule && (
+        <div
+          data-testid="canto-splash-rule"
+          className={styles.rule}
+          aria-hidden="true"
+          style={
+            {
+              left: rule.left,
+              top: rule.top,
+              width: rule.width,
+              height: rule.height,
+              "--rule-x": `${rule.x}px`,
+              "--rule-y": `${rule.y}px`,
+              "--rule-sx": rule.scaleX,
+              "--rule-sy": rule.scaleY,
+            } as React.CSSProperties
+          }
+        />
+      )}
     </div>
   );
 }

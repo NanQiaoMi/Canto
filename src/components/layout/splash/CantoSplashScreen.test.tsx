@@ -112,7 +112,7 @@ describe("CantoSplashScreen", () => {
     vi.useRealTimers();
   });
 
-  it("plays the full composition, then splits along the datum and unmounts", () => {
+  it("plays the full composition, then peels the sheet away and unmounts", () => {
     mount();
     expect(splash()?.dataset.phase).toBe("playing");
     expect(splash()?.dataset.armed).toBe("true");
@@ -128,22 +128,12 @@ describe("CantoSplashScreen", () => {
 
     advance(1);
     expect(splash()?.dataset.phase).toBe("split");
-    const halves = container.querySelectorAll('[data-testid="canto-splash-half"]');
-    expect(halves).toHaveLength(2);
-    // 两半只是空白纸面，徽标不再被切开；完整徽标只有一份，且不含过渡元素
+    expect(container.querySelectorAll('[data-testid="canto-splash-sheet"]')).toHaveLength(1);
+    // 揭开的是一张空白纸面；完整徽标只有一份，且不含过渡元素
     expect(splash()?.querySelectorAll('[data-part="emblem"]')).toHaveLength(1);
     expect(splash()?.querySelectorAll("circle")).toHaveLength(0);
     // 终态只留徽标、字标、副标题
     expect(splash()?.textContent).toBe(`CANTO${SPLASH_CAPTION}`);
-    halves.forEach((half) => {
-      expect(half.querySelector("svg")).toBeNull();
-      expect(half.querySelector('[data-testid="canto-splash-seam"]')).not.toBeNull();
-    });
-    const seams = Array.from(
-      container.querySelectorAll<HTMLElement>('[data-testid="canto-splash-seam"]'),
-      (el) => el.dataset.seam
-    );
-    expect(seams).toEqual(["top", "bottom"]);
 
     advance(SPLASH_TIMING.splitExitMs);
     expect(splash()).toBeNull();
@@ -310,6 +300,27 @@ describe("CantoSplashScreen", () => {
       advance(1);
       expect(splash()).toBeNull();
       expect(bounce).toHaveBeenCalledTimes(1);
+    });
+
+    it("lands the wordmark rule exactly on the home progress bar", () => {
+      const bar = document.createElement("div");
+      bar.setAttribute("data-canto-home-rule", "");
+      const box = (left: number, top: number, width: number, height: number) =>
+        ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect;
+      bar.getBoundingClientRect = () => box(500, 300, 400, 10);
+      document.body.appendChild(bar);
+      home = document.createElement("div");
+      mount();
+      splash()!.querySelector('[data-part="underline"]')!.getBoundingClientRect = () =>
+        box(450, 320, 200, 20);
+      advanceToExit();
+      const { style } = container.querySelector<HTMLElement>('[data-testid="canto-splash-rule"]')!;
+      expect(style.left).toBe("450px");
+      expect(style.getPropertyValue("--rule-x")).toBe("50px");
+      expect(style.getPropertyValue("--rule-y")).toBe("-20px");
+      expect(style.getPropertyValue("--rule-sx")).toBe("2");
+      expect(style.getPropertyValue("--rule-sy")).toBe("0.5");
+      bar.remove();
     });
 
     it("fades the emblem in place when the home logo is off screen", () => {

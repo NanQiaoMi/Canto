@@ -10,7 +10,7 @@ import { useBilingualLyricParser } from "@/hooks/useBilingualLyricParser";
 import { useLyricSettingsStore } from "@/store/lyricSettingsStore";
 import { useCoverBrightness } from "@/hooks/useCoverBrightness";
 import { useIdleHide } from "@/hooks/useIdleHide";
-import { useViewportSize } from "@/hooks/useHomeStageLayout";
+import { useViewportSize } from "@/hooks/useViewportSize";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 import { Settings, Music2, X } from "lucide-react";

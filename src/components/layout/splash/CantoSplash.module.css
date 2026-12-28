@@ -475,84 +475,28 @@
   opacity: 0;
 }
 
-/* reveal 阶段就把纸面和切口阴影画好（肉眼不可见），退场起步时不再临时绘制 */
-.root:not(.splitting) .half,
-.root:not(.splitting) .seam {
-  animation: none;
-}
-
-.root:not(.splitting) .seam {
-  opacity: 0.01;
+/* 退场的纸：与首页同一张纸，沿 -42° 从左下往右上揭开，露出底下的色带与封面 */
+.sheet {
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
 }
 
 .root[data-phase="reveal"] .emblem {
   will-change: transform, opacity;
 }
 
-.half {
+.splitting .sheet {
+  animation: peel calc(var(--split-ms) - var(--split-delay)) var(--ease-leave) var(--split-delay)
+    both;
+}
+
+/* 字标下的粗线移到首页进度条的位置，最后褪成进度条的底色 */
+.rule {
   position: absolute;
-  inset: 0;
-  animation-duration: calc(var(--split-ms) - var(--split-delay));
-  animation-delay: var(--split-delay);
-  animation-timing-function: var(--ease-leave);
-  animation-fill-mode: both;
-  will-change: transform;
-}
-
-.halfTop {
-  animation-name: splitUp;
-}
-
-.halfBottom {
-  animation-name: splitDown;
-}
-
-.halfClip {
-  position: absolute;
-  inset: 0;
-  background: var(--paper);
-}
-
-.halfClipTop {
-  clip-path: inset(0 0 calc(100% - var(--oy)) 0);
-}
-
-.halfClipBottom {
-  clip-path: inset(var(--oy) 0 0 0);
-}
-
-/* 裂开切口：沿纸幕分缝呈现精密建筑切线与投向暗色底层的景深阴影 */
-.seam {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 1px;
-  z-index: 2;
-  pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    rgb(25 23 21 / 0.08) 0%,
-    rgb(25 23 21 / 0.24) 12%,
-    rgb(25 23 21 / 0.24) 88%,
-    rgb(25 23 21 / 0.08) 100%
-  );
-  animation: seamReveal calc(var(--split-ms) - var(--split-delay)) ease-out var(--split-delay) both;
-}
-
-.seamTop {
-  top: calc(var(--oy) - 1px);
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.14),
-    0 4px 12px rgb(0 0 0 / 0.36),
-    0 16px 40px rgb(0 0 0 / 0.52);
-}
-
-.seamBottom {
-  top: var(--oy);
-  box-shadow:
-    0 -1px 0 rgb(255 255 255 / 0.14),
-    0 -4px 12px rgb(0 0 0 / 0.36),
-    0 -16px 40px rgb(0 0 0 / 0.52);
+  background: var(--terra);
+  transform-origin: 0 0;
+  animation: ruleLand var(--split-ms) var(--ease-leave) both;
 }
 
 /* ---------- 窄屏：上下构图 ---------- */
@@ -626,8 +570,8 @@
     animation: none !important;
   }
 
-  .half,
-  .seam {
+  .sheet,
+  .rule {
     animation: none !important;
   }
 }
@@ -830,28 +774,24 @@
   }
 }
 
-@keyframes splitUp {
+/* 揭开的边与横线成 42°：x 方向每走 90.04，y 走 100 */
+@keyframes peel {
+  from {
+    clip-path: polygon(-111vh 100vh, 0 0, 300vmax 0, 300vmax 100vh);
+  }
+
   to {
-    transform: translateY(-100%);
+    clip-path: polygon(100vw 100vh, calc(100vw + 111vh) 0, 300vmax 0, 300vmax 100vh);
   }
 }
 
-@keyframes splitDown {
+@keyframes ruleLand {
+  70% {
+    background: var(--terra);
+  }
+
   to {
-    transform: translateY(100%);
-  }
-}
-
-@keyframes seamReveal {
-  0% {
-    opacity: 0;
-  }
-
-  16% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 1;
+    background: rgb(var(--c-ink) / 0.16);
+    transform: translate(var(--rule-x), var(--rule-y)) scale(var(--rule-sx), var(--rule-sy));
   }
 }

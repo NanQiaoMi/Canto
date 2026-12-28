@@ -385,6 +385,27 @@ body {
   }
 }
 
+/* 换歌：新的一张从左下斜着盖过来，角度取开屏那条 -42°（见 lib/theme/songWipe.ts） */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  animation: song-wipe 0.62s cubic-bezier(0.7, 0, 0.2, 1);
+  mix-blend-mode: normal;
+}
+@keyframes song-wipe {
+  from {
+    clip-path: polygon(-300vmax 0, 0 0, -111vh 100vh, -300vmax 100vh);
+  }
+  to {
+    clip-path: polygon(-300vmax 0, calc(100vw + 111vh) 0, 100vw 100vh, -300vmax 100vh);
+  }
+}
+
 .paper :focus-visible {
   outline: 3px solid rgb(var(--c-spot));
   outline-offset: 3px;

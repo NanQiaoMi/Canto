@@ -715,7 +715,7 @@ const attachListeners = (
       if (lastToastSongIdRef.current !== songKey) {
         lastToastSongIdRef.current = songKey;
         showToast(
-          `▶ 正在播放: 《${playingSong.title}》· ${playingSong.artist || "未知歌手"}`,
+          `正在播放: 《${playingSong.title}》· ${playingSong.artist || "未知歌手"}`,
           "success",
           2500
         );

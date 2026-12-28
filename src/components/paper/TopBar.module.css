@@ -161,6 +161,11 @@
     box-shadow: none;
   }
 }
+@media (max-width: 359px) {
+  .row {
+    gap: 14px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .sheet {
     animation: none;

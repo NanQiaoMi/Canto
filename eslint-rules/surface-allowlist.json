@@ -81,7 +81,6 @@
   "src/components/shared/Glass/GlassSelect.tsx",
   "src/components/shared/GlassButton.tsx",
   "src/components/shared/GlassSlider.tsx",
-  "src/components/shared/GlassToast.tsx",
   "src/components/shared/GlobalPlayerBar.tsx",
   "src/components/shared/GlobalPlayerProgressBar.tsx",
   "src/components/shared/LazyPanel.tsx",
@@ -95,7 +94,6 @@
   "src/components/ui/settings/StatusDot.tsx",
   "src/components/visualization/VisualizationView.tsx",
   "src/components/widgets/AILinerNotes.tsx",
-  "src/components/widgets/AppleDateTime.tsx",
   "src/components/widgets/ProfessionalModeToggle.tsx",
   "src/components/widgets/SleepTimerPanel.tsx",
   "src/components/widgets/VirtualCursor.tsx"

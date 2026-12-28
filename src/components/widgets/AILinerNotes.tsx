@@ -83,7 +83,7 @@ export const AILinerNotes: React.FC = () => {
       type="button"
       onClick={handleOpenAIChat}
       title="点击唤起 AI 智能体深入探讨这首歌"
-      className="paper fixed bottom-[104px] left-[6vw] z-30 hidden max-w-[34vw] select-none border-l-4 border-spot pl-3 text-left text-body text-soft hover:text-ink lg:block"
+      className="paper fixed bottom-[72px] left-[6vw] z-30 hidden max-w-[34vw] select-none border-l-4 border-spot pl-3 text-left text-body text-soft hover:text-ink lg:block"
     >
       <span className="line-clamp-2">“{displayNote}”</span>
     </button>

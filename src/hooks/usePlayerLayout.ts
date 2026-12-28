@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useViewportSize } from "@/hooks/useHomeStageLayout";
+import { useViewportSize } from "@/hooks/useViewportSize";
 
 const ACTIONS_HEIGHT = 44;
 const PAGE_BOTTOM = 20;

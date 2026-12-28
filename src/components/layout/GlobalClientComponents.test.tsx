@@ -58,6 +58,7 @@ vi.mock("@/hooks/useAudioPlayer", () => ({
   },
 }));
 vi.mock("@/hooks/useDynamicTheme", () => ({ useDynamicTheme: vi.fn() }));
+vi.mock("@/hooks/useCoverInk", () => ({ useCoverInk: vi.fn() }));
 vi.mock("@/hooks/useMediaSession", () => ({ useMediaSession: mocks.useMediaSession }));
 vi.mock("@/hooks/useElectron", () => ({ useElectron: mocks.useElectron }));
 vi.mock("@/lib/bootstrap", () => ({ bootstrapApp: mocks.bootstrapApp }));

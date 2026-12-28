@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { ChevronLeft, ChevronRight, ListMusic, Pause, Play } from "lucide-react";
 import { Button } from "@/components/ui/base";
 import { getAudioContext } from "@/hooks/useAudioPlayer";
-import { useViewportSize } from "@/hooks/useHomeStageLayout";
+import { useViewportSize } from "@/hooks/useViewportSize";
 import { analyserHub } from "@/lib/audio/AnalyserHub";
 import { usePlaylistStore, Song } from "@/store/playlistStore";
 import { usePlayerStore } from "@/store/playerStore";
