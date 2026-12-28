@@ -17,10 +17,10 @@
 │  └────┬─────┘  └────┬─────┘  └────┬─────┘  └───────┬────────┘  │
 │       └─────────────┴─────────────┴───────────────┘            │
 ├──────────────────────────────────────────────────────────────────┤
-│                    Glass Component Library                        │
-│  GlassPanel | GlassDrawer | GlassModal | GlassCard               │
-│  GlassButton | GlassSlider | LazyPanel | ErrorBoundary           │
-│                        (src/components/shared/)                  │
+│                    Paper Component Library                       │
+│  SideSheet | TopBar | PlayBar | Word | BarSlider (paper/)        │
+│  Surface | Button | ListRow | Toast (ui/base/)                   │
+│  LazyPanel | ErrorBoundary (shared/)                             │
 ├──────────────────────────────────────────────────────────────────┤
 │         Coordinator Layer (Phase 1 — NOT LANDED)                  │
 │  src/store/coordinator: 4 files / 0 imports (dead shim)          │
@@ -80,10 +80,10 @@ src/
 │   ├── audio/                 # 音频控制组件：Equalizer, CrossfadeMixer, SpectrumAnalyzer, TrackCutter
 │   ├── widgets/               # 小部件：AI LinerNotes, 听歌报告(DNAJournal), SleepTimer, 智能混音(SmartMixSessionPanel), GlassRadar
 │   ├── shared/                # 共享组件
-│   │   ├── Glass/             # Glass 组件库（GlassPanel, GlassDrawer, GlassModal, GlassCard）
-│   │   ├── GlassButton.tsx
-│   │   ├── GlassSlider.tsx
-│   │   ├── GlobalPlayerBar.tsx
+│   │   ├── Glass/             # 只有 VirtualList, EmptyState, LoadingSkeleton 在用；Glass* 已停用
+│   │   ├── GlassButton.tsx     # 已停用
+│   │   ├── GlassSlider.tsx     # 已停用
+│   │   ├── GlobalPlayerBar.tsx # 已停用，播放条在 paper/PlayBar
 │   │   └── LazyPanel.tsx
 │   ├── social/                # 分享面板
 │   └── stats/                 # 统计数据可视化
@@ -157,7 +157,7 @@ src/
 | ---------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | 构建模式   | App Router 默认 server build；STATIC_EXPORT 条件导出（桌面链路待 S7） | 浏览器由 Next 服务承载；Windows 桌面计划捆绑本地 Next 运行时               |
 | 状态管理   | Zustand                                                               | 轻量、TypeScript 友好、无需 Provider                                       |
-| 样式方案   | Tailwind + OKLCH                                                      | 设计系统一致性、Apple 风格玻璃拟态                                         |
+| 样式方案   | Tailwind + CSS 变量                                                   | 纸与专色设计系统，见 DESIGN.md                                             |
 | 动画引擎   | Framer Motion                                                         | React 集成度最高、Spring Physics 支持                                      |
 | 音频引擎   | Web Audio API                                                         | 浏览器原生、低延迟、无需外部依赖                                           |
 | 可视化渲染 | Canvas 2D（V7 当前挂载）/ WebGL（Shelf3D）                            | 当前 14 个 V7 效果；V8 已归档 archive/visualization-v8/（D1 保留，不接线） |

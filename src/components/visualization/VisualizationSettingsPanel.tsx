@@ -114,7 +114,7 @@ export function VisualizationSettingsPanel({ isOpen, onClose }: VisualizationSet
           className="flex h-full w-full flex-col rounded-none border-y-0 border-r-0"
         >
           {/* Header */}
-          <div className="flex shrink-0 items-center justify-between border-b border-line bg-gradient-to-b from-white/[0.04] to-transparent px-5 py-4 backdrop-blur-glass">
+          <div className="flex shrink-0 items-center justify-between border-b border-line bg-gradient-to-b from-white/[0.04] to-transparent px-5 py-4">
             <div className="min-w-0">
               <h2 className="text-title font-semibold text-fg">可视化设置</h2>
               <p className="mt-0.5 truncate text-caption text-info">
@@ -927,7 +927,7 @@ export function VisualizationSettingsPanel({ isOpen, onClose }: VisualizationSet
                   <h4 className="text-caption text-fg-tertiary">已保存的预设</h4>
                   <Surface
                     level="content"
-                    className="divide-y divide-line border border-line-strong p-1 shadow-raise backdrop-blur-glass"
+                    className="divide-y divide-line border border-line-strong p-1 shadow-raise"
                   >
                     {presets.map((preset) => (
                       <ListRow

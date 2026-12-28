@@ -6,7 +6,8 @@ import { useSourceConfigStore } from "@/store/sourceConfigStore";
 import { useLiveStoreValue } from "@/hooks/useLiveStoreValue";
 import { LXRunner } from "@/lib/sources/lxRunner";
 import { ErrorBanner } from "@/components/ui/settings";
-import { EmptyState, LoadingSkeleton } from "@/components/shared/Glass";
+import { EmptyState } from "@/components/shared/Glass/EmptyState";
+import { LoadingSkeleton } from "@/components/shared/Glass/LoadingSkeleton";
 import { Button } from "@/components/ui/base";
 
 interface LxScriptsTabProps {

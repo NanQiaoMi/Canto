@@ -88,41 +88,10 @@ textarea {
   --paper-info: 150 195 255;
 }
 
-/* 语义 token 的默认值：还没换新的面板（含挂到 body 的弹层）继续用原来的深色，
-   所以换到一半时不会出现浅底白字。透明度比原来高，免得浅色页面从后面透上来。 */
-:root {
-  --c-surface-base: 11 11 12;
-  --c-surface-content: 24 24 28;
-  --a-surface-content: 0.92;
-  --c-surface-float: 18 19 24;
-  --a-surface-float: 0.97;
-  --c-fg: 255 255 255;
-  --c-fg-secondary: 255 255 255;
-  --a-fg-secondary: 0.7;
-  --c-fg-tertiary: 255 255 255;
-  --a-fg-tertiary: 0.45;
-  --c-emphasis: 255 255 255;
-  --c-emphasis-contrast: 11 11 12;
-  --c-line: 255 255 255;
-  --a-line: 0.09;
-  --c-line-strong: 255 255 255;
-  --a-line-strong: 0.16;
-  --c-danger: 248 113 113;
-  --c-warning: 251 191 36;
-  --c-success: 52 211 153;
-  --c-info: 96 165 250;
-  --shadow-float: 0 20px 60px rgb(0 0 0 / 0.62), inset 0 1px 0 rgb(255 255 255 / 0.12);
-  --shadow-raise: 0 8px 24px rgb(0 0 0 / 0.38), inset 0 1px 0 rgb(255 255 255 / 0.07);
-  --shadow-stage: 0 28px 80px rgb(0 0 0 / 0.78), inset 0 1px 0 rgb(255 255 255 / 0.1);
-  --shadow-glow: 0 0 24px rgb(255 255 255 / 0.22);
-  --radius-control: 6px;
-  --radius-card: 12px;
-  --radius-float: 20px;
-  --blur-glass: 20px;
-  --blur-float: 36px;
-}
-
-/* 已换新的页面在最外层加 .paper：同样的类名在里面变成纸面——方角、实色、不模糊 */
+/* 语义 token：由纸和墨推出来，组件只用这些名字。
+   变量在写下的那一层就算好了，所以里面有一块要换墨色时（如全屏歌词整屏铺色），
+   那一层要同时加 .paper，让下面这些重新算一遍。 */
+:root,
 .paper {
   --c-surface-base: var(--c-paper);
   --c-surface-content: var(--c-sheet);
@@ -151,8 +120,42 @@ textarea {
   --radius-control: 0px;
   --radius-card: 0px;
   --radius-float: 0px;
-  --blur-glass: 0px;
-  --blur-float: 0px;
+  color: rgb(var(--c-ink));
+}
+
+/* 唯一的黑底：可视化页。光效需要暗场，所以这里的纸是黑的、墨是白的。 */
+.stage-dark {
+  color-scheme: dark;
+  --c-paper: 11 11 12;
+  --c-sheet: 24 24 28;
+  --c-ink: 255 255 255;
+  --c-soft: 190 190 194;
+  --c-spot: var(--ink-spot-night);
+  --c-on-spot: 25 23 21;
+  --c-surface-base: 11 11 12;
+  --c-surface-content: 24 24 28;
+  --a-surface-content: 0.92;
+  --c-surface-float: 18 19 24;
+  --a-surface-float: 0.97;
+  --c-fg: 255 255 255;
+  --c-fg-secondary: 255 255 255;
+  --a-fg-secondary: 0.75;
+  --c-fg-tertiary: 255 255 255;
+  --a-fg-tertiary: 0.6;
+  --c-emphasis: 255 255 255;
+  --c-emphasis-contrast: 11 11 12;
+  --c-line: 255 255 255;
+  --a-line: 0.09;
+  --c-line-strong: 255 255 255;
+  --a-line-strong: 0.16;
+  --c-danger: 248 113 113;
+  --c-warning: 251 191 36;
+  --c-success: 52 211 153;
+  --c-info: 96 165 250;
+  --shadow-float: 0 20px 60px rgb(0 0 0 / 0.62);
+  --shadow-raise: 0 8px 24px rgb(0 0 0 / 0.38);
+  --shadow-stage: 0 28px 80px rgb(0 0 0 / 0.78);
+  --shadow-glow: 0 0 24px rgb(255 255 255 / 0.22);
   color: rgb(var(--c-ink));
 }
 
@@ -160,33 +163,7 @@ body {
   background: rgb(var(--c-paper));
 }
 
-/* Theme Variables - Dark Mode (Default) */
 :root {
-  --theme-bg-primary: #000000;
-  --theme-bg-secondary: #121212;
-  --theme-bg-tertiary: #1c1c1e;
-  --theme-bg-elevated: #2c2c2e;
-
-  --theme-text-primary: #ffffff;
-  --theme-text-secondary: rgba(255, 255, 255, 0.6);
-  --theme-text-tertiary: rgba(255, 255, 255, 0.3);
-
-  --theme-glass-bg: rgba(28, 28, 30, 0.7);
-  --theme-glass-border: rgba(255, 255, 255, 0.1);
-
-  --theme-accent-pink: #fa2d48;
-  --theme-accent-red: #ff375f;
-  --theme-accent-orange: #ff9f0a;
-  --theme-accent-yellow: #ffd60a;
-  --theme-accent-green: #30d158;
-  --theme-accent-teal: #64d2ff;
-  --theme-accent-blue: #0a84ff;
-  --theme-accent-indigo: #5e5ce6;
-  --theme-accent-purple: #bf5af2;
-
-  --theme-border: rgba(255, 255, 255, 0.1);
-  --theme-separator: rgba(255, 255, 255, 0.15);
-
   /* S6-7: 动态主题调色板的深色默认值（= colorExtractor.defaultColors）。
      首帧由这里提供，运行期只由 useThemeVars 单点覆盖；不要再在页面内联样式中重复定义。 */
   --theme-primary: rgb(55, 65, 81);
@@ -200,34 +177,12 @@ body {
   --theme-gradient: linear-gradient(135deg, rgb(55, 65, 81), rgb(31, 41, 55), rgb(75, 85, 99));
   --theme-transition-duration: 1000ms;
 
-  --theme-radius-sm: 6px;
-  --theme-radius-md: 8px;
-  --theme-radius-lg: 12px;
-  --theme-radius-xl: 16px;
-  --theme-radius-full: 9999px;
-
   /* S3-1: defaults for VisualTokens; avoids a first-frame blur/animation flash. */
   --blur-intensity: 20px;
   --animation-speed: 1s;
 }
 
-/* Light Mode Variables */
 :root.light {
-  --theme-bg-primary: #f5f5f7;
-  --theme-bg-secondary: #ffffff;
-  --theme-bg-tertiary: #f2f2f7;
-  --theme-bg-elevated: #ffffff;
-
-  --theme-text-primary: #1c1c1e;
-  --theme-text-secondary: rgba(28, 28, 30, 0.6);
-  --theme-text-tertiary: rgba(28, 28, 30, 0.3);
-
-  --theme-glass-bg: rgba(255, 255, 255, 0.7);
-  --theme-glass-border: rgba(0, 0, 0, 0.1);
-
-  --theme-border: rgba(0, 0, 0, 0.1);
-  --theme-separator: rgba(0, 0, 0, 0.1);
-
   /* S6-7: 浅色默认调色板（= colorExtractor.lightModeColors），首帧无深色闪烁。 */
   --theme-primary: rgb(147, 51, 234);
   --theme-secondary: rgb(37, 99, 235);
@@ -241,49 +196,8 @@ body {
 }
 
 @layer utilities {
-  .backdrop-blur-custom {
-    backdrop-filter: blur(20px) saturate(180%);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
-  }
-
-  .glass-shadow {
-    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
-  }
-
-  .light .glass-shadow {
-    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.1);
-  }
-
-  .text-shadow {
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-  }
-
-  .light .text-shadow {
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
-  }
-
-  .theme-gradient {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 100%);
-  }
-
-  .light .theme-gradient {
-    background: linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0%, rgba(0, 0, 0, 0) 100%);
-  }
-
-  .theme-press {
-    transform: scale(0.96);
-    transition: transform 0.1s ease;
-  }
-
-  /* Glass morphism effect */
-  .glass-card {
-    background: var(--theme-glass-bg);
-    backdrop-filter: blur(20px) saturate(180%);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
-    border: 1px solid var(--theme-glass-border);
-  }
-
-  /* Mineradio Flagship 8-Layer Liquid Dispersion Glass */
+  /* 只剩已停用的悬浮播放器（player/floating）在用，不要用在新界面。
+     Mineradio Flagship 8-Layer Liquid Dispersion Glass */
   .mineradio-liquid-glass {
     background: rgba(10, 10, 15, 0.82);
     backdrop-filter: blur(48px) saturate(190%);
@@ -315,12 +229,6 @@ body {
     pointer-events: none;
   }
 
-  /* Light mode specific glass effect */
-  .light .glass-card {
-    background: rgba(255, 255, 255, 0.8);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-  }
-
   /* Custom scrollbar for panels */
   .custom-scrollbar::-webkit-scrollbar {
     width: 5px;
@@ -332,18 +240,17 @@ body {
   }
 
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.16);
-    border-radius: 9999px;
+    background: rgb(var(--c-ink) / 0.3);
   }
 
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.32);
+    background: rgb(var(--c-ink) / 0.5);
   }
 
   /* Firefox scrollbar */
   .custom-scrollbar {
     scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+    scrollbar-color: rgb(var(--c-ink) / 0.35) transparent;
   }
 
   /* Hidden scrollbar utility */
@@ -359,16 +266,12 @@ body {
     scrollbar-width: none !important;
   }
 
-  /* Range input styling */
+  /* 滑块：方形墨块 */
   input[type="range"]::-webkit-slider-thumb {
     -webkit-appearance: none;
     width: 14px;
     height: 14px;
-    border-radius: 50%;
-    background: #fff;
     cursor: pointer;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-    border: 2px solid rgba(255, 255, 255, 0.9);
     transition: transform 0.15s ease;
   }
   input[type="range"]::-webkit-slider-thumb:hover {
@@ -377,11 +280,7 @@ body {
   input[type="range"]::-moz-range-thumb {
     width: 14px;
     height: 14px;
-    border-radius: 50%;
-    background: #fff;
     cursor: pointer;
-    border: 2px solid rgba(255, 255, 255, 0.9);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
   }
 }
 
@@ -406,28 +305,23 @@ body {
   }
 }
 
-.paper :focus-visible {
+:root :focus-visible {
   outline: 3px solid rgb(var(--c-spot));
   outline-offset: 3px;
 }
 
-/* 纸面上的滑块：方形墨块 */
-.paper input[type="range"]::-webkit-slider-thumb {
+:root input[type="range"]::-webkit-slider-thumb {
   border: 0;
   border-radius: 0;
   background: rgb(var(--c-ink));
   box-shadow: none;
 }
-.paper input[type="range"]::-moz-range-thumb {
+:root input[type="range"]::-moz-range-thumb {
   border: 0;
   border-radius: 0;
   background: rgb(var(--c-ink));
   box-shadow: none;
 }
-.paper .custom-scrollbar {
-  scrollbar-color: rgb(var(--c-ink) / 0.35) transparent;
-}
-
 /* Smooth spin animation */
 @keyframes spin {
   from {
@@ -436,37 +330,6 @@ body {
   to {
     transform: rotate(360deg);
   }
-}
-
-/* Shimmer animation for LoadingSkeleton */
-@keyframes shimmer {
-  100% {
-    transform: translateX(100%);
-  }
-}
-
-.animate-shimmer {
-  animation: shimmer 1.5s infinite;
-}
-
-/* Turntable Vinyl Spin Animations */
-@keyframes vinyl-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.vinyl-rotating-active {
-  animation: vinyl-spin 6s linear infinite !important;
-  will-change: transform;
-}
-
-.vinyl-rotating-idle {
-  animation: vinyl-spin 14s linear infinite !important;
-  will-change: transform;
 }
 
 /* Ambient Background Cover Crossfade
@@ -548,86 +411,12 @@ body {
   will-change: transform;
 }
 
-/* Vinyl Specular Conic Light Sweeping */
-@keyframes conic-sweep {
-  0% {
-    transform: rotate(0deg);
-    opacity: 0.28;
-  }
-  50% {
-    transform: rotate(180deg);
-    opacity: 0.36;
-  }
-  100% {
-    transform: rotate(360deg);
-    opacity: 0.28;
-  }
-}
-
-.animate-conic-sweep-active {
-  animation: conic-sweep 6s linear infinite !important;
-  will-change: transform, opacity;
-}
-
-.animate-conic-sweep-idle {
-  animation: conic-sweep 14s linear infinite !important;
-  will-change: transform, opacity;
-}
-
-/* Floor Caustics Water Ripple Shimmer */
-@keyframes caustic-shimmer {
-  0%,
-  100% {
-    opacity: 0.035;
-    transform: scale(1) translateY(0);
-  }
-  50% {
-    opacity: 0.065;
-    transform: scale(1.04) translateY(-2px);
-  }
-}
-
-.animate-caustic-shimmer {
-  animation: caustic-shimmer 8s ease-in-out infinite;
-}
-
-/* 时钟冒号呼吸（原为 framer-motion 的 JS 帧驱动，改成 CSS 以便统一暂停） */
-@keyframes clock-colon-breathe {
-  0%,
-  100% {
-    opacity: 0.2;
-  }
-  50% {
-    opacity: 0.7;
-  }
-}
-
-.animate-clock-colon {
-  animation: clock-colon-breathe 2s ease-in-out infinite;
-}
-
 /* ─── 空闲动效门控（useAmbientMotionGate） ─────────────────────────────
    装饰性无限动画位于大面积模糊/毛玻璃层之下，每帧都会迫使整层重新模糊。
    只暂停 animation-play-state：画面停在当前帧，恢复时接着转，不会跳变。
-   1) 非当前播放的黑胶永远静止（含播放中时其它卡片）；
-   2) 未播放 / 减弱动态效果 / 可视化视图遮挡时，暂停其余装饰动画。
+   未播放 / 减弱动态效果 / 可视化视图遮挡时生效。
    需要纳入门控的新动画加 .ambient-motion 类即可。 */
-:root .vinyl-rotating-idle,
-:root .animate-conic-sweep-idle {
-  animation-play-state: paused !important;
-}
-
 html[data-ambient-motion="paused"]
-  :is(
-    .animate-orb-1,
-    .animate-orb-2,
-    .animate-orb-3,
-    .animate-orb-4,
-    .animate-caustic-shimmer,
-    .vinyl-rotating-active,
-    .animate-conic-sweep-active,
-    .animate-clock-colon,
-    .ambient-motion
-  ) {
+  :is(.animate-orb-1, .animate-orb-2, .animate-orb-3, .animate-orb-4, .ambient-motion) {
   animation-play-state: paused !important;
 }

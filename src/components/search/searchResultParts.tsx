@@ -195,7 +195,7 @@ export function SearchRowActions({
     fn();
   };
   const btnCls =
-    "flex h-7 w-7 items-center justify-center rounded-control bg-white/10 text-fg-secondary transition-colors hover:bg-white/20 hover:text-fg";
+    "flex h-7 w-7 items-center justify-center rounded-control bg-fg/[0.08] text-fg-secondary transition-colors hover:bg-fg/[0.16] hover:text-fg";
 
   return (
     <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">

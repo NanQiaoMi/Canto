@@ -1,5 +1,4 @@
-// Design tokens — aligned with DESIGN.md OKLCH color system
-// All components MUST import colors from here. Never hardcode hex.
+// 旧的深色设计常量，目前没有组件引用。界面颜色见 globals.css 与 docs/nbl/DESIGN.md。
 
 export const color = {
   bg: {

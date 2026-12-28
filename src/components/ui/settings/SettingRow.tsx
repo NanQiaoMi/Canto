@@ -55,7 +55,7 @@ export function SettingRow({
             {title}
           </span>
           {badge && (
-            <span className="shrink-0 text-caption leading-none px-1.5 py-1 rounded border border-line bg-fg/[0.06] text-fg-secondary">
+            <span className="shrink-0 text-caption leading-none px-1.5 py-1 border border-line bg-fg/[0.06] text-fg-secondary">
               {badge}
             </span>
           )}

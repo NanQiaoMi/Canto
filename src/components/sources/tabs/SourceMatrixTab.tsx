@@ -16,7 +16,8 @@ import {
   type HealthRow,
   type StatusKind,
 } from "@/components/ui/settings";
-import { EmptyState, LoadingSkeleton } from "@/components/shared/Glass";
+import { EmptyState } from "@/components/shared/Glass/EmptyState";
+import { LoadingSkeleton } from "@/components/shared/Glass/LoadingSkeleton";
 import { Button } from "@/components/ui/base";
 
 const QUALITY_OPTIONS: { value: QualityTier; label: string; tag: string }[] = [

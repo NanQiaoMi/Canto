@@ -30,7 +30,7 @@
 
 - **V7 可视化系统（当前挂载）**: 14 个 Canvas 2D 效果；V8 组件树已归档到 `archive/visualization-v8/`（D1 2026-10-29：保留归档与 legacy key，不接线；4 个 dead code 文件 / 571 行已删）
 - **情感矩阵 AI**: 2D 坐标情感分析 + AI 歌词笔记
-- **玻璃拟态 UI**: Apple 风格 Glass 组件库
+- **纸与专色 UI**: 纸面底色 + 随封面变化的专色，见 `docs/nbl/DESIGN.md`
 - **62 个 Zustand Store**（需架构解耦优化；实际数量以 scripts/perf/report-store-stats.mjs 输出为准）
 
 ### 技术栈
@@ -50,7 +50,8 @@
 ## 禁止操作
 
 - 不要在 `master` 分支上直接开发功能
-- 不要未经用户明确确认而改动核心视图（Home View / Player View / 全屏歌词）的布局结构；三者已于 2026-12-08（PR-21～PR-23）对齐 `docs/nbl/DESIGN.md` 克制设计规范并移出 `eslint-rules/surface-allowlist.json`，后续迭代须保持 0 违规且不得回退三层表面与中性白强调色约束
+- 不要未经用户明确确认而改动核心视图（Home View / Player View / 全屏歌词）的布局结构
+- 不要把旧的暗色 / 玻璃写法带回界面：颜色只用 `docs/nbl/DESIGN.md` 里的名字（可视化页保持黑底）；`eslint-rules/surface-allowlist.json` 只登记已停用的组件，只减不增
 - 不要引入破坏现有 localStorage/IndexedDB 数据格式的变更
 - 不要提交 `.env`、`credentials.json` 等密钥文件
 - 不要删除不确定的代码（优先标记后保留）

@@ -28,6 +28,8 @@ describe("auditSource", () => {
     expect(counts).toEqual({
       backdropBlur: 1,
       gradient: 1,
+      fixedTone: 0,
+      roundedCorner: 0,
       arbitraryShadow: 1,
       tinyText: 2,
       saturatedColor: 3,
@@ -70,7 +72,21 @@ describe("auditDir / CLI", () => {
       "src/components/A.tsx",
       "src/components/nested/B.tsx",
     ]);
-    expect(formatMarkdown(report)).toContain("| `backdrop-blur` | 1 | ≤ 40 |");
+    expect(formatMarkdown(report)).toContain("| `backdrop-blur` | 1 | 0 | 1 |");
+  });
+
+  it("可视化和停用组件只算进总数", () => {
+    const root = fixture({
+      "src/components/A.tsx": `<div className="text-white rounded-xl" />`,
+      "src/components/visualization/V.tsx": `<div className="text-white" />`,
+      "src/components/Old.tsx": `<div className="bg-black" />`,
+      "eslint-rules/surface-allowlist.json": `["src/components/Old.tsx"]`,
+    });
+    const report = auditDir(root);
+    expect(report.live.fixedTone).toBe(1);
+    expect(report.live.roundedCorner).toBe(1);
+    expect(report.totals.fixedTone).toBe(3);
+    expect(formatMarkdown(report)).not.toContain("Old.tsx");
   });
 
   it("命令行输出 Markdown，并可写 JSON", () => {

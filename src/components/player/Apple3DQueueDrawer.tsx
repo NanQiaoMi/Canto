@@ -140,8 +140,8 @@ export function Apple3DQueueDrawer() {
             transition={{ type: "spring", stiffness: 400, damping: 28 }}
             className={`flex items-center justify-center overflow-hidden transition-all ${
               isHandleHovered
-                ? `${surfaceClassName("float")} rounded-r-none border-r-0 shadow-glow`
-                : "rounded-l-control border-y border-l border-line-strong bg-white/25 hover:bg-white/35 shadow-raise"
+                ? `${surfaceClassName("float")} rounded-r-none border-r-0`
+                : "rounded-l-control border-y border-l border-line-strong bg-ink/20 hover:bg-ink/30"
             }`}
           >
             {isHandleHovered && (

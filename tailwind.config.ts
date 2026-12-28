@@ -3,7 +3,7 @@ import type { Config } from "tailwindcss";
 type ColorArgs = { opacityValue?: string };
 
 /**
- * 颜色 token 的数值写在 globals.css：:root 是尚未换新的深色面板，.paper 是纸面。
+ * 颜色 token 的数值写在 globals.css：默认是纸面（分白天和夜间），.stage-dark 是可视化页的黑底。
  * 带默认透明度的 token（如次要文字）用 --a-*；写了 /60 这类修饰时以修饰为准。
  */
 function token(name: string, hasDefaultAlpha = false): string {
@@ -64,7 +64,7 @@ const config: Config = {
         "lyric-hand": ["Segoe Print", "Bradley Hand", "Kaiti SC", "KaiTi", "STKaiti", "cursive"],
       },
       colors: {
-        // 旧调色板：仍被现有组件使用，阶段 5 换皮时逐步退场，不在新代码里使用。
+        // 旧调色板：只剩已停用的组件在用，不在新代码里使用。
         primary: "#a855f7",
         secondary: "#ec4899",
         accent: "#06b6d4",
@@ -75,7 +75,7 @@ const config: Config = {
         soft: token("soft"),
         field: { DEFAULT: token("field"), on: token("on-field") },
         spot: { DEFAULT: token("spot"), on: token("on-spot") },
-        // ── 语义 token：同一个类名在 .paper 里是纸面，在外面仍是旧的深色面板 ──
+        // ── 语义 token：由纸和墨推出来，可视化页里自动变成黑底白字 ──
         surface: {
           base: token("surface-base"),
           content: token("surface-content", true),
@@ -117,10 +117,6 @@ const config: Config = {
         control: "var(--radius-control)",
         card: "var(--radius-card)",
         float: "var(--radius-float)",
-      },
-      backdropBlur: {
-        glass: "var(--blur-glass)",
-        float: "var(--blur-float)",
       },
       animation: {
         "gradient-flow": "gradient-flow 15s ease infinite",

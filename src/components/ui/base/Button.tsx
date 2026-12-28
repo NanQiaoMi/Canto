@@ -5,7 +5,7 @@ export type ButtonSize = "sm" | "md";
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   /**
-   * - primary：主操作，一屏最多一个；专色底（未换新的深色面板里仍是白底深字）；
+   * - primary：主操作，一屏最多一个；专色底（可视化页里是白底深字）；
    * - secondary：次要操作，细边框；
    * - ghost：工具栏 / 行内操作，无底无边；
    * - danger：删除等不可逆操作，只把文字染成语义红，不做红底。

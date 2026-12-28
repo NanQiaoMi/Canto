@@ -2,6 +2,16 @@
 
 This file tracks the current, evidence-based roadmap for MIMI Music Player. Older plans remain in `docs/nbl/plans/` and `docs/nbl/archive/`; this page should reflect the current state rather than historical assumptions.
 
+## 2026-12-28 Canto Paper & Ink Redesign
+
+Record: `docs/nbl/plans/2026-12-28-canto-paper-and-ink-redesign.md`; rules: `docs/nbl/DESIGN.md`.
+
+- All 8 steps are done on local branch `feat/paper-redesign` (not pushed, no PR yet). Every mounted page and panel uses the paper look by day and by night; only the visualizer stays black.
+- `npm run design:audit` reports 0 for mounted UI in every metric except the gradients inside exported lyric posters.
+- 44 retired components are kept unmounted and listed in `eslint-rules/surface-allowlist.json`; deleting them needs a separate decision.
+
+---
+
 ## 2026-12-08 Canto Honesty & Restraint Redesign (PR-0 – PR-24)
 
 Completed record: `docs/nbl/plans/2026-12-05-canto-honesty-and-restraint-redesign.md`; design system: `docs/nbl/DESIGN.md`.

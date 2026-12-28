@@ -3,7 +3,8 @@
 import { SingleSourceConfig } from "@/types/sourceConfig";
 import { useSourceConfigStore } from "@/store/sourceConfigStore";
 import { ErrorBanner } from "@/components/ui/settings";
-import { EmptyState, LoadingSkeleton } from "@/components/shared/Glass";
+import { EmptyState } from "@/components/shared/Glass/EmptyState";
+import { LoadingSkeleton } from "@/components/shared/Glass/LoadingSkeleton";
 import { Button } from "@/components/ui/base";
 import { CircuitBreakerSection } from "./CircuitBreakerSection";
 

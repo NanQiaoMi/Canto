@@ -272,7 +272,7 @@ export function AudioEffectsPanel({ isOpen, onClose }: AudioEffectsPanelProps) {
                               aria-pressed={active}
                               onClick={() => handleApplyPreset(preset.id)}
                               disabled={!isEnabled}
-                              className={`min-w-36 rounded-card border px-4 py-3 text-left backdrop-blur-glass transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-45 ${
+                              className={`min-w-36 rounded-card border px-4 py-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-45 ${
                                 active
                                   ? "border-sky-400/40 bg-sky-500/15 text-fg shadow-glow"
                                   : "border-line bg-surface-content/60 text-fg-secondary hover:border-line-strong hover:bg-surface-content hover:text-fg"
@@ -290,7 +290,7 @@ export function AudioEffectsPanel({ isOpen, onClose }: AudioEffectsPanelProps) {
 
                       <Surface
                         level="content"
-                        className="border border-line-strong p-4 shadow-raise backdrop-blur-glass"
+                        className="border border-line-strong p-4 shadow-raise"
                       >
                         <div className="mb-3 flex items-center justify-between gap-2">
                           <div>
@@ -324,7 +324,7 @@ export function AudioEffectsPanel({ isOpen, onClose }: AudioEffectsPanelProps) {
 
                       <Surface
                         level="content"
-                        className="border border-line-strong p-4 shadow-raise backdrop-blur-glass"
+                        className="border border-line-strong p-4 shadow-raise"
                       >
                         <h3 className="mb-3 text-subhead font-semibold text-fg">User Presets</h3>
                         <div className="mb-3 flex gap-2">
@@ -406,7 +406,7 @@ export function AudioEffectsPanel({ isOpen, onClose }: AudioEffectsPanelProps) {
                               aria-pressed={active}
                               onClick={() => applyScene(scene.id)}
                               disabled={!isEnabled}
-                              className={`rounded-card border p-4 text-left backdrop-blur-glass transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-45 ${
+                              className={`rounded-card border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-45 ${
                                 active
                                   ? "border-sky-400/40 border-l-2 border-l-info bg-sky-500/12 shadow-raise"
                                   : "border-line bg-surface-content/60 hover:border-line-strong hover:bg-surface-content"
@@ -436,7 +436,7 @@ export function AudioEffectsPanel({ isOpen, onClose }: AudioEffectsPanelProps) {
                           <Surface
                             key={effect.id}
                             level="content"
-                            className={`border p-4 backdrop-blur-glass transition-all ${
+                            className={`border p-4 transition-all ${
                               effect.enabled ? "border-emerald-400/30 shadow-raise" : "border-line"
                             }`}
                           >

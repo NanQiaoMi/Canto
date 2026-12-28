@@ -44,16 +44,16 @@ function formatTime(seconds: number): string {
 // 函数组件 + hooks
 // 文件名 = 组件名 (PascalCase)
 // 默认导出组件
-const GlassCard: React.FC<GlassCardProps> = ({ children, className }) => {
-  return <div className={`glass-card ${className}`}>{children}</div>;
+const SongNote: React.FC<SongNoteProps> = ({ children }) => {
+  return <p className="text-body text-soft">{children}</p>;
 };
 
-export default GlassCard;
+export default SongNote;
 ```
 
 ### 组件组织原则
 
-- **全局面板容器**: 使用 `GlassPanel` / `GlassDrawer` / `GlassModal` / `GlassCard`
+- **全局面板容器**: 使用 `SideSheet`（`src/components/paper/`），不再使用 `Glass*`
 - **组件拆分**: 单个文件超过 300 行考虑拆分
 - **Code-Splitting**: 重面板使用 `next/dynamic` + `ssr: false` 延迟加载
 - **Props 接口**: 在组件文件顶部显式声明，后缀 `Props`
@@ -119,26 +119,21 @@ const { volume, isPlaying, currentTrack } = useAudioStore();
 ### 4.1 基本规则
 
 - 优先 Tailwind CSS 类名
-- 颜色从 `src/lib/tokens.ts` 导入，使用 OKLCH 色值
-- 复杂样式封装为 Glass 组件
+- 颜色只用 `docs/nbl/DESIGN.md` 里的名字（`paper` `sheet` `ink` `soft` `field` `spot` 等），不写固定黑白灰
+- 直角、实色；不用模糊、渐变和手写阴影，ESLint 会拦
 
-### 4.2 Glass 组件使用
+### 4.2 面板
 
 ```tsx
-// 面板容器（侧边）
-<GlassPanel side="right" title="播放队列" onClose={handleClose}>
-  {children}
-</GlassPanel>
-
-// 底部抽屉
-<GlassDrawer title="播放历史" onClose={handleClose}>
-  {children}
-</GlassDrawer>
-
-// 居中弹窗
-<GlassModal isOpen={showSearch} onClose={handleClose} size="lg">
-  {children}
-</GlassModal>
+// 从右边滑进来的一张纸；点外面、按 Esc 关闭都已内置
+<SideSheet
+  isOpen={isOpen}
+  onClose={onClose}
+  title="接着放"
+  actions={<Word onClick={clear}>清空</Word>}
+>
+  <div className={sheetStyles.body}>{children}</div>
+</SideSheet>
 ```
 
 ### 4.3 导入顺序
@@ -152,7 +147,7 @@ import { AudioEngine } from "@/lib/audio/AudioEngine";
 import { useAudioStore } from "@/store/audioStore";
 
 // 3. 组件
-import { GlassPanel } from "@/components/shared/Glass";
+import { SideSheet } from "@/components/paper/SideSheet";
 
 // 4. 类型
 import type { Track } from "@/types";

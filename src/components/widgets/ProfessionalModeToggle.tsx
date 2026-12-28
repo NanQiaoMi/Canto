@@ -1,8 +1,6 @@
 "use client";
 
 import React from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Settings, Zap } from "lucide-react";
 import { SideSheet, SwitchRow, Word, sheetStyles } from "@/components/paper/SideSheet";
 import {
   useProfessionalModeStore,
@@ -19,58 +17,11 @@ export const ProfessionalModeToggle: React.FC<ProfessionalModeToggleProps> = ({
 }) => {
   const isProfessionalMode = useProfessionalModeStore((state) => state.isProfessionalMode);
   const toggleMode = useProfessionalModeStore((state) => state.toggleMode);
-  const showModeSwitchAnimation = useProfessionalModeStore(
-    (state) => state.showModeSwitchAnimation
-  );
 
   return (
-    <motion.button
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      whileHover={{ scale: 1.05 }}
-      whileTap={{ scale: 0.95 }}
-      onClick={toggleMode}
-      className={`
-        relative overflow-hidden
-        px-4 py-2 rounded-xl
-        ${
-          isProfessionalMode
-            ? "bg-gradient-to-r from-purple-600 to-blue-600"
-            : "bg-white/10 hover:bg-white/20"
-        }
-        text-white font-medium
-        border border-white/20
-        shadow-lg hover:shadow-xl
-        transition-all duration-300
-        ${className}
-      `}
-    >
-      <AnimatePresence>
-        {showModeSwitchAnimation && (
-          <motion.div
-            initial={{ scale: 0, opacity: 0 }}
-            animate={{ scale: 2, opacity: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.5 }}
-            className="absolute inset-0 bg-white/30 rounded-xl"
-          />
-        )}
-      </AnimatePresence>
-
-      <div className="relative flex items-center gap-2">
-        {isProfessionalMode ? (
-          <>
-            <Zap className="w-4 h-4" />
-            <span className="text-sm">专业模式</span>
-          </>
-        ) : (
-          <>
-            <Settings className="w-4 h-4" />
-            <span className="text-sm">普通模式</span>
-          </>
-        )}
-      </div>
-    </motion.button>
+    <Word onClick={toggleMode} aria-pressed={isProfessionalMode} className={className}>
+      {isProfessionalMode ? "专业模式" : "普通模式"}
+    </Word>
   );
 };
 

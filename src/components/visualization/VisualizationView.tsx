@@ -750,7 +750,7 @@ export function VisualizationView() {
     <motion.div
       ref={containerRef}
       onDoubleClick={handleDoubleClick}
-      className="absolute inset-0 bg-black overflow-hidden font-sans cursor-pointer"
+      className="stage-dark absolute inset-0 bg-black overflow-hidden font-sans cursor-pointer"
       initial={false}
       animate={{ opacity: isVisible ? 1 : 0 }}
       transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
@@ -887,7 +887,7 @@ export function VisualizationView() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 40 }}
               transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="absolute bottom-8 left-1/2 -translate-x-1/2 w-[90%] max-w-4xl z-10 pointer-events-auto"
+              className="absolute bottom-8 inset-x-0 mx-auto w-[90%] max-w-4xl z-10 pointer-events-auto"
             >
               <div className="relative overflow-hidden rounded-[32px] bg-[#0a0c14]/65 backdrop-blur-[60px] border border-white/[0.14] shadow-[0_24px_80px_rgba(0,0,0,0.75),inset_0_1px_1px_rgba(255,230,180,0.18)] p-8 md:p-10">
                 {/* Subtle highlight gradient matching silk warmth */}
