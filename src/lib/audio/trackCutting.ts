@@ -27,6 +27,12 @@ export interface CutRequest {
   album?: string;
   albumPerformer?: string;
   totalTracks: number;
+  /** Highest sample rate for lossless output of DSD sources; defaults to 176.4 kHz. */
+  dsdSampleRate?: number;
+  /** Triangular dither when a DSD source is reduced to 24-bit PCM. */
+  dither?: boolean;
+  /** Copies the tags of the source file instead of dropping them. */
+  keepSourceTags?: boolean;
 }
 
 export interface CutTrackUpdate {
@@ -81,10 +87,10 @@ export function parseProbeLog(lines: string[]): ProbedAudio | null {
   };
 }
 
-function getSampleRate(format: CutFormat, source: ProbedAudio): number {
+function getSampleRate(format: CutFormat, source: ProbedAudio, dsdSampleRate = 176400): number {
   if (format === "wav" || format === "flac") {
     // DSD decodes to 352.8 kHz and up; 176.4 kHz keeps the audible band in a playable file.
-    return source.dsd ? Math.min(source.sampleRate, 176400) : source.sampleRate;
+    return source.dsd ? Math.min(source.sampleRate, dsdSampleRate) : source.sampleRate;
   }
   if (LOSSY_SAMPLE_RATES.includes(source.sampleRate)) return source.sampleRate;
   return source.sampleRate % 48000 === 0 ? 48000 : 44100;
@@ -101,7 +107,8 @@ export function buildCutArgs(
   // -ss before -i seeks fast; because we always re-encode, FFmpeg still trims to the exact sample.
   const args = ["-ss", track.startTime.toFixed(6), "-i", input];
   if (track.duration > 0) args.push("-t", track.duration.toFixed(6));
-  args.push("-map", "0:a:0", "-map_metadata", "-1", "-map_chapters", "-1");
+  args.push("-map", "0:a:0", "-map_metadata", request.keepSourceTags ? "0" : "-1");
+  args.push("-map_chapters", "-1");
 
   if (request.writeMetadata) {
     const tags: Record<string, string | undefined> = {
@@ -116,7 +123,12 @@ export function buildCutArgs(
     }
   }
 
-  args.push("-ar", String(getSampleRate(format, source)));
+  const sampleRate = getSampleRate(format, source, request.dsdSampleRate);
+  if (request.dither && source.dsd) {
+    const dither = "osf=s32:output_sample_bits=24:dither_method=triangular";
+    args.push("-af", `aresample=${sampleRate}:${dither}`);
+  }
+  args.push("-ar", String(sampleRate));
   if (format === "flac") {
     args.push("-c:a", "flac", "-sample_fmt", source.highResolution ? "s32" : "s16");
   } else if (format === "wav") {

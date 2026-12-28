@@ -11,12 +11,28 @@ import {
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
 import { useStatsAchievementsStore } from "@/store/statsAchievementsStore";
+import { DSD_FILE_ACCEPT, readDSDHeader } from "@/lib/audio/dsdFile";
 import { resolveDSDSourceBlob } from "@/lib/audio/dsdSource";
+import { runTrackCuttingWorkerTask } from "@/lib/audio/trackCutting";
 import { AudioWorkerPool, createAudioWorkerPool } from "@/lib/audio/workerPool";
 import type { Song } from "@/types/song";
 import { motion, AnimatePresence } from "framer-motion";
 import { usePanelBusy } from "@/components/shared/panelLifecycle";
-import { Cpu, Trash2, CheckCircle, XCircle, Loader2, Download, FileAudio, Zap } from "lucide-react";
+import {
+  Cpu,
+  Trash2,
+  CheckCircle,
+  XCircle,
+  Loader2,
+  Download,
+  FileAudio,
+  Upload,
+  Zap,
+} from "lucide-react";
+
+/** Picked files by task `songId`. Tasks live in memory only, so a reload clears both together. */
+const sourceFiles = new Map<string, File>();
+let pickedFileCount = 0;
 
 interface DSDConverterProps {
   isOpen: boolean;
@@ -28,21 +44,12 @@ type DSDSongOption = Pick<Song, "id" | "title" | "artist" | "audioUrl"> & {
   sourceRate: DSDRate;
 };
 
-type DSDPoolResult = {
-  outputBuffer?: ArrayBuffer;
-  outputType?: string;
-  /** Legacy reply from older worker bundles. */
-  outputBlob?: Blob;
-};
-
 const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
   const songs = usePlaylistStore(selectSongs);
-  const _isEnabled = useDSDProcessingStore((state) => state.isEnabled);
   const settings = useDSDProcessingStore((state) => state.settings);
   const tasks = useDSDProcessingStore((state) => state.tasks);
   const totalProcessed = useDSDProcessingStore((state) => state.totalProcessed);
   const totalFailed = useDSDProcessingStore((state) => state.totalFailed);
-  const _setEnabled = useDSDProcessingStore((state) => state.setEnabled);
   const setSettings = useDSDProcessingStore((state) => state.setSettings);
   const addTask = useDSDProcessingStore((state) => state.addTask);
   const updateTaskProgress = useDSDProcessingStore((state) => state.updateTaskProgress);
@@ -55,10 +62,12 @@ const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
 
   const [selectedSongs, setSelectedSongs] = useState<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState<"select" | "queue" | "settings">("select");
+  const [feedback, setFeedback] = useState<string | null>(null);
   const [isRunning, setIsRunning] = useState(false);
   usePanelBusy(isRunning);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const poolRef = useRef<AudioWorkerPool | null>(null);
-  const processingRef = useRef<Map<string, boolean>>(new Map());
+  const cancelledRef = useRef(false);
 
   const dsdSongs = useMemo<DSDSongOption[]>(() => {
     return songs.flatMap((song) => {
@@ -89,18 +98,40 @@ const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
   }, [songs]);
 
   useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const activeProcessing = processingRef.current;
-
+    if (!isOpen) return;
     return () => {
+      cancelledRef.current = true;
       poolRef.current?.terminateAll();
       poolRef.current = null;
-      activeProcessing.clear();
     };
   }, [isOpen]);
+
+  const handleFilesPicked = useCallback(
+    async (event: React.ChangeEvent<HTMLInputElement>) => {
+      const files = Array.from(event.target.files ?? []);
+      event.target.value = "";
+      if (files.length === 0) return;
+
+      const rejected: string[] = [];
+      for (const file of files) {
+        const header = await readDSDHeader(file);
+        if (!header) {
+          rejected.push(file.name);
+          continue;
+        }
+        pickedFileCount += 1;
+        const sourceId = `file-${pickedFileCount}`;
+        sourceFiles.set(sourceId, file);
+        addTask(sourceId, file.name.replace(/\.[^.]+$/, ""), header.rate);
+      }
+
+      setFeedback(
+        rejected.length > 0 ? `不是有效的 DSF / DFF 文件，已跳过：${rejected.join("、")}` : null
+      );
+      if (rejected.length < files.length) setActiveTab("queue");
+    },
+    [addTask]
+  );
 
   const toggleSongSelection = useCallback((songId: string) => {
     setSelectedSongs((prev) => {
@@ -134,98 +165,118 @@ const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
     setActiveTab("queue");
   }, [dsdSongs, selectedSongs, addTask, clearSelection]);
 
+  const loadSource = useCallback(
+    async (task: DSDTask): Promise<{ file: Blob; name: string }> => {
+      const picked = sourceFiles.get(task.songId);
+      if (picked) return { file: picked, name: picked.name };
+
+      const song = dsdSongs.find((item) => item.id === task.songId);
+      if (!song) throw new Error(`找不到《${task.songTitle}》的源文件，请重新选择`);
+      const { blob, sourceLabel } = await resolveDSDSourceBlob(song);
+      return { file: blob, name: sourceLabel };
+    },
+    [dsdSongs]
+  );
+
   const startConversion = useCallback(async () => {
-    if (!isOpen) return;
-
     const pendingTasks = tasks.filter((t) => t.status === "pending");
-    if (pendingTasks.length === 0) return;
+    if (!isOpen || isRunning || pendingTasks.length === 0) return;
 
-    // Bounded pool (queue + timeout + restart); unavailable workers reject per task.
-    const pool =
-      poolRef.current ??
-      createAudioWorkerPool(
-        () =>
-          new Worker(new URL("../../workers/dsd.worker.ts", import.meta.url), { type: "module" }),
-        { onWorkerUnavailable: (reason) => console.warn("[dsd-conversion] " + reason) }
-      );
-    poolRef.current = pool;
     setIsRunning(true);
+    cancelledRef.current = false;
+    const pool = createAudioWorkerPool(
+      () =>
+        new Worker(new URL("../../workers/conversion.worker.ts", import.meta.url), {
+          type: "module",
+        }),
+      { maxWorkers: 1 }
+    );
+    poolRef.current = pool;
 
     for (const task of pendingTasks) {
-      if (processingRef.current.get(task.id)) continue;
-
-      const sourceSong = dsdSongs.find((song) => song.id === task.songId);
-      if (!sourceSong) {
-        updateTaskStatus(
-          task.id,
-          "error",
-          undefined,
-          `DSD source song missing for ${task.songTitle}`
-        );
-        incrementFailed();
-        continue;
-      }
-
-      processingRef.current.set(task.id, true);
+      if (cancelledRef.current) break;
+      updateTaskStatus(task.id, "converting");
       try {
-        updateTaskStatus(task.id, "converting");
-        const { blob } = await resolveDSDSourceBlob(sourceSong);
-        const fileBuffer = await blob.arrayBuffer();
-
-        const result = await pool.execute<DSDPoolResult>(
-          {
-            type: "convertDSD",
-            data: {
-              fileBuffer,
-              sourceRate: task.sourceRate,
-              targetSampleRate: settings.targetSampleRate,
-              outputMode: settings.outputMode,
-              dsdQuality: settings.dsdQuality,
-              filterType: settings.filterType,
-              dithering: settings.dithering,
-            },
-          },
-          {
-            transfer: [fileBuffer],
-            timeoutMs: 180000,
-            onProgress: (progress) => updateTaskProgress(task.id, progress),
-          }
-        );
-
-        const outputBlob = result.outputBuffer
-          ? new Blob([result.outputBuffer], { type: result.outputType ?? "audio/wav" })
-          : result.outputBlob;
-        if (!outputBlob) {
-          throw new Error("DSD worker completed without output");
+        const source = await loadSource(task);
+        // FFmpeg 会按残缺文件的实际长度转换且不报错，所以先核对文件头声明的大小
+        const header = await readDSDHeader(source.file);
+        if (header && source.file.size < header.expectedBytes) {
+          throw new Error("文件不完整，可能没有下载完");
         }
-        updateTaskStatus(task.id, "completed", outputBlob);
+        const result: { output?: Blob; error?: string } = {};
+        await runTrackCuttingWorkerTask({
+          pool,
+          request: {
+            file: source.file,
+            sourceFormat: source.name.split(".").pop()?.toLowerCase() ?? "",
+            // 整个文件当作一条音轨转换
+            tracks: [
+              { trackNumber: 1, title: task.songTitle, performer: "", startTime: 0, duration: 0 },
+            ],
+            totalTracks: 1,
+            format: "wav",
+            bitrate: 0,
+            writeMetadata: false,
+            keepSourceTags: true,
+            dsdSampleRate: settings.targetSampleRate,
+            dither: settings.dithering,
+          },
+          onTrackCutting: (_track, progress) => updateTaskProgress(task.id, progress),
+          onTrackCompleted: (_track, output) => {
+            result.output = output;
+          },
+          onTrackError: (_track, error) => {
+            result.error = error;
+          },
+        });
+        if (!result.output) throw new Error(result.error ?? "没有生成文件");
+
+        updateTaskStatus(task.id, "completed", result.output);
+        sourceFiles.delete(task.songId);
         incrementProcessed();
         reportUsage("dsd_conv");
       } catch (error) {
+        if (cancelledRef.current) {
+          // 关闭面板时中断的任务留在队列里，下次打开可以继续
+          updateTaskStatus(task.id, "pending");
+          updateTaskProgress(task.id, 0);
+          break;
+        }
         updateTaskStatus(
           task.id,
           "error",
           undefined,
-          error instanceof Error ? error.message : "Conversion failed"
+          error instanceof Error ? error.message : "转换失败"
         );
         incrementFailed();
-      } finally {
-        processingRef.current.delete(task.id);
       }
     }
-    // 重复点击时后一轮会跳过进行中的任务，仍有任务在跑就保持运行态
-    if (processingRef.current.size === 0) setIsRunning(false);
+
+    // 立即释放 FFmpeg 占用的内存，不等空闲超时
+    pool.terminateAll();
+    if (poolRef.current === pool) poolRef.current = null;
+    setIsRunning(false);
   }, [
     isOpen,
+    isRunning,
     tasks,
-    dsdSongs,
-    settings,
+    loadSource,
+    settings.targetSampleRate,
+    settings.dithering,
     updateTaskProgress,
     updateTaskStatus,
     incrementProcessed,
     incrementFailed,
     reportUsage,
   ]);
+
+  const discardTask = useCallback(
+    (task: DSDTask) => {
+      sourceFiles.delete(task.songId);
+      removeTask(task.id);
+    },
+    [removeTask]
+  );
 
   const downloadFile = useCallback((task: DSDTask) => {
     if (!task.outputBlob) return;
@@ -237,13 +288,14 @@ const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    // 文件较大，click() 返回时浏览器还在写盘
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   }, []);
 
   const getStatusIcon = (status: DSDTask["status"]) => {
     switch (status) {
       case "pending":
-        return <Loader2 className="w-4 h-4 animate-spin text-yellow-500" />;
+        return <div className="w-4 h-4 rounded-full border-2 border-gray-500" />;
       case "converting":
         return <Loader2 className="w-4 h-4 animate-spin text-blue-500" />;
       case "completed":
@@ -252,22 +304,6 @@ const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
         return <XCircle className="w-4 h-4 text-red-500" />;
     }
   };
-
-  const outputModeOptions = [
-    { value: "pcm", label: "PCM (推荐)" },
-    { value: "dop", label: "DoP (DSD over PCM)" },
-  ];
-  const qualityOptions = [
-    { value: "low", label: "低 (64x)" },
-    { value: "standard", label: "标准 (48x)" },
-    { value: "high", label: "高 (32x)" },
-    { value: "ultra", label: "超高 (16x)" },
-  ];
-  const filterOptions = [
-    { value: "sharp", label: "锐利" },
-    { value: "medium", label: "中等" },
-    { value: "slow", label: "柔和" },
-  ];
 
   return (
     <AnimatePresence>
@@ -323,7 +359,7 @@ const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
                         : "text-gray-400 hover:text-white"
                     }`}
                   >
-                    选择歌曲 ({dsdSongs.length})
+                    选择文件
                   </button>
                   <button
                     onClick={() => setActiveTab("queue")}
@@ -347,23 +383,45 @@ const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
                   </button>
                 </div>
 
+                {feedback && (
+                  <div
+                    role="alert"
+                    className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200 break-words"
+                  >
+                    {feedback}
+                  </div>
+                )}
+
                 {activeTab === "select" && (
                   <div className="space-y-4">
-                    {dsdSongs.length === 0 ? (
-                      <div className="text-center py-12">
-                        <FileAudio className="w-12 h-12 mx-auto text-gray-600 mb-4" />
-                        <p className="text-gray-400">未检测到 DSD 格式歌曲</p>
-                        <p className="text-xs text-gray-500 mt-2">
-                          支持 DSD64/DSD128/DSD256/DSD512 格式
-                        </p>
-                      </div>
-                    ) : (
+                    <div className="text-center py-8 border-2 border-dashed border-white/20 rounded-xl">
+                      <FileAudio className="w-12 h-12 mx-auto text-gray-600 mb-4" />
+                      <button
+                        onClick={() => fileInputRef.current?.click()}
+                        className="px-4 py-2 text-sm bg-cyan-500 hover:bg-cyan-600 rounded-lg transition-colors text-white font-medium inline-flex items-center gap-2"
+                      >
+                        <Upload className="w-4 h-4" />
+                        选择 DSD 文件
+                      </button>
+                      <p className="text-xs text-gray-500 mt-3 px-4">
+                        支持 DSF、DFF（DSD64/128/256/512），可多选，转换后导出 24 位 WAV
+                      </p>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        multiple
+                        accept={DSD_FILE_ACCEPT}
+                        onChange={handleFilesPicked}
+                        className="hidden"
+                      />
+                    </div>
+
+                    {dsdSongs.length > 0 && (
                       <>
                         <div className="flex justify-between items-center">
                           <div className="text-sm text-gray-400">
-                            已选择{" "}
-                            <span className="text-cyan-400 font-bold">{selectedSongs.size}</span>{" "}
-                            首歌曲
+                            曲库中的 DSD 歌曲，已选择{" "}
+                            <span className="text-cyan-400 font-bold">{selectedSongs.size}</span> 首
                           </div>
                           <div className="flex gap-2">
                             <button
@@ -438,13 +496,18 @@ const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
                         <span className="text-red-400">{totalFailed}</span> 失败
                       </div>
                       <div className="flex gap-2">
-                        {tasks.some((t) => t.status === "pending") && (
+                        {(isRunning || tasks.some((t) => t.status === "pending")) && (
                           <button
                             onClick={startConversion}
-                            className="px-4 py-1.5 text-xs bg-cyan-500 hover:bg-cyan-600 rounded-lg transition-colors text-white font-medium flex items-center gap-2"
+                            disabled={isRunning}
+                            className="px-4 py-1.5 text-xs bg-cyan-500 hover:bg-cyan-600 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg transition-colors text-white font-medium flex items-center gap-2"
                           >
-                            <Loader2 className="w-3 h-3 animate-spin" />
-                            开始转换
+                            {isRunning ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <Zap className="w-3 h-3" />
+                            )}
+                            {isRunning ? "转换中..." : "开始转换"}
                           </button>
                         )}
                         <button
@@ -470,13 +533,12 @@ const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
                           >
                             <div className="flex items-center gap-3 mb-2">
                               {getStatusIcon(task.status)}
-                              <div className="flex-1">
-                                <div className="text-sm font-medium text-white">
+                              <div className="flex-1 min-w-0">
+                                <div className="text-sm font-medium text-white truncate">
                                   {task.songTitle}
                                 </div>
                                 <div className="text-xs text-gray-400">
-                                  {formatDSDRate(task.sourceRate)} →{" "}
-                                  {settings.outputMode.toUpperCase()}
+                                  {formatDSDRate(task.sourceRate)} → 24 位 WAV
                                 </div>
                               </div>
                               <div className="flex items-center gap-2">
@@ -490,8 +552,9 @@ const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
                                   </button>
                                 )}
                                 <button
-                                  onClick={() => removeTask(task.id)}
-                                  className="p-1.5 bg-red-500/20 hover:bg-red-500/30 rounded-lg transition-colors"
+                                  onClick={() => discardTask(task)}
+                                  disabled={task.status === "converting"}
+                                  className="p-1.5 bg-red-500/20 hover:bg-red-500/30 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg transition-colors"
                                   title="删除"
                                 >
                                   <Trash2 className="w-4 h-4 text-red-400" />
@@ -528,26 +591,7 @@ const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
                   <div className="space-y-6">
                     <div>
                       <label className="block text-sm font-medium text-gray-300 mb-2">
-                        输出模式
-                      </label>
-                      <select
-                        value={settings.outputMode}
-                        onChange={(e) =>
-                          setSettings({ outputMode: e.target.value as "pcm" | "dop" | "native" })
-                        }
-                        className="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
-                      >
-                        {outputModeOptions.map((opt) => (
-                          <option key={opt.value} value={opt.value} className="bg-gray-800">
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-300 mb-2">
-                        目标采样率 (Hz) - 当输出为 PCM 时
+                        最高采样率 (Hz)
                       </label>
                       <select
                         value={settings.targetSampleRate}
@@ -561,51 +605,11 @@ const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
                           176,400 Hz (首选)
                         </option>
                         <option value="352800" className="bg-gray-800">
-                          352,800 Hz (DSD256)
+                          352,800 Hz
                         </option>
                         <option value="705600" className="bg-gray-800">
-                          705,600 Hz (DSD512)
+                          705,600 Hz (DSD128 及以上)
                         </option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-300 mb-2">
-                        DSD 转换质量
-                      </label>
-                      <select
-                        value={settings.dsdQuality}
-                        onChange={(e) =>
-                          setSettings({
-                            dsdQuality: e.target.value as "low" | "standard" | "high" | "ultra",
-                          })
-                        }
-                        className="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
-                      >
-                        {qualityOptions.map((opt) => (
-                          <option key={opt.value} value={opt.value} className="bg-gray-800">
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-300 mb-2">
-                        滤波器类型
-                      </label>
-                      <select
-                        value={settings.filterType}
-                        onChange={(e) =>
-                          setSettings({ filterType: e.target.value as "sharp" | "slow" | "medium" })
-                        }
-                        className="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
-                      >
-                        {filterOptions.map((opt) => (
-                          <option key={opt.value} value={opt.value} className="bg-gray-800">
-                            {opt.label}
-                          </option>
-                        ))}
                       </select>
                     </div>
 
@@ -618,7 +622,7 @@ const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
                         className="w-4 h-4 rounded border-gray-600 text-cyan-500 focus:ring-cyan-500 bg-white/10"
                       />
                       <label htmlFor="dithering" className="text-sm text-gray-300">
-                        启用抖动（Dithering）- 提高低频转换质量
+                        启用抖动（Dithering）- 减少转成 24 位时的量化失真
                       </label>
                     </div>
 
@@ -630,9 +634,9 @@ const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
                           <ul className="text-xs text-gray-400 space-y-1">
                             <li>• DSD (Direct Stream Digital) 是一种超高采样率的数字音频格式</li>
                             <li>• 支持 DSD64/DSD128/DSD256/DSD512 多种规格</li>
-                            <li>• PCM 转换后可直接在任何设备上播放</li>
-                            <li>• DoP 模式可在不支持 DSD 的设备上传输 DSD 信号</li>
-                            <li>• 高质量转换需要更多处理时间</li>
+                            <li>• 转成 24 位 WAV 后，大多数播放器都能直接播放</li>
+                            <li>• 采样率越高文件越大；立体声 176,400 Hz 每分钟约 64 MB</li>
+                            <li>• 转好的文件只暂存在内存里，请及时下载</li>
                           </ul>
                         </div>
                       </div>

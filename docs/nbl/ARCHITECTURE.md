@@ -98,7 +98,7 @@ src/
 ├── services/                  # 18 个生产服务文件（resolver/缓存/元数据/歌词/worker pool 等）
 ├── types/                     # 类型定义（song.ts, emotion.ts, electron.d.ts）
 ├── utils/                     # 工具函数（colorExtractor, formatTime, songValidation, recommendationLogic）
-├── workers/                   # 4 个 Web Workers（conversion, dsd, fingerprint, waveform）
+├── workers/                   # 4 个 Web Workers（conversion, dsd, fingerprint, waveform；dsd 已停用，DSD 转换走 conversion）
 └── context/                   # AudioElementContext（音频元素共享）
 ```
 

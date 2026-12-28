@@ -1,5 +1,10 @@
 ﻿/// <reference lib="webworker" />
 
+/**
+ * @deprecated 已停用，仅保留备查。它不解析 DSF / DFF 容器（文件头、声道交错、位序都被忽略），
+ * 输出不是真实音频。DSD 转换面板现在使用 conversion.worker.ts（FFmpeg）。
+ */
+
 import type { DSDRate, DSDQuality } from "@/store/dsdProcessingStore";
 
 interface DSDConversionMessage {

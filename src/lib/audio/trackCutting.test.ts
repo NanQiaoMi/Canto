@@ -40,6 +40,34 @@ describe("trackCutting", () => {
     expect(parseProbeLog(["in: Invalid data found when processing input"])).toBeNull();
   });
 
+  it("applies the DSD options only to DSD sources", () => {
+    const options = {
+      format: "wav" as const,
+      bitrate: 0,
+      writeMetadata: false,
+      totalTracks: 1,
+      dsdSampleRate: 352800,
+      dither: true,
+      keepSourceTags: true,
+    };
+    const args = (codec: string) =>
+      buildCutArgs(
+        options,
+        track,
+        parseProbeLog([`Stream #0:0: Audio: ${codec}`])!,
+        "in",
+        "out"
+      ).join(" ");
+
+    const dsd = args("dsd_lsbf_planar, 705600 Hz, stereo, fltp");
+    expect(dsd).toContain("-map_metadata 0");
+    expect(dsd).toContain("aresample=352800:osf=s32:output_sample_bits=24");
+    expect(dsd).toContain("-ar 352800 -c:a pcm_s24le");
+    // 源文件解码后只有 352.8 kHz 时不会被强行升到更高
+    expect(args("dsd_lsbf_planar, 352800 Hz, stereo, fltp")).toContain("-ar 352800");
+    expect(args("flac, 44100 Hz, stereo, s16")).not.toContain("aresample");
+  });
+
   it("keeps lossless quality and caps lossy formats at 48 kHz", () => {
     expect(argsFor("flac", HI_RES_LOG)).toContain("-ar 96000 -c:a flac -sample_fmt s32");
     expect(argsFor("wav", HI_RES_LOG)).toContain("-ar 96000 -c:a pcm_s24le");
