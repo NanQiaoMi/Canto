@@ -192,6 +192,9 @@ describe("SearchPanel", () => {
     mocks.playlistSongs = [];
     vi.spyOn(window, "alert").mockImplementation(() => undefined);
     useSearchStore.setState(useSearchStore.getInitialState(), true);
+    // The panel searches again 300 ms after opening. On a slow machine that real search would
+    // replace the seeded results with matches from the empty test library (and go online).
+    useSearchStore.setState({ search: vi.fn() });
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
