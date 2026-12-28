@@ -174,14 +174,14 @@ export const useStatsAchievementsStore = create<StatsAchievementsState>()(
         }
       },
 
-      checkAchievements: (stats) => {
+      checkAchievements: (stats, only) => {
         const { achievements, unlockAchievement } = get();
 
         const currentHour = new Date().getHours();
         const currentDay = new Date().getDay();
 
         achievements.forEach((achievement) => {
-          if (achievement.unlocked) return;
+          if (achievement.unlocked || (only && achievement.conditionType !== only)) return;
 
           const progress = computeAchievementProgress(achievement, stats, currentHour, currentDay);
 

@@ -80,7 +80,7 @@ export interface StatsAchievementsState {
   getStatsForPeriod: (period: StatsPeriod) => ListeningStats;
 
   unlockAchievement: (achievementId: string) => void;
-  checkAchievements: (stats: ListeningStats) => void;
+  checkAchievements: (stats: ListeningStats, only?: Achievement["conditionType"]) => void;
   getAchievementsByCategory: (category: Achievement["category"]) => Achievement[];
   getAchievementsByDifficulty: (difficulty: Achievement["difficulty"]) => Achievement[];
   getProgress: (achievementId: string) => { current: number; total: number };

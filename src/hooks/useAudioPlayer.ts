@@ -12,8 +12,6 @@ import {
   getOfflineAudio,
   saveOfflineAudio,
 } from "@/services/localMusicStorage";
-import { useStatsAchievementsStore } from "@/store/statsAchievementsStore";
-import { useListeningJournalStore } from "@/store/listeningJournalStore";
 import { getAudioEffectsManager } from "@/lib/audio/AudioEffectsManager";
 import { AudioEngine } from "@/lib/audio/AudioEngine";
 import { playbackMediaBridge } from "@/lib/playback/mediaBridge";
@@ -24,7 +22,6 @@ import {
 } from "@/lib/playback/requestCoordinator";
 import { resolveFirstSound } from "@/lib/playback/sourceResolver";
 import { CrossfadeMixer } from "@/lib/audio/CrossfadeMixer";
-import { deriveJournalMood } from "@/lib/journal/listeningJournal";
 import {
   MISSING_AUDIO_SOURCE_MESSAGE,
   createAudioElementLoadError,
@@ -52,7 +49,7 @@ import type { PlaybackMachineEvent } from "@/lib/audio/playbackStateMachine";
 import { playbackClock } from "@/lib/audio/PlaybackClock";
 import { getPlaybackClockSnapshot } from "@/lib/playback/playbackClock";
 import { shouldAcceptPlaybackMediaEvent } from "@/lib/audio/playbackMediaEventGuard";
-import { getPlayerPlaybackRate, getPlayerSnapshot } from "@/store/actions/playbackActions";
+import { getPlayerPlaybackRate } from "@/store/actions/playbackActions";
 import { showToast } from "@/store/actions/uiActions";
 import { getPlaybackRuntimeSnapshot } from "@/store/actions/playbackRuntimeActions";
 import {
@@ -71,7 +68,6 @@ import {
   getPlayerCurrentTime,
   getPlayerLoopMode,
   getQueueSnapshot,
-  getSongEmotion,
   incrementABLoopCount,
   isPlaybackIntentActive,
   nextPlayback,
@@ -80,8 +76,13 @@ import {
   setAudioError,
   setAudioLoading,
   togglePlaybackIntent,
-  trimListeningJournal,
 } from "@/store/actions/playbackEngineActions";
+import {
+  finishListening,
+  flushListening,
+  suspendListening,
+  trackListening,
+} from "@/store/actions/listeningRecordActions";
 import { markPlayback } from "@/lib/perf/playbackMarks";
 
 // Module-level shared state to persist across hook unmounts/remounts
@@ -96,7 +97,6 @@ const isPlayingRef: { current: boolean } = { current: false };
 const currentSongIdRef: { current: string | null } = { current: null };
 const loadedSongIdRef: { current: string | null } = { current: null };
 const loadedSongSourceKeyRef: { current: string | null } = { current: null };
-const lastRecordedSongIdRef: { current: string | null } = { current: null };
 const lastToastSongIdRef: { current: string | null } = { current: null };
 // 最近一次播放尝试的 signal：监听器里的抢救/兜底/后台缓存/预取复用它，
 // 新播放请求（begin 新 token）会把它 abort 掉，旧链路随之中断。
@@ -239,13 +239,6 @@ function isLeader(hookId: string): boolean {
   const first = activeHookIds.values().next().value;
   return first === hookId;
 }
-
-const CONFIRMED_PLAYBACK_SECONDS = 5;
-
-type ManagedAudioElement = HTMLAudioElement & {
-  _vibeListenersAttached?: boolean;
-  _vibeCleanup?: () => void;
-};
 
 type PlaybackErrorLike = {
   name?: string;
@@ -422,28 +415,36 @@ function syncPersistedPlaybackProgress(audio: HTMLAudioElement): void {
 
 // Stable event handlers outside the hook to prevent duplicate listeners
 // and ensure we can attach them once to each audio element
-const detachListeners = (audio: ManagedAudioElement) => {
-  if (typeof audio._vibeCleanup === "function") {
-    audio._vibeCleanup();
-  }
-  audio._vibeCleanup = undefined;
-  audio._vibeListenersAttached = false;
-};
-
 const attachListeners = (
-  audio: ManagedAudioElement,
+  audio: HTMLAudioElement,
   handlePlayError: (error: PlaybackErrorLike, requestId?: number) => void
 ): (() => void) => {
   // S1-6b：原生监听统一由 playbackMediaBridge 持有（每个元素只注册一份 12 事件，
-  // 多实例按引用计数共享）；重新挂载前先释放旧 bundle，避免同一元素叠出第二套监听。
-  detachListeners(audio);
+  // 多实例按引用计数共享，只派发给最后挂载的那个）。每个实例只释放自己的 bundle：
+  // 挂载时若替别人释放，离开首页等页面后全局播放器就再也收不到任何媒体事件。
 
   // S6-9d：timeupdate 的 250ms 节流与 audio/player 双投影写入已下沉到 bridge
   // （同一元素只写一次，多实例不会重复写盘）；这里只保留 AB 循环与下一曲预取，
   // 仍按原生事件频率执行。
 
+  /** 播放记录：正在出声才计时。只认当前机位，交叉淡入时旧歌不会混进来。 */
+  const trackPlayback = () => {
+    const song = getCurrentPlayerSong();
+    const songId = getPlaybackSongIdentity(song);
+    if (!song || !songId || songId !== getPlaybackTargetSongId() || audio.paused) return;
+    trackListening({
+      songId,
+      song,
+      position: audio.currentTime,
+      duration: audio.duration,
+      playbackRate: audio.playbackRate,
+      now: Date.now(),
+    });
+  };
+
   const onTimeUpdate = () => {
     if (!getCurrentAudioOwner(audio)) return;
+    trackPlayback();
 
     const abState = getABLoopSnapshot();
     if (abState.isEnabled && abState.pointA !== null && abState.pointB !== null) {
@@ -637,6 +638,7 @@ const attachListeners = (
       return;
     }
     if (!isPlaybackIntentActive()) return;
+    suspendListening();
     dispatchCurrentAudioEvent(audio, "waiting");
     setConfirmedPlaybackState(false, true);
 
@@ -738,6 +740,7 @@ const attachListeners = (
     // A play event reports intent only; the current source's `playing` event confirms playback.
   };
   const onPause = () => {
+    if (getCurrentAudioOwner(audio)) suspendListening();
     if (
       !shouldAcceptPlaybackMediaEvent("pause", {
         paused: audio.paused,
@@ -777,6 +780,7 @@ const attachListeners = (
     }
     const requestId = dispatchCurrentAudioEvent(audio, "ended");
     if (requestId === null) return;
+    finishListening();
     if (waitingTimeoutRef.current) {
       clearTimeout(waitingTimeoutRef.current);
       waitingTimeoutRef.current = null;
@@ -959,7 +963,7 @@ const attachListeners = (
     }
   };
 
-  const release = playbackMediaBridge.attach(audio, {
+  return playbackMediaBridge.attach(audio, {
     onTimeUpdate: () => onTimeUpdate(),
     onLoadedMetadata: () => onLoadedMetadata(),
     onDurationChange: () => onDurationChange(),
@@ -980,10 +984,6 @@ const attachListeners = (
       }
     },
   });
-
-  audio._vibeListenersAttached = true;
-  audio._vibeCleanup = release;
-  return release;
 };
 
 let isAudioGraphInitialized = false;
@@ -1040,9 +1040,6 @@ export const useAudioPlayer = () => {
   const setIsLoading = usePlayerStore((state) => state.setIsLoading);
   const setError = useAudioStore((state) => state.setError);
   const setDynamicCrossfadeDuration = useAudioStore((state) => state.setDynamicCrossfadeDuration);
-
-  const recordStatsPlay = useStatsAchievementsStore((state) => state.recordPlay);
-  const recordJournalPlay = useListeningJournalStore((state) => state.recordPlay);
 
   const handlePlayError = useCallback(
     async (error: PlaybackErrorLike, requestId = getPlaybackRequestId()) => {
@@ -1279,7 +1276,10 @@ export const useAudioPlayer = () => {
     }
 
     const handleVisiblePlaybackResync = () => {
-      if (document.visibilityState === "hidden") return;
+      if (document.visibilityState === "hidden") {
+        flushListening();
+        return;
+      }
       playbackClock.handleVisibilityChange();
       const activeAudio = audioElementRef.current;
       if (activeAudio) syncPersistedPlaybackProgress(activeAudio);
@@ -1381,6 +1381,8 @@ export const useAudioPlayer = () => {
       }
 
       const previousSongId = currentSongIdRef.current;
+      // 同一首歌换音源重新加载，仍算同一次播放。
+      if (previousSongId !== songId) finishListening();
       currentSongIdRef.current = songId;
       loadingInProgressRequestIdRef.current = requestId;
       // S0-6b：一次真正需要加载的尝试 = 一次播放请求，从这里开始计首声。
@@ -1409,7 +1411,6 @@ export const useAudioPlayer = () => {
         currentAudioUrlRef.current = null;
         loadedSongIdRef.current = null;
         loadedSongSourceKeyRef.current = null;
-        lastRecordedSongIdRef.current = null;
         lastToastSongIdRef.current = null;
         rescueInProgressRef.current = false;
         rescuedUrlsRef.current.clear();
@@ -1783,35 +1784,6 @@ export const useAudioPlayer = () => {
     setIsLoading,
     setDynamicCrossfadeDuration,
   ]);
-
-  useEffect(() => {
-    if (!isLeader(hookId) || !currentSong || !isPlaying) return;
-
-    const songId = currentSong.id;
-    if (lastRecordedSongIdRef.current === songId) return;
-
-    const playedAt = Date.now();
-    const timer = window.setTimeout(() => {
-      const playerState = getPlayerSnapshot();
-      if (!playerState.isPlaying || playerState.currentSong?.id !== songId) return;
-
-      const audio = audioElementRef.current;
-      const elapsedSeconds = Math.round(audio?.currentTime || CONFIRMED_PLAYBACK_SECONDS);
-      const songDuration = Math.round(currentSong.duration || elapsedSeconds);
-      const listenSeconds = Math.min(
-        Math.max(CONFIRMED_PLAYBACK_SECONDS, elapsedSeconds),
-        Math.max(CONFIRMED_PLAYBACK_SECONDS, songDuration)
-      );
-      const mood = deriveJournalMood(getSongEmotion(songId));
-
-      lastRecordedSongIdRef.current = songId;
-      recordStatsPlay(currentSong, listenSeconds, false, false, currentSong.format || "standard");
-      recordJournalPlay({ songId, playedAt, listenSeconds, mood });
-      trimListeningJournal();
-    }, CONFIRMED_PLAYBACK_SECONDS * 1000);
-
-    return () => window.clearTimeout(timer);
-  }, [hookId, currentSong, isPlaying, recordStatsPlay, recordJournalPlay]);
 
   // Side effects sync — S2-1: 音量/静音只在 masterGain 写一次，不写媒体元素。
   useEffect(() => {

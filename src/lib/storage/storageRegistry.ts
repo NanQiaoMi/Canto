@@ -397,6 +397,8 @@ export const EXTERNAL_KEYS: readonly string[] = [
   "mimimusic_active_view",
   "mimimusic_offline_downloads",
   "visualization-v8-store",
+  // 听过的歌 / 歌手 / 专辑名单（lib/stats/listeningHistory）
+  "listening_seen_v1",
 ] as const;
 
 const KEY_PATTERN = /^[a-z0-9][a-z0-9_-]*$/;
