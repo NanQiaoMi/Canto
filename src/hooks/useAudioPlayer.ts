@@ -1357,6 +1357,13 @@ export const useAudioPlayer = () => {
             } catch (e) {
               handlePlayError(e as PlaybackErrorLike, requestId);
             }
+          } else if (audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
+            // 正在放的歌又被点了一次播放：音频不会再发 playing 事件，这里直接确认，
+            // 否则界面一直停在「正在加载」
+            if (dispatchCurrentAudioEvent(audio, "playing") !== null) {
+              setConfirmedPlaybackState(true, false);
+              syncPersistedPlaybackProgress(audio);
+            }
           }
         } else {
           const mixer = CrossfadeMixer.getInstance();

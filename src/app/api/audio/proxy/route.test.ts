@@ -173,6 +173,42 @@ describe("/api/audio/proxy 出站目标校验", () => {
     }
   );
 
+  describe("代理软件 fake-ip（198.18.0.0/15）", () => {
+    beforeEach(() => {
+      lookupMock.mockResolvedValue([{ address: "198.18.0.173", family: 4 }]);
+    });
+
+    it.each(["http://m801.music.126.net/a.mp3", "http://antiserver.kuwo.cn/a.mp3"])(
+      "音乐平台自己的域名放行：%s",
+      async (targetUrl) => {
+        const res = await GET(makeRequest(targetUrl));
+        expect(res.status).toBe(200);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+      }
+    );
+
+    it.each([
+      "http://cdn.example.com/a.mp3",
+      "http://evilqq.com/a.mp3",
+      "http://music.126.net.evil.com/a.mp3",
+      "http://198.18.0.173/a.mp3",
+    ])("其他域名和直接写的地址照旧拦截：%s", async (targetUrl) => {
+      const res = await GET(makeRequest(targetUrl));
+      expect(res.status).toBe(403);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("音乐平台域名解析到私网时照旧拦截", async () => {
+      lookupMock.mockResolvedValue([
+        { address: "198.18.0.173", family: 4 },
+        { address: "192.168.1.10", family: 4 },
+      ]);
+      const res = await GET(makeRequest("http://m801.music.126.net/a.mp3"));
+      expect(res.status).toBe(403);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
   it("拒绝 URL 内嵌凭据", async () => {
     const res = await GET(makeRequest("https://user:secret@cdn.example.com/a.mp3"));
     expect(res.status).toBe(400);

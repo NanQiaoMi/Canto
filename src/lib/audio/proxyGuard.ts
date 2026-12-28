@@ -22,6 +22,21 @@ const BLOCKED_HOSTNAMES = new Set([
 ]);
 const BLOCKED_HOST_SUFFIXES = [".localhost", ".local", ".internal", ".home.arpa", ".localdomain"];
 
+/**
+ * Clash 等代理软件的 fake-ip 模式会把所有域名解析成 198.18.0.0/15，再由代理去连真实地址，
+ * 本机看不到真实 IP。只对下面这些音乐平台自己的域名接受这种结果；
+ * 其他域名、URL 里直接写的 198.18.x.x、以及所有私网地址照旧拦截。
+ */
+const FAKE_IP_TRUSTED_DOMAINS = [
+  "music.126.net",
+  "163.com",
+  "qq.com",
+  "kuwo.cn",
+  "kugou.com",
+  "migu.cn",
+  "douyinvod.com",
+];
+
 export class ProxyTargetError extends Error {
   readonly reason: string;
   readonly status: number;
@@ -146,6 +161,17 @@ export function isBlockedIp(ip: string): boolean {
   return true;
 }
 
+function isFakeIp(ip: string): boolean {
+  const bytes = parseIpv4(ip);
+  return bytes !== null && bytes[0] === 198 && (bytes[1] === 18 || bytes[1] === 19);
+}
+
+function isTrustedForFakeIp(hostname: string): boolean {
+  return FAKE_IP_TRUSTED_DOMAINS.some(
+    (domain) => hostname === domain || hostname.endsWith(`.${domain}`)
+  );
+}
+
 function normalizeHostname(hostname: string): string {
   return hostname.toLowerCase().replace(/^\[/, "").replace(/\]$/, "").replace(/\.$/, "");
 }
@@ -210,6 +236,7 @@ export async function assertProxyTargetResolvable(target: URL): Promise<void> {
     );
   }
   for (const record of records) {
+    if (isFakeIp(record.address) && isTrustedForFakeIp(hostname)) continue;
     if (isBlockedIp(record.address)) {
       throw new ProxyTargetError(
         "blocked-ip",
