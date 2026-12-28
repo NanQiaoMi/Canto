@@ -463,7 +463,7 @@ const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
 
                 {activeTab === "analyze" && (
                   <div className="space-y-4">
-                    <div className="flex justify-between items-center">
+                    <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-3">
                       <div className="text-sm text-gray-400">
                         已选择{" "}
                         <span className="text-emerald-400 font-bold">{selectedSongs.length}</span>{" "}
@@ -474,7 +474,7 @@ const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
                         </span>{" "}
                         首已检测 BPM
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2 whitespace-nowrap">
                         <button
                           onClick={selectAllSongs}
                           className="px-3 py-1 text-xs bg-white/10 hover:bg-white/20 rounded-lg transition-colors text-white"
@@ -500,7 +500,7 @@ const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
                                 ? "请先选择需要检测的歌曲"
                                 : "对已选歌曲进行节拍检测"
                           }
-                          className="px-4 py-1.5 text-xs bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg transition-colors text-white font-medium flex items-center gap-2"
+                          className="px-3 sm:px-4 py-1.5 text-xs bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg transition-colors text-white font-medium flex items-center gap-2"
                         >
                           {isAnalyzing ? (
                             <Loader2 className="w-3 h-3 animate-spin" />
@@ -514,7 +514,7 @@ const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
                         <button
                           onClick={handleFindPairs}
                           disabled={songs.length < 2}
-                          className="px-4 py-1.5 text-xs bg-purple-500 hover:bg-purple-600 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg transition-colors text-white font-medium flex items-center gap-2"
+                          className="px-3 sm:px-4 py-1.5 text-xs bg-purple-500 hover:bg-purple-600 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg transition-colors text-white font-medium flex items-center gap-2"
                         >
                           <SkipForward className="w-3 h-3" />
                           智能匹配
