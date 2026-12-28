@@ -7,8 +7,8 @@ import { useShownView, useViewTravel } from "./useShownView";
 
 function Probe() {
   useViewTravel();
-  const { view, lyrics } = useShownView();
-  return <p>{lyrics ? "lyrics" : view}</p>;
+  const { view, lyrics, isArriving } = useShownView();
+  return <p data-arriving={isArriving}>{lyrics ? "lyrics" : view}</p>;
 }
 
 describe("useShownView", () => {
@@ -85,18 +85,49 @@ describe("useShownView", () => {
     Reflect.deleteProperty(document, "elementFromPoint");
   });
 
-  it("去可视化、开着面板、减少动态效果时直接换", async () => {
+  it("进出可视化收成圆，圆心在唱片上", async () => {
+    const disc = document.createElement("div");
+    disc.dataset.fly = "disc";
+    disc.getBoundingClientRect = () => ({ left: 100, top: 50, width: 200, height: 200 }) as DOMRect;
+    host.append(disc);
     await act(async () => shell().setCurrentView("visualization"));
+    expect(document.documentElement.getAttribute("data-screen-change")).toBe("iris");
+    expect(document.documentElement.style.getPropertyValue("--iris-x")).toBe("200.0px");
+    expect(document.documentElement.style.getPropertyValue("--iris-y")).toBe("150.0px");
+    expect(host.textContent).toBe("home");
+    await flush();
     expect(host.textContent).toBe("visualization");
     await act(async () => shell().setCurrentView("player"));
+    await flush();
     expect(host.textContent).toBe("player");
+    expect(start).toHaveBeenCalledTimes(2);
+  });
+
+  it("纸面收完之前，可视化先不画", async () => {
+    let finish: () => void = () => undefined;
+    start.mockImplementationOnce((update) => {
+      update();
+      const finished = new Promise<void>((resolve) => (finish = resolve));
+      return { ready: Promise.resolve(), finished, skipTransition: skip };
+    });
+    await act(async () => shell().setCurrentView("visualization"));
+    const probe = host.querySelector("p")!;
+    expect(probe.textContent).toBe("visualization");
+    expect(probe.dataset.arriving).toBe("true");
+    await act(async () => finish());
+    expect(probe.dataset.arriving).toBe("false");
+  });
+
+  it("开着面板、减少动态效果时直接换", async () => {
     usePanelStore.getState().openPanel("eq");
-    await act(async () => shell().setCurrentView("home"));
-    expect(host.textContent).toBe("home");
-    usePanelStore.getState().closeAllPanels();
-    vi.stubGlobal("matchMedia", () => ({ matches: true }));
     await act(async () => shell().setCurrentView("player"));
     expect(host.textContent).toBe("player");
+    usePanelStore.getState().closeAllPanels();
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    await act(async () => shell().setCurrentView("home"));
+    expect(host.textContent).toBe("home");
+    await act(async () => shell().setCurrentView("visualization"));
+    expect(host.textContent).toBe("visualization");
     expect(start).not.toHaveBeenCalled();
   });
 });

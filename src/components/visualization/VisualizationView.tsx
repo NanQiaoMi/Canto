@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 
 import { useThemeStore } from "@/store/themeStore";
 import { useUiShellStore } from "@/store/uiShellStore";
+import { useShownView } from "@/hooks/useShownView";
 import { usePlayerStore } from "@/store/playerStore";
 import { useAudioStore } from "@/store/audioStore";
 import { getVisualizationSnapshot } from "@/store/actions/visualizationActions";
@@ -167,7 +168,9 @@ export function VisualizationView() {
   // currentTime、duration、bufferedRanges 属于 4Hz 级高频刷新，已下沉到
   // VisualizationProgressContainer；它们若留在这里，一次 timeupdate 就会重渲染
   // 画布、14 个效果按钮与页眉页脚。
-  const currentView = useUiShellStore((state) => state.currentView);
+  // 纸面收成圆时这里先保持全黑，收完才开始画，不和切换抢显卡
+  const { view: shownView, isArriving = false } = useShownView();
+  const currentView = isArriving ? null : shownView;
   const setCurrentView = useUiShellStore((state) => state.setCurrentView);
   const isTransitioning = useUiShellStore((state) => state.isTransitioning);
   const themeColors = useThemeStore((state) => state.themeColors);
@@ -734,7 +737,7 @@ export function VisualizationView() {
   // 都要整块重建（画布、1000 个粒子、14 个特效初始化），同时还叠着一个作用在全屏画布上的
   // 缩放动画——两者并发就是"切一下卡一下"的来源。改成与 HomeView / PlayerView 一致的常驻
   // 交叉淡入后，三个主视图的切换手感才统一。
-  const isVisible = currentView === "visualization";
+  const isVisible = shownView === "visualization";
 
   const handleTogglePlay = () => {
     if (currentSong) {
@@ -753,7 +756,8 @@ export function VisualizationView() {
       className="stage-dark absolute inset-0 bg-black overflow-hidden font-sans cursor-pointer"
       initial={false}
       animate={{ opacity: isVisible ? 1 : 0 }}
-      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      // 进出都由收圆的动画过渡，自己不再慢慢变淡
+      transition={{ duration: 0 }}
       style={{
         pointerEvents: isVisible ? "auto" : "none",
         // 隐藏时不参与绘制：常驻画布不应有任何渲染开销
@@ -764,7 +768,7 @@ export function VisualizationView() {
       <canvas
         ref={canvasRef}
         className="absolute inset-0 w-full h-full transition-[filter,transform,opacity] duration-1000 ease-out"
-        style={canvasStyle}
+        style={isArriving ? { ...canvasStyle, opacity: 0, transition: "none" } : canvasStyle}
       />
 
       {/* Album Art floating in center */}
@@ -810,7 +814,11 @@ export function VisualizationView() {
           )}
       </AnimatePresence>
 
-      <div className="absolute inset-0 flex flex-col pointer-events-none z-20">
+      <div
+        className={`absolute inset-0 flex flex-col pointer-events-none z-20 ${
+          isArriving ? "invisible opacity-0" : "transition-opacity duration-[var(--move)]"
+        }`}
+      >
         {/* Header */}
         <AnimatePresence>
           {!mouseIdle && (

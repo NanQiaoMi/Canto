@@ -1,7 +1,12 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { readFieldShape } from "@/lib/theme/fieldShape";
-import { canAnimateScreen, changeScreen, finishScreenChange } from "@/lib/theme/screenChange";
-import { getUiShellSnapshot } from "@/store/actions/shellActions";
+import {
+  canAnimate,
+  changeScreen,
+  finishScreenChange,
+  whenScreenSettled,
+} from "@/lib/theme/screenChange";
+import { markField, markIris } from "@/lib/theme/screenMarks";
+import { getUiShellSnapshot, isAnyPanelOpen } from "@/store/actions/shellActions";
 import { useUiShellStore, type ViewType } from "@/store/uiShellStore";
 
 /**
@@ -13,6 +18,8 @@ import { useUiShellStore, type ViewType } from "@/store/uiShellStore";
 export interface ShownView {
   view: ViewType;
   lyrics: boolean;
+  /** 可视化专用：纸面还在收成圆，底下先保持全黑，收完再开始画 */
+  isArriving?: boolean;
 }
 
 let shown: ShownView | null = null;
@@ -35,6 +42,13 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 
+/** 纸面收完了，可视化可以开始画 */
+function markArrived(): void {
+  if (!shown?.isArriving) return;
+  shown = { ...shown, isArriving: false };
+  listeners.forEach((listener) => listener());
+}
+
 /** 没人负责搬家时（组件单独渲染），直接等于当前状态 */
 export function useShownView(): ShownView {
   const view = useUiShellStore((state) => state.currentView);
@@ -49,35 +63,40 @@ export function useShownView(): ShownView {
 
 const isStage = ({ view }: ShownView) => view === "home" || view === "player";
 
-/** 色块是裁出来的形状，截图放大会变形，所以量出前后两个形状，由样式从一个推到另一个 */
-function markField(end: "from" | "to"): void {
-  const field = [...document.querySelectorAll<HTMLElement>('[data-fly="field"]')].at(-1);
-  if (!field) return;
-  const { clip, color } = readFieldShape(field);
-  const { style } = document.documentElement;
-  style.setProperty(`--field-${end}`, clip);
-  style.setProperty(`--field-${end}-color`, color);
-}
-
-/** 首页、播放页、全屏歌词之间搬家；其余页面直接换。只在主页面挂一次。 */
+/** 首页、播放页、全屏歌词之间搬家；进出可视化收成圆；其余直接换。只在主页面挂一次。 */
 export function useViewTravel(): void {
   useEffect(() => {
     setShown(live());
     const unsubscribe = useUiShellStore.subscribe(() => {
       const next = live();
       if (!shown || isSame(shown, next)) return;
-      if (!isStage(shown) || !isStage(next) || !canAnimateScreen()) {
+      const stages = Number(isStage(shown)) + Number(isStage(next));
+      const views = [shown.view, next.view];
+      if (stages === 0 || !canAnimate() || isAnyPanelOpen()) {
         finishScreenChange();
         setShown(next);
         return;
       }
-      markField("from");
-      // 等到真正换的那一刻再读一次：中途可能又点了别的
-      changeScreen(
-        "travel",
-        () => setShown(live()),
-        () => markField("to")
-      );
+      // 等到真正换的那一刻再读一次状态：中途可能又点了别的
+      const update = () => setShown(live());
+      if (stages === 2) {
+        markField("from");
+        changeScreen("travel", update, { onUpdated: () => markField("to") });
+      } else if (views.includes("visualization")) {
+        const isLeaving = isStage(next);
+        if (!isLeaving) markIris();
+        const enter = () => {
+          const target = live();
+          setShown({ ...target, isArriving: target.view === "visualization" });
+        };
+        changeScreen("iris", enter, {
+          onUpdated: isLeaving ? () => void markIris() : undefined,
+        });
+        void whenScreenSettled().then(markArrived);
+      } else {
+        finishScreenChange();
+        setShown(next);
+      }
     });
     return () => {
       unsubscribe();

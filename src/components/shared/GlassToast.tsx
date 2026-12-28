@@ -63,7 +63,10 @@ export const GlassToastContainer: React.FC = () => {
   );
 
   return (
-    <div className="fixed top-[72px] sm:top-[88px] left-1/2 -translate-x-1/2 z-[999999] space-y-2 pointer-events-none flex flex-col items-center">
+    <div
+      data-fly="notice"
+      className="fixed top-[72px] sm:top-[88px] left-1/2 -translate-x-1/2 z-[999999] space-y-2 pointer-events-none flex flex-col items-center"
+    >
       <AnimatePresence mode="popLayout">
         {regularToasts.map((toast) => (
           <ToastItem key={toast.id} toast={toast} />

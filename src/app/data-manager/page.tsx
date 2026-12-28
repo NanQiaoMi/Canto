@@ -1,18 +1,19 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { UnifiedDataManagerHub } from "@/components/library/UnifiedDataManagerHub";
 import { PanelOrchestrator } from "@/components/layout/PanelOrchestrator";
 import { PlayBar } from "@/components/paper/PlayBar";
 import { TopBar } from "@/components/paper/TopBar";
 import { useMissingCovers } from "@/hooks/useMissingCovers";
+import { useRouteArrival, useRouteTravel } from "@/hooks/useRouteTravel";
 import { useRestoreAfterHydration } from "@/hooks/useRestoreAfterHydration";
 import { usePlayerStore } from "@/store/playerStore";
 import { useUiShellStore } from "@/store/uiShellStore";
 
 export default function DataManagerPage() {
-  const router = useRouter();
+  const travel = useRouteTravel();
+  useRouteArrival("/data-manager");
   const [isRestored, setIsRestored] = useState(false);
   useRestoreAfterHydration(useCallback(() => setIsRestored(true), []));
 
@@ -27,19 +28,22 @@ export default function DataManagerPage() {
     useUiShellStore.getState().setCurrentView("home");
     return useUiShellStore.subscribe((state, previous) => {
       if (state.currentView !== previous.currentView && state.currentView !== "home") {
-        router.push("/");
+        travel("/");
       }
     });
-  }, [isRestored, router]);
+  }, [isRestored, travel]);
 
   return (
-    <div className="fixed inset-0 overflow-hidden bg-paper">
+    <div data-scene="library" className="fixed inset-0 overflow-hidden bg-paper">
       <TopBar page="library" />
-      <div className="absolute inset-x-0 bottom-[130px] top-[60px] min-[760px]:bottom-[84px] min-[760px]:top-[76px]">
+      <div
+        data-fly="library"
+        className="absolute inset-x-0 bottom-[130px] top-[60px] min-[760px]:bottom-[84px] min-[760px]:top-[76px]"
+      >
         <UnifiedDataManagerHub
           initialTab="songs"
           isStandalonePage={true}
-          onClose={() => router.push("/")}
+          onClose={() => travel("/")}
         />
       </div>
       <PlayBar />

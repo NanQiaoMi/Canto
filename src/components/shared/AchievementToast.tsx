@@ -48,7 +48,10 @@ export const AchievementToastContainer: React.FC = () => {
   const achievements = toasts.filter((toast) => toast.variant === "achievement");
 
   return (
-    <div className="fixed right-5 top-[72px] sm:right-[6vw] sm:top-[88px] z-[9999] space-y-3 pointer-events-none">
+    <div
+      data-fly="award"
+      className="fixed right-5 top-[72px] sm:right-[6vw] sm:top-[88px] z-[9999] space-y-3 pointer-events-none"
+    >
       <AnimatePresence mode="popLayout">
         {achievements.map((toast) => (
           <div key={toast.id} className="pointer-events-auto">

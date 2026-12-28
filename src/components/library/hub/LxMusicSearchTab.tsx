@@ -32,6 +32,7 @@ import { useUserAccountStore, PlatformType } from "@/store/userAccountStore";
 import { multiSourceResolver } from "@/services/MultiSourceResolver";
 import { LXRunner } from "@/lib/sources/lxRunner";
 import { useSourceConfigStore } from "@/store/sourceConfigStore";
+import { useCoverTravel } from "@/hooks/useCoverTravel";
 import { PlaylistDetailDrawer, DrawerPlaylistInfo } from "./PlaylistDetailDrawer";
 import type { OnlinePlaylistResult } from "@/app/api/playlist/search/route";
 import {
@@ -191,6 +192,7 @@ export const LxMusicSearchTab: React.FC = () => {
   // 歌单详情抽屉
   const [selectedPlaylist, setSelectedPlaylist] = useState<DrawerPlaylistInfo | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const coverTravel = useCoverTravel();
 
   // 右键上下文菜单
   const [contextMenu, setContextMenu] = useState<{
@@ -1097,10 +1099,15 @@ export const LxMusicSearchTab: React.FC = () => {
             {playlistResults.map((p, idx) => (
               <div
                 key={`${p.source}-${p.id}-${idx}`}
-                onClick={() => handleOpenPlaylist(p)}
+                onClick={(event) =>
+                  coverTravel.open(event.currentTarget, () => handleOpenPlaylist(p))
+                }
                 className="group flex flex-col bg-surface-content hover:bg-ink/[0.06] border border-line p-3.5 transition-all hover:scale-[1.03] hover:border-success/40 cursor-pointer"
               >
-                <div className="relative w-full aspect-square overflow-hidden mb-3 bg-ink/[0.05]">
+                <div
+                  data-playlist-cover
+                  className="relative w-full aspect-square overflow-hidden mb-3 bg-ink/[0.05]"
+                >
                   <Image
                     src={p.coverImgUrl || "/default-cover.svg"}
                     alt={p.name}
@@ -1258,7 +1265,7 @@ export const LxMusicSearchTab: React.FC = () => {
       <PlaylistDetailDrawer
         isOpen={isDrawerOpen}
         playlist={selectedPlaylist}
-        onClose={() => setIsDrawerOpen(false)}
+        onClose={() => coverTravel.close(() => setIsDrawerOpen(false))}
       />
 
       {/* ── Toast 悬浮提示 ── */}

@@ -2,7 +2,8 @@
 
 import React from "react";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { useRouteTravel } from "@/hooks/useRouteTravel";
 import { usePanelStore } from "@/store/panelStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { useUiShellStore } from "@/store/uiShellStore";
@@ -100,7 +101,7 @@ export function PlayBar() {
   const isAbLoop = useABLoopStore((state) => state.isEnabled);
   const pointA = useABLoopStore((state) => state.pointA);
   const pointB = useABLoopStore((state) => state.pointB);
-  const router = useRouter();
+  const travel = useRouteTravel();
   const pathname = usePathname();
 
   if (!currentSong) return null;
@@ -121,11 +122,11 @@ export function PlayBar() {
           title="打开播放页"
           onClick={() => {
             setCurrentView("player");
-            if (pathname !== "/") router.push("/");
+            if (pathname !== "/") travel("/");
           }}
           className={styles.song}
         >
-          <span className={styles.cover}>
+          <span data-fly="playbar-cover" className={styles.cover}>
             <Image
               src={currentSong.cover || DEFAULT_COVER_SRC}
               alt=""

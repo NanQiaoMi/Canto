@@ -46,7 +46,8 @@
   font-weight: 700;
   white-space: nowrap;
 }
-.link::after {
+.link::after,
+.current {
   content: "";
   position: absolute;
   inset: auto 0 0;
@@ -58,7 +59,7 @@
 }
 .link:hover::after,
 .link[aria-expanded="true"]::after,
-.top:not([data-menu-open]) .link[aria-current]::after {
+.top:not([data-menu-open]) .current {
   transform: scaleX(1);
 }
 .right {

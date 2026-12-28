@@ -9,7 +9,7 @@ import DataManagerPage from "./page";
 const mocks = vi.hoisted(() => ({ push: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: mocks.push }),
+  useRouter: () => ({ push: mocks.push, prefetch: vi.fn() }),
   usePathname: () => "/data-manager",
 }));
 

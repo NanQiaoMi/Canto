@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   openPanel: vi.fn(),
 }));
 
+vi.mock("@/hooks/useRouteTravel", () => ({ useRouteTravel: () => vi.fn() }));
 vi.mock("@/store/audioStore", () => ({
   useAudioStore: (selector: (state: typeof mocks.audioState) => unknown) =>
     selector(mocks.audioState),

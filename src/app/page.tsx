@@ -40,6 +40,7 @@ const MusicLibrarySyncProvider = dynamic(
   { ssr: false }
 );
 
+import { useRouteArrival } from "@/hooks/useRouteTravel";
 import { useShownView, useViewTravel } from "@/hooks/useShownView";
 import { bootstrapApp } from "@/lib/bootstrap";
 import { hydrateStores } from "@/lib/bootstrapStores";
@@ -58,6 +59,7 @@ import { getHydrationStatus } from "@/lib/hydrationStatus";
  */
 export default function Home() {
   useViewTravel();
+  useRouteArrival("/");
   const { view, lyrics } = useShownView();
   const isTransitioning = useUiShellStore((state) => state.isTransitioning);
 

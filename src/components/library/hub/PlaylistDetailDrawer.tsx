@@ -420,11 +420,11 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
   const visibleTracks = isVirtualized ? filteredTracks.slice(startIndex, endIndex) : filteredTracks;
 
   return (
-    <AnimatePresence>
+    <>
       {isOpen && playlist && (
         <div
           data-library-layer=""
-          className="fixed inset-0 z-50 flex flex-col bg-surface-base text-fg select-none overflow-hidden font-sans animate-fade-in"
+          className="fixed inset-0 z-50 flex flex-col bg-surface-base text-fg select-none overflow-hidden font-sans"
         >
           {/* ── 顶部全局导航栏与面包屑 (Top Bar) ── */}
           <div className="relative z-20 h-16 border-b border-line px-6 lg:px-12 flex items-center justify-between bg-surface-content shrink-0">
@@ -475,7 +475,10 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
             {/* ── 歌单豪华头部 Hero (Playlist Header Hero) ── */}
             <div className="flex flex-col lg:flex-row items-center lg:items-start gap-8 bg-surface-content p-6 lg:p-8 border border-line relative overflow-hidden">
               {/* 歌单封面卡片 */}
-              <div className="relative w-48 h-48 sm:w-56 sm:h-56 lg:w-60 lg:h-60 overflow-hidden border border-line shrink-0 bg-ink/[0.05] group">
+              <div
+                data-playlist-hero
+                className="relative w-48 h-48 sm:w-56 sm:h-56 lg:w-60 lg:h-60 overflow-hidden border border-line shrink-0 bg-ink/[0.05] group"
+              >
                 <Image
                   src={playlist.coverImgUrl || "/default-cover.svg"}
                   alt={playlist.name}
@@ -1063,6 +1066,6 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
           </AnimatePresence>
         </div>
       )}
-    </AnimatePresence>
+    </>
   );
 };

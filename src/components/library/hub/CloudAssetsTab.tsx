@@ -17,6 +17,7 @@ import {
   FolderHeart,
   Search,
 } from "lucide-react";
+import { useCoverTravel } from "@/hooks/useCoverTravel";
 import { PlaylistDetailDrawer, DrawerPlaylistInfo } from "./PlaylistDetailDrawer";
 
 export const CloudAssetsTab: React.FC = () => {
@@ -44,6 +45,7 @@ export const CloudAssetsTab: React.FC = () => {
     null
   );
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const coverTravel = useCoverTravel();
 
   const handleOpenPlaylistDetail = (pl: CloudPlaylistDetail) => {
     const userForSource =
@@ -264,11 +266,16 @@ export const CloudAssetsTab: React.FC = () => {
               return (
                 <div
                   key={pl.id}
-                  onClick={() => handleOpenPlaylistDetail(pl)}
+                  onClick={(event) =>
+                    coverTravel.open(event.currentTarget, () => handleOpenPlaylistDetail(pl))
+                  }
                   className="p-3 bg-surface-content hover:bg-ink/[0.06] border border-line hover:border-info/40 transition-all flex items-center justify-between gap-3 group cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="relative w-11 h-11 overflow-hidden bg-ink/[0.07] border border-line shrink-0">
+                    <div
+                      data-playlist-cover
+                      className="relative w-11 h-11 overflow-hidden bg-ink/[0.07] border border-line shrink-0"
+                    >
                       <img
                         src={pl.coverImgUrl || "/default-cover.svg"}
                         alt={pl.name || "Playlist"}
@@ -444,7 +451,7 @@ export const CloudAssetsTab: React.FC = () => {
       <PlaylistDetailDrawer
         isOpen={isDrawerOpen}
         playlist={selectedDrawerPlaylist}
-        onClose={() => setIsDrawerOpen(false)}
+        onClose={() => coverTravel.close(() => setIsDrawerOpen(false))}
       />
     </div>
   );

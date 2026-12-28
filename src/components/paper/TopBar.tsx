@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { usePanelStore } from "@/store/panelStore";
 import { useUiShellStore } from "@/store/uiShellStore";
 import { useSourceConfigStore } from "@/store/sourceConfigStore";
 import { useUserAccountStore } from "@/store/userAccountStore";
 import { useGestureSettingsStore } from "@/store/gestureSettingsStore";
+import { useRouteTravel } from "@/hooks/useRouteTravel";
 import { useDayNight } from "@/hooks/useDayNight";
 import { useModKeyLabel } from "@/hooks/useModKeyLabel";
 import { Logo } from "@/components/layout/Logo";
@@ -23,7 +23,7 @@ export interface TopBarProps {
 
 /** 全站共用的顶栏：纯文字，直接写在页面上，没有悬浮胶囊。 */
 export function TopBar({ page }: TopBarProps) {
-  const router = useRouter();
+  const travel = useRouteTravel();
   const openPanel = usePanelStore((state) => state.openPanel);
   const setCurrentView = useUiShellStore((state) => state.setCurrentView);
   const isFullscreen = useUiShellStore((state) => state.fullscreenSurface === "panel");
@@ -62,7 +62,7 @@ export function TopBar({ page }: TopBarProps) {
   const goHome = () => {
     setMenu(null);
     setCurrentView("home");
-    if (page === "library") router.push("/");
+    if (page === "library") travel("/");
   };
 
   const open = (target: MenuTarget) => {
@@ -108,6 +108,9 @@ export function TopBar({ page }: TopBarProps) {
     </button>
   );
 
+  // 单独一个元素，换页时才能从旧的那项滑到新的那项
+  const currentLine = <i data-fly="tab" aria-hidden="true" className={styles.current} />;
+
   return (
     <header
       ref={rootRef}
@@ -137,17 +140,19 @@ export function TopBar({ page }: TopBarProps) {
             className={styles.link}
           >
             首页
+            {page === "home" && currentLine}
           </button>
           <button
             type="button"
             aria-current={page === "library" ? "page" : undefined}
             onClick={() => {
               setMenu(null);
-              if (page !== "library") router.push("/data-manager");
+              if (page !== "library") travel("/data-manager");
             }}
             className={styles.link}
           >
             曲库
+            {page === "library" && currentLine}
           </button>
           {menuButton("discover", "发现")}
           {menuButton("tools", "工具")}

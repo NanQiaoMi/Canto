@@ -1,4 +1,4 @@
-/* 整屏的两种大动作（lib/theme/screenChange.ts 按 html 的 data-screen-change 选用）。
+/* 整屏的大动作（lib/theme/screenChange.ts 按 html 的 data-screen-change 选用）。
    切换期间照样能点，点了就去新目标。 */
 ::view-transition {
   pointer-events: none;
@@ -69,6 +69,25 @@
 [data-fly="lyrics-foot"] {
   --fly: canto-lyrics-foot;
 }
+[data-fly="tab"] {
+  --fly: canto-tab;
+}
+[data-fly="notice"] {
+  --fly: canto-notice;
+}
+[data-fly="award"] {
+  --fly: canto-award;
+}
+[data-fly="library"] {
+  --fly: canto-library;
+}
+/* 曲库里没有大唱片，它就缩进播放条的小封面；别的页面上小封面只是播放条的一部分 */
+[data-fly="playbar-cover"] {
+  --fly: none;
+}
+[data-scene="library"] [data-fly="playbar-cover"] {
+  --fly: canto-disc;
+}
 [data-screen-change="travel"] [data-fly] {
   view-transition-name: var(--fly);
 }
@@ -84,8 +103,19 @@
   --travel-ease: cubic-bezier(0.6, 0, 0.15, 1);
 }
 [data-screen-change="travel"]::view-transition-group(*) {
+  z-index: 2;
   animation-duration: var(--move);
   animation-timing-function: var(--travel-ease);
+}
+[data-screen-change="travel"]::view-transition-group(root) {
+  z-index: 0;
+}
+[data-screen-change="travel"]::view-transition-group(canto-bar),
+[data-screen-change="travel"]::view-transition-group(canto-playbar) {
+  z-index: 3;
+}
+[data-screen-change="travel"]::view-transition-group(canto-tab) {
+  z-index: 4;
 }
 [data-screen-change="travel"]::view-transition-old(*) {
   animation: travel-out 0.12s linear both;
@@ -102,6 +132,7 @@
 
 /* 色块不用截图，直接把颜色从旧形状推到新形状 */
 [data-screen-change="travel"]::view-transition-group(canto-field) {
+  z-index: 1;
   width: 100vw;
   height: 100vh;
   transform: none;
@@ -137,10 +168,12 @@
   animation: travel-in 0.2s 0.25s ease-out both;
 }
 /* 顶栏的字压在色块上时换成墨色，跟着色块一起过渡 */
-[data-screen-change="travel"]::view-transition-old(canto-bar) {
+[data-screen-change="travel"]::view-transition-old(canto-bar),
+[data-screen-change="travel"]::view-transition-old(canto-playbar) {
   animation: travel-out var(--move) var(--travel-ease) both;
 }
-[data-screen-change="travel"]::view-transition-new(canto-bar) {
+[data-screen-change="travel"]::view-transition-new(canto-bar),
+[data-screen-change="travel"]::view-transition-new(canto-playbar) {
   animation: travel-in var(--move) var(--travel-ease) both;
 }
 
@@ -163,11 +196,104 @@
   animation: travel-in 0.12s 0.14s linear both;
 }
 
-[data-screen-change="travel"]::view-transition-old(canto-playbar) {
+[data-screen-change="travel"]::view-transition-old(canto-playbar):only-child {
   animation: travel-sink var(--move) var(--travel-ease) both;
 }
-[data-screen-change="travel"]::view-transition-new(canto-playbar) {
+[data-screen-change="travel"]::view-transition-new(canto-playbar):only-child {
   animation: travel-sink var(--move) var(--travel-ease) reverse both;
+}
+
+/* 通知一直在最上面，不参与搬家 */
+[data-screen-change="travel"]::view-transition-group(canto-notice),
+[data-screen-change="travel"]::view-transition-group(canto-award) {
+  z-index: 6;
+}
+
+/* 顶栏当前页的粗线：从旧的那项滑到新的那项 */
+[data-screen-change="travel"]::view-transition-new(canto-tab) {
+  width: 100%;
+  height: 100%;
+  animation: none;
+}
+[data-screen-change="travel"]::view-transition-new(canto-tab):only-child {
+  animation: travel-in 0.2s 0.25s ease-out both;
+}
+
+/* 去曲库：唱片一路缩到底，最后一刻才换成小封面；回来时反过来 */
+[data-screen-change="travel"][data-travel-to="library"]::view-transition-group(canto-disc),
+[data-screen-change="travel"][data-travel-to="stage"]::view-transition-group(canto-disc) {
+  z-index: 5;
+}
+[data-screen-change="travel"][data-travel-to="library"]::view-transition-old(canto-disc) {
+  z-index: 1;
+  animation: travel-out 0.12s 0.33s linear both;
+}
+[data-screen-change="travel"][data-travel-to="library"]::view-transition-new(canto-disc) {
+  animation: travel-in 0.12s 0.33s linear both;
+}
+[data-screen-change="travel"][data-travel-to="stage"]::view-transition-old(canto-disc) {
+  z-index: 1;
+  animation: travel-out 0.1s linear both;
+}
+[data-screen-change="travel"][data-travel-to="stage"]::view-transition-new(canto-disc) {
+  animation: travel-in 0.1s linear both;
+}
+
+/* ─── 收圆：进可视化，纸面以唱片为圆心收拢，露出底下的黑；出来时从圆里展开 ─── */
+[data-screen-change="iris"]::view-transition {
+  background: #000;
+}
+[data-screen-change="iris"]::view-transition-old(root),
+[data-screen-change="iris"]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+[data-screen-change="iris"]:has([data-scene="visualization"])::view-transition-old(root) {
+  z-index: 1;
+  animation: iris-close var(--sweep) cubic-bezier(0.5, 0, 0.2, 1) both;
+}
+[data-screen-change="iris"]:not(:has([data-scene="visualization"]))::view-transition-new(root) {
+  animation: iris-close var(--sweep) cubic-bezier(0.8, 0, 0.5, 1) reverse both;
+}
+@keyframes iris-close {
+  from {
+    clip-path: circle(var(--iris-r) at var(--iris-x) var(--iris-y));
+  }
+  to {
+    clip-path: circle(0 at var(--iris-x) var(--iris-y));
+  }
+}
+
+/* ─── 放大：歌单封面从那一格放大成歌单页的大封面，其余内容随后换上 ─── */
+[data-screen-change="cover"] [data-playlist-hero] {
+  view-transition-name: canto-playlist-cover;
+}
+[data-screen-change="cover"]::view-transition-group(canto-playlist-cover) {
+  animation-duration: var(--move);
+  animation-timing-function: cubic-bezier(0.6, 0, 0.15, 1);
+}
+[data-screen-change="cover"]::view-transition-old(canto-playlist-cover),
+[data-screen-change="cover"]::view-transition-new(canto-playlist-cover) {
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: normal;
+}
+[data-screen-change="cover"]::view-transition-old(canto-playlist-cover) {
+  animation: none;
+}
+[data-screen-change="cover"]::view-transition-new(canto-playlist-cover) {
+  animation: travel-in 0.2s linear both;
+}
+[data-screen-change="cover"]::view-transition {
+  background: rgb(var(--c-paper));
+}
+[data-screen-change="cover"]::view-transition-old(root) {
+  animation: travel-out 0.14s ease-in both;
+  mix-blend-mode: normal;
+}
+[data-screen-change="cover"]::view-transition-new(root) {
+  animation: travel-in 0.25s 0.14s ease-out both;
+  mix-blend-mode: normal;
 }
 
 @keyframes travel-field {
