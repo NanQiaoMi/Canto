@@ -96,9 +96,6 @@ export const SPLASH_STEPS = [
 /** 完整构图出现后再静止 3 个半拍（约 800ms）；退场从这里开始 */
 export const SPLASH_TOTAL_HALF_BEATS = 14;
 
-/** 同会话重复刷新的短版：直接从「锁定」开始 */
-export const SPLASH_SHORT_SKIP_HALF_BEATS = ACT_LOCK.stars.at;
-
 /** 月牙成形之前跳过 → 用淡出而非裂开，避免看到半成品被劈开 */
 export const SPLASH_SPLIT_READY_HALF_BEATS = ACT_CUT.crescent.at + ACT_CUT.crescent.len;
 
@@ -106,8 +103,13 @@ export const toMs = (halfBeats: number): number => Math.round(halfBeats * HALF_B
 
 export const SPLASH_TIMING = {
   fullMs: toMs(SPLASH_TOTAL_HALF_BEATS),
-  shortSkipMs: toMs(SPLASH_SHORT_SKIP_HALF_BEATS),
   splitReadyMs: toMs(SPLASH_SPLIT_READY_HALF_BEATS),
+  /** 起步阶段两帧间隔超过它就算卡住，倒回第 0 帧 */
+  stallMs: 100,
+  /** 起步后连续流畅这么久，才认为已经稳定 */
+  settledMs: 100,
+  /** 等待稳定的上限；超过后不再倒回，避免慢机器一直停在开头 */
+  settleLimitMs: 2000,
   /** reduced-motion：静态构图停留时长 */
   reducedHoldMs: 1200,
   /** 沿横向基准线上下裂开 */

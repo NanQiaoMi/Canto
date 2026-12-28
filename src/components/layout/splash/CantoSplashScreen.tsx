@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
-import { SPLASH_SKIP_VAR, readSplashMode } from "./splashBoot";
+import { readSplashMode } from "./splashBoot";
 import { SPLASH_TIMING } from "./splashTimeline";
 import { SPLASH_ROOT_VARS, SplashArtwork, cx } from "./SplashArtwork";
 import styles from "./CantoSplash.module.css";
@@ -11,19 +11,18 @@ import styles from "./CantoSplash.module.css";
  *
  * 画面全部由 CSS 关键帧驱动（见 CantoSplash.module.css），这里只负责：
  * 1) 把时间轴 / 构图常量写成 CSS 变量；
- * 2) 在水合挂载后锚定播放起点并解除暂停（data-armed="true"），确保 CSS 动画与 JS 退场
- *    计时器完全同步，不被漫长水合吃掉播放时长；
+ * 2) 挂载后等浏览器真正画出首帧，再锚定播放起点并解除暂停（data-armed="true"），确保
+ *    CSS 动画与 JS 退场计时器同步，不被漫长水合吃掉播放时长；
  * 3) 状态机 playing → split | fade → done（done 后整体卸载，不留任何 DOM）。
  *
- * 播不播、播完整版还是短版由 <head> 里的 CantoSplashBootScript 在首帧前决定；
- * 这里读取同一结果来安排退场时刻。
+ * 播不播由 <head> 里的 CantoSplashBootScript 在首帧前决定；要播就每次都播完整版，
+ * 只有用户主动点击或按键才提前退场。
  */
 
 type Phase = "playing" | "split" | "fade" | "done";
 
 interface PlaybackContext {
   t0: number;
-  skipMs: number;
   reduced: boolean;
   exited: boolean;
 }
@@ -32,6 +31,14 @@ function prefersReducedMotion(): boolean {
   return typeof window.matchMedia === "function"
     ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
     : false;
+}
+
+const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock"]);
+
+/** 刷新时按住的键会在新页面继续连发，组合键是别的操作，都不算「跳过」 */
+function isSkipKey(event: KeyboardEvent): boolean {
+  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return false;
+  return !MODIFIER_KEYS.has(event.key);
 }
 
 export function CantoSplashScreen() {
@@ -44,7 +51,7 @@ export function CantoSplashScreen() {
     const ctx = ctxRef.current;
     if (!ctx || ctx.exited) return;
     ctx.exited = true;
-    const progress = performance.now() - ctx.t0 + ctx.skipMs;
+    const progress = performance.now() - ctx.t0;
     setPhase(ctx.reduced || progress < SPLASH_TIMING.splitReadyMs ? "fade" : "split");
   }, []);
 
@@ -57,21 +64,49 @@ export function CantoSplashScreen() {
     }
 
     const reduced = prefersReducedMotion();
-    const skipMs = mode === "short" ? SPLASH_TIMING.shortSkipMs : 0;
-    if (mode === "short" && !root.style.getPropertyValue(SPLASH_SKIP_VAR)) {
-      root.style.setProperty(SPLASH_SKIP_VAR, `${skipMs}ms`);
-    }
+    let timer: number | undefined;
+    const startFromZero = () => {
+      const el = rootRef.current;
+      el?.setAttribute("data-armed", "true");
+      el?.getAnimations?.({ subtree: true }).forEach((animation) => {
+        animation.currentTime = 0;
+      });
+      ctxRef.current = { t0: performance.now(), reduced, exited: false };
+      window.clearTimeout(timer);
+      timer = window.setTimeout(exit, reduced ? SPLASH_TIMING.reducedHoldMs : SPLASH_TIMING.fullMs);
+    };
 
-    // 锚定到实际挂载时刻并同步启动 CSS 关键帧，防止冷启动/慢水合提前触发退场
-    const t0 = performance.now();
-    rootRef.current?.setAttribute("data-armed", "true");
-    ctxRef.current = { t0, skipMs, reduced, exited: false };
-
-    const total = reduced ? SPLASH_TIMING.reducedHoldMs : SPLASH_TIMING.fullMs - skipMs;
-    const timer = window.setTimeout(exit, total);
-    const onKeyDown = () => exit();
+    // 挂载后隔一帧再开跑；冷启动时浏览器在起步阶段可能好几百毫秒画不出画面，开头会被
+    // 吃掉，所以卡住就倒回第 0 帧，直到连续流畅 settledMs 或等满 settleLimitMs 为止。
+    // 后台标签页不派发 rAF，会等用户切过来才播。
+    let frame = 0;
+    let firstAt = 0;
+    let lastAt = 0;
+    const requestTick = () => {
+      frame = window.requestAnimationFrame(tick);
+    };
+    const tick = () => {
+      const now = performance.now();
+      const ctx = ctxRef.current;
+      if (ctx?.exited) return;
+      if (!lastAt) {
+        firstAt = now;
+      } else if (!ctx || now - lastAt > SPLASH_TIMING.stallMs) {
+        startFromZero();
+      } else if (now - ctx.t0 >= SPLASH_TIMING.settledMs) {
+        return;
+      }
+      lastAt = now;
+      if (!ctxRef.current || now - firstAt < SPLASH_TIMING.settleLimitMs) requestTick();
+    };
+    ctxRef.current = null;
+    requestTick();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isSkipKey(event)) exit();
+    };
     window.addEventListener("keydown", onKeyDown);
     return () => {
+      window.cancelAnimationFrame(frame);
       window.clearTimeout(timer);
       window.removeEventListener("keydown", onKeyDown);
     };

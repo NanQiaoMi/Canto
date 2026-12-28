@@ -12,8 +12,6 @@ import {
 import {
   HALF_BEAT_MS,
   SPLASH_CUES,
-  SPLASH_SHORT_SKIP_HALF_BEATS,
-  SPLASH_SPLIT_READY_HALF_BEATS,
   SPLASH_STEPS,
   SPLASH_TIMING,
   SPLASH_TOTAL_HALF_BEATS,
@@ -60,17 +58,13 @@ describe("splashTimeline", () => {
     expect(c.hole.at + c.hole.len).toBeLessThanOrEqual(c.carve.at);
   });
 
-  it("keeps the full run around 3.75s with a ~0.8s hold and a ~1.9s short replay", () => {
+  it("keeps the full run around 3.75s with a ~0.8s hold", () => {
     const ends = listAllCueEnds(CANTO_SPEARS.map((s) => s.delayOrder));
     const holdMs = toMs(SPLASH_TOTAL_HALF_BEATS - Math.max(...ends));
     expect(SPLASH_TIMING.fullMs).toBe(toMs(14));
     expect(SPLASH_TIMING.fullMs).toBeGreaterThan(3500);
     expect(SPLASH_TIMING.fullMs).toBeLessThan(4000);
     expect(holdMs).toBeGreaterThanOrEqual(750);
-    const shortMs = SPLASH_TIMING.fullMs - SPLASH_TIMING.shortSkipMs;
-    expect(shortMs).toBeGreaterThanOrEqual(1400);
-    expect(shortMs).toBeLessThanOrEqual(2000);
-    expect(SPLASH_SHORT_SKIP_HALF_BEATS).toBeGreaterThanOrEqual(SPLASH_SPLIT_READY_HALF_BEATS);
   });
 
   it("serialises cues as CSS custom properties", () => {

@@ -12,8 +12,6 @@ import {
   CantoSplashBootScript,
   SPLASH_BOOT_SCRIPT,
   SPLASH_MODE_ATTR,
-  SPLASH_SEEN_KEY,
-  SPLASH_SKIP_VAR,
   SPLASH_T0_ATTR,
   isSplashBypassed,
 } from "./splashBoot";
@@ -39,7 +37,6 @@ function resetRoot() {
   const html = document.documentElement;
   html.removeAttribute(SPLASH_MODE_ATTR);
   html.removeAttribute(SPLASH_T0_ATTR);
-  html.style.removeProperty(SPLASH_SKIP_VAR);
 }
 
 function stubReducedMotion(reduced: boolean) {
@@ -56,10 +53,21 @@ describe("CantoSplashScreen", () => {
   let root: Root;
 
   const splash = () => container.querySelector<HTMLElement>('[data-testid="canto-splash-screen"]');
-  const mount = () => {
+  const render = () => {
     act(() => {
       root.render(<CantoSplashScreen />);
     });
+  };
+  /** 开屏隔一帧才开跑：先等一帧空闲，再在下一帧启动 */
+  const nextFrame = () => {
+    act(() => {
+      vi.advanceTimersToNextFrame();
+    });
+  };
+  const mount = () => {
+    render();
+    nextFrame();
+    nextFrame();
   };
   const advance = (ms: number) => {
     act(() => {
@@ -68,7 +76,15 @@ describe("CantoSplashScreen", () => {
   };
 
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "performance",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+      ],
+    });
     stubReducedMotion(false);
     resetRoot();
     sessionStorage.clear();
@@ -82,6 +98,7 @@ describe("CantoSplashScreen", () => {
     container.remove();
     resetRoot();
     sessionStorage.clear();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
@@ -150,21 +167,62 @@ describe("CantoSplashScreen", () => {
     expect(splash()).toBeNull();
   });
 
-  it("plays the short replay anchored to mount and syncs the CSS skip variable", () => {
-    document.documentElement.setAttribute(SPLASH_MODE_ATTR, "short");
-    document.documentElement.setAttribute(SPLASH_T0_ATTR, String(Math.round(performance.now())));
-    advance(200); // 水合前已经过去 200ms
-    mount();
+  it("does not start until the page has actually painted", () => {
+    render();
+    expect(splash()?.dataset.armed).toBeUndefined();
+    nextFrame();
+    expect(splash()?.dataset.armed).toBeUndefined();
+    nextFrame();
     expect(splash()?.dataset.armed).toBe("true");
-    expect(document.documentElement.style.getPropertyValue(SPLASH_SKIP_VAR)).toBe(
-      `${SPLASH_TIMING.shortSkipMs}ms`
-    );
+  });
 
-    const shortDuration = SPLASH_TIMING.fullMs - SPLASH_TIMING.shortSkipMs;
-    advance(shortDuration - 1);
+  it("restarts from frame zero when the first frames stall on a cold start", () => {
+    const stalledMs = 600;
+    render();
+    nextFrame();
+    // 起跑后的下一帧晚了 600ms 才画出来
+    vi.spyOn(window, "requestAnimationFrame").mockImplementationOnce((callback) =>
+      window.setTimeout(() => callback(performance.now()), stalledMs)
+    );
+    nextFrame();
+    expect(splash()?.dataset.armed).toBe("true");
+    const animation = { currentTime: stalledMs };
+    splash()!.getAnimations = () => [animation as unknown as Animation];
+    advance(stalledMs);
+    expect(animation.currentTime).toBe(0);
+
+    advance(SPLASH_TIMING.fullMs - 1);
     expect(splash()?.dataset.phase).toBe("playing");
     advance(1);
-    // 短版从「锁定」开始，月牙早已成形 → 裂开退场
+    expect(splash()?.dataset.phase).toBe("split");
+  });
+
+  it("stops waiting for smooth frames after the limit on a slow machine", () => {
+    // 每一帧都要 200ms：不能一直倒回开头
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) =>
+      window.setTimeout(() => callback(performance.now()), 200)
+    );
+    render();
+    advance(SPLASH_TIMING.settleLimitMs + 400 + SPLASH_TIMING.fullMs);
+    expect(splash()?.dataset.phase).toBe("split");
+  });
+
+  it("is not cut short by held keys, modifiers or shortcuts", () => {
+    mount();
+    advance(1000);
+    const ignored: KeyboardEventInit[] = [
+      { key: "F5", repeat: true },
+      { key: "Control", ctrlKey: true },
+      { key: "Shift", shiftKey: true },
+      { key: "r", ctrlKey: true },
+    ];
+    act(() => {
+      ignored.forEach((init) => window.dispatchEvent(new KeyboardEvent("keydown", init)));
+    });
+    expect(splash()?.dataset.phase).toBe("playing");
+    advance(SPLASH_TIMING.fullMs - 1001);
+    expect(splash()?.dataset.phase).toBe("playing");
+    advance(1);
     expect(splash()?.dataset.phase).toBe("split");
   });
 
@@ -180,22 +238,6 @@ describe("CantoSplashScreen", () => {
 
     // 即使 boot t0 早在 3.5s 前就打下，挂载后仍应完整播完 fullMs
     advance(SPLASH_TIMING.fullMs - 1);
-    expect(splash()?.dataset.phase).toBe("playing");
-    advance(1);
-    expect(splash()?.dataset.phase).toBe("split");
-  });
-
-  it("still plays the full short replay after a 3s slow hydration delay", () => {
-    document.documentElement.setAttribute(SPLASH_MODE_ATTR, "short");
-    document.documentElement.setAttribute(SPLASH_T0_ATTR, String(Math.round(performance.now())));
-    advance(3500);
-    mount();
-
-    const shortDuration = SPLASH_TIMING.fullMs - SPLASH_TIMING.shortSkipMs;
-    expect(shortDuration).toBeGreaterThanOrEqual(1400);
-    expect(splash()?.dataset.phase).toBe("playing");
-
-    advance(shortDuration - 1);
     expect(splash()?.dataset.phase).toBe("playing");
     advance(1);
     expect(splash()?.dataset.phase).toBe("split");
@@ -231,19 +273,17 @@ describe("splash boot script", () => {
   it("renders as an inline <head> script", () => {
     const html = renderToStaticMarkup(<CantoSplashBootScript />);
     expect(html).toContain('id="canto-splash-boot"');
-    expect(html).toContain(SPLASH_SEEN_KEY);
+    expect(html).toContain(SPLASH_MODE_ATTR);
   });
 
-  it("plays the full splash first, then the short replay within the same session", () => {
-    runBootScript();
+  it("plays the full splash on every load, including refreshes in the same session", () => {
     const html = document.documentElement;
-    expect(html.getAttribute(SPLASH_MODE_ATTR)).toBe("full");
-    expect(html.getAttribute(SPLASH_T0_ATTR)).toMatch(/^\d+$/);
-    expect(html.style.getPropertyValue(SPLASH_SKIP_VAR)).toBe("");
-
-    runBootScript();
-    expect(html.getAttribute(SPLASH_MODE_ATTR)).toBe("short");
-    expect(html.style.getPropertyValue(SPLASH_SKIP_VAR)).toBe(`${SPLASH_TIMING.shortSkipMs}ms`);
+    for (let load = 0; load < 3; load++) {
+      resetRoot();
+      runBootScript();
+      expect(html.getAttribute(SPLASH_MODE_ATTR)).toBe("full");
+      expect(html.getAttribute(SPLASH_T0_ATTR)).toMatch(/^\d+$/);
+    }
   });
 
   it("turns the splash off for tool windows", () => {

@@ -4,8 +4,7 @@
  * 约定：
  * - 所有元素的基础样式 = 终态构图；关键帧只描述「从哪里来」（from），fill-mode: both。
  *   所以 reduced-motion / 静态半屏 / 动画被关掉时，看到的都是同一张完整构图。
- * - 时序全部来自 TS（splashTimeline.ts）写入的 --t / --len；短版把 --skip 设为
- *   正数，所有 delay 整体前移，关键帧本身不写死时间。
+ * - 时序全部来自 TS（splashTimeline.ts）写入的 --t / --len，关键帧本身不写死时间。
  * - 运动只用 transform / opacity（另有极少量小元素用 clip-path / stroke-dashoffset），
  *   每个要做两段动画的元素都拆成嵌套的两层，避免同一属性上的动画互相覆盖。
  */
@@ -31,7 +30,6 @@
   --wm-x: var(--wm-x-wide);
   --rule-y: var(--oy);
   --wm-size: var(--wm-size-wide);
-  --skip: var(--canto-splash-skip, 0ms);
 
   position: fixed;
   inset: 0;
@@ -61,7 +59,7 @@
 
 .cue {
   animation-duration: var(--len, 300ms);
-  animation-delay: calc(var(--t, 0ms) - var(--skip));
+  animation-delay: var(--t, 0ms);
   animation-fill-mode: both;
   animation-timing-function: var(--ease-snap);
 }
