@@ -19,6 +19,7 @@ import type { SongsSubView } from "@/lib/library/hubTabs";
 import { SongEditForm } from "@/components/library/SongEditForm";
 import { usePlayerStore } from "@/store/playerStore";
 import { LxMusicSearchTab } from "./LxMusicSearchTab";
+import { RecordWall } from "./RecordWall";
 import { TextTabs } from "./TextTabs";
 import styles from "../LibraryHub.module.css";
 
@@ -29,6 +30,7 @@ interface LibrarySongsTabProps {
 }
 
 type SourceFilter = "all" | "local" | "online";
+type SongsLayout = "list" | "wall";
 
 export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
   subView,
@@ -45,6 +47,7 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
 
   const [filterText, setFilterText] = useState("");
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
+  const [layout, setLayout] = useState<SongsLayout>("list");
   const [editingSong, setEditingSong] = useState<Song | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -105,7 +108,7 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
   );
 
   // 正在播的那张从右边切进来；窄屏由样式收起
-  const showRecord = currentSong !== null && filteredSongs.length > 0;
+  const showRecord = currentSong !== null && layout === "list" && filteredSongs.length > 0;
 
   return (
     <div className="space-y-5">
@@ -150,6 +153,15 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
               ]}
               onChange={setSourceFilter}
             />
+            <TextTabs
+              label="显示方式"
+              value={layout}
+              options={[
+                ["list", "列表"],
+                ["wall", "唱片墙"],
+              ]}
+              onChange={setLayout}
+            />
           </div>
 
           {feedback && (
@@ -177,6 +189,8 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
                 </button>
               )}
             </div>
+          ) : layout === "wall" ? (
+            <RecordWall songs={filteredSongs} currentSongId={currentSongId} onPlay={handlePlay} />
           ) : (
             <div>
               {filteredSongs.map((song, idx) => (

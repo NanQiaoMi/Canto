@@ -1,3 +1,4 @@
+import { isPlaceholderCover } from "@/utils/placeholderCover";
 import type { PlaylistGroup } from "@/store/playlistGroupStore";
 import type { Song } from "@/types/song";
 
@@ -74,7 +75,7 @@ export function getShelfEmptyText(browseType: ShelfBrowseType, query: string): s
 
 /** 默认封面和歌单初始化时塞的图库占位图都不算封面 */
 function isRealCover(cover: string | undefined): cover is string {
-  return Boolean(cover) && !cover!.includes("default-cover");
+  return Boolean(cover) && !cover!.includes("default-cover") && !isPlaceholderCover(cover!);
 }
 
 export function pickShelfCovers(songs: Song[], ownCover?: string): string[] {

@@ -1,0 +1,71 @@
+/* 隔列错开半张，像一面贴满的墙 */
+.wall {
+  --columns: 5;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 22px 18px;
+  padding: 8px 0 140px;
+}
+.wall li:nth-child(5n + 2),
+.wall li:nth-child(5n + 4) {
+  position: relative;
+  top: 110px;
+}
+.record {
+  display: block;
+  width: 100%;
+  text-align: center;
+}
+.disc {
+  width: 100%;
+  aspect-ratio: 1;
+  transition: transform 0.18s;
+}
+.record:hover .disc {
+  transform: scale(1.04);
+}
+.name,
+.who {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name {
+  margin-top: 10px;
+  padding: 2px 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.who {
+  padding: 0 6px;
+  font-size: 13px;
+  color: rgb(var(--c-soft));
+}
+.record[aria-current] .name {
+  background: rgb(var(--c-field));
+  color: rgb(var(--c-on-field));
+}
+@media (max-width: 1279px) {
+  .wall {
+    --columns: 4;
+  }
+  .wall li:nth-child(n) {
+    top: 0;
+  }
+  .wall li:nth-child(2n) {
+    position: relative;
+    top: 90px;
+  }
+}
+@media (max-width: 759px) {
+  .wall {
+    --columns: 2;
+    gap: 16px 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .disc {
+    transition: none;
+  }
+}

@@ -29,6 +29,8 @@ export interface EngravedDiscProps {
   stage?: boolean;
   /** 大唱片整张印满，不表示进度（全屏歌词） */
   full?: boolean;
+  /** 滚到附近才刻，离远了就腾出内存（唱片墙） */
+  lazy?: boolean;
   className?: string;
 }
 
@@ -51,12 +53,25 @@ export function EngravedDisc({
   title,
   stage = false,
   full = false,
+  lazy = false,
   className = "",
 }: EngravedDiscProps) {
   const rootRef = useRef<HTMLSpanElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState<DiscSize | null>(null);
   const [field, setField] = useState<string>();
+  const [isNear, setIsNear] = useState(!lazy);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!lazy || !root || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => setIsNear(entries.at(-1)!.isIntersecting),
+      { rootMargin: "400px 0px" }
+    );
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [lazy]);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -91,6 +106,10 @@ export function EngravedDisc({
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !size) return;
+    if (!isNear) {
+      canvas.width = 0;
+      return;
+    }
     let alive = true;
     const song = { id, cover };
     const show = (disc: Engraved | null) => {
@@ -124,7 +143,7 @@ export function EngravedDisc({
       alive = false;
       clearTimeout(timer);
     };
-  }, [id, cover, size, stage]);
+  }, [id, cover, size, stage, isNear]);
 
   return (
     <span

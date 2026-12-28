@@ -169,4 +169,28 @@ describe("LibrarySongsTab", () => {
     });
     expect(container.querySelector('[data-testid="lx-search-tab"]')).not.toBeNull();
   });
+
+  it("shows the filtered songs as a wall of records and plays the one picked", async () => {
+    await act(async () => {
+      root.render(
+        <LibrarySongsTab subView="library" onChangeSubView={vi.fn()} onGoToImport={vi.fn()} />
+      );
+    });
+    const click = (find: (button: HTMLButtonElement) => boolean) =>
+      act(async () => {
+        Array.from(container.querySelectorAll("button")).find(find)!.click();
+      });
+
+    // 默认仍是列表
+    expect(container.querySelector("[data-library-song-id]")).not.toBeNull();
+    await click((button) => button.textContent === "唱片墙");
+    expect(container.querySelector("[data-library-song-id]")).toBeNull();
+    expect(container.querySelectorAll("li")).toHaveLength(2);
+
+    await click((button) => button.getAttribute("aria-label") === "播放 稻香");
+    expect(mocks.playQueue.mock.calls[0][1]).toBe(1);
+
+    await click((button) => button.textContent === "列表");
+    expect(container.querySelectorAll("[data-library-song-id]")).toHaveLength(2);
+  });
 });

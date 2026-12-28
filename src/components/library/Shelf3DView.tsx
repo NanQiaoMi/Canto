@@ -704,10 +704,10 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
             if (isSlotActive && settled && paintedItem !== item && slot.front.map) {
               paintedItem = item;
               const sleeve = slot.front.map as THREE.CanvasTexture;
-              vinyl.paint(sleeve);
+              const field = sampleSleeveField(item);
+              vinyl.paint(sleeve, field);
               // 只改唱片架自己的色带；关掉「动态主题」时用全站的固定色
-              if (isDynamicThemeRef.current)
-                container.style.setProperty("--c-field", sampleSleeveField(item));
+              if (isDynamicThemeRef.current) container.style.setProperty("--c-field", field);
               else container.style.removeProperty("--c-field");
             }
 

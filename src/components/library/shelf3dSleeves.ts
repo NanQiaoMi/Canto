@@ -1,9 +1,11 @@
 import * as THREE from "three";
 import { inkPalette, readCoverInk } from "@/lib/theme/coverInk";
+import { engraveCanvas } from "@/services/discEngraver";
 import type { ShelfItem } from "./shelf3dItems";
 
 const SLEEVE_SIZE = 768;
-const VINYL_SIZE = 512;
+const VINYL_SIZE = 1024;
+const VINYL_GAP = 7;
 const MAX_SCENE_TEXTURES = 16;
 
 // Only successfully loaded covers enter this shared, bounded image cache.
@@ -220,39 +222,40 @@ export function createSleeveStore(anisotropy: number, onPaint: (item: ShelfItem)
   };
 }
 
-/** 黑胶唱片贴图：片心用当前封套的画面 */
+/** 封套里抽出来的唱片：印着封套的颜色，用一根线刻出封套的画面 */
 export function createVinyl(anisotropy: number) {
   const { canvas, ctx } = createCanvas(VINYL_SIZE);
   const texture = createTexture(canvas, anisotropy);
   texture.center.set(0.5, 0.5);
   const c = VINYL_SIZE / 2;
+  let latest = 0;
+
+  const drawBlank = (field: string) => {
+    if (!ctx) return;
+    ctx.fillStyle = `rgb(${field})`;
+    ctx.fillRect(0, 0, VINYL_SIZE, VINYL_SIZE);
+    ctx.strokeStyle = "#191715";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(c, c, c - 2, 0, Math.PI * 2);
+    ctx.stroke();
+    texture.needsUpdate = true;
+  };
 
   return {
     texture,
-    paint(sleeve: THREE.CanvasTexture) {
+    paint(sleeve: THREE.CanvasTexture, field: string) {
       if (!ctx) return;
-      ctx.fillStyle = "#0d0d0f";
-      ctx.fillRect(0, 0, VINYL_SIZE, VINYL_SIZE);
-      for (let r = c * 0.42; r < c * 0.97; r += 3) {
-        // 每隔一段留一条宽间隔，像曲目之间的分隔
-        const gap = Math.floor(r / 3) % 13 === 0;
-        ctx.strokeStyle = gap ? "rgba(255, 255, 255, 0.13)" : "rgba(255, 255, 255, 0.045)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(c, c, r, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(c, c, c * 0.36, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.drawImage(sleeve.image as HTMLCanvasElement, c * 0.64, c * 0.64, c * 0.72, c * 0.72);
-      ctx.restore();
-      ctx.fillStyle = "#0b0b0c";
-      ctx.beginPath();
-      ctx.arc(c, c, c * 0.025, 0, Math.PI * 2);
-      ctx.fill();
-      texture.needsUpdate = true;
+      const turn = ++latest;
+      drawBlank(field);
+      const size = { size: VINYL_SIZE, gap: VINYL_GAP };
+      void engraveCanvas(sleeve.image as HTMLCanvasElement, size).then((bitmap) => {
+        // 刻的时候可能已经翻到下一张
+        if (!bitmap || turn !== latest) return;
+        drawBlank(field);
+        ctx.drawImage(bitmap, 0, 0);
+        texture.needsUpdate = true;
+      });
     },
   };
 }
