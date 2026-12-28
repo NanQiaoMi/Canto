@@ -9,7 +9,7 @@ import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import { useBilingualLyricParser } from "@/hooks/useBilingualLyricParser";
 import { useLyricSettingsStore } from "@/store/lyricSettingsStore";
 import { usePanelStore } from "@/store/panelStore";
-import { lyricSpacing } from "@/lib/lyrics/lyricLayout";
+import { lyricFontClass, lyricSpacing } from "@/lib/lyrics/lyricLayout";
 
 interface LyricVisualizerProps {
   lyrics?: string;
@@ -73,16 +73,7 @@ export const LyricVisualizer: React.FC<LyricVisualizerProps> = ({
     }
   }, [alignment]);
 
-  const fontFamilyClass = useMemo(() => {
-    switch (fontFamily) {
-      case "serif":
-        return "font-serif";
-      case "cursive":
-        return "font-mono";
-      default:
-        return "font-sans";
-    }
-  }, [fontFamily]);
+  const fontFamilyClass = lyricFontClass(fontFamily);
 
   // 判断是否为纯音乐/超短曲目（<= 3 行）
   const isInstrumentalOrShort = useMemo(() => {

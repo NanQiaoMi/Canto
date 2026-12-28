@@ -1,5 +1,5 @@
-// S6-11 persistence-version contract: 4 of the 43 persist configs declare a zustand version
-// today. The 39 unversioned owners are an explicit ratchet: adding (or dropping)
+// S6-11 persistence-version contract: 5 of the 43 persist configs declare a zustand version
+// today. The 38 unversioned owners are an explicit ratchet: adding (or dropping)
 // version/migrate must update this table, otherwise the v0->v1 fixture migration plan stays
 // impossible (no migrate hook runs without a declared version).
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -22,6 +22,7 @@ const DECLARED_VERSIONS = {
   aiStore: { version: 1, hasMigrate: true }, // AI_STORE_VERSION + normalizePersistedAIState
   eqStore: { version: 2, hasMigrate: true }, // S6-5 v2: legacy audio-store-v4 EQ fields
   gestureSettingsStore: { version: 1, hasMigrate: false }, // sanitize/merge handles old shape
+  lyricSettingsStore: { version: 1, hasMigrate: true }, // v0 sans-serif rendered as serif
   uiStore: { version: 2, hasMigrate: false }, // v2 partialize, unknown legacy keys dropped
 } as const;
 const UNWIRED_VERSIONS = STORAGE_REGISTRY.filter(
@@ -34,8 +35,8 @@ afterEach(() => {
 });
 
 describe("persistence version contract (S6-11)", () => {
-  it("documents the 4 declared versions and ratchets the other 39", () => {
-    expect(UNWIRED_VERSIONS).toHaveLength(39);
+  it("documents the 5 declared versions and ratchets the other 38", () => {
+    expect(UNWIRED_VERSIONS).toHaveLength(38);
     expect(new Set([...Object.keys(DECLARED_VERSIONS), ...UNWIRED_VERSIONS]).size).toBe(
       STORAGE_REGISTRY.length
     );
@@ -62,7 +63,7 @@ describe("persistence version contract (S6-11)", () => {
     }
   });
 
-  it("runs the declared 0 -> 1 migration for the only store that has one", async () => {
+  it("runs the declared 0 -> 1 migration for the AI store", async () => {
     const key = "mimi-ai-store";
     const legacyConfig = {
       id: "cfg-legacy",

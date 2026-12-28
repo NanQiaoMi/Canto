@@ -9,9 +9,9 @@ const BASE_LINE_HEIGHT = 1.5;
 export const INACTIVE_LINE_SCALE = 0.64;
 
 export function lyricFontClass(fontFamily: LyricFontFamily): string {
-  if (fontFamily === "serif") return "font-serif";
-  if (fontFamily === "cursive") return "font-mono";
-  return "font-sans";
+  if (fontFamily === "sans-serif") return "font-lyric-sans";
+  if (fontFamily === "cursive") return "font-lyric-hand";
+  return "font-serif";
 }
 
 export function lyricAlignClass(alignment: LyricAlignment): string {

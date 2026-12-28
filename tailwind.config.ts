@@ -5,6 +5,7 @@ const config: Config = {
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
+    "./src/lib/lyrics/**/*.ts",
   ],
   darkMode: "class",
   theme: {
@@ -42,6 +43,17 @@ const config: Config = {
           "STSong",
           "serif",
         ],
+        // 歌词字体选项：界面的 sans / serif 都是宋体，歌词要能真正选到黑体和手写体
+        "lyric-sans": [
+          "PingFang SC",
+          "Noto Sans SC",
+          "Source Han Sans SC",
+          "Microsoft YaHei",
+          "Segoe UI",
+          "sans-serif",
+        ],
+        // 西文手写体在前（不含汉字），汉字落到系统自带的楷体（行楷加粗后小字会糊）
+        "lyric-hand": ["Segoe Print", "Bradley Hand", "Kaiti SC", "KaiTi", "STKaiti", "cursive"],
       },
       colors: {
         // 旧调色板：仍被现有组件使用，阶段 5 换皮时逐步退场，不在新代码里使用。

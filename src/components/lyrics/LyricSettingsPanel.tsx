@@ -465,7 +465,9 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
                         fontFamily === option.value
                       )}`}
                     >
-                      <div className="text-caption font-bold">{option.label}</div>
+                      <div className={`text-subhead font-bold ${lyricFontClass(option.value)}`}>
+                        {option.label}
+                      </div>
                     </button>
                   ))}
                 </div>
