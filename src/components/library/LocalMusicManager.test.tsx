@@ -380,4 +380,63 @@ describe("LocalMusicManager", () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it("updates the library once per batch instead of re-reading storage for every song", async () => {
+    class OkAudio {
+      duration = 120;
+      addEventListener(event: string, callback: () => void) {
+        if (event === "loadedmetadata") {
+          queueMicrotask(callback);
+        }
+      }
+    }
+
+    const saved: unknown[] = [];
+    mocks.saveMusicFile.mockImplementation(async (music: unknown) => {
+      saved.push(music);
+    });
+    mocks.getAllStoredMusic.mockImplementation(async () => [...saved]);
+    vi.stubGlobal("Audio", OkAudio);
+
+    try {
+      const [{ LocalMusicManager }, { usePlaylistStore: currentPlaylistStore }] = await Promise.all(
+        [import("./LocalMusicManager"), import("@/store/playlistStore")]
+      );
+      currentPlaylistStore.setState(currentPlaylistStore.getInitialState(), true);
+
+      await act(async () => {
+        root.render(<LocalMusicManager />);
+      });
+      await vi.waitFor(() => expect(mocks.getAllStoredMusic).toHaveBeenCalled());
+      mocks.getAllStoredMusic.mockClear();
+
+      let songListChanges = 0;
+      const unsubscribe = currentPlaylistStore.subscribe((state, previous) => {
+        if (state.songs !== previous.songs) songListChanges += 1;
+      });
+
+      const fileInput = container.querySelector('input[accept*=".mp3"]') as HTMLInputElement;
+      setInputFiles(
+        fileInput,
+        Array.from(
+          { length: 12 },
+          (_, index) =>
+            new File([new Uint8Array(index + 1)], `song${index + 1}.mp3`, { type: "audio/mpeg" })
+        )
+      );
+      await act(async () => {
+        fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await vi.waitFor(() => expect(container.textContent).toContain("本地音乐库: 12 首"));
+      unsubscribe();
+
+      expect(saved).toHaveLength(12);
+      expect(currentPlaylistStore.getState().songs).toHaveLength(12);
+      expect(songListChanges).toBe(1);
+      // 导入前查重一次，整批完成后刷新列表一次
+      expect(mocks.getAllStoredMusic).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

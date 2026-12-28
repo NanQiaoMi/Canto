@@ -4,7 +4,6 @@ import React, { useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { usePlaylistStore } from "@/store/playlistStore";
 import {
-  selectAddSong,
   selectImportSongs,
   selectRemoveSong,
   selectSongs,
@@ -23,6 +22,7 @@ import Image from "next/image";
 
 import type { MediaTagResult } from "jsmediatags";
 import { DIRECTORY_INPUT_PROPS } from "./directoryInputProps";
+import { readAudioDuration } from "@/utils/audioDuration";
 import { createPlaceholderCover } from "@/utils/placeholderCover";
 import { storedMusicToSong } from "@/utils/storedMusicToSong";
 import {
@@ -46,7 +46,6 @@ interface ProcessingFile {
 }
 
 export const LocalMusicManager: React.FC = () => {
-  const addSong = usePlaylistStore(selectAddSong);
   const removeSong = usePlaylistStore(selectRemoveSong);
   const importSongs = usePlaylistStore(selectImportSongs);
   const playlistSongs = usePlaylistStore(selectSongs);
@@ -164,44 +163,6 @@ export const LocalMusicManager: React.FC = () => {
     });
   };
 
-  const getAudioDuration = (file: File): Promise<number> => {
-    return new Promise((resolve, reject) => {
-      const audio = new Audio();
-      const url = URL.createObjectURL(file);
-      let settled = false;
-
-      const cleanup = () => {
-        window.clearTimeout(timer);
-        URL.revokeObjectURL(url);
-      };
-
-      const timer = window.setTimeout(() => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        resolve(180);
-      }, 3000);
-
-      audio.addEventListener("loadedmetadata", () => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        const duration =
-          Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 180;
-        resolve(duration);
-      });
-
-      audio.addEventListener("error", () => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        reject(new Error("音频文件损坏或格式不受支持"));
-      });
-
-      audio.src = url;
-    });
-  };
-
   const fileToArrayBuffer = (file: File): Promise<ArrayBuffer> => {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -285,6 +246,7 @@ export const LocalMusicManager: React.FC = () => {
     }
 
     const batchResults: ImportItemResult[] = [];
+    const importedSongs: Song[] = [];
 
     for (let i = 0; i < audioFiles.length; i++) {
       const file = audioFiles[i];
@@ -309,7 +271,7 @@ export const LocalMusicManager: React.FC = () => {
 
       let rawDuration: number;
       try {
-        rawDuration = await getAudioDuration(file);
+        rawDuration = await readAudioDuration(file);
       } catch (error) {
         const reason =
           error instanceof Error && error.message ? error.message : "音频文件损坏或格式不受支持";
@@ -390,8 +352,7 @@ export const LocalMusicManager: React.FC = () => {
           format: storedMusic.fileName.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase(),
         };
 
-        // Add to playlist
-        addSong(song);
+        importedSongs.push(song);
         duplicateDetector.recordImported(fingerprint);
 
         setProcessingFiles((prev) =>
@@ -423,8 +384,11 @@ export const LocalMusicManager: React.FC = () => {
     setShowSkippedDuplicates(summary.duplicates > 0 && summary.duplicates <= 5);
     setIsProcessing(false);
 
-    // Reload songs
-    await loadStoredMusic();
+    // 整批只更新一次曲库：曲库每变一次，本面板和存储统计都会把 IndexedDB 里的音频全部重读一遍，
+    // 逐首更新会让导入越来越慢。更新后由上面的 effect 重新加载本地列表。
+    if (importedSongs.length > 0) {
+      importSongs(importedSongs);
+    }
 
     // Auto close modal only when all files succeeded cleanly
     if (summary.failed === 0 && summary.duplicates === 0) {
