@@ -1,6 +1,5 @@
 import React, { type CSSProperties } from "react";
 import {
-  CANTO_SPEAR_ANATOMY,
   CANTO_STAR_NODE_PATHS,
   CANTO_STAR_NODE_RADIUS,
   CANTO_TAPERED_ORBIT_PATHS,
@@ -17,6 +16,7 @@ import {
   SPLASH_META,
   SPLASH_ORBIT_REVEAL,
   SPLASH_PRIMITIVES,
+  SPLASH_SPEARS,
   columnEdgeVw,
 } from "./splashComposition";
 import {
@@ -36,7 +36,7 @@ import styles from "./CantoSplash.module.css";
 
 /**
  * 开屏的一整张构图。live=true 时带全部过渡元素并按时间轴播放；
- * live=false 是静态终态（退场裂开的两半用），不渲染任何过渡元素。
+ * live=false 是静态终态（退场时用），不渲染任何过渡元素。
  */
 
 const TERRA = "#D97757";
@@ -70,10 +70,11 @@ export const SPLASH_ROOT_VARS = vars({
   "--bar-angle": `${SPLASH_BAR_ANGLE_DEG}deg`,
   "--fade-ms": `${SPLASH_TIMING.fadeExitMs}ms`,
   "--split-ms": `${SPLASH_TIMING.splitExitMs}ms`,
+  "--split-delay": `${SPLASH_TIMING.splitDelayMs}ms`,
 });
 
 interface CompositionProps {
-  /** false = 静态终态（退场裂开用的两半），不渲染任何过渡元素 */
+  /** false = 静态终态（退场时用），不渲染任何过渡元素 */
   live: boolean;
   idPrefix: string;
 }
@@ -117,7 +118,7 @@ export function SplashArtwork({ live, idPrefix }: CompositionProps) {
         {SPLASH_META}
       </span>
 
-      {/* 网格 + 基准轴：终态退为盲印 */}
+      {/* 网格 + 基准轴：徽标成形时淡出 */}
       <div className={cx(styles.ghost, styles.cue)} style={timed(C.ghost)}>
         {SPLASH_COLUMN_EDGES_VW.map((edge, i) => (
           <span
@@ -141,7 +142,7 @@ export function SplashArtwork({ live, idPrefix }: CompositionProps) {
         <div className={cx(styles.barInner, styles.cue)} style={timed(C.bar)} />
       </div>
 
-      <div className={styles.emblem}>
+      <div className={styles.emblem} data-part="emblem">
         {live && (
           <>
             {/* 基准原点准星 */}
@@ -261,14 +262,14 @@ export function SplashArtwork({ live, idPrefix }: CompositionProps) {
           </svg>
         </div>
 
-        {/* 光矛：从根部按层级依次伸出 */}
-        {CANTO_SPEAR_ANATOMY.map((spear) => (
+        {/* 光矛：从月牙正中向两侧依次展开 */}
+        {SPLASH_SPEARS.map((spear) => (
           <div
             key={spear.id}
             className={cx(styles.layer, styles.grow, styles.cue)}
             style={{
               transformOrigin: `${spear.base.x}% ${spear.base.y}%`,
-              ...timed(staggerCue(C.spears, spear.delayOrder, SPEAR_STEP)),
+              ...timed(staggerCue(C.spears, spear.fanOrder, SPEAR_STEP)),
             }}
           >
             <svg className={styles.svg} viewBox="0 0 100 100">

@@ -21,50 +21,50 @@ export interface SplashCue {
 
 const cue = (at: number, len: number): SplashCue => ({ at, len });
 
-/** 节拍 0–1：纸、网格、基准轴 */
+/** 第 1 幕：纸、网格、基准轴 */
 const ACT_AXIS = {
   frame: cue(0, 1.5),
-  grid: cue(0.25, 2),
-  axisH: cue(0.5, 2.5),
-  axisV: cue(1, 2),
-  reticle: cue(1.5, 1),
+  grid: cue(0, 1.75),
+  axisH: cue(0.25, 2),
+  axisV: cue(0.5, 1.75),
+  reticle: cue(1, 1),
 } as const;
 
-/** 节拍 1½–2：斜杠切入 + 三组基本形滑入落位 */
+/** 第 2 幕：斜杠切入 + 三组基本形滑入落位（与网格收尾重叠） */
 const ACT_FORM = {
-  bar: cue(2, 2),
-  disc: cue(2, 2),
-  /** 内孔落下后停在开口外侧（第 4 半拍），等切削开始 */
-  hole: cue(2.5, 1.5),
-  squares: cue(3, 2),
+  bar: cue(1.25, 1.75),
+  disc: cue(1.25, 1.75),
+  /** 内孔落下后停在开口外侧（第 3 半拍），等切削开始 */
+  hole: cue(1.75, 1.25),
+  squares: cue(2, 1.75),
   /** 尺寸标注在内孔停稳时出现，切削进行中淡出 */
-  holeLabel: cue(4, 1.5),
+  holeLabel: cue(3, 1.25),
 } as const;
 
-/** 节拍 3：布尔相减出月牙、光矛伸出、轨道描出 */
+/** 第 3 幕：布尔相减出月牙、光矛展开、轨道描出 */
 const ACT_CUT = {
-  carve: cue(4.5, 1.5),
-  crescent: cue(6, 0.5),
+  carve: cue(3.25, 1.25),
+  crescent: cue(4.5, 0.5),
   /** 真月牙盖上之后，用来切削的两枚圆退场 */
-  lunaOut: cue(6.5, 0.5),
-  /** 第一根光矛的起点；之后按 delayOrder 每级晚 SPEAR_STEP 半拍 */
-  spears: cue(5, 1.5),
-  orbits: cue(5, 2),
+  lunaOut: cue(5, 0.5),
+  /** 正中光矛的起点；之后向两侧每展开一级晚 SPEAR_STEP 半拍 */
+  spears: cue(3.75, 1.5),
+  orbits: cue(3.75, 1.75),
 } as const;
 
-/** 节拍 4：拧紧、网格退为盲印、斜杠变下划线 */
+/** 第 4 幕：拧紧、网格淡出、斜杠变下划线 */
 const ACT_LOCK = {
-  stars: cue(7, 1.5),
-  ghost: cue(7, 2),
-  barMorph: cue(7, 2),
-  transientOut: cue(7, 1),
+  barMorph: cue(5, 1.5),
+  stars: cue(5.25, 1.25),
+  ghost: cue(5.25, 1.5),
+  transientOut: cue(5.25, 0.75),
 } as const;
 
-/** 节拍 5：字标与说明 */
+/** 第 5 幕：字标与说明 */
 const ACT_TYPE = {
-  /** 第一个字母的起点；之后每个字母晚 LETTER_STEP 半拍 */
-  letters: cue(8, 2),
-  caption: cue(9.5, 1.5),
+  /** 下划线落稳（第 6.5 半拍）后第一个字母才升起；之后每个字母晚 LETTER_STEP 半拍 */
+  letters: cue(6.5, 1.75),
+  caption: cue(7.75, 1.5),
 } as const;
 
 export const SPLASH_CUES = {
@@ -77,7 +77,7 @@ export const SPLASH_CUES = {
 
 export type SplashCueName = keyof typeof SPLASH_CUES;
 
-export const SPEAR_STEP = 0.5;
+export const SPEAR_STEP = 0.25;
 export const LETTER_STEP = 0.25;
 export const WORDMARK = "CANTO";
 
@@ -93,8 +93,11 @@ export const SPLASH_STEPS = [
   { id: "type", label: "TYPE", at: ACT_TYPE.letters.at },
 ] as const;
 
-/** 完整构图出现后再静止 3 个半拍（约 800ms）；退场从这里开始 */
-export const SPLASH_TOTAL_HALF_BEATS = 14;
+/** 所有动作结束的时刻：画面从此静止，主界面在这时开始在开屏底下绘制 */
+export const SPLASH_REVEAL_HALF_BEATS = 9.25;
+
+/** 完整构图至少静止约 470ms；退场从这里开始（主界面没画好会再等） */
+export const SPLASH_TOTAL_HALF_BEATS = 11;
 
 /** 月牙成形之前跳过 → 用淡出而非裂开，避免看到半成品被劈开 */
 export const SPLASH_SPLIT_READY_HALF_BEATS = ACT_CUT.crescent.at + ACT_CUT.crescent.len;
@@ -103,17 +106,27 @@ export const toMs = (halfBeats: number): number => Math.round(halfBeats * HALF_B
 
 export const SPLASH_TIMING = {
   fullMs: toMs(SPLASH_TOTAL_HALF_BEATS),
+  revealMs: toMs(SPLASH_REVEAL_HALF_BEATS),
   splitReadyMs: toMs(SPLASH_SPLIT_READY_HALF_BEATS),
   /** 起步阶段两帧间隔超过它就算卡住，倒回第 0 帧 */
   stallMs: 100,
-  /** 起步后连续流畅这么久，才认为已经稳定 */
+  /** 开跑前要求连续流畅的时长（约两帧） */
+  warmupCalmMs: 20,
+  /** 连续流畅这么久，才认为已经稳定 */
   settledMs: 100,
-  /** 等待稳定的上限；超过后不再倒回，避免慢机器一直停在开头 */
-  settleLimitMs: 2000,
+  /** 起步等待的上限，避免慢机器一直停在开头 */
+  settleLimitMs: 1000,
+  /** 退场起步的卡顿判定与等待上限 */
+  exitStallMs: 60,
+  exitSettleLimitMs: 400,
+  /** 退场前等主界面画好的上限 */
+  revealLimitMs: 2000,
   /** reduced-motion：静态构图停留时长 */
   reducedHoldMs: 1200,
-  /** 沿横向基准线上下裂开 */
-  splitExitMs: 700,
+  /** 纸面沿横向基准线上下拉开，徽标飞向首页小 logo */
+  splitExitMs: 800,
+  /** 退场时先淡出字标，纸面晚这么久再拉开 */
+  splitDelayMs: 160,
   /** 早期跳过 / reduced-motion 的淡出 */
   fadeExitMs: 320,
 } as const;

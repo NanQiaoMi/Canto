@@ -75,6 +75,14 @@ describe("CantoSplashScreen", () => {
     });
   };
 
+  /** 从头推进到退场时刻；分两步是为了让 React 先进入 reveal 阶段 */
+  const advanceToExit = (offsetMs = 0) => {
+    advance(SPLASH_TIMING.revealMs);
+    advance(SPLASH_TIMING.fullMs - SPLASH_TIMING.revealMs + offsetMs);
+  };
+  /** 主动跳过后，等底下的主界面画好（连续流畅）才离开 */
+  const waitForReveal = () => advance(SPLASH_TIMING.settledMs + 40);
+
   beforeEach(() => {
     vi.useFakeTimers({
       toFake: [
@@ -109,16 +117,23 @@ describe("CantoSplashScreen", () => {
     expect(splash()?.dataset.armed).toBe("true");
     expect(splash()?.textContent).toContain("CANTO");
 
-    advance(SPLASH_TIMING.fullMs - 1);
+    advance(SPLASH_TIMING.revealMs - 1);
     expect(splash()?.dataset.phase).toBe("playing");
+    // 徽标静止后先放出主界面绘制，画面仍是完整构图
+    advance(1);
+    expect(splash()?.dataset.phase).toBe("reveal");
+    advance(SPLASH_TIMING.fullMs - SPLASH_TIMING.revealMs - 1);
+    expect(splash()?.dataset.phase).toBe("reveal");
 
     advance(1);
     expect(splash()?.dataset.phase).toBe("split");
     const halves = container.querySelectorAll('[data-testid="canto-splash-half"]');
     expect(halves).toHaveLength(2);
-    // 两半是同一张静态终态，不含过渡元素（方块、布尔圆），并各自携带分缝阴影切线
+    // 两半只是空白纸面，徽标不再被切开；完整徽标只有一份，且不含过渡元素
+    expect(splash()?.querySelectorAll('[data-part="emblem"]')).toHaveLength(1);
+    expect(splash()?.querySelectorAll("circle")).toHaveLength(0);
     halves.forEach((half) => {
-      expect(half.querySelectorAll("circle")).toHaveLength(0);
+      expect(half.querySelector("svg")).toBeNull();
       expect(half.querySelector('[data-testid="canto-splash-seam"]')).not.toBeNull();
     });
     const seams = Array.from(
@@ -137,6 +152,7 @@ describe("CantoSplashScreen", () => {
     act(() => {
       splash()?.click();
     });
+    waitForReveal();
     expect(splash()?.dataset.phase).toBe("fade");
     advance(SPLASH_TIMING.fadeExitMs);
     expect(splash()).toBeNull();
@@ -148,6 +164,7 @@ describe("CantoSplashScreen", () => {
     act(() => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     });
+    waitForReveal();
     expect(splash()?.dataset.phase).toBe("split");
   });
 
@@ -155,6 +172,8 @@ describe("CantoSplashScreen", () => {
     mount();
     advance(SPLASH_TIMING.splitReadyMs + 10);
     act(() => splash()?.click());
+    act(() => splash()?.click());
+    waitForReveal();
     act(() => splash()?.click());
     advance(SPLASH_TIMING.splitExitMs);
     expect(splash()).toBeNull();
@@ -191,19 +210,22 @@ describe("CantoSplashScreen", () => {
     advance(stalledMs);
     expect(animation.currentTime).toBe(0);
 
-    advance(SPLASH_TIMING.fullMs - 1);
-    expect(splash()?.dataset.phase).toBe("playing");
+    advanceToExit(-1);
+    expect(splash()?.dataset.phase).toBe("reveal");
     advance(1);
     expect(splash()?.dataset.phase).toBe("split");
   });
 
   it("stops waiting for smooth frames after the limit on a slow machine", () => {
     // 每一帧都要 200ms：不能一直倒回开头
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => window.clearTimeout(id));
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) =>
       window.setTimeout(() => callback(performance.now()), 200)
     );
     render();
-    advance(SPLASH_TIMING.settleLimitMs + 400 + SPLASH_TIMING.fullMs);
+    advance(2 * (SPLASH_TIMING.settleLimitMs + 200) + SPLASH_TIMING.revealMs);
+    expect(splash()?.dataset.phase).toBe("reveal");
+    advance(SPLASH_TIMING.revealLimitMs + 200);
     expect(splash()?.dataset.phase).toBe("split");
   });
 
@@ -220,8 +242,9 @@ describe("CantoSplashScreen", () => {
       ignored.forEach((init) => window.dispatchEvent(new KeyboardEvent("keydown", init)));
     });
     expect(splash()?.dataset.phase).toBe("playing");
-    advance(SPLASH_TIMING.fullMs - 1001);
-    expect(splash()?.dataset.phase).toBe("playing");
+    advance(SPLASH_TIMING.revealMs - 1000);
+    advance(SPLASH_TIMING.fullMs - SPLASH_TIMING.revealMs - 1);
+    expect(splash()?.dataset.phase).toBe("reveal");
     advance(1);
     expect(splash()?.dataset.phase).toBe("split");
   });
@@ -237,8 +260,8 @@ describe("CantoSplashScreen", () => {
     expect(splash()?.dataset.armed).toBe("true");
 
     // 即使 boot t0 早在 3.5s 前就打下，挂载后仍应完整播完 fullMs
-    advance(SPLASH_TIMING.fullMs - 1);
-    expect(splash()?.dataset.phase).toBe("playing");
+    advanceToExit(-1);
+    expect(splash()?.dataset.phase).toBe("reveal");
     advance(1);
     expect(splash()?.dataset.phase).toBe("split");
   });
@@ -247,7 +270,76 @@ describe("CantoSplashScreen", () => {
     stubReducedMotion(true);
     mount();
     advance(SPLASH_TIMING.reducedHoldMs);
+    waitForReveal();
     expect(splash()?.dataset.phase).toBe("fade");
+  });
+
+  describe("handing the emblem over to the home logo", () => {
+    const rect = (left: number, top: number, width: number) =>
+      ({ left, top, width, height: width, right: left + width, bottom: top + width }) as DOMRect;
+    let home: HTMLDivElement;
+
+    const playThrough = (homeRect: DOMRect) => {
+      home = document.createElement("div");
+      home.setAttribute("data-canto-home-logo", "");
+      home.innerHTML = "<svg></svg>";
+      home.querySelector("svg")!.getBoundingClientRect = () => homeRect;
+      document.body.appendChild(home);
+      mount();
+      splash()!.querySelector('[data-part="emblem"]')!.getBoundingClientRect = () =>
+        rect(300, 250, 400);
+      advanceToExit();
+      expect(splash()?.dataset.phase).toBe("split");
+    };
+    afterEach(() => home.remove());
+
+    it("flies the emblem exactly onto the home logo when it is on screen", () => {
+      playThrough(rect(40, 20, 20));
+      expect(splash()?.dataset.flight).toBe("home-logo");
+      expect(splash()?.style.getPropertyValue("--fly-x")).toBe("-260px");
+      expect(splash()?.style.getPropertyValue("--fly-y")).toBe("-230px");
+      expect(splash()?.style.getPropertyValue("--fly-s")).toBe("0.05");
+    });
+
+    it("fades the emblem in place when the home logo is off screen", () => {
+      playThrough(rect(-80, 20, 20));
+      expect(splash()?.dataset.flight).toBeUndefined();
+    });
+  });
+
+  it("waits for the main UI to finish painting before leaving", () => {
+    mount();
+    advance(SPLASH_TIMING.revealMs - 1);
+    // 主界面第一次绘制占住 900ms，期间没有任何一帧
+    vi.spyOn(window, "requestAnimationFrame").mockImplementationOnce((callback) =>
+      window.setTimeout(() => callback(performance.now()), 900)
+    );
+    advance(1);
+    advance(900);
+    expect(splash()?.dataset.phase).toBe("reveal");
+    waitForReveal();
+    expect(splash()?.dataset.phase).toBe("split");
+  });
+
+  it("restarts the exit when its first frames stall", () => {
+    mount();
+    advance(SPLASH_TIMING.revealMs);
+    advance(SPLASH_TIMING.fullMs - SPLASH_TIMING.revealMs - 1);
+    const stalledMs = 150;
+    vi.spyOn(window, "requestAnimationFrame").mockImplementationOnce((callback) =>
+      window.setTimeout(() => callback(performance.now()), stalledMs)
+    );
+    advance(1);
+    expect(splash()?.dataset.phase).toBe("split");
+    const animation = { currentTime: stalledMs };
+    splash()!.getAnimations = () => [animation as unknown as Animation];
+    advance(stalledMs);
+    expect(animation.currentTime).toBe(0);
+    // 重来之后仍播满整段退场
+    advance(SPLASH_TIMING.splitExitMs - 1);
+    expect(splash()).not.toBeNull();
+    advance(1);
+    expect(splash()).toBeNull();
   });
 
   it("draws the final emblem with exactly the Logo geometry and stays paused in SSR", () => {

@@ -1,6 +1,7 @@
 import {
   CANTO_CRESCENT_GEOMETRY,
   CANTO_LUNE,
+  CANTO_SPEAR_ANATOMY,
   CANTO_STAR_NODE_PATHS,
   CANTO_STAR_NODE_RADIUS,
   type Point2D,
@@ -70,6 +71,19 @@ export const SPLASH_PRIMITIVES = {
   /** 斜杠落位：中心在 O 东侧 36 单位，长 50 单位，厚 2.6 单位 */
   bar: { landedDx: 36, length: 50, thickness: 2.6 },
 } as const;
+
+/** 光矛偏离正中（正西）的角度 */
+const spearSpreadDeg = (base: Point2D) =>
+  (Math.atan2(Math.abs(base.y - O.y), O.x - base.x) * 180) / Math.PI;
+
+const SPEAR_SPREADS = CANTO_SPEAR_ANATOMY.map((spear) => spearSpreadDeg(spear.base));
+
+/** 光矛展开顺序：从月牙正中向上下两侧，对称的两根同时伸出 */
+export const SPLASH_SPEARS = CANTO_SPEAR_ANATOMY.map((spear, i) => {
+  const closer = SPEAR_SPREADS.filter((deg) => deg < SPEAR_SPREADS[i] - 5);
+  const levels = new Set(closer.map((deg) => Math.round(deg / 5)));
+  return { ...spear, fanOrder: levels.size };
+});
 
 export interface LockMark {
   id: string;

@@ -21,6 +21,8 @@
   --ease-snap: cubic-bezier(0.2, 0.9, 0.1, 1);
   --ease-draw: cubic-bezier(0.65, 0, 0.25, 1);
   --ease-lock: cubic-bezier(0.3, 1.45, 0.45, 1);
+  --ease-fan: cubic-bezier(0.25, 1.22, 0.4, 1);
+  --ease-leave: cubic-bezier(0.7, 0, 0.2, 1);
 
   /* 版面变量：宽屏值由组件从 splashComposition.ts 注入（--*-wide） */
   --ox: var(--ox-wide);
@@ -48,6 +50,18 @@
 /* 引导脚本判定不播（桌面歌词 / 数据管理窗口）：首帧就不出现，组件随后卸载 */
 :global(html[data-canto-splash="off"]) .root {
   display: none;
+}
+
+/*
+ * 动画播放期间先不画开屏底下的主界面：它的毛玻璃、阴影会抢占显卡，让动画丢帧。
+ * 徽标完整、画面静止后（data-phase 离开 playing）才放出来绘制，画好再退场。
+ * 开屏一旦不在 DOM 里规则自动失效，不会把主界面锁死。
+ */
+:global(html:not([data-canto-splash="off"]) body):has(> .root[data-phase="playing"]) > :not(.root),
+:global(html:not([data-canto-splash="off"]) body):has(> .root[data-phase="playing"])
+  > :not(.root)
+  * {
+  visibility: hidden !important;
 }
 
 .stage {
@@ -173,12 +187,12 @@
   animation-name: hintIn;
 }
 
-/* ---------- 网格与基准轴（终态退为盲印） ---------- */
+/* ---------- 网格与基准轴（徽标成形时淡出） ---------- */
 
 .ghost {
   position: absolute;
   inset: 0;
-  opacity: 0.45;
+  opacity: 0;
   animation-name: ghostOut;
   animation-timing-function: ease-out;
 }
@@ -269,6 +283,7 @@
 
 .grow {
   animation-name: grow;
+  animation-timing-function: var(--ease-fan);
 }
 
 .draw {
@@ -404,11 +419,47 @@
   pointer-events: none;
 }
 
+/* 字标、说明、角标先淡出，徽标单独留下 */
+.splitting .stage > :not(.emblem) {
+  animation: rootFade var(--split-delay) ease-out both;
+}
+
+.splitting .emblem {
+  transform-origin: 0 0;
+  will-change: transform, opacity;
+  animation: rootFade 320ms ease-out both;
+}
+
+/* 首页小 logo 可见时：徽标缩小飞过去与它重合（位移由组件按实际位置写入） */
+.splitting.flying .emblem {
+  animation: emblemFly var(--split-ms) var(--ease-leave) both;
+}
+
+/* 飞行期间先藏起首页小 logo，落地（开屏卸载）的瞬间由它接上，避免同时看到两个 */
+:global(body):has(> .flying) :global([data-canto-home-logo] svg) {
+  opacity: 0;
+}
+
+/* reveal 阶段就把纸面和切口阴影画好（肉眼不可见），退场起步时不再临时绘制 */
+.root:not(.splitting) .half,
+.root:not(.splitting) .seam {
+  animation: none;
+}
+
+.root:not(.splitting) .seam {
+  opacity: 0.01;
+}
+
+.root[data-phase="reveal"] .emblem {
+  will-change: transform, opacity;
+}
+
 .half {
   position: absolute;
   inset: 0;
-  animation-duration: var(--split-ms);
-  animation-timing-function: cubic-bezier(0.76, 0, 0.24, 1);
+  animation-duration: calc(var(--split-ms) - var(--split-delay));
+  animation-delay: var(--split-delay);
+  animation-timing-function: var(--ease-leave);
   animation-fill-mode: both;
   will-change: transform;
 }
@@ -450,7 +501,7 @@
     rgb(25 23 21 / 0.24) 88%,
     rgb(25 23 21 / 0.08) 100%
   );
-  animation: seamReveal var(--split-ms) ease-out both;
+  animation: seamReveal calc(var(--split-ms) - var(--split-delay)) ease-out var(--split-delay) both;
 }
 
 .seamTop {
@@ -705,6 +756,12 @@
 @keyframes rootFade {
   to {
     opacity: 0;
+  }
+}
+
+@keyframes emblemFly {
+  to {
+    transform: translate(var(--fly-x), var(--fly-y)) scale(var(--fly-s));
   }
 }
 

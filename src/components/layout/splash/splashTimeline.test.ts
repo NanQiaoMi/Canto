@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { CANTO_SPEARS } from "../cantoEmblemPaths";
 import { CANTO_LUNE } from "../cantoEmblemGeometry";
 import {
   EMBLEM_EXTENT_X,
@@ -7,11 +6,13 @@ import {
   SPLASH_COLUMN_EDGES_VW,
   SPLASH_LAYOUT,
   SPLASH_LOCK_MARKS,
+  SPLASH_SPEARS,
   columnEdgeVw,
 } from "./splashComposition";
 import {
   HALF_BEAT_MS,
   SPLASH_CUES,
+  SPLASH_REVEAL_HALF_BEATS,
   SPLASH_STEPS,
   SPLASH_TIMING,
   SPLASH_TOTAL_HALF_BEATS,
@@ -36,9 +37,9 @@ describe("splashTimeline", () => {
     });
   });
 
-  it("finishes every cue (including staggered spears and letters) before the hold ends", () => {
-    const ends = listAllCueEnds(CANTO_SPEARS.map((s) => s.delayOrder));
-    expect(Math.max(...ends)).toBeLessThanOrEqual(SPLASH_TOTAL_HALF_BEATS);
+  it("finishes every cue (including staggered spears and letters) before the hold starts", () => {
+    const ends = listAllCueEnds(SPLASH_SPEARS.map((s) => s.fanOrder));
+    expect(Math.max(...ends)).toBeLessThanOrEqual(SPLASH_REVEAL_HALF_BEATS);
   });
 
   it("keeps the five acts in order", () => {
@@ -58,13 +59,18 @@ describe("splashTimeline", () => {
     expect(c.hole.at + c.hole.len).toBeLessThanOrEqual(c.carve.at);
   });
 
-  it("keeps the full run around 3.75s with a ~0.8s hold", () => {
-    const ends = listAllCueEnds(CANTO_SPEARS.map((s) => s.delayOrder));
+  it("keeps the full run around 2.95s with a ~0.45s hold", () => {
+    const ends = listAllCueEnds(SPLASH_SPEARS.map((s) => s.fanOrder));
     const holdMs = toMs(SPLASH_TOTAL_HALF_BEATS - Math.max(...ends));
-    expect(SPLASH_TIMING.fullMs).toBe(toMs(14));
-    expect(SPLASH_TIMING.fullMs).toBeGreaterThan(3500);
-    expect(SPLASH_TIMING.fullMs).toBeLessThan(4000);
-    expect(holdMs).toBeGreaterThanOrEqual(750);
+    expect(SPLASH_TIMING.fullMs).toBe(toMs(11));
+    expect(SPLASH_TIMING.fullMs).toBeGreaterThan(2800);
+    expect(SPLASH_TIMING.fullMs).toBeLessThan(3000);
+    expect(holdMs).toBeGreaterThanOrEqual(400);
+  });
+
+  it("settles the underline before the first letter rises", () => {
+    const { barMorph, letters } = SPLASH_CUES;
+    expect(barMorph.at + barMorph.len).toBeLessThanOrEqual(letters.at);
   });
 
   it("serialises cues as CSS custom properties", () => {
@@ -123,6 +129,21 @@ describe("splashComposition", () => {
     const cusp = { x: 68.48, y: 38.76 };
     expect(Math.hypot(cusp.x - disc.cx, cusp.y - disc.cy)).toBeCloseTo(disc.r, 1);
     expect(Math.hypot(cusp.x - hole.cx, cusp.y - hole.cy)).toBeCloseTo(hole.r, 1);
+  });
+
+  it("fans the spears out symmetrically from the middle of the crescent", () => {
+    const order = Object.fromEntries(SPLASH_SPEARS.map((s) => [s.id, s.fanOrder]));
+    expect(order).toEqual({
+      west: 0,
+      "needle-2": 1,
+      "needle-3": 1,
+      nw: 2,
+      sw: 2,
+      "needle-1": 3,
+      "needle-4": 3,
+      north: 4,
+      south: 4,
+    });
   });
 
   it("aligns the diagonal bar with the crescent aperture", () => {

@@ -50,7 +50,11 @@ export function HeaderToolbar() {
             两侧 flex 项的 min-width 默认是 min-content，所以窄到放不下时
             会自动退回「在剩余空间里居中」，此时仍有各自的 min-content 兜底。 */}
         <div className="flex-1 flex items-center justify-start z-10">
-          <div className="h-[36px] px-3 rounded-full bg-white/[0.06] hover:bg-white/[0.10] border border-white/[0.08] backdrop-blur-xl shadow-sm flex items-center gap-2 transition-all">
+          {/* data-canto-home-logo：开屏退场时徽标飞到这里，与小 logo 重合 */}
+          <div
+            data-canto-home-logo
+            className="h-[36px] px-3 rounded-full bg-white/[0.06] hover:bg-white/[0.10] border border-white/[0.08] backdrop-blur-xl shadow-sm flex items-center gap-2 transition-all"
+          >
             <Logo size={22} className="shrink-0" />
             <div className="flex items-baseline gap-1.5 min-w-0">
               <span className="text-[13px] font-semibold text-white tracking-tight leading-none whitespace-nowrap">
