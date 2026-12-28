@@ -3,6 +3,7 @@ import { COVER_SAMPLES, loudnessOf } from "@/lib/disc/engrave";
 import type { EngraveRequest, EngraveResponse } from "@/lib/disc/engrave.worker";
 import { inkPalette, readCoverInk, type Rgb } from "@/lib/theme/coverInk";
 import { getOfflineAudio, getStoredMusic } from "@/services/localMusicStorage";
+import { isPlaceholderCover } from "@/utils/placeholderCover";
 
 export interface DiscSong {
   id: string;
@@ -35,7 +36,10 @@ const running = new Map<string, Promise<EngravedDisc | null>>();
 const loudness = new Map<string, Uint8Array | null>();
 
 const isRealCover = (cover: string | undefined): cover is string =>
-  Boolean(cover) && !cover!.includes("default-cover") && !/^(stored|local):/.test(cover!);
+  Boolean(cover) &&
+  !cover!.includes("default-cover") &&
+  !isPlaceholderCover(cover!) &&
+  !/^(stored|local):/.test(cover!);
 
 // 内嵌封面是几十万字的 data: 地址，取头尾和长度就够区分
 const coverKey = (cover: string | undefined) =>
@@ -98,6 +102,27 @@ const loadImage = (src: string) =>
     image.src = src;
   });
 
+function samplePixels(
+  source: CanvasImageSource,
+  width: number,
+  height: number
+): Uint8ClampedArray | null {
+  const canvas = document.createElement("canvas");
+  canvas.width = COVER_SAMPLES;
+  canvas.height = COVER_SAMPLES;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) return null;
+  const side = Math.min(width, height);
+  const [x, y] = [(width - side) / 2, (height - side) / 2];
+  context.imageSmoothingQuality = "high";
+  context.drawImage(source, x, y, side, side, 0, 0, COVER_SAMPLES, COVER_SAMPLES);
+  try {
+    return context.getImageData(0, 0, COVER_SAMPLES, COVER_SAMPLES).data;
+  } catch {
+    return null;
+  }
+}
+
 /** 封面居中裁成正方形取样；图床不允许读像素时，改走本站的图片中转 */
 async function readCover(cover: string | undefined): Promise<Uint8ClampedArray | null> {
   if (!isRealCover(cover)) return null;
@@ -107,29 +132,30 @@ async function readCover(cover: string | undefined): Promise<Uint8ClampedArray |
       ? await loadImage(`/_next/image?url=${encodeURIComponent(cover)}&w=640&q=75`)
       : null);
   if (!image?.naturalWidth) return null;
-  const canvas = document.createElement("canvas");
-  canvas.width = COVER_SAMPLES;
-  canvas.height = COVER_SAMPLES;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) return null;
-  const side = Math.min(image.naturalWidth, image.naturalHeight);
-  context.imageSmoothingQuality = "high";
-  context.drawImage(
-    image,
-    (image.naturalWidth - side) / 2,
-    (image.naturalHeight - side) / 2,
-    side,
-    side,
-    0,
-    0,
-    COVER_SAMPLES,
-    COVER_SAMPLES
-  );
-  try {
-    return context.getImageData(0, 0, COVER_SAMPLES, COVER_SAMPLES).data;
-  } catch {
-    return null;
-  }
+  return samplePixels(image, image.naturalWidth, image.naturalHeight);
+}
+
+function cut(
+  target: Worker,
+  size: DiscSize,
+  pixels: Uint8ClampedArray | null,
+  sound: Uint8Array | null
+): Promise<ImageBitmap | null> {
+  return new Promise((resolve) => {
+    const id = nextId++;
+    waiting.set(id, resolve);
+    target.postMessage({ id, ...size, pixels, loudness: sound } satisfies EngraveRequest);
+  });
+}
+
+/** 照着一块画好的画布刻（唱片架的封套），不进缓存 */
+export async function engraveCanvas(
+  canvas: HTMLCanvasElement,
+  size: DiscSize
+): Promise<ImageBitmap | null> {
+  const target = getWorker();
+  if (!target) return null;
+  return cut(target, size, samplePixels(canvas, canvas.width, canvas.height), null);
 }
 
 /** 在后台线程刻一张；同一张同时只刻一次。环境不支持或失败时是 null，界面显示素面唱片。 */
@@ -146,11 +172,7 @@ export function engraveDisc(song: DiscSong, size: DiscSize): Promise<EngravedDis
   const job = (async () => {
     const pixels = await readCover(song.cover);
     const { field } = inkPalette(pixels && readCoverInk(pixels));
-    const bitmap = await new Promise<ImageBitmap | null>((resolve) => {
-      const id = nextId++;
-      waiting.set(id, resolve);
-      target.postMessage({ id, ...size, pixels, loudness: sound } satisfies EngraveRequest);
-    });
+    const bitmap = await cut(target, size, pixels, sound);
     if (!bitmap) return null;
     const disc = { bitmap, field };
     remember(key, disc);

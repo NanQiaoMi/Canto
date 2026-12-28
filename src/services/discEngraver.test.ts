@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EngraveRequest } from "@/lib/disc/engrave.worker";
+import { createPlaceholderCover } from "@/utils/placeholderCover";
 
 const storage = vi.hoisted(() => ({
   getStoredMusic: vi.fn(async () => null as { fileData: ArrayBuffer } | null),
@@ -61,6 +62,14 @@ describe("discEngraver", () => {
     expect(await listenForDisc("online")).toBe(false);
     await engraveDisc({ id: "online" }, size);
     expect(posted[0].loudness).toBeNull();
+  });
+
+  it("treats the letter tile of a song without artwork as no cover", async () => {
+    const { engraveDisc } = await load();
+    const plain = await engraveDisc({ id: "a" }, size);
+    expect(await engraveDisc({ id: "b", cover: createPlaceholderCover("无题") }, size)).toBe(plain);
+    expect(posted).toHaveLength(1);
+    expect(posted[0].pixels).toBeNull();
   });
 
   it("prepares the next record in the size on screen, latest page first", async () => {

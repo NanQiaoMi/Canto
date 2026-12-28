@@ -1,6 +1,8 @@
 /* 曲库：左边分类，右边内容 */
+
 .hub {
   position: relative;
+  overflow: hidden;
   display: grid;
   grid-template-columns: 180px minmax(0, 1fr);
   gap: 48px;
@@ -79,10 +81,10 @@
   overflow: hidden auto;
 }
 .title {
-  margin-bottom: 20px;
-  font-size: 52px;
+  margin: -6px 0 22px -0.05em;
+  font-size: clamp(84px, 8.6vw, 148px);
   font-weight: 900;
-  line-height: 1.1;
+  line-height: 1.05;
   letter-spacing: -0.02em;
 }
 .drop {
@@ -101,15 +103,15 @@
 /* 歌曲行 */
 .row {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1.5fr) minmax(0, 1fr) 48px auto;
+  grid-template-columns: 56px minmax(0, 1.5fr) minmax(0, 1fr) 48px auto;
   gap: 18px;
   align-items: center;
-  min-height: 69px;
+  min-height: 77px;
   padding: 8px 10px 8px 0;
   border-top: 1px solid rgb(var(--c-ink) / 0.16);
   font-size: 15px;
   content-visibility: auto;
-  contain-intrinsic-size: auto 69px;
+  contain-intrinsic-size: auto 77px;
 }
 .row:hover {
   background: rgb(var(--c-ink) / 0.06);
@@ -117,6 +119,22 @@
 .row[aria-current] {
   color: rgb(var(--c-on-field));
   background: rgb(var(--c-field));
+}
+/* 正在播的一行放大：色块往左右各探出一点 */
+.row[aria-current] {
+  grid-template-columns: 72px minmax(0, 1.5fr) minmax(0, 1fr) 48px auto;
+  min-height: 98px;
+  margin-inline: -4px;
+  padding-left: 13px;
+  border: 0;
+}
+.row[aria-current] .name {
+  font-size: 24px;
+  letter-spacing: -0.01em;
+}
+/* 正在播的唱片，从右边切进来 */
+.record {
+  display: none;
 }
 .soft {
   overflow: hidden;
@@ -132,7 +150,7 @@
   display: block;
   width: 100%;
   overflow: hidden;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 700;
   text-align: left;
   text-overflow: ellipsis;
@@ -158,6 +176,33 @@
   outline-color: #191715;
 }
 
+@media (min-width: 1320px) and (min-height: 600px) {
+  .record {
+    --d: min(118vh, 66vw);
+    position: absolute;
+    top: calc(44vh - 76px - var(--d) / 2);
+    left: calc(100vw - var(--d) * 0.47);
+    display: block;
+    width: var(--d);
+    pointer-events: none;
+  }
+  .record > * {
+    width: 100%;
+    aspect-ratio: 1;
+  }
+  .besideRecord {
+    margin-right: calc(min(118vh, 66vw) * 0.47 - 6vw + 24px);
+  }
+  .besideRecord .album {
+    display: none;
+  }
+  .besideRecord .row {
+    grid-template-columns: 56px minmax(0, 1fr) 48px auto;
+  }
+  .besideRecord .row[aria-current] {
+    grid-template-columns: 72px minmax(0, 1fr) 48px auto;
+  }
+}
 @media (max-width: 1023px) {
   .hub {
     grid-template-columns: minmax(0, 1fr);
@@ -186,8 +231,8 @@
     display: none;
   }
   .title {
-    margin-bottom: 14px;
-    font-size: 36px;
+    margin: 0 0 14px;
+    font-size: 52px;
   }
 }
 @media (max-width: 759px) {
@@ -212,6 +257,14 @@
     grid-template-columns: 44px minmax(0, 1fr) auto;
     gap: 12px;
     padding-right: 0;
+  }
+  .row[aria-current] {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+    min-height: 84px;
+    padding-left: 8px;
+  }
+  .row[aria-current] .name {
+    font-size: 19px;
   }
   .album,
   .time {

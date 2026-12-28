@@ -21,10 +21,27 @@
   --rest: 0.62;
   color: #191715;
 }
+/* 唱片从右边切进来，字和控件都让开它，不压在线条上 */
+.inked[data-record] {
+  --d: min(122vh, 80vw);
+  --clear: calc(var(--d) * 0.53 + 3vw);
+}
+.record {
+  position: absolute;
+  top: calc(50vh - var(--d) / 2);
+  left: calc(100vw - var(--d) * 0.53);
+  width: var(--d);
+  height: var(--d);
+  border-radius: 50%;
+}
+.disc {
+  width: 100%;
+  height: 100%;
+}
 .controls {
   position: absolute;
   left: 6vw;
-  right: 6vw;
+  right: var(--clear, 6vw);
   transition: opacity 0.4s;
 }
 .screen[data-idle] .controls {
@@ -33,7 +50,7 @@
 }
 .lyrics {
   position: absolute;
-  inset: 72px 6vw 124px;
+  inset: 72px var(--clear, 6vw) 124px 6vw;
   cursor: pointer;
 }
 .screen[data-idle] .lyrics {

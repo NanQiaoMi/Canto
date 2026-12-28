@@ -202,7 +202,7 @@
     display: none;
   }
 }
-@media (orientation: portrait) and (max-height: 959px) and (min-width: 760px) {
+@media (orientation: portrait) and (max-height: 1099px) and (min-width: 760px) {
   .next {
     display: none;
   }

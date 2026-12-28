@@ -11,6 +11,7 @@ import {
 } from "@/store/selectors/playlistSelectors";
 import { useAudioStore } from "@/store/audioStore";
 import { useQueueStore } from "@/store/queueStore";
+import { EngravedDisc } from "@/components/paper/EngravedDisc";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
 import { formatSearchDuration, getSearchSourceLabel } from "@/components/search/SearchResultsList";
 import { isLocalSong } from "@/lib/search/onlineSearch";
@@ -38,7 +39,8 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
   const updateSong = usePlaylistStore(selectUpdateSong);
   const removeSong = usePlaylistStore(selectRemoveSong);
   const playQueue = useAudioStore((state) => state.playQueue);
-  const currentSongId = usePlayerStore((state) => state.currentSong?.id);
+  const currentSong = usePlayerStore((state) => state.currentSong);
+  const currentSongId = currentSong?.id;
   const insertNext = useQueueStore((state) => state.insertNext);
 
   const [filterText, setFilterText] = useState("");
@@ -102,6 +104,9 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
     [updateSong]
   );
 
+  // 正在播的那张从右边切进来；窄屏由样式收起
+  const showRecord = currentSong !== null && filteredSongs.length > 0;
+
   return (
     <div className="space-y-5">
       <TextTabs
@@ -117,7 +122,12 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
       {subView === "online" ? (
         <LxMusicSearchTab />
       ) : (
-        <div className="space-y-4">
+        <div className={`space-y-4 ${showRecord ? styles.besideRecord : ""}`}>
+          {showRecord && (
+            <div className={styles.record}>
+              <EngravedDisc id={currentSong.id} cover={currentSong.cover} stage />
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
             <label className="flex min-w-[200px] max-w-md flex-1 items-center gap-2 border-b-2 border-ink py-1.5 focus-within:border-spot">
               <Search className="h-4 w-4 shrink-0" />

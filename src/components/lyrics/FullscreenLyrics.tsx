@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
+import { EngravedDisc } from "@/components/paper/EngravedDisc";
 import { PaperLyrics } from "@/components/paper/PaperLyrics";
 import { PaperProgress, PaperTime } from "@/components/paper/PaperProgress";
 import { Transport } from "@/components/paper/PlayBar";
@@ -19,12 +20,17 @@ import styles from "./FullscreenLyrics.module.css";
 /** 点了一句之后的短时间内，第二下多半是双击，不当成退出 */
 const CLICK_DELAY = 300;
 const HINT_MS = 3000;
+/** 够宽才放得下右边的唱片，歌词用剩下的宽度 */
+const RECORD_MIN_WIDTH = 1100;
+const LYRIC_SHARE = 0.74;
 
-/** 全屏歌词：整屏一种封面颜色，墨色大字。 */
+/** 全屏歌词：整屏一种封面颜色，左边墨色大字，右边切进来这首歌的唱片。 */
 export function FullscreenLyrics({ onClose }: { onClose: () => void }) {
   const song = useShownSong();
   const isPlaying = usePlaybackClock((state) => state.isPlaying);
   const viewport = useViewportSize();
+  const hasRecord =
+    song !== null && viewport.width >= RECORD_MIN_WIDTH && viewport.width > viewport.height;
   const lyricSize = useLyricSettingsStore((state) => state.fontSize);
   const showTranslation = useLyricSettingsStore((state) => state.showTranslation);
   const setShowTranslation = useLyricSettingsStore((state) => state.setShowTranslation);
@@ -86,7 +92,12 @@ export function FullscreenLyrics({ onClose }: { onClose: () => void }) {
           tapOnlyWakes.current = controlsHidden && event.pointerType !== "mouse";
         }}
       >
-        <div className={styles.inked}>
+        <div className={styles.inked} data-record={hasRecord || undefined}>
+          {hasRecord && (
+            <div className={styles.record} onClick={handleLyricsClick}>
+              <EngravedDisc id={song.id} cover={song.cover} stage full className={styles.disc} />
+            </div>
+          )}
           <div
             data-testid="fullscreen-lyrics-area"
             className={styles.lyrics}
@@ -95,7 +106,11 @@ export function FullscreenLyrics({ onClose }: { onClose: () => void }) {
             <PaperLyrics
               key={song?.id}
               song={song}
-              fontSize={computeFullscreenLyricSize(viewport.width, viewport.height, lyricSize)}
+              fontSize={computeFullscreenLyricSize(
+                viewport.width * (hasRecord ? LYRIC_SHARE : 1),
+                viewport.height,
+                lyricSize
+              )}
               emptyHint="点空白处退出"
             />
           </div>
