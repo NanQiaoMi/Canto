@@ -47,24 +47,21 @@ export function SettingRow({
 
   const body = (
     <>
-      {icon && <span className="shrink-0 text-white/55">{icon}</span>}
+      {icon && <span className="shrink-0 text-fg-secondary">{icon}</span>}
 
       <span className="flex-1 min-w-0">
         <span className="flex items-center gap-2">
-          <span
-            className="text-[13.5px] font-medium text-white truncate"
-            title={description ?? title}
-          >
+          <span className="text-[13.5px] font-medium text-fg truncate" title={description ?? title}>
             {title}
           </span>
           {badge && (
-            <span className="shrink-0 text-[10px] leading-none px-1.5 py-1 rounded border border-white/10 bg-white/[0.06] text-white/55">
+            <span className="shrink-0 text-caption leading-none px-1.5 py-1 rounded border border-line bg-fg/[0.06] text-fg-secondary">
               {badge}
             </span>
           )}
         </span>
         {subtitle && (
-          <span className="block mt-0.5 text-[12px] text-white/40 truncate">{subtitle}</span>
+          <span className="block mt-0.5 text-[12px] text-fg-tertiary truncate">{subtitle}</span>
         )}
       </span>
 
@@ -73,7 +70,7 @@ export function SettingRow({
 
       {expandable && (
         <ChevronDown
-          className={`w-4 h-4 text-white/35 shrink-0 transition-transform ${
+          className={`w-4 h-4 text-fg-tertiary shrink-0 transition-transform ${
             expanded ? "rotate-180" : ""
           }`}
         />
@@ -82,10 +79,10 @@ export function SettingRow({
   );
 
   return (
-    <div className="border-b border-white/[0.05] last:border-b-0">
+    <div className="border-b border-line last:border-b-0">
       <div
         className={`flex items-center py-3 pr-4 ${
-          interactive ? "transition-colors hover:bg-white/[0.04]" : ""
+          interactive ? "transition-colors hover:bg-fg/[0.04]" : ""
         }`}
       >
         {interactive ? (

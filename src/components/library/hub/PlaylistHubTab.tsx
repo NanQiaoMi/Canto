@@ -274,26 +274,29 @@ export const PlaylistHubTab: React.FC = () => {
     setTimeout(() => setActionFeedback(null), 2500);
   };
 
+  useEffect(() => {
+    if (!showCreateModal) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setShowCreateModal(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showCreateModal]);
+
   return (
     <div className="space-y-6 animate-fade-in select-none">
       {/* 顶部标题与新建歌单 */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 className="text-base font-bold text-white tracking-tight flex items-center gap-2">
-            歌单编排与管理中枢
-            <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded-full bg-white/[0.08] text-white/80 border border-white/[0.15]">
-              PLAYLIST HUB
-            </span>
-          </h3>
-          <p className="text-xs text-white/50 mt-0.5">
-            统一编排自建歌单、云端同步歌单与智能规则过滤，支持批量去重与多格式导出
+          <p className="text-subhead text-fg-tertiary">
+            自建歌单和云端同步的歌单，可以批量去重、导出
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => setShowCreateModal(true)}
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-white text-black font-semibold hover:bg-white/90 text-xs shadow-[0_2px_12px_rgba(255,255,255,0.25)] transition-all active:scale-95 cursor-pointer self-start sm:self-auto"
+          className="flex items-center gap-1.5 px-3.5 py-2 bg-ink text-paper font-semibold hover:bg-ink/85 text-caption transition-all cursor-pointer self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>新建自建歌单</span>
@@ -301,7 +304,7 @@ export const PlaylistHubTab: React.FC = () => {
       </div>
 
       {actionFeedback && (
-        <div className="p-3 rounded-2xl bg-white/10 border border-white/20 text-xs text-white text-center font-medium backdrop-blur-xl animate-fade-in">
+        <div className="p-3 bg-ink/[0.07] border border-line text-caption text-fg text-center font-medium animate-fade-in">
           {actionFeedback}
         </div>
       )}
@@ -309,9 +312,9 @@ export const PlaylistHubTab: React.FC = () => {
       {/* 歌单管理主区域 (左侧歌单选择器 + 右侧歌单曲目明细) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* 左侧歌单列表 (4 栅格) */}
-        <div className="lg:col-span-4 p-4 rounded-3xl bg-white/[0.04] border border-white/[0.12] backdrop-blur-3xl shadow-[0_20px_50px_rgba(0,0,0,0.7)] space-y-2">
+        <div className="lg:col-span-4 p-4 bg-surface-content border border-line space-y-2">
           <div className="flex items-center justify-between px-2 mb-2">
-            <span className="text-xs font-bold text-white/70">
+            <span className="text-caption font-bold text-fg-secondary">
               所有歌单 ({allPlaylists.length})
             </span>
           </div>
@@ -329,18 +332,14 @@ export const PlaylistHubTab: React.FC = () => {
                     setActivePlaylistId(pl.id);
                     setSelectedSongIds(new Set());
                   }}
-                  className={`flex items-center justify-between p-2.5 rounded-2xl border transition-all cursor-pointer group ${
+                  className={`flex items-center justify-between p-2.5 border transition-all cursor-pointer group ${
                     isActive
-                      ? isOfflineVault
-                        ? "bg-cyan-500/20 border-cyan-400/50 text-white shadow-sm ring-1 ring-cyan-400/30"
-                        : "bg-white/15 border-white/30 text-white shadow-sm ring-1 ring-white/20"
-                      : isOfflineVault
-                        ? "bg-cyan-950/20 border-cyan-500/20 hover:bg-cyan-900/30 text-cyan-200"
-                        : "bg-white/[0.02] border-white/5 hover:bg-white/[0.06] text-white/70 hover:text-white"
+                      ? "border-transparent border-l-4 border-l-spot bg-ink/[0.07] text-fg"
+                      : "border-transparent text-fg-secondary hover:bg-ink/[0.06] hover:text-fg"
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl overflow-hidden bg-white/10 border border-white/15 shrink-0">
+                    <div className="w-10 h-10 overflow-hidden bg-ink/[0.07] border border-line shrink-0">
                       <img
                         src={pl.cover || "/default-cover.svg"}
                         alt={pl.title}
@@ -349,22 +348,22 @@ export const PlaylistHubTab: React.FC = () => {
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <p className="text-xs font-bold truncate leading-tight">
+                        <p className="text-caption font-bold truncate leading-tight">
                           {pl.title || "未命名歌单"}
                         </p>
                         {isOfflineVault && (
-                          <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-cyan-400/20 text-cyan-300 border border-cyan-400/40">
+                          <span className="text-caption tabular-nums px-1 py-0.2 bg-info/10 text-info border border-info/40">
                             母带
                           </span>
                         )}
                       </div>
-                      <p className="text-[10px] text-white/40 truncate mt-0.5">
+                      <p className="text-caption text-fg-tertiary truncate mt-0.5">
                         {count} 首曲目 {isOfflineVault ? "· 本地沙盒" : ""}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="flex items-center gap-1 ">
                     {pl.id !== "default-favorites" && pl.id !== "offline-downloads-vault" && (
                       <button
                         type="button"
@@ -372,7 +371,7 @@ export const PlaylistHubTab: React.FC = () => {
                           e.stopPropagation();
                           deletePlaylist(pl.id);
                         }}
-                        className="p-1.5 rounded-lg hover:bg-rose-500/20 text-white/40 hover:text-rose-300 transition-colors"
+                        className="p-1.5 hover:bg-danger/10 text-fg-tertiary hover:text-danger transition-colors"
                         title="删除歌单"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -386,13 +385,13 @@ export const PlaylistHubTab: React.FC = () => {
         </div>
 
         {/* 右侧歌单曲目明细 (8 栅格) */}
-        <div className="lg:col-span-8 p-5 rounded-3xl bg-white/[0.04] border border-white/[0.12] backdrop-blur-3xl shadow-[0_20px_50px_rgba(0,0,0,0.7)] space-y-4">
+        <div className="lg:col-span-8 p-5 bg-surface-content border border-line space-y-4">
           {activePlaylist ? (
             <>
               {/* 歌单头部信息与快捷工具条 */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-14 h-14 rounded-2xl overflow-hidden bg-white/10 border border-white/20 shrink-0 shadow-lg">
+                  <div className="w-14 h-14 overflow-hidden bg-ink/[0.07] border border-line shrink-0">
                     <img
                       src={activePlaylist.cover || "/default-cover.svg"}
                       alt={activePlaylist.title}
@@ -400,10 +399,10 @@ export const PlaylistHubTab: React.FC = () => {
                     />
                   </div>
                   <div className="min-w-0">
-                    <h4 className="text-base font-bold text-white leading-tight truncate">
+                    <h4 className="text-base font-bold text-fg leading-tight truncate">
                       {activePlaylist.title}
                     </h4>
-                    <p className="text-xs text-white/45 truncate mt-1">
+                    <p className="text-caption text-fg-tertiary truncate mt-1">
                       共 {playlistSongs.length} 首歌曲 · 支持多选与全量离线缓存
                     </p>
                   </div>
@@ -416,9 +415,9 @@ export const PlaylistHubTab: React.FC = () => {
                     onClick={() => {
                       if (playlistSongs.length > 0) playSong(playlistSongs[0]);
                     }}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white text-black font-bold text-xs hover:bg-white/90 transition-all active:scale-95 cursor-pointer shadow-sm"
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 bg-ink text-paper font-bold text-caption hover:bg-ink/85 transition-all cursor-pointer"
                   >
-                    <Play className="w-3.5 h-3.5 fill-black" />
+                    <Play className="w-3.5 h-3.5 fill-current" />
                     <span>播放全部</span>
                   </button>
 
@@ -431,7 +430,7 @@ export const PlaylistHubTab: React.FC = () => {
                         setTimeout(() => setActionFeedback(null), 3000);
                       }
                     }}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 text-xs font-semibold transition-all active:scale-95 cursor-pointer"
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 border border-ink text-fg hover:bg-ink/[0.06] text-caption font-semibold transition-all cursor-pointer"
                     title="整单批量离线下载"
                   >
                     <Download className="w-3.5 h-3.5" />
@@ -442,7 +441,7 @@ export const PlaylistHubTab: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleExportM3U}
-                    className="p-2 rounded-xl bg-white/10 hover:bg-white/15 text-white/80 transition-all cursor-pointer"
+                    className="p-2 bg-ink/[0.07] hover:bg-ink/[0.06] text-fg transition-all cursor-pointer"
                     title="导出 M3U8 播放列表"
                   >
                     <FileCode className="w-3.5 h-3.5" />
@@ -451,7 +450,7 @@ export const PlaylistHubTab: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleExportCSV}
-                    className="p-2 rounded-xl bg-white/10 hover:bg-white/15 text-white/80 transition-all cursor-pointer"
+                    className="p-2 bg-ink/[0.07] hover:bg-ink/[0.06] text-fg transition-all cursor-pointer"
                     title="导出 CSV 歌曲清单"
                   >
                     <FileSpreadsheet className="w-3.5 h-3.5" />
@@ -464,12 +463,12 @@ export const PlaylistHubTab: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleToggleSelectAll}
-                  className="flex items-center gap-1.5 text-xs text-white/70 hover:text-white font-medium transition-colors cursor-pointer"
+                  className="flex items-center gap-1.5 text-caption text-fg-secondary hover:text-fg font-medium transition-colors cursor-pointer"
                 >
                   {selectedSongIds.size === filteredSongs.length && filteredSongs.length > 0 ? (
-                    <CheckSquare className="w-4 h-4 text-purple-400" />
+                    <CheckSquare className="w-4 h-4 text-info" />
                   ) : (
-                    <Square className="w-4 h-4 text-white/40" />
+                    <Square className="w-4 h-4 text-fg-tertiary" />
                   )}
                   <span>
                     全选 ({selectedSongIds.size}/{filteredSongs.length})
@@ -477,13 +476,13 @@ export const PlaylistHubTab: React.FC = () => {
                 </button>
 
                 <div className="relative flex items-center">
-                  <Search className="w-3.5 h-3.5 text-white/40 absolute left-3" />
+                  <Search className="w-3.5 h-3.5 text-fg-tertiary absolute left-3" />
                   <input
                     type="text"
                     placeholder="在歌单内快速过滤..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-48 sm:w-56 bg-white/10 border border-white/15 rounded-xl pl-8 pr-3 py-1 text-xs text-white placeholder-white/40 focus:outline-none focus:border-purple-400/50 shadow-[inset_0_1px_1px_rgba(0,0,0,0.3)] transition-all"
+                    className="w-48 sm:w-56 bg-ink/[0.07] border border-line pl-8 pr-3 py-1 text-caption text-fg placeholder:text-fg-tertiary focus:outline-none focus:border-info/40 transition-all"
                   />
                 </div>
               </div>
@@ -498,10 +497,10 @@ export const PlaylistHubTab: React.FC = () => {
                     return (
                       <div
                         key={song.id || idx}
-                        className={`flex items-center justify-between p-2.5 rounded-2xl border transition-all ${
+                        className={`flex items-center justify-between p-2.5 border transition-all ${
                           isSelected
-                            ? "bg-purple-500/15 border-purple-500/30"
-                            : "bg-white/[0.03] hover:bg-white/[0.06] border-white/5"
+                            ? "bg-info/10 border-info/40"
+                            : "bg-surface-content hover:bg-ink/[0.06] border-line"
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
@@ -511,13 +510,13 @@ export const PlaylistHubTab: React.FC = () => {
                             className="cursor-pointer"
                           >
                             {isSelected ? (
-                              <CheckSquare className="w-4 h-4 text-purple-400" />
+                              <CheckSquare className="w-4 h-4 text-info" />
                             ) : (
-                              <Square className="w-4 h-4 text-white/30" />
+                              <Square className="w-4 h-4 text-fg-tertiary" />
                             )}
                           </button>
 
-                          <div className="w-9 h-9 rounded-lg overflow-hidden bg-white/5 border border-white/10 shrink-0">
+                          <div className="w-9 h-9 overflow-hidden bg-surface-content border border-line shrink-0">
                             <img
                               src={song.cover || "/default-cover.svg"}
                               alt={song.title}
@@ -526,15 +525,15 @@ export const PlaylistHubTab: React.FC = () => {
                           </div>
 
                           <div className="min-w-0">
-                            <p className="text-xs font-semibold text-white truncate leading-tight flex items-center gap-1.5">
+                            <p className="text-caption font-semibold text-fg truncate leading-tight flex items-center gap-1.5">
                               {song.title}
                               {isOffline && (
-                                <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 font-mono">
+                                <span className="text-caption px-1.5 py-0.2 bg-success/10 text-success tabular-nums">
                                   已离线
                                 </span>
                               )}
                             </p>
-                            <p className="text-[11px] text-white/45 truncate mt-0.5">
+                            <p className="text-caption text-fg-tertiary truncate mt-0.5">
                               {song.artist} · {song.album || "Unknown Album"}
                             </p>
                           </div>
@@ -544,7 +543,7 @@ export const PlaylistHubTab: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => playSong(song)}
-                            className="p-1.5 rounded-xl hover:bg-white/10 text-white/60 hover:text-white transition-colors cursor-pointer"
+                            className="p-1.5 hover:bg-ink/[0.06] text-fg-secondary hover:text-fg transition-colors cursor-pointer"
                             title="试听"
                           >
                             <Play className="w-3.5 h-3.5 fill-current" />
@@ -553,7 +552,7 @@ export const PlaylistHubTab: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => removeSongFromPlaylist(activePlaylist.id, song.id)}
-                            className="p-1.5 rounded-xl hover:bg-rose-500/20 text-white/30 hover:text-rose-300 transition-colors cursor-pointer"
+                            className="p-1.5 hover:bg-danger/10 text-fg-tertiary hover:text-danger transition-colors cursor-pointer"
                             title="从歌单移除"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -563,7 +562,7 @@ export const PlaylistHubTab: React.FC = () => {
                     );
                   })
                 ) : (
-                  <div className="py-12 text-center text-white/40 text-xs">
+                  <div className="py-12 text-center text-fg-tertiary text-caption">
                     歌单内暂无曲目，可从「云端曲库」或「本地音乐」添加歌曲。
                   </div>
                 )}
@@ -571,17 +570,16 @@ export const PlaylistHubTab: React.FC = () => {
 
               {/* 浮动批量操作 Dock (当选中曲目时出现) */}
               {selectedSongIds.size > 0 && (
-                <div className="p-3 rounded-2xl bg-purple-950/80 border border-purple-500/30 backdrop-blur-2xl flex items-center justify-between gap-3 shadow-xl animate-fade-in">
-                  <span className="text-xs text-white font-medium">
-                    已选中 <strong className="text-purple-300">{selectedSongIds.size}</strong>{" "}
-                    首歌曲
+                <div className="p-3 bg-info/10 border border-info/40 flex items-center justify-between gap-3 animate-fade-in">
+                  <span className="text-caption text-fg font-medium">
+                    已选中 <strong className="text-info">{selectedSongIds.size}</strong> 首歌曲
                   </span>
 
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={handleBatchDownload}
-                      className="px-3 py-1.5 rounded-xl bg-cyan-500 text-black font-bold text-xs hover:bg-cyan-400 transition-all active:scale-95 cursor-pointer shadow-md"
+                      className="px-3 py-1.5 bg-emphasis text-emphasis-contrast font-bold text-caption hover:bg-emphasis/90 transition-all cursor-pointer"
                     >
                       批量离线下载
                     </button>
@@ -589,7 +587,7 @@ export const PlaylistHubTab: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setSelectedSongIds(new Set())}
-                      className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-white/70 text-xs transition-all cursor-pointer"
+                      className="px-2.5 py-1.5 bg-ink/[0.07] hover:bg-ink/[0.06] text-fg-secondary text-caption transition-all cursor-pointer"
                     >
                       取消选择
                     </button>
@@ -598,7 +596,7 @@ export const PlaylistHubTab: React.FC = () => {
               )}
             </>
           ) : (
-            <div className="py-20 text-center text-white/40 text-xs">
+            <div className="py-20 text-center text-fg-tertiary text-caption">
               请在左侧选择或新建一个歌单开始管理。
             </div>
           )}
@@ -607,10 +605,13 @@ export const PlaylistHubTab: React.FC = () => {
 
       {/* 新建歌单 Modal 弹窗 */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fade-in">
-          <div className="w-full max-w-sm p-6 rounded-3xl bg-[#12121a] border border-white/20 shadow-2xl space-y-4">
-            <h4 className="text-sm font-bold text-white tracking-tight flex items-center gap-2">
-              <Plus className="w-4 h-4 text-purple-400" />
+        <div
+          data-library-layer=""
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 animate-fade-in"
+        >
+          <div className="w-full max-w-sm p-6 bg-surface-float border border-line shadow-float space-y-4">
+            <h4 className="text-body font-bold text-fg tracking-tight flex items-center gap-2">
+              <Plus className="w-4 h-4 text-info" />
               创建新自建歌单
             </h4>
 
@@ -619,7 +620,7 @@ export const PlaylistHubTab: React.FC = () => {
               placeholder="请输入歌单标题（如：夜间散步精选）..."
               value={newPlaylistName}
               onChange={(e) => setNewPlaylistName(e.target.value)}
-              className="w-full bg-white/10 border border-white/20 rounded-2xl px-4 py-2.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-purple-400"
+              className="w-full bg-ink/[0.07] border border-line px-4 py-2.5 text-caption text-fg placeholder:text-fg-tertiary focus:outline-none focus:border-info"
               autoFocus
             />
 
@@ -627,14 +628,14 @@ export const PlaylistHubTab: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowCreateModal(false)}
-                className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white/70 text-xs transition-colors"
+                className="px-4 py-2 bg-surface-content hover:bg-ink/[0.06] text-fg-secondary text-caption transition-colors"
               >
                 取消
               </button>
               <button
                 type="button"
                 onClick={handleCreate}
-                className="px-4 py-2 rounded-xl bg-purple-500 hover:bg-purple-400 text-white font-bold text-xs transition-all active:scale-95"
+                className="px-4 py-2 bg-emphasis hover:bg-emphasis/90 text-emphasis-contrast font-bold text-caption transition-all"
               >
                 立即创建
               </button>

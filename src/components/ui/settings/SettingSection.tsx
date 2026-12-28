@@ -16,19 +16,15 @@ export function SettingSection({ title, description, action, children }: Setting
       {hasHeader && (
         <div className="flex items-end justify-between gap-3 px-1 mb-2">
           <div className="min-w-0">
-            {title && (
-              <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">
-                {title}
-              </h3>
-            )}
+            {title && <h3 className="text-subhead font-bold text-fg">{title}</h3>}
             {description && (
-              <p className="mt-1 text-[12px] leading-relaxed text-white/35">{description}</p>
+              <p className="mt-1 text-[12px] leading-relaxed text-fg-tertiary">{description}</p>
             )}
           </div>
           {action && <div className="shrink-0">{action}</div>}
         </div>
       )}
-      <div className="rounded-2xl bg-white/[0.04] border border-white/[0.07] overflow-hidden">
+      <div className="rounded-card bg-surface-content border border-line overflow-hidden">
         {children}
       </div>
     </section>

@@ -1,18 +1,24 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { UnifiedDataManagerHub } from "@/components/library/UnifiedDataManagerHub";
 import { PanelOrchestrator } from "@/components/layout/PanelOrchestrator";
 import { PlayBar } from "@/components/paper/PlayBar";
 import { TopBar } from "@/components/paper/TopBar";
+import { useMissingCovers } from "@/hooks/useMissingCovers";
 import { useRestoreAfterHydration } from "@/hooks/useRestoreAfterHydration";
+import { usePlayerStore } from "@/store/playerStore";
 import { useUiShellStore } from "@/store/uiShellStore";
 
 export default function DataManagerPage() {
   const router = useRouter();
   const [isRestored, setIsRestored] = useState(false);
   useRestoreAfterHydration(useCallback(() => setIsRestored(true), []));
+
+  // 刷新后当前歌曲不带封面：补上，播放条和专色才对得上
+  const currentSong = usePlayerStore((state) => state.currentSong);
+  useMissingCovers(useMemo(() => (currentSong ? [currentSong] : []), [currentSong]));
 
   // 播放页、可视化都在主页面里：面板里点了“打开可视化”之类的按钮，就带用户过去。
   // 进曲库先把当前视图归到首页，这样之后任何一次切换都看得出来。

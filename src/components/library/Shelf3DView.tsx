@@ -23,6 +23,8 @@ import { featureFlags } from "@/lib/perf/featureFlags";
 import { visualRuntime, type VisualFrameHandle } from "@/runtime/visualRuntime";
 import { toast } from "@/store/actions/uiActions";
 import { usePanelStore } from "@/store/panelStore";
+import { useThemeStore } from "@/store/themeStore";
+import styles from "./Shelf3D.module.css";
 import { approachEnvelope, readBandEnergy, stepCriticalSpring } from "./shelf3dMotion";
 import {
   BROWSE_OPTIONS,
@@ -37,11 +39,11 @@ import {
 } from "./shelf3dItems";
 import { computeShelfLayout, SHELF_FOV } from "./shelf3dLayout";
 import {
-  createReflectionFade,
+  createShadowFade,
   createSleeveStore,
   createVinyl,
   createVinylSheenTexture,
-  sampleCoverColor,
+  sampleSleeveField,
 } from "./shelf3dSleeves";
 import Shelf3DStaticFallback from "./Shelf3DStaticFallback";
 import { Shelf3DToolbar } from "./Shelf3DToolbar";
@@ -171,6 +173,8 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
   const isAudioPlayingRef = useRef(isAudioPlaying);
   const currentPlayingSongRef = useRef(currentPlayingSong);
   const displayModeRef = useRef(displayMode);
+  const isDynamicTheme = useThemeStore((state) => state.isDynamicTheme);
+  const isDynamicThemeRef = useRef(isDynamicTheme);
   const reducedMotionRef = useRef(false);
 
   useEffect(() => {
@@ -180,7 +184,8 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
 
   useEffect(() => {
     displayModeRef.current = displayMode;
-  }, [displayMode]);
+    isDynamicThemeRef.current = isDynamicTheme;
+  }, [displayMode, isDynamicTheme]);
 
   const shelfSources = useMemo(
     () => ({
@@ -263,7 +268,6 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const cardsGroupRef = useRef<THREE.Group | null>(null);
-  const glowRef = useRef<HTMLDivElement>(null);
   const animFrameRef = useRef<number | null>(null);
   const [webglStatus, setWebglStatus] = useState<"ready" | "unavailable" | "lost">("ready");
   const [rendererGeneration, setRendererGeneration] = useState(0);
@@ -427,7 +431,7 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
       cardsGroupRef.current = cardsGroup;
       sceneInstance.add(cardsGroup);
 
-      // 倒影是整组唱片沿地面翻过来的一份，位置和姿态跟本体完全一致
+      // 影子是整组唱片沿地面翻过来的一份（印成黑色、往下淡出），位置和姿态跟本体完全一致
       const mirrorGroup = new THREE.Group();
       mirrorGroup.scale.y = -1;
       mirrorGroup.position.y = FLOOR_Y * 2;
@@ -448,13 +452,13 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
       const sleeveGeo = track(new THREE.BoxGeometry(SLEEVE, SLEEVE, 0.04));
       const mirrorGeo = track(new THREE.PlaneGeometry(SLEEVE, SLEEVE));
       mirrorGeo.translate(0, 0, 0.02);
-      const fadeTexture = track(createReflectionFade(0.34));
+      const fadeTexture = track(createShadowFade(0.3));
 
       slots = [];
       for (let i = 0; i < SHELF_MAX_RENDER; i += 1) {
         const front = track(new THREE.MeshBasicMaterial());
         const edge = track(new THREE.MeshBasicMaterial());
-        // 写深度：前面那张的倒影要挡住后面的，不能互相透出来
+        // 写深度：前面那张的影子要挡住后面的，不能互相透出来
         const mirror = track(
           new THREE.MeshBasicMaterial({ transparent: true, alphaMap: fadeTexture })
         );
@@ -481,16 +485,6 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
       const sheenMesh = new THREE.Mesh(vinylGeo, sheenMat);
       sheenMesh.position.z = 0.002;
       vinylMesh.add(sheenMesh);
-      const vinylMirror = new THREE.Mesh(
-        vinylGeo,
-        track(
-          new THREE.MeshBasicMaterial({
-            map: vinyl.texture,
-            transparent: true,
-            alphaMap: fadeTexture,
-          })
-        )
-      );
       let vinylOut = 0;
       let spinSpeed = 0;
       cardSlotsRef.current = slots;
@@ -711,8 +705,10 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
               paintedItem = item;
               const sleeve = slot.front.map as THREE.CanvasTexture;
               vinyl.paint(sleeve);
-              const color = sampleCoverColor(item);
-              if (color && glowRef.current) glowRef.current.style.backgroundColor = color;
+              // 只改唱片架自己的色带；关掉「动态主题」时用全站的固定色
+              if (isDynamicThemeRef.current)
+                container.style.setProperty("--c-field", sampleSleeveField(item));
+              else container.style.removeProperty("--c-field");
             }
 
             const sign = Math.sign(fractionalOffset);
@@ -757,25 +753,23 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
             slot.reflection.position.copy(slot.mesh.position);
             slot.reflection.rotation.copy(slot.mesh.rotation);
             slot.reflection.scale.copy(slot.mesh.scale);
-            // 近的先画，远处的倒影被它挡住
+            // 近的先画，远处的影子被它挡住
             slot.reflection.renderOrder = absOffset;
 
             // 封套不透明，靠明暗拉开远近；选中那张保持原色
-            const shade = Math.max(0.05, 1 - nearOffset * 0.42 - farOffset * 0.13);
+            const shade = Math.max(0.5, 1 - nearOffset * 0.14 - farOffset * 0.08);
             const linearShade = Math.pow(shade, 2.2);
             slot.front.color.setScalar(linearShade);
-            slot.mirror.color.setScalar(linearShade);
-            slot.edge.color.setScalar(linearShade * 0.09);
+            slot.mirror.color.setScalar(0);
+            slot.edge.color.setScalar(linearShade * 0.55);
             slot.mesh.visible = true;
             slot.reflection.visible = true;
 
             if (isSlotActive) {
               if (vinylMesh.parent !== slot.mesh) {
                 slot.mesh.add(vinylMesh);
-                slot.reflection.add(vinylMirror);
               }
               vinylMesh.position.x = VINYL_REACH * reach;
-              vinylMirror.position.x = VINYL_REACH * reach;
             }
           }
           if (textureCacheNeedsTrim) sleeves.trim(new Set(slots.map((slot) => slot.front.map)));
@@ -1361,7 +1355,7 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
   return (
     <div
       ref={containerRef}
-      className={`fixed inset-0 z-50 flex h-[100dvh] min-h-0 w-full select-none flex-col justify-between overflow-hidden ${transparentBg ? "pointer-events-none bg-transparent" : "bg-surface-base"} ${className}`}
+      className={`paper fixed inset-0 z-50 flex h-[100dvh] min-h-0 w-full select-none flex-col justify-between overflow-hidden ${transparentBg ? "pointer-events-none bg-transparent" : "bg-surface-base"} ${className}`}
       style={{
         paddingTop: "max(env(safe-area-inset-top), 8px)",
         paddingRight: "max(env(safe-area-inset-right), 8px)",
@@ -1370,14 +1364,14 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
       }}
       onWheel={handleWheel}
     >
-      {!transparentBg && (
+      {!transparentBg && currentItem && (
         <div
-          ref={glowRef}
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 transition-[background-color,opacity] duration-700 ${currentItem ? "opacity-45" : "opacity-0"}`}
+          className={styles.band}
           style={{
-            maskImage: "radial-gradient(ellipse 60% 62% at 50% 44%, #000, transparent)",
-            WebkitMaskImage: "radial-gradient(ellipse 60% 62% at 50% 44%, #000, transparent)",
+            left: `calc(50% - ${layout.offsetX}px)`,
+            top: `calc(50% - ${layout.offsetY}px)`,
+            height: layout.frontSize * 0.78,
           }}
         />
       )}
@@ -1429,7 +1423,7 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
       {!currentItem && (
         <p
           role="status"
-          className="pointer-events-none absolute inset-x-4 top-1/2 z-20 -translate-y-1/2 text-center text-subhead text-fg-tertiary"
+          className="pointer-events-none absolute inset-x-4 top-1/2 z-20 -translate-y-1/2 text-center text-title font-bold text-ink"
         >
           {getShelfEmptyText(browseType, searchQuery)}
         </p>
@@ -1480,13 +1474,13 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
             className={`min-w-0 ${layout.compact ? "max-w-[45%]" : "w-full max-w-xl px-4 text-center"}`}
             aria-live="polite"
           >
-            <h3 className="truncate text-title font-semibold text-fg">{currentItem.title}</h3>
-            <p className="truncate text-body text-fg-tertiary">{currentItem.subtitle}</p>
+            <h3 className="truncate text-display font-black text-ink">{currentItem.title}</h3>
+            <p className="truncate text-subhead text-ink">{currentItem.subtitle}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <Button
               variant="ghost"
-              className="h-11 w-11"
+              className="h-11 w-11 !text-ink"
               aria-label="上一张"
               title="上一张（←）"
               disabled={activeIndex === 0}
@@ -1495,8 +1489,8 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
               <ChevronLeft className="h-5 w-5" />
             </Button>
             <Button
-              variant="primary"
-              className="h-11 px-5"
+              variant="ghost"
+              className="h-11 whitespace-nowrap bg-ink px-4 text-subhead sm:px-6 !font-bold !text-paper hover:!bg-ink/85"
               icon={
                 isCurrentPlaying ? (
                   <Pause className="h-4 w-4 fill-current" />
@@ -1509,7 +1503,7 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
               {isCurrentPlaying ? "暂停" : "播放"}
             </Button>
             <Button
-              className="h-11 px-4"
+              className="h-11 !border-2 !border-ink whitespace-nowrap px-3 text-subhead sm:px-5 !font-bold"
               aria-pressed={showDetailPanel}
               icon={<ListMusic className="h-4 w-4" />}
               onClick={showDetailPanel ? handleCloseDetail : handleOpenDetail}
@@ -1518,7 +1512,7 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
             </Button>
             <Button
               variant="ghost"
-              className="h-11 w-11"
+              className="h-11 w-11 !text-ink"
               aria-label="下一张"
               title="下一张（→）"
               disabled={activeIndex >= activeShelfItems.length - 1}

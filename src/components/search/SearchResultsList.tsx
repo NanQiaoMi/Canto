@@ -216,8 +216,8 @@ export function SearchResultsList({
                   onContextMenu={(e) => onContextMenu?.(e, song)}
                   className={`group flex cursor-pointer select-none items-center rounded-card px-2 py-2.5 transition-colors ${
                     isSelected
-                      ? "border border-emphasis/40 bg-white/[0.08]"
-                      : "border border-transparent hover:bg-white/[0.04]"
+                      ? "border border-emphasis/40 bg-fg/[0.08]"
+                      : "border border-transparent hover:bg-fg/[0.04]"
                   }`}
                 >
                   <div

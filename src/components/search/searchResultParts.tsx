@@ -115,7 +115,7 @@ export function SearchProviderStatusBar({
           <button
             type="button"
             onClick={onOpenSourceConfig}
-            className="rounded-control border border-line px-2 py-0.5 text-caption text-fg hover:bg-white/[0.06]"
+            className="rounded-control border border-line px-2 py-0.5 text-caption text-fg hover:bg-fg/[0.06]"
           >
             配置音源
           </button>
@@ -124,7 +124,7 @@ export function SearchProviderStatusBar({
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex items-center gap-1 rounded-control border border-line px-2 py-0.5 text-caption text-fg hover:bg-white/[0.06]"
+            className="inline-flex items-center gap-1 rounded-control border border-line px-2 py-0.5 text-caption text-fg hover:bg-fg/[0.06]"
           >
             <RotateCw className="h-3 w-3" />
             <span>重试</span>
@@ -157,7 +157,7 @@ export function SearchAlternateSourcesDrawer({
             key={`${alt.source}-${alt.id}-${idx}`}
             type="button"
             onClick={() => onPlay(alt)}
-            className="rounded-control border border-line px-2 py-0.5 text-caption text-fg hover:bg-white/[0.06]"
+            className="rounded-control border border-line px-2 py-0.5 text-caption text-fg hover:bg-fg/[0.06]"
           >
             {getSearchSourceLabel(alt.source)}
           </button>

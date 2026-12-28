@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useCallback, useMemo, useState } from "react";
-import { ListPlus, Music2, Pencil, Play, Search, Trash2, Upload } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { ListPlus, Pencil, Play, Search, Trash2 } from "lucide-react";
 import { Song } from "@/types/song";
 import { usePlaylistStore } from "@/store/playlistStore";
 import {
@@ -12,11 +12,14 @@ import {
 import { useAudioStore } from "@/store/audioStore";
 import { useQueueStore } from "@/store/queueStore";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
-import { formatSearchDuration, SearchSourceBadge } from "@/components/search/SearchResultsList";
+import { formatSearchDuration, getSearchSourceLabel } from "@/components/search/SearchResultsList";
 import { isLocalSong } from "@/lib/search/onlineSearch";
 import type { SongsSubView } from "@/lib/library/hubTabs";
 import { SongEditForm } from "@/components/library/SongEditForm";
+import { usePlayerStore } from "@/store/playerStore";
 import { LxMusicSearchTab } from "./LxMusicSearchTab";
+import { TextTabs } from "./TextTabs";
+import styles from "../LibraryHub.module.css";
 
 interface LibrarySongsTabProps {
   subView: SongsSubView;
@@ -35,12 +38,22 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
   const updateSong = usePlaylistStore(selectUpdateSong);
   const removeSong = usePlaylistStore(selectRemoveSong);
   const playQueue = useAudioStore((state) => state.playQueue);
+  const currentSongId = usePlayerStore((state) => state.currentSong?.id);
   const insertNext = useQueueStore((state) => state.insertNext);
 
   const [filterText, setFilterText] = useState("");
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [editingSong, setEditingSong] = useState<Song | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!editingSong) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setEditingSong(null);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [editingSong]);
 
   const filteredSongs = useMemo(() => {
     const q = filterText.trim().toLowerCase();
@@ -90,173 +103,138 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
   );
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-1 rounded-card border border-line bg-surface-content p-1">
-          <button
-            type="button"
-            onClick={() => onChangeSubView("library")}
-            className={`rounded-control px-3 py-1.5 text-caption font-medium transition-colors ${
-              subView === "library"
-                ? "bg-emphasis text-emphasis-contrast"
-                : "text-fg-secondary hover:text-fg"
-            }`}
-          >
-            曲库歌曲 ({songs.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeSubView("online")}
-            className={`rounded-control px-3 py-1.5 text-caption font-medium transition-colors ${
-              subView === "online"
-                ? "bg-emphasis text-emphasis-contrast"
-                : "text-fg-secondary hover:text-fg"
-            }`}
-          >
-            全网搜歌
-          </button>
-        </div>
-
-        {subView === "library" && (
-          <button
-            type="button"
-            onClick={onGoToImport}
-            className="inline-flex items-center gap-1.5 rounded-control border border-line bg-surface-content px-3 py-1.5 text-caption text-fg transition-colors hover:bg-white/[0.06]"
-          >
-            <Upload className="h-3.5 w-3.5" />
-            <span>导入本地音乐</span>
-          </button>
-        )}
-      </div>
+    <div className="space-y-5">
+      <TextTabs
+        label="歌曲来源"
+        value={subView}
+        options={[
+          ["library", "曲库歌曲"],
+          ["online", "全网搜歌"],
+        ]}
+        onChange={onChangeSubView}
+      />
 
       {subView === "online" ? (
         <LxMusicSearchTab />
       ) : (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface-content p-3">
-            <div className="flex min-w-[200px] flex-1 items-center gap-2 rounded-control border border-line bg-surface-base px-3 py-1.5">
-              <Search className="h-4 w-4 shrink-0 text-fg-tertiary" />
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+            <label className="flex min-w-[200px] max-w-md flex-1 items-center gap-2 border-b-2 border-ink py-1.5 focus-within:border-spot">
+              <Search className="h-4 w-4 shrink-0" />
               <input
                 type="text"
+                aria-label="筛选曲库"
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
-                placeholder="筛选曲库歌曲、歌手、专辑..."
-                className="w-full min-w-0 bg-transparent text-body text-fg placeholder:text-fg-tertiary focus:outline-none"
+                placeholder="筛选歌名、歌手、专辑"
+                className="w-full min-w-0 bg-transparent text-subhead text-ink placeholder:text-soft focus:outline-none"
               />
-            </div>
-            <div className="flex items-center gap-1">
-              {(
-                [
-                  ["all", "全部"],
-                  ["local", "本地"],
-                  ["online", "在线"],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setSourceFilter(value)}
-                  className={`rounded-control px-2.5 py-1 text-caption transition-colors ${
-                    sourceFilter === value
-                      ? "bg-emphasis text-emphasis-contrast font-medium"
-                      : "text-fg-secondary hover:bg-white/[0.06] hover:text-fg"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            </label>
+            <TextTabs
+              label="筛选范围"
+              value={sourceFilter}
+              options={[
+                ["all", "全部"],
+                ["local", "本地"],
+                ["online", "在线"],
+              ]}
+              onChange={setSourceFilter}
+            />
           </div>
 
           {feedback && (
             <div
               role="status"
               aria-live="polite"
-              className="rounded-control border border-line bg-surface-content px-3 py-2 text-caption text-fg-secondary"
+              className="border-l-4 border-spot bg-sheet px-4 py-2 text-body text-ink"
             >
               {feedback}
             </div>
           )}
 
           {filteredSongs.length === 0 ? (
-            <div
-              data-state="empty"
-              className="flex min-h-60 flex-col items-center justify-center gap-3 rounded-card border border-line bg-surface-content p-6 text-center"
-            >
-              <Music2 className="h-10 w-10 text-fg-tertiary" />
-              <p className="text-body text-fg-secondary">当前没有符合条件的曲库歌曲</p>
-              <button
-                type="button"
-                onClick={onGoToImport}
-                className="rounded-control bg-emphasis px-4 py-1.5 text-caption font-medium text-emphasis-contrast"
-              >
-                导入本地音乐
-              </button>
+            <div data-state="empty" className="space-y-4 border-t border-line py-12">
+              <p className="text-title font-bold">
+                {songs.length === 0 ? "曲库还是空的" : "没有符合条件的歌"}
+              </p>
+              {songs.length === 0 && (
+                <button
+                  type="button"
+                  onClick={onGoToImport}
+                  className="bg-ink px-5 py-2.5 text-subhead font-bold text-paper hover:bg-ink/85"
+                >
+                  导入本地音乐
+                </button>
+              )}
             </div>
           ) : (
-            <div className="divide-y divide-line rounded-card border border-line bg-surface-content">
+            <div>
               {filteredSongs.map((song, idx) => (
                 <div
                   key={song.id}
                   data-library-song-id={song.id}
-                  className="flex items-center justify-between gap-3 px-3 py-2.5 transition-colors hover:bg-white/[0.04]"
+                  aria-current={song.id === currentSongId ? "true" : undefined}
+                  className={styles.row}
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-control bg-surface-base">
-                      <CoverImage
-                        src={song.cover}
-                        alt={song.title}
-                        fill
-                        size="sm"
-                        sizes="36px"
-                        className="object-cover"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate text-body font-medium text-fg">{song.title}</span>
-                        <SearchSourceBadge source={song.source} />
-                      </div>
-                      <p className="truncate text-caption text-fg-tertiary">
-                        {song.artist} {song.album ? `· ${song.album}` : "· —"}
-                      </p>
-                    </div>
+                  <div className="relative aspect-square w-full overflow-hidden bg-sheet">
+                    <CoverImage
+                      src={song.cover}
+                      alt=""
+                      fill
+                      size="sm"
+                      sizes="52px"
+                      className="object-cover"
+                    />
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <span className="mr-2 font-mono text-caption tabular-nums text-fg-tertiary">
-                      {formatSearchDuration(song.duration)}
-                    </span>
+                  <div className="min-w-0">
+                    <button type="button" onClick={() => handlePlay(idx)} className={styles.name}>
+                      {song.title}
+                    </button>
+                    <p className={styles.soft}>
+                      {song.artist}
+                      {!isLocalSong(song) && `（${getSearchSourceLabel(song.source)}）`}
+                    </p>
+                  </div>
+                  <span className={`${styles.soft} ${styles.album}`}>{song.album}</span>
+                  <span className={`${styles.soft} ${styles.time}`}>
+                    {formatSearchDuration(song.duration)}
+                  </span>
+                  <div className="flex">
                     <button
                       type="button"
                       onClick={() => handlePlay(idx)}
-                      className="rounded-control border border-line px-2 py-1 text-caption text-fg hover:bg-white/[0.06]"
+                      className={styles.action}
+                      aria-label={`播放 ${song.title}`}
                       title="播放"
                     >
-                      <Play className="h-3.5 w-3.5" />
+                      <Play className="h-4 w-4 fill-current" />
                     </button>
                     <button
                       type="button"
                       onClick={() => handleQueueNext(song)}
-                      className="rounded-control border border-line px-2 py-1 text-caption text-fg-secondary hover:bg-white/[0.06] hover:text-fg"
+                      className={styles.action}
+                      aria-label={`下一首播放 ${song.title}`}
                       title="下一首"
                     >
-                      <ListPlus className="h-3.5 w-3.5" />
+                      <ListPlus className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
                       onClick={() => setEditingSong(song)}
-                      className="rounded-control border border-line px-2 py-1 text-caption text-fg-secondary hover:bg-white/[0.06] hover:text-fg"
+                      className={styles.action}
+                      aria-label={`编辑 ${song.title}`}
                       title="编辑"
                     >
-                      <Pencil className="h-3.5 w-3.5" />
+                      <Pencil className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
                       onClick={() => handleRemove(song)}
-                      className="rounded-control border border-line px-2 py-1 text-caption text-danger hover:bg-white/[0.06]"
+                      className={styles.action}
+                      aria-label={`删除 ${song.title}`}
                       title="删除"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
@@ -268,10 +246,11 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
 
       {editingSong && (
         <div
+          data-library-layer=""
           role="dialog"
           aria-modal="true"
           aria-label="编辑歌曲信息"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
         >
           <div className="w-full max-w-xl">
             <SongEditForm

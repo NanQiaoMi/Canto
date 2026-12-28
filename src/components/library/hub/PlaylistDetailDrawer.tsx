@@ -422,41 +422,33 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
   return (
     <AnimatePresence>
       {isOpen && playlist && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-[#07080e]/95 backdrop-blur-[60px] text-white select-none overflow-hidden font-sans animate-fade-in">
-          {/* ── 顶部动态封面流光背光 (Dynamic Cover Aura) ── */}
-          <div
-            className="absolute top-0 left-0 right-0 h-[480px] pointer-events-none opacity-25 overflow-hidden"
-            style={{
-              backgroundImage: `radial-gradient(circle at 30% 20%, rgba(16, 185, 129, 0.45) 0%, rgba(6, 182, 212, 0.3) 35%, transparent 70%), url(${playlist.coverImgUrl || "/default-cover.svg"})`,
-              backgroundSize: "cover",
-              backgroundPosition: "center top",
-              filter: "blur(120px) saturate(180%)",
-            }}
-          />
-
+        <div
+          data-library-layer=""
+          className="fixed inset-0 z-50 flex flex-col bg-surface-base text-fg select-none overflow-hidden font-sans animate-fade-in"
+        >
           {/* ── 顶部全局导航栏与面包屑 (Top Bar) ── */}
-          <div className="relative z-20 h-16 border-b border-white/[0.08] px-6 lg:px-12 flex items-center justify-between bg-white/[0.02] backdrop-blur-xl shrink-0">
+          <div className="relative z-20 h-16 border-b border-line px-6 lg:px-12 flex items-center justify-between bg-surface-content shrink-0">
             <div className="flex items-center gap-4">
               <button
                 type="button"
                 onClick={onClose}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-white/10 hover:bg-white/15 text-white/80 hover:text-white border border-white/15 transition-all active:scale-95 cursor-pointer text-xs font-semibold shadow-sm"
+                className="flex items-center gap-2 px-3 py-1.5 bg-ink/[0.07] hover:bg-ink/[0.06] text-fg hover:text-fg border border-line transition-all cursor-pointer text-caption font-semibold"
               >
                 <ArrowLeft className="w-4 h-4" />
-                <span>返回曲库中枢</span>
+                <span>返回曲库</span>
               </button>
 
-              <div className="hidden sm:flex items-center gap-2 text-xs text-white/40 font-medium">
+              <div className="hidden sm:flex items-center gap-2 text-caption text-fg-tertiary font-medium">
                 <span>资料库资产</span>
                 <span>/</span>
                 <span>云端曲库</span>
                 <span>/</span>
-                <span className="text-white font-semibold truncate max-w-xs">{playlist.name}</span>
+                <span className="text-fg font-semibold truncate max-w-xs">{playlist.name}</span>
               </div>
             </div>
 
             <div className="flex items-center gap-3">
-              <span className="px-2.5 py-0.5 text-[10px] font-mono rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold uppercase tracking-wider">
+              <span className="px-2.5 py-0.5 text-caption tabular-nums bg-success/10 text-success border border-success/40 font-bold">
                 {playlist.source === "netease"
                   ? "网易云音乐"
                   : playlist.source === "qq"
@@ -467,7 +459,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="w-9 h-9 rounded-full bg-white/5 hover:bg-white/15 flex items-center justify-center text-white/60 hover:text-white transition-colors cursor-pointer border border-white/10"
+                className="w-9 h-9 rounded-full bg-surface-content hover:bg-ink/[0.06] flex items-center justify-center text-fg-secondary hover:text-fg transition-colors cursor-pointer border border-line"
                 title="关闭详情 (Esc)"
               >
                 <X className="w-4 h-4" />
@@ -481,25 +473,21 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
             className="relative z-10 flex-1 overflow-y-auto custom-scrollbar px-6 lg:px-12 py-8 space-y-8"
           >
             {/* ── 歌单豪华头部 Hero (Playlist Header Hero) ── */}
-            <div className="flex flex-col lg:flex-row items-center lg:items-start gap-8 bg-white/[0.03] p-6 lg:p-8 rounded-[36px] border border-white/[0.1] shadow-[0_25px_60px_rgba(0,0,0,0.6)] backdrop-blur-3xl relative overflow-hidden">
-              {/* 装饰高光 */}
-              <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-bl from-emerald-500/10 via-cyan-500/5 to-transparent rounded-full blur-3xl pointer-events-none" />
-
+            <div className="flex flex-col lg:flex-row items-center lg:items-start gap-8 bg-surface-content p-6 lg:p-8 border border-line relative overflow-hidden">
               {/* 歌单封面卡片 */}
-              <div className="relative w-48 h-48 sm:w-56 sm:h-56 lg:w-60 lg:h-60 rounded-3xl overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.8)] border border-white/20 shrink-0 bg-black/40 group">
+              <div className="relative w-48 h-48 sm:w-56 sm:h-56 lg:w-60 lg:h-60 overflow-hidden border border-line shrink-0 bg-ink/[0.05] group">
                 <Image
                   src={playlist.coverImgUrl || "/default-cover.svg"}
                   alt={playlist.name}
                   fill
-                  className="object-cover group-hover:scale-105 transition-transform duration-500"
+                  className="object-cover "
                   sizes="240px"
                   priority
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
 
                 {/* 播放量微标 */}
-                <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-[11px] font-mono font-bold text-white/90 flex items-center gap-1.5 shadow-lg">
-                  <Headphones className="w-3 h-3 text-emerald-400" />
+                <div className="absolute top-3 right-3 px-2.5 py-1 bg-sheet text-caption tabular-nums font-bold text-ink flex items-center gap-1.5">
+                  <Headphones className="w-3 h-3 text-success" />
                   <span>{formatPlayCount(playlist.playCount)}</span>
                 </div>
 
@@ -508,10 +496,10 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                   <button
                     type="button"
                     onClick={handlePlayAll}
-                    className="w-14 h-14 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white flex items-center justify-center shadow-[0_0_30px_rgba(16,185,129,0.7)] transition-transform hover:scale-110 active:scale-95 cursor-pointer"
+                    className="w-14 h-14 rounded-full bg-emphasis hover:bg-emphasis/90 text-emphasis-contrast flex items-center justify-center transition-transform hover:scale-110 cursor-pointer"
                     title="立即播放整张歌单"
                   >
-                    <Play className="w-6 h-6 fill-white ml-0.5" />
+                    <Play className="w-6 h-6 fill-current ml-0.5" />
                   </button>
                 </div>
               </div>
@@ -520,37 +508,39 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
               <div className="flex-1 min-w-0 flex flex-col justify-between py-1 w-full text-center lg:text-left">
                 <div>
                   <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2.5 mb-2">
-                    <span className="px-2.5 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-bold font-mono">
+                    <span className="px-2.5 py-0.5 bg-success/10 text-success border border-success/40 text-caption font-bold tabular-nums">
                       歌单
                     </span>
-                    <span className="text-xs text-white/40 font-mono">ID: {playlist.id}</span>
+                    <span className="text-caption text-fg-tertiary tabular-nums">
+                      ID: {playlist.id}
+                    </span>
                     {playlistStats.hiresCount > 0 && (
-                      <span className="px-2 py-0.5 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold">
+                      <span className="px-2 py-0.5 bg-warning/10 text-warning border border-warning/40 text-caption font-bold">
                         含 {playlistStats.hiresCount} 首高解析
                       </span>
                     )}
                   </div>
 
-                  <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight leading-tight mb-3 line-clamp-2">
+                  <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-fg tracking-tight leading-tight mb-3 line-clamp-2">
                     {playlist.name}
                   </h1>
 
                   {/* 创建者与统计行 */}
-                  <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3.5 text-xs text-white/60 mb-4">
+                  <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3.5 text-caption text-fg-secondary mb-4">
                     <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-full overflow-hidden bg-white/10 border border-white/20 shrink-0">
+                      <div className="w-6 h-6 rounded-full overflow-hidden bg-ink/[0.07] border border-line shrink-0">
                         <img
                           src={playlist.creatorAvatarUrl || "/default-cover.svg"}
                           alt={playlist.creatorName}
                           className="w-full h-full object-cover"
                         />
                       </div>
-                      <span className="text-white font-semibold">{playlist.creatorName}</span>
+                      <span className="text-fg font-semibold">{playlist.creatorName}</span>
                     </div>
 
                     <span>·</span>
                     <span className="flex items-center gap-1">
-                      <Music className="w-3.5 h-3.5 text-emerald-400" />
+                      <Music className="w-3.5 h-3.5 text-success" />
                       <strong>
                         {tracks.length > 0 ? tracks.length : playlist.trackCount}
                       </strong>{" "}
@@ -559,14 +549,14 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
 
                     <span>·</span>
                     <span className="flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-cyan-400" />约{" "}
+                      <Clock className="w-3.5 h-3.5 text-info" />约{" "}
                       <strong>{playlistStats.totalHours}</strong> 小时
                     </span>
 
                     {playlist.createTime && (
                       <>
                         <span>·</span>
-                        <span className="text-white/40">
+                        <span className="text-fg-tertiary">
                           {typeof playlist.createTime === "number"
                             ? new Date(playlist.createTime).toLocaleDateString()
                             : playlist.createTime}{" "}
@@ -578,7 +568,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
 
                   {/* 简介 */}
                   {playlist.description && (
-                    <p className="text-xs text-white/50 leading-relaxed max-w-3xl line-clamp-2 mb-6 text-left">
+                    <p className="text-caption text-fg-tertiary leading-relaxed max-w-3xl line-clamp-2 mb-6 text-left">
                       {playlist.description}
                     </p>
                   )}
@@ -590,9 +580,9 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                     type="button"
                     onClick={handlePlayAll}
                     disabled={tracks.length === 0}
-                    className="px-6 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-bold text-xs flex items-center gap-2 shadow-[0_10px_30px_rgba(16,185,129,0.35)] transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                    className="px-6 py-2.5 bg-emphasis hover:bg-emphasis/90 text-emphasis-contrast font-bold text-caption flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
                   >
-                    <Play className="w-4 h-4 fill-white" />
+                    <Play className="w-4 h-4 fill-current" />
                     <span>播放全部 ({tracks.length})</span>
                   </button>
 
@@ -600,7 +590,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                     type="button"
                     onClick={handleDownloadSelectedOrAll}
                     disabled={tracks.length === 0}
-                    className="px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-cyan-500 hover:text-black border border-white/15 text-white font-semibold text-xs flex items-center gap-2 transition-all active:scale-95 cursor-pointer disabled:opacity-50 shadow-sm"
+                    className="px-4 py-2.5 bg-ink/[0.07] hover:bg-ink hover:text-paper border border-line text-fg font-semibold text-caption flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
                     title="一键将整张歌单全量离线下载至本地"
                   >
                     <Download className="w-3.5 h-3.5" />
@@ -611,7 +601,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                     type="button"
                     onClick={handleSaveAsLocalPlaylist}
                     disabled={tracks.length === 0}
-                    className="px-4 py-2.5 rounded-2xl bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-500/30 font-semibold text-xs flex items-center gap-2 transition-all active:scale-95 cursor-pointer disabled:opacity-50 shadow-sm"
+                    className="px-4 py-2.5 border border-ink text-fg hover:bg-ink/[0.06] font-semibold text-caption flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
                     title="将本云端歌单保存为本地自定义歌单"
                   >
                     <FolderPlus className="w-3.5 h-3.5" />
@@ -621,10 +611,10 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsMultiSelectMode(!isMultiSelectMode)}
-                    className={`px-4 py-2.5 rounded-2xl border font-semibold text-xs flex items-center gap-2 transition-all active:scale-95 cursor-pointer shadow-sm ${
+                    className={`px-4 py-2.5 border font-semibold text-caption flex items-center gap-2 transition-all cursor-pointer ${
                       isMultiSelectMode
-                        ? "bg-cyan-500 text-black border-cyan-400 shadow-cyan-500/20"
-                        : "bg-white/5 hover:bg-white/10 text-white/80 border-white/10"
+                        ? "bg-emphasis text-emphasis-contrast border-info"
+                        : "bg-surface-content hover:bg-ink/[0.06] text-fg border-line"
                     }`}
                   >
                     <CheckSquare className="w-3.5 h-3.5" />
@@ -635,16 +625,14 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
             </div>
 
             {/* ── 选项卡与内嵌搜索栏 (Tabs & Live Search) ── */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 border-b border-white/[0.08] pb-4">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 border-b border-line pb-4">
               {/* 选项卡切换 */}
-              <div className="flex items-center gap-2 p-1 rounded-2xl bg-white/[0.04] border border-white/10 w-fit">
+              <div className="flex items-center gap-2 p-1 bg-surface-content border border-line w-fit">
                 <button
                   type="button"
                   onClick={() => setActiveTab("tracks")}
-                  className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-                    activeTab === "tracks"
-                      ? "bg-white text-black shadow-md"
-                      : "text-white/60 hover:text-white"
+                  className={`px-4 py-1.5 text-caption font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                    activeTab === "tracks" ? "bg-ink text-paper" : "text-fg-secondary hover:text-fg"
                   }`}
                 >
                   <Music className="w-3.5 h-3.5" />
@@ -654,10 +642,8 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveTab("dna")}
-                  className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-                    activeTab === "dna"
-                      ? "bg-white text-black shadow-md"
-                      : "text-white/60 hover:text-white"
+                  className={`px-4 py-1.5 text-caption font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                    activeTab === "dna" ? "bg-ink text-paper" : "text-fg-secondary hover:text-fg"
                   }`}
                 >
                   <Activity className="w-3.5 h-3.5" />
@@ -668,19 +654,19 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
               {/* 歌单内即时搜索框 */}
               {activeTab === "tracks" && (
                 <div className="relative flex items-center max-w-xs w-full">
-                  <Search className="w-3.5 h-3.5 text-white/40 absolute left-3.5 pointer-events-none" />
+                  <Search className="w-3.5 h-3.5 text-fg-tertiary absolute left-3.5 pointer-events-none" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="搜索歌单内的歌曲、歌手、专辑..."
-                    className="w-full bg-white/[0.06] hover:bg-white/[0.09] focus:bg-white/[0.12] border border-white/15 focus:border-emerald-400/60 rounded-2xl pl-9 pr-8 py-2 text-xs text-white placeholder-white/40 focus:outline-none transition-all"
+                    className="w-full bg-ink/[0.07] hover:bg-ink/[0.06] focus:bg-ink/[0.06] border border-line focus:border-success/40 pl-9 pr-8 py-2 text-caption text-fg placeholder:text-fg-tertiary focus:outline-none transition-all"
                   />
                   {searchQuery && (
                     <button
                       type="button"
                       onClick={() => setSearchQuery("")}
-                      className="absolute right-2.5 w-5 h-5 rounded-full hover:bg-white/10 flex items-center justify-center text-white/40 hover:text-white transition-colors"
+                      className="absolute right-2.5 w-5 h-5 rounded-full hover:bg-ink/[0.06] flex items-center justify-center text-fg-tertiary hover:text-fg transition-colors"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -693,17 +679,17 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
             {activeTab === "tracks" && (
               <div className="space-y-2">
                 {/* 表头 */}
-                <div className="grid grid-cols-12 gap-3 px-4 py-2.5 text-[11px] font-bold text-white/40 uppercase tracking-wider border-b border-white/5">
+                <div className="grid grid-cols-12 gap-3 px-4 py-2.5 text-caption font-bold text-fg-tertiary border-b border-line">
                   <div className="col-span-1 flex items-center gap-2">
                     {isMultiSelectMode ? (
                       <button
                         type="button"
                         onClick={handleSelectAll}
-                        className="text-white/40 hover:text-white transition-colors cursor-pointer"
+                        className="text-fg-tertiary hover:text-fg transition-colors cursor-pointer"
                         title="全选 / 取消全选"
                       >
                         {selectedIds.size === filteredTracks.length && filteredTracks.length > 0 ? (
-                          <CheckSquare className="w-3.5 h-3.5 text-emerald-400" />
+                          <CheckSquare className="w-3.5 h-3.5 text-success" />
                         ) : (
                           <Square className="w-3.5 h-3.5" />
                         )}
@@ -720,16 +706,16 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
 
                 {/* 列表内容 */}
                 {isLoading ? (
-                  <div className="py-20 flex flex-col items-center justify-center text-white/50 gap-3">
-                    <Loader2 className="w-8 h-8 animate-spin text-emerald-400" />
-                    <p className="text-xs font-semibold">
+                  <div className="py-20 flex flex-col items-center justify-center text-fg-tertiary gap-3">
+                    <Loader2 className="w-8 h-8 animate-spin text-success" />
+                    <p className="text-caption font-semibold">
                       {loadingProgress || "正在拉取全量母带曲目..."}
                     </p>
                   </div>
                 ) : filteredTracks.length === 0 ? (
-                  <div className="py-20 flex flex-col items-center justify-center text-white/40 gap-3">
+                  <div className="py-20 flex flex-col items-center justify-center text-fg-tertiary gap-3">
                     <Music className="w-10 h-10 opacity-25" />
-                    <p className="text-xs">
+                    <p className="text-caption">
                       {searchQuery
                         ? `未找到与「${searchQuery}」匹配的歌曲`
                         : "歌单内暂无可解析曲目"}
@@ -738,7 +724,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                       <button
                         type="button"
                         onClick={() => setSearchQuery("")}
-                        className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs text-white"
+                        className="px-3 py-1.5 bg-ink/[0.07] hover:bg-ink/[0.06] text-caption text-fg"
                       >
                         清空搜索条件
                       </button>
@@ -763,12 +749,12 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                               handleToggleSelect(song.id, idx, e);
                             }
                           }}
-                          className={`grid grid-cols-12 gap-3 items-center px-4 py-2.5 rounded-2xl transition-all group cursor-pointer ${
+                          className={`grid grid-cols-12 gap-3 items-center px-4 py-2.5 transition-all group cursor-pointer ${
                             isCurrent
-                              ? "bg-emerald-500/15 border border-emerald-500/30 shadow-[0_0_20px_rgba(16,185,129,0.15)]"
+                              ? "bg-success/10 border border-success/40"
                               : isSelected
-                                ? "bg-cyan-500/15 border border-cyan-500/30"
-                                : "hover:bg-white/[0.05] border border-transparent"
+                                ? "bg-info/10 border border-info/40"
+                                : "hover:bg-ink/[0.06] border border-transparent"
                           }`}
                         >
                           {/* 序号 / 选择框 / 正在播放波形 */}
@@ -780,28 +766,28 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                                   e.stopPropagation();
                                   handleToggleSelect(song.id, idx, e);
                                 }}
-                                className="text-white/40 hover:text-white"
+                                className="text-fg-tertiary hover:text-fg"
                               >
                                 {isSelected ? (
-                                  <CheckSquare className="w-4 h-4 text-cyan-400" />
+                                  <CheckSquare className="w-4 h-4 text-info" />
                                 ) : (
-                                  <Square className="w-4 h-4 text-white/30" />
+                                  <Square className="w-4 h-4 text-fg-tertiary" />
                                 )}
                               </button>
                             ) : isCurrent ? (
-                              <div className="flex items-end justify-center gap-0.5 w-4 h-4 text-emerald-400">
+                              <div className="flex items-end justify-center gap-0.5 w-4 h-4 text-success">
                                 <span
-                                  className={`w-1 bg-emerald-400 rounded-full ${isAudioPlaying ? "animate-pulse h-4" : "h-2"}`}
+                                  className={`w-1 bg-success rounded-full ${isAudioPlaying ? "animate-pulse h-4" : "h-2"}`}
                                 />
                                 <span
-                                  className={`w-1 bg-emerald-400 rounded-full ${isAudioPlaying ? "animate-bounce h-3" : "h-3"}`}
+                                  className={`w-1 bg-success rounded-full ${isAudioPlaying ? "animate-bounce h-3" : "h-3"}`}
                                 />
                                 <span
-                                  className={`w-1 bg-emerald-400 rounded-full ${isAudioPlaying ? "animate-pulse h-4" : "h-1"}`}
+                                  className={`w-1 bg-success rounded-full ${isAudioPlaying ? "animate-pulse h-4" : "h-1"}`}
                                 />
                               </div>
                             ) : (
-                              <span className="text-xs font-mono text-white/30 group-hover:hidden">
+                              <span className="text-caption tabular-nums text-fg-tertiary group-hover:hidden">
                                 {idx + 1}
                               </span>
                             )}
@@ -813,7 +799,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                                   e.stopPropagation();
                                   handlePlaySongAtIndex(song, idx);
                                 }}
-                                className="hidden group-hover:flex w-5 h-5 rounded-md bg-white/20 hover:bg-emerald-500 hover:text-white items-center justify-center text-white transition-colors"
+                                className="hidden group-hover:flex w-5 h-5 bg-ink/[0.07] hover:bg-success hover:text-fg items-center justify-center text-fg transition-colors"
                                 title="播放此曲"
                               >
                                 <Play className="w-2.5 h-2.5 fill-current ml-0.5" />
@@ -823,7 +809,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
 
                           {/* 标题 + 封面缩略图 + 音质微标 + 歌手 */}
                           <div className="col-span-6 sm:col-span-5 flex items-center gap-3 min-w-0">
-                            <div className="relative w-9 h-9 rounded-xl overflow-hidden bg-white/5 border border-white/10 shrink-0 shadow-sm">
+                            <div className="relative w-9 h-9 overflow-hidden bg-surface-content border border-line shrink-0">
                               <img
                                 src={song.cover || "/default-cover.svg"}
                                 alt={song.title}
@@ -834,32 +820,32 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5">
                                 <span
-                                  className={`text-xs font-semibold truncate ${
-                                    isCurrent ? "text-emerald-300 font-bold" : "text-white/90"
+                                  className={`text-caption font-semibold truncate ${
+                                    isCurrent ? "text-success font-bold" : "text-fg"
                                   }`}
                                 >
                                   {song.title}
                                 </span>
 
-                                <span className="px-1.5 py-0.2 text-[9px] font-mono rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold shrink-0">
+                                <span className="px-1.5 py-0.2 text-caption tabular-nums bg-success/10 text-success border border-success/40 font-bold shrink-0">
                                   SQ
                                 </span>
 
                                 {isOffline && (
-                                  <span className="px-1.5 py-0.2 text-[9px] rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-mono shrink-0">
+                                  <span className="px-1.5 py-0.2 text-caption bg-info/10 text-info border border-info/40 tabular-nums shrink-0">
                                     已离线
                                   </span>
                                 )}
                               </div>
 
-                              <p className="text-[11px] text-white/45 truncate mt-0.5">
+                              <p className="text-caption text-fg-tertiary truncate mt-0.5">
                                 {song.artist || "未知歌手"}
                               </p>
                             </div>
                           </div>
 
                           {/* 专辑 */}
-                          <div className="hidden sm:block sm:col-span-3 text-xs text-white/40 truncate">
+                          <div className="hidden sm:block sm:col-span-3 text-caption text-fg-tertiary truncate">
                             {song.album || "Cloud Master"}
                           </div>
 
@@ -871,12 +857,12 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                                 e.stopPropagation();
                                 toggleFavorite(song);
                               }}
-                              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                                isFav ? "text-pink-500" : "text-white/20 hover:text-white/70"
+                              className={`p-1.5 transition-colors cursor-pointer ${
+                                isFav ? "text-danger" : "text-fg-tertiary hover:text-fg-secondary"
                               }`}
                               title={isFav ? "取消收藏" : "加入收藏"}
                             >
-                              <Heart className={`w-4 h-4 ${isFav ? "fill-pink-500" : ""}`} />
+                              <Heart className={`w-4 h-4 ${isFav ? "fill-danger" : ""}`} />
                             </button>
 
                             {/* 悬停快捷按钮 */}
@@ -888,7 +874,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                                   addToNext(song);
                                   showNotice(`已将《${song.title}》设为下一首播放`);
                                 }}
-                                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white/70 hover:text-white transition-colors"
+                                className="p-1.5 bg-ink/[0.07] hover:bg-ink/[0.06] text-fg-secondary hover:text-fg transition-colors"
                                 title="下一首播放"
                               >
                                 <ListPlus className="w-3.5 h-3.5" />
@@ -902,7 +888,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                                   showNotice(`开始离线缓存《${song.title}》`);
                                 }}
                                 disabled={isOffline}
-                                className="p-1.5 rounded-lg bg-white/10 hover:bg-cyan-500 hover:text-black text-white/70 transition-colors disabled:opacity-30"
+                                className="p-1.5 bg-ink/[0.07] hover:bg-ink hover:text-paper text-fg-secondary transition-colors disabled:opacity-30"
                                 title={isOffline ? "已离线" : "离线下载"}
                               >
                                 <Download className="w-3.5 h-3.5" />
@@ -911,7 +897,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                           </div>
 
                           {/* 时长 */}
-                          <div className="col-span-2 sm:col-span-1 text-right text-xs font-mono text-white/30 tabular-nums">
+                          <div className="col-span-2 sm:col-span-1 text-right text-caption tabular-nums text-fg-tertiary">
                             {formatDuration(song.duration)}
                           </div>
                         </div>
@@ -929,69 +915,69 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
             {activeTab === "dna" && (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-fade-in">
                 {/* 能量与律动仪表 */}
-                <div className="p-6 rounded-3xl bg-white/[0.03] border border-white/10 backdrop-blur-2xl space-y-4">
+                <div className="p-6 bg-surface-content border border-line space-y-4">
                   <div className="flex items-center gap-2">
-                    <Flame className="w-5 h-5 text-amber-400" />
-                    <h3 className="text-sm font-bold text-white">歌单能量指数 (Energy)</h3>
+                    <Flame className="w-5 h-5 text-warning" />
+                    <h3 className="text-body font-bold text-fg">歌单能量指数 (Energy)</h3>
                   </div>
 
                   <div className="flex items-baseline gap-2">
-                    <span className="text-4xl font-extrabold text-amber-300 font-mono">
+                    <span className="text-4xl font-bold text-warning tabular-nums">
                       {playlistStats.energyScore}
                     </span>
-                    <span className="text-xs text-white/40">/ 100 高燃度</span>
+                    <span className="text-caption text-fg-tertiary">/ 100 高燃度</span>
                   </div>
 
-                  <div className="w-full bg-white/10 h-2 rounded-full overflow-hidden">
+                  <div className="w-full bg-ink/[0.07] h-2 overflow-hidden">
                     <div
-                      className="bg-gradient-to-r from-amber-500 to-rose-500 h-full rounded-full transition-all duration-1000"
+                      className="bg-warning h-full transition-all duration-1000"
                       style={{ width: `${playlistStats.energyScore}%` }}
                     />
                   </div>
-                  <p className="text-xs text-white/40 leading-relaxed">
+                  <p className="text-caption text-fg-tertiary leading-relaxed">
                     该歌单整体曲风具有较高的动态起伏与节奏能量，适合专注、运动或沉浸式聆听。
                   </p>
                 </div>
 
                 {/* 愉悦度与情绪雷达 */}
-                <div className="p-6 rounded-3xl bg-white/[0.03] border border-white/10 backdrop-blur-2xl space-y-4">
+                <div className="p-6 bg-surface-content border border-line space-y-4">
                   <div className="flex items-center gap-2">
-                    <Zap className="w-5 h-5 text-emerald-400" />
-                    <h3 className="text-sm font-bold text-white">情绪愉悦度 (Valence)</h3>
+                    <Zap className="w-5 h-5 text-success" />
+                    <h3 className="text-body font-bold text-fg">情绪愉悦度 (Valence)</h3>
                   </div>
 
                   <div className="flex items-baseline gap-2">
-                    <span className="text-4xl font-extrabold text-emerald-300 font-mono">
+                    <span className="text-4xl font-bold text-success tabular-nums">
                       {playlistStats.valenceScore}
                     </span>
-                    <span className="text-xs text-white/40">/ 100 治愈感</span>
+                    <span className="text-caption text-fg-tertiary">/ 100 治愈感</span>
                   </div>
 
-                  <div className="w-full bg-white/10 h-2 rounded-full overflow-hidden">
+                  <div className="w-full bg-ink/[0.07] h-2 overflow-hidden">
                     <div
-                      className="bg-gradient-to-r from-emerald-500 to-cyan-500 h-full rounded-full transition-all duration-1000"
+                      className="bg-success h-full transition-all duration-1000"
                       style={{ width: `${playlistStats.valenceScore}%` }}
                     />
                   </div>
-                  <p className="text-xs text-white/40 leading-relaxed">
+                  <p className="text-caption text-fg-tertiary leading-relaxed">
                     包含大量积极、柔和与治愈情绪因子，配合 V8 可视化引擎可呈现极佳的光影律动。
                   </p>
                 </div>
 
                 {/* Top 歌手构成 */}
-                <div className="p-6 rounded-3xl bg-white/[0.03] border border-white/10 backdrop-blur-2xl space-y-3">
+                <div className="p-6 bg-surface-content border border-line space-y-3">
                   <div className="flex items-center gap-2">
-                    <Disc3 className="w-5 h-5 text-cyan-400" />
-                    <h3 className="text-sm font-bold text-white">主要歌手构成</h3>
+                    <Disc3 className="w-5 h-5 text-info" />
+                    <h3 className="text-body font-bold text-fg">主要歌手构成</h3>
                   </div>
 
                   <div className="space-y-2">
                     {playlistStats.topArtists.map(([artist, count], i) => (
-                      <div key={artist} className="flex items-center justify-between text-xs">
-                        <span className="text-white/80 font-medium truncate max-w-[160px]">
+                      <div key={artist} className="flex items-center justify-between text-caption">
+                        <span className="text-fg font-medium truncate max-w-[160px]">
                           {i + 1}. {artist}
                         </span>
-                        <span className="font-mono text-cyan-300 font-bold">{count} 首</span>
+                        <span className="tabular-nums text-info font-bold">{count} 首</span>
                       </div>
                     ))}
                   </div>
@@ -1008,24 +994,24 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                 animate={{ y: 0, opacity: 1 }}
                 exit={{ y: 80, opacity: 0 }}
                 transition={{ type: "spring", stiffness: 350, damping: 30 }}
-                className="absolute bottom-6 left-1/2 -translate-x-1/2 z-40 px-6 py-3.5 rounded-3xl bg-[#0f121d]/90 border border-white/20 shadow-[0_20px_50px_rgba(0,0,0,0.8)] backdrop-blur-3xl flex items-center gap-4 text-xs"
+                className="absolute bottom-6 left-1/2 -translate-x-1/2 z-40 px-6 py-3.5 bg-surface-float border border-line flex items-center gap-4 text-caption"
               >
-                <span className="font-bold text-white flex items-center gap-1.5">
-                  <CheckSquare className="w-4 h-4 text-cyan-400" />
+                <span className="font-bold text-fg flex items-center gap-1.5">
+                  <CheckSquare className="w-4 h-4 text-info" />
                   已选择{" "}
-                  <strong className="text-cyan-300 font-mono text-sm">
+                  <strong className="text-info tabular-nums text-body">
                     {selectedIds.size}
                   </strong>{" "}
                   首歌曲
                 </span>
 
-                <div className="h-4 w-px bg-white/15" />
+                <div className="h-4 w-px bg-ink/[0.07]" />
 
                 <button
                   type="button"
                   onClick={handleDownloadSelectedOrAll}
                   disabled={selectedIds.size === 0}
-                  className="px-3.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 font-semibold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:opacity-40"
+                  className="px-3.5 py-1.5 border border-ink text-fg hover:bg-ink/[0.06] font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-40"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>批量下载</span>
@@ -1035,7 +1021,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                   type="button"
                   onClick={handleAddSelectedToQueue}
                   disabled={selectedIds.size === 0}
-                  className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:opacity-40"
+                  className="px-3.5 py-1.5 bg-ink/[0.07] hover:bg-ink/[0.06] text-fg font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-40"
                 >
                   <ListPlus className="w-3.5 h-3.5" />
                   <span>加入队列</span>
@@ -1045,18 +1031,18 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                   type="button"
                   onClick={handleBatchFavorite}
                   disabled={selectedIds.size === 0}
-                  className="px-3.5 py-1.5 rounded-xl bg-pink-500/20 hover:bg-pink-500/30 text-pink-300 border border-pink-500/30 font-semibold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:opacity-40"
+                  className="px-3.5 py-1.5 bg-danger/10 hover:bg-danger/10 text-danger border border-danger/40 font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-40"
                 >
                   <Heart className="w-3.5 h-3.5" />
                   <span>批量收藏</span>
                 </button>
 
-                <div className="h-4 w-px bg-white/15" />
+                <div className="h-4 w-px bg-ink/[0.07]" />
 
                 <button
                   type="button"
                   onClick={handleSelectAll}
-                  className="text-white/60 hover:text-white transition-colors cursor-pointer"
+                  className="text-fg-secondary hover:text-fg transition-colors cursor-pointer"
                 >
                   {selectedIds.size === filteredTracks.length ? "取消全选" : "全选 (Ctrl+A)"}
                 </button>
@@ -1067,7 +1053,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                     setSelectedIds(new Set());
                     setIsMultiSelectMode(false);
                   }}
-                  className="p-1 rounded-lg hover:bg-white/10 text-white/50 hover:text-white transition-colors cursor-pointer"
+                  className="p-1 hover:bg-ink/[0.06] text-fg-tertiary hover:text-fg transition-colors cursor-pointer"
                   title="退出多选 (Esc)"
                 >
                   <X className="w-4 h-4" />

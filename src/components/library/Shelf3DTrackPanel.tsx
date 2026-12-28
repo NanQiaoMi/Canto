@@ -74,7 +74,7 @@ export function Shelf3DTrackPanel({
       >
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
-            <h3 className="truncate text-subhead font-semibold text-fg">{title}</h3>
+            <h3 className="truncate text-title font-black text-fg">{title}</h3>
             <p className="text-caption text-fg-tertiary">
               {status === "ready" ? `${songs.length} 首歌` : "\u00a0"}
             </p>
@@ -87,6 +87,7 @@ export function Shelf3DTrackPanel({
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button
             variant="primary"
+            className="!bg-ink !text-paper hover:!bg-ink/85"
             icon={<Play className="h-3.5 w-3.5 fill-current" />}
             disabled={empty}
             onClick={() => onPlay(songs, songs[0])}
@@ -109,7 +110,7 @@ export function Shelf3DTrackPanel({
           </Button>
         </div>
 
-        <label className="mt-3 flex h-9 items-center gap-2 rounded-control border border-line bg-white/[0.04] px-3 focus-within:border-line-strong">
+        <label className="mt-3 flex h-9 items-center gap-2 border-b-2 border-ink px-1">
           <Search className="h-3.5 w-3.5 shrink-0 text-fg-tertiary" />
           <input
             type="text"
@@ -141,7 +142,9 @@ export function Shelf3DTrackPanel({
                 <ListRow
                   key={`${song.id}-${index}`}
                   // 上千首时跳过屏幕外的行，避免打开列表时卡顿
-                  className="[contain-intrinsic-size:auto_56px] [content-visibility:auto] hover:bg-white/[0.04]"
+                  className={`[contain-intrinsic-size:auto_56px] [content-visibility:auto] ${
+                    isCurrent ? "bg-field before:hidden [&_*]:!text-field-on" : "hover:bg-fg/[0.06]"
+                  }`}
                   title={song.title}
                   subtitle={isCurrent && isPlaying ? `正在播放 · ${song.artist}` : song.artist}
                   active={isCurrent}
@@ -162,7 +165,7 @@ export function Shelf3DTrackPanel({
                         aria-label={favorite ? `取消收藏 ${song.title}` : `收藏 ${song.title}`}
                         aria-pressed={favorite}
                         onClick={() => onToggleFavorite(song)}
-                        className={`rounded-control p-2 transition-colors hover:bg-white/[0.06] ${
+                        className={`rounded-control p-2 transition-colors hover:bg-fg/[0.06] ${
                           favorite ? "text-danger" : "text-fg-tertiary hover:text-fg"
                         }`}
                       >

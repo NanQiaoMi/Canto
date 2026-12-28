@@ -64,7 +64,7 @@ export const SavedMixPlaylistsSection: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handlePlayGroup(group)}
-                    className="inline-flex items-center gap-1 rounded-control border border-line px-2.5 py-1 text-caption text-fg hover:bg-white/[0.06]"
+                    className="inline-flex items-center gap-1 rounded-control border border-line px-2.5 py-1 text-caption text-fg hover:bg-ink/[0.06]"
                   >
                     <Play className="h-3 w-3" />
                     <span>播放</span>
@@ -72,7 +72,7 @@ export const SavedMixPlaylistsSection: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleDeleteGroup(group)}
-                    className="inline-flex items-center gap-1 rounded-control border border-line px-2.5 py-1 text-caption text-danger hover:bg-white/[0.06]"
+                    className="inline-flex items-center gap-1 rounded-control border border-line px-2.5 py-1 text-caption text-danger hover:bg-ink/[0.06]"
                   >
                     <Trash2 className="h-3 w-3" />
                     <span>删除</span>

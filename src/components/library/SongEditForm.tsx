@@ -84,11 +84,11 @@ export const SongEditForm: React.FC<SongEditFormProps> = ({ song, onSave, onCanc
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 20 }}
-      className="bg-neutral-800/95 backdrop-blur-xl rounded-2xl p-6 border border-white/20"
+      className="bg-surface-float p-6 border border-line"
     >
       <div className="flex justify-between items-center mb-6">
-        <h2 className="text-xl font-semibold text-white">{song ? "编辑歌曲" : "添加新歌曲"}</h2>
-        <button onClick={onCancel} className="text-white/60 hover:text-white transition-colors">
+        <h2 className="text-xl font-semibold text-fg">{song ? "编辑歌曲" : "添加新歌曲"}</h2>
+        <button onClick={onCancel} className="text-fg-secondary hover:text-fg transition-colors">
           <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
               strokeLinecap="round"
@@ -103,93 +103,93 @@ export const SongEditForm: React.FC<SongEditFormProps> = ({ song, onSave, onCanc
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-white/80 mb-1">
-              歌曲ID <span className="text-red-400">*</span>
+            <label className="block text-body font-medium text-fg mb-1">
+              歌曲ID <span className="text-danger">*</span>
             </label>
             <input
               type="text"
               value={formData.id}
               onChange={(e) => handleChange("id", e.target.value)}
               disabled={!!song}
-              className="w-full px-4 py-2 bg-white/5 border border-white/20 rounded-lg text-white placeholder-white/40 focus:outline-none focus:border-white/50 disabled:opacity-50"
+              className="w-full px-4 py-2 bg-surface-content border border-line text-fg placeholder:text-fg-tertiary focus:outline-none focus:border-ink disabled:opacity-50"
               placeholder="song-001"
             />
             {getFieldError("id") && (
-              <p className="mt-1 text-sm text-red-400">{getFieldError("id")}</p>
+              <p className="mt-1 text-body text-danger">{getFieldError("id")}</p>
             )}
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-white/80 mb-1">
-              歌曲标题 <span className="text-red-400">*</span>
+            <label className="block text-body font-medium text-fg mb-1">
+              歌曲标题 <span className="text-danger">*</span>
             </label>
             <input
               type="text"
               value={formData.title}
               onChange={(e) => handleChange("title", e.target.value)}
-              className="w-full px-4 py-2 bg-white/5 border border-white/20 rounded-lg text-white placeholder-white/40 focus:outline-none focus:border-white/50"
+              className="w-full px-4 py-2 bg-surface-content border border-line text-fg placeholder:text-fg-tertiary focus:outline-none focus:border-ink"
               placeholder="输入歌曲标题"
             />
             {getFieldError("title") && (
-              <p className="mt-1 text-sm text-red-400">{getFieldError("title")}</p>
+              <p className="mt-1 text-body text-danger">{getFieldError("title")}</p>
             )}
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-white/80 mb-1">
-              艺术家 <span className="text-red-400">*</span>
+            <label className="block text-body font-medium text-fg mb-1">
+              艺术家 <span className="text-danger">*</span>
             </label>
             <input
               type="text"
               value={formData.artist}
               onChange={(e) => handleChange("artist", e.target.value)}
-              className="w-full px-4 py-2 bg-white/5 border border-white/20 rounded-lg text-white placeholder-white/40 focus:outline-none focus:border-white/50"
+              className="w-full px-4 py-2 bg-surface-content border border-line text-fg placeholder:text-fg-tertiary focus:outline-none focus:border-ink"
               placeholder="输入艺术家名称"
             />
             {getFieldError("artist") && (
-              <p className="mt-1 text-sm text-red-400">{getFieldError("artist")}</p>
+              <p className="mt-1 text-body text-danger">{getFieldError("artist")}</p>
             )}
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-white/80 mb-1">专辑</label>
+            <label className="block text-body font-medium text-fg mb-1">专辑</label>
             <input
               type="text"
               value={formData.album}
               onChange={(e) => handleChange("album", e.target.value)}
-              className="w-full px-4 py-2 bg-white/5 border border-white/20 rounded-lg text-white placeholder-white/40 focus:outline-none focus:border-white/50"
+              className="w-full px-4 py-2 bg-surface-content border border-line text-fg placeholder:text-fg-tertiary focus:outline-none focus:border-ink"
               placeholder="输入专辑名称"
             />
             {getFieldError("album") && (
-              <p className="mt-1 text-sm text-red-400">{getFieldError("album")}</p>
+              <p className="mt-1 text-body text-danger">{getFieldError("album")}</p>
             )}
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-white/80 mb-1">时长 (MM:SS)</label>
+            <label className="block text-body font-medium text-fg mb-1">时长 (MM:SS)</label>
             <input
               type="text"
               value={durationInput}
               onChange={(e) => handleDurationChange(e.target.value)}
-              className="w-full px-4 py-2 bg-white/5 border border-white/20 rounded-lg text-white placeholder-white/40 focus:outline-none focus:border-white/50"
+              className="w-full px-4 py-2 bg-surface-content border border-line text-fg placeholder:text-fg-tertiary focus:outline-none focus:border-ink"
               placeholder="3:45"
             />
             {getFieldError("duration") && (
-              <p className="mt-1 text-sm text-red-400">{getFieldError("duration")}</p>
+              <p className="mt-1 text-body text-danger">{getFieldError("duration")}</p>
             )}
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-white/80 mb-1">来源</label>
+            <label className="block text-body font-medium text-fg mb-1">来源</label>
             <select
               value={formData.source}
               onChange={(e) => handleChange("source", e.target.value)}
-              className="w-full px-4 py-2 bg-white/5 border border-white/20 rounded-lg text-white focus:outline-none focus:border-white/50"
+              className="w-full px-4 py-2 bg-surface-content border border-line text-fg focus:outline-none focus:border-ink"
             >
-              <option value="local" className="bg-gray-800">
+              <option value="local" className="bg-surface-float">
                 本地
               </option>
-              <option value="demo" className="bg-gray-800">
+              <option value="demo" className="bg-surface-float">
                 演示
               </option>
             </select>
@@ -197,21 +197,21 @@ export const SongEditForm: React.FC<SongEditFormProps> = ({ song, onSave, onCanc
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-white/80 mb-1">
-            封面图片URL <span className="text-red-400">*</span>
+          <label className="block text-body font-medium text-fg mb-1">
+            封面图片URL <span className="text-danger">*</span>
           </label>
           <input
             type="text"
             value={formData.cover}
             onChange={(e) => handleChange("cover", e.target.value)}
-            className="w-full px-4 py-2 bg-white/5 border border-white/20 rounded-lg text-white placeholder-white/40 focus:outline-none focus:border-white/50"
+            className="w-full px-4 py-2 bg-surface-content border border-line text-fg placeholder:text-fg-tertiary focus:outline-none focus:border-ink"
             placeholder="https://example.com/cover.jpg"
           />
           {getFieldError("cover") && (
-            <p className="mt-1 text-sm text-red-400">{getFieldError("cover")}</p>
+            <p className="mt-1 text-body text-danger">{getFieldError("cover")}</p>
           )}
           {formData.cover && !getFieldError("cover") && (
-            <div className="mt-2 relative w-24 h-24 rounded-lg overflow-hidden">
+            <div className="mt-2 relative w-24 h-24 overflow-hidden">
               <Image
                 src={formData.cover}
                 alt="封面预览"
@@ -226,26 +226,26 @@ export const SongEditForm: React.FC<SongEditFormProps> = ({ song, onSave, onCanc
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-white/80 mb-1">音频URL</label>
+          <label className="block text-body font-medium text-fg mb-1">音频URL</label>
           <input
             type="text"
             value={formData.audioUrl}
             onChange={(e) => handleChange("audioUrl", e.target.value)}
-            className="w-full px-4 py-2 bg-white/5 border border-white/20 rounded-lg text-white placeholder-white/40 focus:outline-none focus:border-white/50"
+            className="w-full px-4 py-2 bg-surface-content border border-line text-fg placeholder:text-fg-tertiary focus:outline-none focus:border-ink"
             placeholder="https://example.com/audio.mp3"
           />
           {getFieldError("audioUrl") && (
-            <p className="mt-1 text-sm text-red-400">{getFieldError("audioUrl")}</p>
+            <p className="mt-1 text-body text-danger">{getFieldError("audioUrl")}</p>
           )}
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-white/80 mb-1">歌词</label>
+          <label className="block text-body font-medium text-fg mb-1">歌词</label>
           <textarea
             value={formData.lyrics}
             onChange={(e) => handleChange("lyrics", e.target.value)}
             rows={4}
-            className="w-full px-4 py-2 bg-white/5 border border-white/20 rounded-lg text-white placeholder-white/40 focus:outline-none focus:border-white/50 resize-none"
+            className="w-full px-4 py-2 bg-surface-content border border-line text-fg placeholder:text-fg-tertiary focus:outline-none focus:border-ink resize-none"
             placeholder="[00:00.000]歌词内容..."
           />
         </div>
@@ -254,14 +254,14 @@ export const SongEditForm: React.FC<SongEditFormProps> = ({ song, onSave, onCanc
           <button
             type="button"
             onClick={onCancel}
-            className="px-6 py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg transition-colors"
+            className="px-6 py-2 bg-ink/[0.07] hover:bg-ink/[0.06] text-fg transition-colors"
           >
             取消
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="px-6 py-2 bg-gradient-to-r from-pink-500 to-violet-500 hover:from-pink-600 hover:to-violet-600 text-white rounded-lg transition-all disabled:opacity-50"
+            className="px-6 py-2 bg-emphasis hover:bg-emphasis/90 text-emphasis-contrast transition-all disabled:opacity-50"
           >
             {isSubmitting ? "保存中..." : song ? "保存修改" : "添加歌曲"}
           </button>

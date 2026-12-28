@@ -60,57 +60,57 @@ const SOURCE_TABS: {
     id: "all",
     label: "全网聚合",
     symbol: "✦",
-    dotColor: "bg-white",
-    activeBorder: "border-white/30 shadow-white/5",
-    badgeStyle: "bg-white/[0.12] text-white border-white/20",
+    dotColor: "bg-ink",
+    activeBorder: "border-line-strong",
+    badgeStyle: "bg-ink/[0.07] text-fg border-line",
   },
   {
     id: "kuwo",
     label: "酷我音乐",
     symbol: "◈",
-    dotColor: "bg-emerald-400",
-    activeBorder: "border-white/30 shadow-white/5",
-    badgeStyle: "bg-white/[0.12] text-white border-white/20",
+    dotColor: "bg-success",
+    activeBorder: "border-line-strong",
+    badgeStyle: "bg-ink/[0.07] text-fg border-line",
   },
   {
     id: "kugou",
     label: "酷狗音乐",
     symbol: "◆",
-    dotColor: "bg-blue-400",
-    activeBorder: "border-white/30 shadow-white/5",
-    badgeStyle: "bg-white/[0.12] text-white border-white/20",
+    dotColor: "bg-info",
+    activeBorder: "border-line-strong",
+    badgeStyle: "bg-ink/[0.07] text-fg border-line",
   },
   {
     id: "qq",
     label: "QQ 音乐",
     symbol: "✧",
-    dotColor: "bg-teal-400",
-    activeBorder: "border-white/30 shadow-white/5",
-    badgeStyle: "bg-white/[0.12] text-white border-white/20",
+    dotColor: "bg-success",
+    activeBorder: "border-line-strong",
+    badgeStyle: "bg-ink/[0.07] text-fg border-line",
   },
   {
     id: "netease",
     label: "网易云",
     symbol: "●",
-    dotColor: "bg-rose-400",
-    activeBorder: "border-white/30 shadow-white/5",
-    badgeStyle: "bg-white/[0.12] text-white border-white/20",
+    dotColor: "bg-danger",
+    activeBorder: "border-line-strong",
+    badgeStyle: "bg-ink/[0.07] text-fg border-line",
   },
   {
     id: "migu",
     label: "咪咕音乐",
     symbol: "◉",
-    dotColor: "bg-amber-400",
-    activeBorder: "border-white/30 shadow-white/5",
-    badgeStyle: "bg-white/[0.12] text-white border-white/20",
+    dotColor: "bg-warning",
+    activeBorder: "border-line-strong",
+    badgeStyle: "bg-ink/[0.07] text-fg border-line",
   },
   {
     id: "lx_custom",
     label: "落雪母带",
     symbol: "◎",
-    dotColor: "bg-purple-400",
-    activeBorder: "border-white/30 shadow-white/5",
-    badgeStyle: "bg-white/[0.12] text-white border-white/20",
+    dotColor: "bg-info",
+    activeBorder: "border-line-strong",
+    badgeStyle: "bg-ink/[0.07] text-fg border-line",
   },
 ];
 
@@ -692,12 +692,12 @@ export const LxMusicSearchTab: React.FC = () => {
         aria-live="polite"
         className="min-h-80 flex flex-col items-center justify-center text-center p-6 sm:p-8 space-y-4"
       >
-        <div className="w-16 h-16 rounded-3xl bg-white/[0.06] border border-white/[0.12] flex items-center justify-center text-white/80 shadow-lg">
+        <div className="w-16 h-16 bg-ink/[0.07] border border-line flex items-center justify-center text-fg">
           <Lock className="w-8 h-8" />
         </div>
         <div className="space-y-1.5 max-w-md">
-          <h4 className="text-[17px] font-semibold text-white tracking-tight">{heading}</h4>
-          <p className="text-[13px] text-white/50 leading-relaxed">{description}</p>
+          <h4 className="text-[17px] font-semibold text-fg tracking-tight">{heading}</h4>
+          <p className="text-body text-fg-tertiary leading-relaxed">{description}</p>
         </div>
         <button
           type="button"
@@ -711,7 +711,7 @@ export const LxMusicSearchTab: React.FC = () => {
             }
             setIsAccountModalOpen(true);
           }}
-          className="px-6 py-2.5 rounded-full bg-white text-black hover:bg-white/90 text-xs font-semibold tracking-tight shadow-[0_2px_12px_rgba(255,255,255,0.25)] flex items-center gap-2 cursor-pointer transition-all active:scale-95"
+          className="px-6 py-2.5 bg-ink text-paper hover:bg-ink/85 text-caption font-semibold tracking-tight flex items-center gap-2 cursor-pointer transition-all"
         >
           {isLxSource ? (
             <>
@@ -732,13 +732,13 @@ export const LxMusicSearchTab: React.FC = () => {
   return (
     <div className="relative w-full h-full min-w-0 flex flex-col gap-5 select-none font-sans overflow-x-hidden">
       {/* ── 顶部控制中枢 Bento ── */}
-      <div className="min-w-0 p-4 sm:p-5 md:p-6 rounded-3xl bg-gradient-to-br from-white/[0.055] via-white/[0.03] to-cyan-950/[0.12] border border-white/[0.10] backdrop-blur-3xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] flex flex-col gap-4">
+      <div className="min-w-0 flex flex-col gap-4">
         {/* 第一行：搜索框 + 模式胶囊切换 + 音质过滤与播放全部 */}
-        <div className="flex min-w-0 flex-col xl:flex-row items-stretch xl:items-center justify-between gap-4">
+        <div className="flex min-w-0 flex-col min-[1800px]:flex-row items-stretch min-[1800px]:items-center justify-between gap-4">
           {/* 搜索框 */}
           <div className="relative flex min-w-0 flex-1 w-full items-center">
-            <div className="relative flex min-w-0 w-full items-center bg-white/[0.04] hover:bg-white/[0.07] focus-within:bg-white/[0.09] border border-white/[0.10] focus-within:border-white/40 focus-within:shadow-[0_0_24px_rgba(255,255,255,0.08)] rounded-2xl px-3 sm:px-4 py-2.5 transition-all shadow-inner group">
-              <Search className="w-4 h-4 text-white/70 shrink-0 mr-3 group-focus-within:scale-110 transition-transform" />
+            <div className="relative flex min-w-0 w-full items-center bg-surface-content hover:bg-ink/[0.06] focus-within:bg-ink/[0.06] border border-line focus-within:border-ink px-3 sm:px-4 py-2.5 transition-all group">
+              <Search className="w-4 h-4 text-fg-secondary shrink-0 mr-3 group-focus-within:scale-110 transition-transform" />
               <input
                 type="text"
                 value={keyword}
@@ -751,13 +751,13 @@ export const LxMusicSearchTab: React.FC = () => {
                     ? `【${SOURCE_TABS.find((t) => t.id === activeTab)?.label || "该平台"}】尚未登录，请先登录开启链路...`
                     : "搜索全网海量歌曲、歌手、专辑或落雪特供母带..."
                 }
-                className="w-full min-w-0 bg-transparent text-sm text-white placeholder-white/40 focus:outline-none"
+                className="w-full min-w-0 bg-transparent text-body text-fg placeholder:text-fg-tertiary focus:outline-none"
               />
               {keyword && (
                 <button
                   type="button"
                   onClick={() => updateKeyword("")}
-                  className="w-6 h-6 rounded-full hover:bg-white/10 flex items-center justify-center text-white/40 hover:text-white transition-colors"
+                  className="w-6 h-6 rounded-full hover:bg-ink/[0.06] flex items-center justify-center text-fg-tertiary hover:text-fg transition-colors"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -766,14 +766,14 @@ export const LxMusicSearchTab: React.FC = () => {
                 type="button"
                 onClick={triggerSearchOrPromptLogin}
                 disabled={isSearching}
-                className={`ml-3 px-5 py-1.5 rounded-xl text-xs font-semibold transition-all shadow-md flex items-center gap-1.5 cursor-pointer active:scale-95 ${
+                className={`ml-3 shrink-0 whitespace-nowrap px-5 py-1.5 text-caption font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
                   isCurrentTabLocked
-                    ? "bg-white/[0.15] text-white border border-white/20"
-                    : "bg-white text-black font-semibold hover:bg-white/90 shadow-[0_2px_12px_rgba(255,255,255,0.25)] disabled:opacity-50"
+                    ? "border border-ink text-fg"
+                    : "bg-ink text-paper font-semibold hover:bg-ink/85 disabled:opacity-50"
                 }`}
               >
                 {isSearching ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-black" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-paper" />
                 ) : isCurrentTabLocked ? (
                   <>
                     <Lock className="w-3 h-3" />
@@ -787,19 +787,19 @@ export const LxMusicSearchTab: React.FC = () => {
           </div>
 
           {/* 右侧功能组：解析通道模式 & 歌曲/歌单切换 & 音质过滤 */}
-          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3 w-full xl:w-auto justify-start xl:justify-end">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3 w-full min-[1800px]:w-auto justify-start min-[1800px]:justify-end">
             {/* 解析链路通道选择器：全网聚合 vs 纯落雪音源 */}
-            <div className="flex items-center bg-black/40 border border-white/[0.08] p-1 rounded-2xl">
+            <div className="flex items-center bg-ink/[0.05] border border-line p-1">
               <button
                 type="button"
                 onClick={() => {
                   setResolutionMode("hybrid_racing");
                   showToast("已切换为【通道一：全网智能聚合竞速模式】");
                 }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 text-caption font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
                   resolutionMode === "hybrid_racing"
-                    ? "bg-white/[0.14] text-white border border-white/[0.20] shadow-sm"
-                    : "text-white/50 hover:text-white"
+                    ? "bg-ink text-paper border border-line"
+                    : "text-fg-tertiary hover:text-fg"
                 }`}
                 title="通道一：本地母带直连 + 落雪自定义脚本并发竞速抢答，速度最快，自动容灾兜底"
               >
@@ -811,10 +811,10 @@ export const LxMusicSearchTab: React.FC = () => {
                   setResolutionMode("lx_only");
                   showToast("已切换为【通道二：纯粹落雪音源模式】");
                 }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 text-caption font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
                   resolutionMode === "lx_only"
-                    ? "bg-white/[0.14] text-white border border-white/[0.20] shadow-sm"
-                    : "text-white/50 hover:text-white"
+                    ? "bg-ink text-paper border border-line"
+                    : "text-fg-tertiary hover:text-fg"
                 }`}
                 title="通道二：100% 仅调用已启用的落雪自定义音源脚本解析，免 VIP 验证，纯净无外部依赖"
               >
@@ -823,14 +823,14 @@ export const LxMusicSearchTab: React.FC = () => {
             </div>
 
             {/* 歌曲 / 歌单模式切换 */}
-            <div className="flex items-center bg-black/40 border border-white/[0.08] p-1 rounded-2xl">
+            <div className="flex items-center bg-ink/[0.05] border border-line p-1">
               <button
                 type="button"
                 onClick={() => handleModeChange("songs")}
-                className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                className={`px-4 py-1.5 text-caption font-semibold transition-all cursor-pointer ${
                   searchMode === "songs"
-                    ? "bg-white/[0.14] text-white font-bold border border-white/[0.20] shadow-sm"
-                    : "text-white/60 hover:text-white"
+                    ? "bg-ink text-paper font-bold border border-line"
+                    : "text-fg-secondary hover:text-fg"
                 }`}
               >
                 <span className="flex items-center gap-1.5">
@@ -841,10 +841,10 @@ export const LxMusicSearchTab: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleModeChange("playlists")}
-                className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                className={`px-4 py-1.5 text-caption font-semibold transition-all cursor-pointer ${
                   searchMode === "playlists"
-                    ? "bg-white/[0.14] text-white font-bold border border-white/[0.20] shadow-sm"
-                    : "text-white/60 hover:text-white"
+                    ? "bg-ink text-paper font-bold border border-line"
+                    : "text-fg-secondary hover:text-fg"
                 }`}
               >
                 <span className="flex items-center gap-1.5">
@@ -857,16 +857,14 @@ export const LxMusicSearchTab: React.FC = () => {
             {/* 音质过滤 & 播放全部 */}
             {searchMode === "songs" && (
               <div className="flex items-center gap-2">
-                <div className="flex items-center bg-black/30 border border-white/[0.08] rounded-2xl p-1 text-xs text-white/60">
+                <div className="flex items-center bg-ink/[0.05] border border-line p-1 text-caption text-fg-secondary">
                   {(["all", "24bit", "flac"] as QualityFilter[]).map((q) => (
                     <button
                       key={q}
                       type="button"
                       onClick={() => setQualityFilter(q)}
-                      className={`px-3 py-1 rounded-xl text-xs font-medium transition-all cursor-pointer ${
-                        qualityFilter === q
-                          ? "bg-white/[0.14] text-white font-semibold shadow-sm"
-                          : "hover:text-white"
+                      className={`px-3 py-1 text-caption font-medium transition-all cursor-pointer ${
+                        qualityFilter === q ? "bg-ink text-paper font-semibold" : "hover:text-fg"
                       }`}
                     >
                       {q === "all" ? "全部" : q === "24bit" ? "高解析" : "无损"}
@@ -878,9 +876,9 @@ export const LxMusicSearchTab: React.FC = () => {
                   type="button"
                   onClick={handlePlayAll}
                   disabled={processedSongs.length === 0}
-                  className="px-4 py-2 rounded-2xl bg-white text-black hover:bg-white/90 text-xs font-semibold transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer disabled:opacity-40 shadow-[0_2px_12px_rgba(255,255,255,0.25)]"
+                  className="px-4 py-2 bg-ink text-paper hover:bg-ink/85 text-caption font-semibold transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
                 >
-                  <Play className="w-3.5 h-3.5 fill-black" />
+                  <Play className="w-3.5 h-3.5 fill-current" />
                   播放全部
                 </button>
               </div>
@@ -889,7 +887,7 @@ export const LxMusicSearchTab: React.FC = () => {
         </div>
 
         {/* 第二行：多音源切换 Tab 栏 & 音源管理配置快捷入口 */}
-        <div className="flex min-w-0 flex-col xl:flex-row items-start xl:items-center justify-between gap-4 pt-1 border-t border-white/[0.08]">
+        <div className="flex min-w-0 flex-col min-[1800px]:flex-row items-start min-[1800px]:items-center justify-between gap-4 pt-1 border-t border-line">
           {/* 多音源切换 Tab 栏 */}
           <div className="flex flex-wrap items-center gap-2">
             {SOURCE_TABS.map((tab) => {
@@ -900,20 +898,20 @@ export const LxMusicSearchTab: React.FC = () => {
                   key={tab.id}
                   type="button"
                   onClick={() => handleTabChange(tab.id)}
-                  className={`px-3.5 py-1.5 rounded-2xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 border ${
+                  className={`px-3.5 py-1.5 text-caption font-semibold transition-all cursor-pointer flex items-center gap-2 border ${
                     isActive
-                      ? "bg-white/[0.14] text-white border-white/[0.22] shadow-sm"
+                      ? "bg-ink text-paper border-line"
                       : isUsable
-                        ? "bg-white/[0.04] text-white/70 hover:text-white hover:bg-white/[0.08] border-white/[0.08]"
-                        : "bg-white/[0.02] text-white/40 hover:text-white/60 hover:bg-white/[0.05] border-white/[0.05] opacity-75"
+                        ? "bg-surface-content text-fg-secondary hover:text-fg hover:bg-ink/[0.06] border-line"
+                        : "bg-surface-content text-fg-tertiary hover:text-fg-secondary hover:bg-ink/[0.06] border-line"
                   }`}
                 >
                   <span
-                    className={`w-2 h-2 rounded-full ${isUsable ? tab.dotColor : "bg-white/30"}`}
+                    className={`w-2 h-2 rounded-full ${isUsable ? tab.dotColor : "bg-ink/[0.07]"}`}
                   />
                   <span>{tab.label}</span>
-                  {!isUsable && <Lock className="w-3 h-3 text-white/50" />}
-                  <span className="text-[11px] opacity-70 leading-none">{tab.symbol}</span>
+                  {!isUsable && <Lock className="w-3 h-3 text-fg-tertiary" />}
+                  <span className="text-caption opacity-70 leading-none">{tab.symbol}</span>
                 </button>
               );
             })}
@@ -922,18 +920,18 @@ export const LxMusicSearchTab: React.FC = () => {
             <button
               type="button"
               onClick={() => openManagementModal("lx_scripts")}
-              className="px-3 py-1.5 rounded-2xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.10] text-white/80 hover:text-white text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ml-1"
+              className="px-3 py-1.5 bg-ink/[0.07] hover:bg-ink/[0.06] border border-line text-fg hover:text-fg text-caption font-semibold transition-all flex items-center gap-1.5 cursor-pointer ml-1"
               title="管理自定义落雪音源与配置多音源优先级"
             >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-white/70" />
+              <SlidersHorizontal className="w-3.5 h-3.5 text-fg-secondary" />
               <span>音源管理</span>
             </button>
           </div>
 
           {/* 热门搜索标签 */}
-          <div className="flex min-w-0 max-w-full w-full xl:w-auto items-center gap-2 overflow-x-auto no-scrollbar text-xs text-white/40 xl:shrink-0">
-            <span className="shrink-0 flex items-center gap-1 text-xs font-semibold text-white/60">
-              <Flame className="w-3.5 h-3.5 text-white/60" /> 热搜:
+          <div className="flex min-w-0 max-w-full w-full min-[1800px]:w-auto items-center gap-2 overflow-x-auto no-scrollbar text-caption text-fg-tertiary min-[1800px]:shrink-0">
+            <span className="shrink-0 flex items-center gap-1 text-caption font-semibold text-fg-secondary">
+              <Flame className="w-3.5 h-3.5 text-fg-secondary" /> 热搜:
             </span>
             {HOT_SEARCH_TAGS.map((tag) => (
               <button
@@ -947,7 +945,7 @@ export const LxMusicSearchTab: React.FC = () => {
                   }
                   handleSearch(tag);
                 }}
-                className="px-2.5 py-1 rounded-xl bg-white/[0.04] hover:bg-white/[0.10] border border-white/[0.06] hover:border-white/[0.15] text-white/70 hover:text-white text-xs transition-all shrink-0 cursor-pointer"
+                className="px-2.5 py-1 bg-surface-content hover:bg-ink/[0.06] border border-line hover:border-line text-fg-secondary hover:text-fg text-caption transition-all shrink-0 cursor-pointer"
               >
                 {tag}
               </button>
@@ -957,9 +955,9 @@ export const LxMusicSearchTab: React.FC = () => {
 
         {/* 当选择「落雪母带」Tab 时，展示已安装的特供音源二级切换器 */}
         {activeTab === "lx_custom" && (
-          <div className="flex items-center gap-2 pt-2 border-t border-white/[0.08] text-xs">
-            <span className="text-white/80 font-semibold flex items-center gap-1 shrink-0">
-              <Sparkles className="w-3.5 h-3.5 text-white/70" /> 当前可用特供脚本:
+          <div className="flex items-center gap-2 pt-2 border-t border-line text-caption">
+            <span className="text-fg font-semibold flex items-center gap-1 shrink-0">
+              <Sparkles className="w-3.5 h-3.5 text-fg-secondary" /> 当前可用特供脚本:
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
               {lxScripts
@@ -974,10 +972,10 @@ export const LxMusicSearchTab: React.FC = () => {
                         setSelectedScriptId(script.id);
                         handleSearch(keyword, "lx_custom", searchMode);
                       }}
-                      className={`px-2.5 py-1 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 border ${
+                      className={`px-2.5 py-1 text-caption font-medium transition-all cursor-pointer flex items-center gap-1.5 border ${
                         isSelected
-                          ? "bg-white/[0.14] text-white border-white/[0.22] shadow-sm"
-                          : "bg-white/[0.04] text-white/60 hover:text-white hover:bg-white/[0.08] border-white/[0.08]"
+                          ? "bg-ink text-paper border-line"
+                          : "bg-surface-content text-fg-secondary hover:text-fg hover:bg-ink/[0.06] border-line"
                       }`}
                     >
                       <span>{script.name}</span>
@@ -990,16 +988,16 @@ export const LxMusicSearchTab: React.FC = () => {
       </div>
 
       {/* ── 主体展示区 (全宽度、高呼吸感表格与卡片) ── */}
-      <div className="flex-1 min-w-0 rounded-3xl bg-white/[0.03] border border-white/[0.08] backdrop-blur-3xl shadow-[0_20px_60px_rgba(0,0,0,0.5)] overflow-hidden flex flex-col">
+      <div className="flex-1 min-w-0 bg-surface-content border border-line overflow-hidden flex flex-col">
         {isSearching ? (
           <div
             data-state="loading"
             role="status"
             aria-live="polite"
-            className="min-h-80 flex flex-col items-center justify-center text-white/40 gap-3 p-6"
+            className="min-h-80 flex flex-col items-center justify-center text-fg-tertiary gap-3 p-6"
           >
-            <Loader2 className="w-10 h-10 animate-spin text-emerald-400" />
-            <p className="text-sm font-medium">正在全网检索高保真母带音频资源...</p>
+            <Loader2 className="w-10 h-10 animate-spin text-success" />
+            <p className="text-body font-medium">正在全网检索高保真母带音频资源...</p>
           </div>
         ) : isCurrentTabLocked ? (
           renderLockedSourceState()
@@ -1010,12 +1008,12 @@ export const LxMusicSearchTab: React.FC = () => {
             aria-live="assertive"
             className="min-h-80 flex flex-col items-center justify-center text-center gap-3 p-6"
           >
-            <div className="w-14 h-14 rounded-2xl bg-rose-400/10 border border-rose-300/20 flex items-center justify-center text-rose-200">
+            <div className="w-14 h-14 bg-danger/10 border border-danger/40 flex items-center justify-center text-danger">
               <X className="w-6 h-6" />
             </div>
             <div className="space-y-1">
-              <h4 className="text-sm font-semibold text-white">搜索请求失败</h4>
-              <p className="text-xs text-white/50">{searchError}</p>
+              <h4 className="text-body font-semibold text-fg">搜索请求失败</h4>
+              <p className="text-caption text-fg-tertiary">{searchError}</p>
             </div>
             {activeTab === "all" && searchMode === "songs" && providerStatuses.length > 0 && (
               <div className="w-full max-w-xl text-left">
@@ -1033,7 +1031,7 @@ export const LxMusicSearchTab: React.FC = () => {
               type="button"
               onClick={() => handleSearch(undefined, activeTab, searchMode, { forceRefresh: true })}
               disabled={isSearching}
-              className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/[0.14] disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-full border border-line bg-ink/[0.07] px-4 py-2 text-caption font-semibold text-fg transition-colors hover:bg-ink/[0.06] disabled:opacity-50"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               重试
@@ -1058,10 +1056,10 @@ export const LxMusicSearchTab: React.FC = () => {
                 data-state="empty"
                 role="status"
                 aria-live="polite"
-                className="min-h-80 flex flex-col items-center justify-center text-white/40 gap-3 p-6"
+                className="min-h-80 flex flex-col items-center justify-center text-fg-tertiary gap-3 p-6"
               >
                 <Music2 className="w-12 h-12 opacity-30" />
-                <p className="text-sm">未检索到相关曲目，请尝试更换关键词或切换音源</p>
+                <p className="text-body">未检索到相关曲目，请尝试更换关键词或切换音源</p>
               </div>
             ) : (
               <SearchResultsList
@@ -1088,20 +1086,20 @@ export const LxMusicSearchTab: React.FC = () => {
             data-state="empty"
             role="status"
             aria-live="polite"
-            className="min-h-80 flex flex-col items-center justify-center text-white/40 gap-3 p-6"
+            className="min-h-80 flex flex-col items-center justify-center text-fg-tertiary gap-3 p-6"
           >
             <FolderHeart className="w-12 h-12 opacity-30" />
-            <p className="text-sm">未检索到相关歌单，请尝试更换关键词</p>
+            <p className="text-body">未检索到相关歌单，请尝试更换关键词</p>
           </div>
         ) : (
-          <div className="flex-1 overflow-y-auto custom-scrollbar p-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
+          <div className="flex-1 overflow-y-auto custom-scrollbar p-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 min-[1800px]:grid-cols-6 gap-5">
             {playlistResults.map((p, idx) => (
               <div
                 key={`${p.source}-${p.id}-${idx}`}
                 onClick={() => handleOpenPlaylist(p)}
-                className="group flex flex-col rounded-3xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 p-3.5 transition-all hover:scale-[1.03] hover:border-emerald-400/40 cursor-pointer shadow-lg"
+                className="group flex flex-col bg-surface-content hover:bg-ink/[0.06] border border-line p-3.5 transition-all hover:scale-[1.03] hover:border-success/40 cursor-pointer"
               >
-                <div className="relative w-full aspect-square rounded-2xl overflow-hidden shadow-xl mb-3 bg-black/40">
+                <div className="relative w-full aspect-square overflow-hidden mb-3 bg-ink/[0.05]">
                   <Image
                     src={p.coverImgUrl || "/default-cover.svg"}
                     alt={p.name}
@@ -1109,16 +1107,16 @@ export const LxMusicSearchTab: React.FC = () => {
                     className="object-cover group-hover:scale-105 transition-transform duration-500"
                     sizes="240px"
                   />
-                  <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/70 backdrop-blur-md text-[10px] text-white/90 font-mono font-semibold border border-white/10">
+                  <div className="absolute top-2.5 right-2.5 px-2 py-0.5 bg-sheet text-caption text-fg tabular-nums font-semibold border border-line">
                     {p.source === "netease" ? "网易云" : "QQ音乐"}
                   </div>
                 </div>
-                <h4 className="text-xs font-bold text-white/90 line-clamp-2 leading-snug">
+                <h4 className="text-caption font-bold text-fg line-clamp-2 leading-snug">
                   {p.name}
                 </h4>
-                <div className="flex items-center justify-between text-[11px] text-white/40 mt-2">
+                <div className="flex items-center justify-between text-caption text-fg-tertiary mt-2">
                   <span className="truncate">{p.creatorName}</span>
-                  <span className="font-mono">{p.trackCount} 首</span>
+                  <span className="tabular-nums">{p.trackCount} 首</span>
                 </div>
               </div>
             ))}
@@ -1134,17 +1132,17 @@ export const LxMusicSearchTab: React.FC = () => {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 80, opacity: 0 }}
             transition={{ type: "spring", stiffness: 350, damping: 28 }}
-            className="fixed bottom-8 left-1/2 -translate-x-1/2 z-40 bg-[#161a28]/95 border border-emerald-500/40 backdrop-blur-3xl rounded-3xl px-6 py-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.8)] flex items-center gap-4 text-xs"
+            className="fixed bottom-8 left-1/2 -translate-x-1/2 z-40 bg-surface-float border border-success/40 px-6 py-3.5 flex items-center gap-4 text-caption"
           >
-            <div className="flex items-center gap-2 pr-3 border-r border-white/15">
-              <CheckSquare className="w-4 h-4 text-emerald-400" />
-              <span className="font-bold text-white text-sm">已选择 {selectedIds.size} 首歌曲</span>
+            <div className="flex items-center gap-2 pr-3 border-r border-line">
+              <CheckSquare className="w-4 h-4 text-success" />
+              <span className="font-bold text-fg text-body">已选择 {selectedIds.size} 首歌曲</span>
             </div>
 
             <button
               type="button"
               onClick={handleDownloadSelected}
-              className="px-4 py-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold hover:brightness-110 active:scale-95 transition-all flex items-center gap-1.5 shadow-lg shadow-emerald-500/25 cursor-pointer"
+              className="px-4 py-2 bg-emphasis text-emphasis-contrast font-bold hover:brightness-110 transition-all flex items-center gap-1.5 cursor-pointer"
             >
               <Download className="w-4 h-4" />
               一键下载已选 (最高母带音质)
@@ -1153,7 +1151,7 @@ export const LxMusicSearchTab: React.FC = () => {
             <button
               type="button"
               onClick={handleBatchAddToQueue}
-              className="px-4 py-2 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-semibold active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 bg-ink/[0.07] hover:bg-ink/[0.06] text-fg font-semibold transition-all flex items-center gap-1.5 cursor-pointer"
             >
               <ListPlus className="w-4 h-4" />
               批量加入队列
@@ -1162,7 +1160,7 @@ export const LxMusicSearchTab: React.FC = () => {
             <button
               type="button"
               onClick={() => setSelectedIds(new Set())}
-              className="px-3 py-2 rounded-2xl hover:bg-white/10 text-white/50 hover:text-white transition-colors cursor-pointer"
+              className="px-3 py-2 hover:bg-ink/[0.06] text-fg-tertiary hover:text-fg transition-colors cursor-pointer"
             >
               取消选择
             </button>
@@ -1174,10 +1172,10 @@ export const LxMusicSearchTab: React.FC = () => {
       {contextMenu && contextMenu.song && (
         <div
           style={{ top: contextMenu.y, left: contextMenu.x }}
-          className="fixed z-50 min-w-[210px] bg-[#1a1d2c]/95 border border-white/15 backdrop-blur-3xl rounded-2xl p-2 shadow-2xl text-xs text-white"
+          className="fixed z-50 min-w-[210px] bg-surface-float border border-line p-2 shadow-float text-caption text-fg"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="px-3 py-1.5 border-b border-white/10 font-bold text-white/90 truncate max-w-[220px]">
+          <div className="px-3 py-1.5 border-b border-line font-bold text-fg truncate max-w-[220px]">
             {contextMenu.song.title}
           </div>
           <div className="py-1 space-y-0.5">
@@ -1187,7 +1185,7 @@ export const LxMusicSearchTab: React.FC = () => {
                 if (contextMenu.song) handlePlaySingle(contextMenu.song);
                 setContextMenu(null);
               }}
-              className="w-full px-3 py-1.5 rounded-xl hover:bg-emerald-500 hover:text-white flex items-center gap-2.5 text-left transition-colors font-medium"
+              className="w-full px-3 py-1.5 hover:bg-success hover:text-fg flex items-center gap-2.5 text-left transition-colors font-medium"
             >
               <Play className="w-3.5 h-3.5" />
               立即播放
@@ -1201,7 +1199,7 @@ export const LxMusicSearchTab: React.FC = () => {
                 }
                 setContextMenu(null);
               }}
-              className="w-full px-3 py-1.5 rounded-xl hover:bg-white/10 flex items-center gap-2.5 text-left transition-colors"
+              className="w-full px-3 py-1.5 hover:bg-ink/[0.06] flex items-center gap-2.5 text-left transition-colors"
             >
               <ListPlus className="w-3.5 h-3.5" />
               下一首播放
@@ -1215,7 +1213,7 @@ export const LxMusicSearchTab: React.FC = () => {
                 }
                 setContextMenu(null);
               }}
-              className="w-full px-3 py-1.5 rounded-xl hover:bg-white/10 flex items-center gap-2.5 text-left transition-colors"
+              className="w-full px-3 py-1.5 hover:bg-ink/[0.06] flex items-center gap-2.5 text-left transition-colors"
             >
               <Music2 className="w-3.5 h-3.5" />
               加入播放队列
@@ -1229,12 +1227,12 @@ export const LxMusicSearchTab: React.FC = () => {
                 }
                 setContextMenu(null);
               }}
-              className="w-full px-3 py-1.5 rounded-xl hover:bg-white/10 flex items-center gap-2.5 text-left transition-colors"
+              className="w-full px-3 py-1.5 hover:bg-ink/[0.06] flex items-center gap-2.5 text-left transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
               离线缓存最高音质
             </button>
-            <div className="h-[1px] bg-white/10 my-1" />
+            <div className="h-[1px] bg-ink/[0.07] my-1" />
             <button
               type="button"
               onClick={() => {
@@ -1246,7 +1244,7 @@ export const LxMusicSearchTab: React.FC = () => {
                 }
                 setContextMenu(null);
               }}
-              className="w-full px-3 py-1.5 rounded-xl hover:bg-white/10 flex items-center gap-2.5 text-left transition-colors"
+              className="w-full px-3 py-1.5 hover:bg-ink/[0.06] flex items-center gap-2.5 text-left transition-colors"
             >
               <Copy className="w-3.5 h-3.5" />
               复制歌曲名称与艺术家
@@ -1269,9 +1267,9 @@ export const LxMusicSearchTab: React.FC = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 20 }}
-            className="fixed top-8 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-2xl bg-black/85 backdrop-blur-2xl border border-emerald-500/40 text-emerald-300 text-xs font-semibold shadow-2xl flex items-center gap-2"
+            className="fixed top-[88px] left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 bg-surface-float border border-success/40 text-success text-caption font-semibold shadow-float flex items-center gap-2"
           >
-            <Sparkles className="w-4 h-4 text-emerald-400 animate-pulse" />
+            <Sparkles className="w-4 h-4 text-success animate-pulse" />
             {toastMessage}
           </motion.div>
         )}

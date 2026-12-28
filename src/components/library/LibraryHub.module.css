@@ -1,0 +1,225 @@
+/* 曲库：左边分类，右边内容 */
+.hub {
+  position: relative;
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 48px;
+  height: 100%;
+  min-width: 0;
+  padding: 20px 6vw 0;
+  background: rgb(var(--c-paper));
+  user-select: none;
+}
+.hub[data-panel] {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  padding-top: 32px;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-height: 0;
+  padding: 6px 4px 20px;
+  overflow-y: auto;
+}
+.entry {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+  font-size: 17px;
+  text-align: left;
+  white-space: nowrap;
+  color: rgb(var(--c-soft));
+}
+.entry:hover {
+  color: rgb(var(--c-ink));
+}
+.entry[aria-current] {
+  font-weight: 700;
+  color: rgb(var(--c-ink));
+}
+.entry[aria-current] > :first-child {
+  box-shadow: 0 4px 0 rgb(var(--c-spot));
+}
+.count {
+  font-size: 14px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.import {
+  flex: none;
+  margin-top: 18px;
+  padding: 12px 16px;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: rgb(var(--c-paper));
+  background: rgb(var(--c-ink));
+}
+.import:hover {
+  background: rgb(var(--c-ink) / 0.85);
+}
+.usage {
+  margin-top: auto;
+  padding-top: 20px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: rgb(var(--c-soft));
+  font-variant-numeric: tabular-nums;
+}
+.main {
+  min-width: 0;
+  padding: 0 12px 32px 4px;
+  overflow: hidden auto;
+}
+.title {
+  margin-bottom: 20px;
+  font-size: 52px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.drop {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  font-size: 32px;
+  font-weight: 900;
+  color: #191715;
+  background: rgb(var(--c-field));
+  pointer-events: none;
+}
+
+/* 歌曲行 */
+.row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1.5fr) minmax(0, 1fr) 48px auto;
+  gap: 18px;
+  align-items: center;
+  min-height: 69px;
+  padding: 8px 10px 8px 0;
+  border-top: 1px solid rgb(var(--c-ink) / 0.16);
+  font-size: 15px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 69px;
+}
+.row:hover {
+  background: rgb(var(--c-ink) / 0.06);
+}
+.row[aria-current] {
+  color: rgb(var(--c-on-field));
+  background: rgb(var(--c-field));
+}
+.soft {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: rgb(var(--c-soft));
+}
+.row[aria-current] .soft,
+.row[aria-current] .action {
+  color: inherit;
+}
+.name {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.time {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.action {
+  padding: 8px;
+  color: rgb(var(--c-soft));
+}
+.action:hover {
+  color: rgb(var(--c-ink));
+}
+.row[aria-current] :focus-visible {
+  outline-color: #191715;
+}
+
+@media (max-width: 1023px) {
+  .hub {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 10px;
+    padding-top: 8px;
+  }
+  .side {
+    flex-direction: row;
+    align-items: center;
+    gap: 22px;
+    padding: 4px 4px 8px;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+  .side::-webkit-scrollbar {
+    display: none;
+  }
+  .import {
+    order: -1;
+    margin: 0;
+    padding: 8px 14px;
+    font-size: 15px;
+  }
+  .usage {
+    display: none;
+  }
+  .title {
+    margin-bottom: 14px;
+    font-size: 36px;
+  }
+}
+@media (max-width: 759px) {
+  .hub {
+    padding-inline: 20px;
+  }
+  .side {
+    flex-wrap: wrap;
+    gap: 2px 12px;
+  }
+  .import {
+    padding: 8px 10px;
+    font-size: 14px;
+  }
+  .side .count {
+    display: none;
+  }
+  .main {
+    padding-inline: 4px;
+  }
+  .row {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    gap: 12px;
+    padding-right: 0;
+  }
+  .album,
+  .time {
+    display: none;
+  }
+}
+@media (max-width: 479px) {
+  .action {
+    padding: 8px 5px;
+  }
+}

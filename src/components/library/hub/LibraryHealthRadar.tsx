@@ -48,10 +48,10 @@ export const LibraryHealthRadar: React.FC<LibraryHealthRadarProps> = ({
   const levels = [0.33, 0.66, 1.0];
 
   const getScoreColor = (score: number) => {
-    if (score >= 90) return "text-emerald-400 border-emerald-500/30 bg-emerald-500/10";
-    if (score >= 75) return "text-white border-white/20 bg-white/10";
-    if (score >= 60) return "text-amber-400 border-amber-500/30 bg-amber-500/10";
-    return "text-rose-400 border-rose-500/30 bg-rose-500/10";
+    if (score >= 90) return "text-success border-success/40 bg-success/10";
+    if (score >= 75) return "text-fg border-line bg-ink/[0.07]";
+    if (score >= 60) return "text-warning border-warning/40 bg-warning/10";
+    return "text-danger border-danger/40 bg-danger/10";
   };
 
   return (
@@ -76,7 +76,7 @@ export const LibraryHealthRadar: React.FC<LibraryHealthRadarProps> = ({
                 key={lIdx}
                 points={levelPoints}
                 fill="none"
-                stroke="rgba(255, 255, 255, 0.08)"
+                stroke="rgb(var(--c-ink) / 0.18)"
                 strokeWidth="1"
               />
             );
@@ -94,7 +94,7 @@ export const LibraryHealthRadar: React.FC<LibraryHealthRadarProps> = ({
                 y1={center}
                 x2={x}
                 y2={y}
-                stroke="rgba(255, 255, 255, 0.08)"
+                stroke="rgb(var(--c-ink) / 0.18)"
                 strokeWidth="1"
               />
             );
@@ -103,10 +103,9 @@ export const LibraryHealthRadar: React.FC<LibraryHealthRadarProps> = ({
           {/* Data Filled Polygon */}
           <polygon
             points={points}
-            fill="rgba(255, 255, 255, 0.18)"
-            stroke="#ffffff"
+            fill="rgb(var(--c-spot) / 0.22)"
+            stroke="rgb(var(--c-spot))"
             strokeWidth="1.5"
-            style={{ filter: "drop-shadow(0 0 10px rgba(255, 255, 255, 0.35))" }}
           />
 
           {/* Point Dots */}
@@ -122,8 +121,8 @@ export const LibraryHealthRadar: React.FC<LibraryHealthRadarProps> = ({
                 cx={x}
                 cy={y}
                 r="3"
-                fill="#ffffff"
-                stroke="#666666"
+                fill="rgb(var(--c-spot))"
+                stroke="rgb(var(--c-sheet))"
                 strokeWidth="1.5"
               />
             );
@@ -132,12 +131,8 @@ export const LibraryHealthRadar: React.FC<LibraryHealthRadarProps> = ({
 
         {/* Center Score Badge */}
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none">
-          <span className="text-xl font-black text-white font-mono drop-shadow">
-            {metrics.overallScore}
-          </span>
-          <span className="text-[9px] uppercase font-bold text-white/40 tracking-wider">
-            体检总分
-          </span>
+          <span className="text-xl font-bold text-fg tabular-nums">{metrics.overallScore}</span>
+          <span className="text-caption font-bold text-fg-tertiary">体检总分</span>
         </div>
       </div>
 
@@ -145,11 +140,11 @@ export const LibraryHealthRadar: React.FC<LibraryHealthRadarProps> = ({
       <div className="flex flex-col gap-2.5 w-full flex-1 min-w-0">
         <div className="flex items-center justify-between mb-1">
           <div className="flex items-center gap-2">
-            <Activity className="w-4 h-4 text-white/80" />
-            <h4 className="text-xs font-bold text-white tracking-tight">曲库健康诊断与优化</h4>
+            <Activity className="w-4 h-4 text-fg" />
+            <h4 className="text-caption font-bold text-fg tracking-tight">曲库健康诊断与优化</h4>
           </div>
           <span
-            className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${getScoreColor(metrics.overallScore)} font-mono`}
+            className={`text-caption font-bold px-2 py-0.5 border ${getScoreColor(metrics.overallScore)} tabular-nums`}
           >
             {metrics.overallScore >= 90
               ? "状态极佳"
@@ -163,25 +158,25 @@ export const LibraryHealthRadar: React.FC<LibraryHealthRadarProps> = ({
           diagnostics.map((item) => (
             <div
               key={item.id}
-              className={`flex items-start justify-between p-2.5 rounded-2xl border backdrop-blur-xl transition-all ${
+              className={`flex items-start justify-between p-2.5 border transition-all ${
                 item.type === "danger"
-                  ? "bg-rose-500/[0.06] border-rose-500/25"
+                  ? "bg-danger/10 border-danger/40"
                   : item.type === "warning"
-                    ? "bg-amber-500/[0.06] border-amber-500/25"
-                    : "bg-white/[0.04] border-white/[0.08] hover:border-white/[0.16]"
+                    ? "bg-warning/10 border-warning/40"
+                    : "bg-surface-content border-line hover:border-line"
               }`}
             >
               <div className="flex items-start gap-2.5 min-w-0 pr-2">
                 {item.type === "danger" || item.type === "warning" ? (
-                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                  <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
                 ) : (
-                  <Sparkles className="w-4 h-4 text-white/80 shrink-0 mt-0.5" />
+                  <Sparkles className="w-4 h-4 text-fg shrink-0 mt-0.5" />
                 )}
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold text-white tracking-tight leading-tight">
+                  <p className="text-caption font-semibold text-fg tracking-tight leading-tight">
                     {item.title}
                   </p>
-                  <p className="text-[11px] text-white/50 leading-normal mt-0.5 line-clamp-2">
+                  <p className="text-caption text-fg-tertiary leading-normal mt-0.5 line-clamp-2">
                     {item.message}
                   </p>
                 </div>
@@ -191,7 +186,7 @@ export const LibraryHealthRadar: React.FC<LibraryHealthRadarProps> = ({
                 <button
                   type="button"
                   onClick={() => onActionClick?.(item.actionKey!)}
-                  className="px-3 py-1 rounded-xl bg-white/[0.12] hover:bg-white/[0.22] text-white font-medium text-[11px] border border-white/[0.15] transition-all active:scale-95 shrink-0 whitespace-nowrap cursor-pointer shadow-sm"
+                  className="px-3 py-1 bg-ink/[0.07] hover:bg-ink/[0.06] text-fg font-medium text-caption border border-line transition-all shrink-0 whitespace-nowrap cursor-pointer"
                 >
                   {item.actionText}
                 </button>
@@ -199,8 +194,8 @@ export const LibraryHealthRadar: React.FC<LibraryHealthRadarProps> = ({
             </div>
           ))
         ) : (
-          <div className="flex items-center gap-2 p-3 rounded-2xl bg-white/[0.04] border border-white/[0.08] text-white/80 text-xs">
-            <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+          <div className="flex items-center gap-2 p-3 bg-surface-content border border-line text-fg text-caption">
+            <ShieldCheck className="w-4 h-4 text-success shrink-0" />
             <span>全量曲库指标健康，无损坏或冗余文件。</span>
           </div>
         )}

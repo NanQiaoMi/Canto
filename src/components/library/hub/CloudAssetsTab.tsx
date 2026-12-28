@@ -76,36 +76,28 @@ export const CloudAssetsTab: React.FC = () => {
       id: "netease",
       name: "网易云音乐",
       user: neteaseUser,
-      color: "from-red-500/20 to-rose-600/10",
-      border: "border-red-500/25",
-      badgeColor: "bg-red-500/20 text-red-300 border-red-500/30",
+      badgeColor: "bg-danger/10 text-danger border-danger/40",
       accent: "#ef4444",
     },
     {
       id: "qq",
       name: "QQ音乐",
       user: qqUser,
-      color: "from-emerald-500/20 to-green-600/10",
-      border: "border-emerald-500/25",
-      badgeColor: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
+      badgeColor: "bg-success/10 text-success border-success/40",
       accent: "#10b981",
     },
     {
       id: "kugou",
       name: "酷狗音乐",
       user: kugouUser,
-      color: "from-cyan-500/20 to-blue-600/10",
-      border: "border-cyan-500/25",
-      badgeColor: "bg-cyan-500/20 text-cyan-300 border-cyan-500/30",
+      badgeColor: "bg-info/10 text-info border-info/40",
       accent: "#06b6d4",
     },
     {
       id: "qishui",
       name: "汽水音乐",
       user: qishuiUser,
-      color: "from-sky-500/20 to-indigo-600/10",
-      border: "border-sky-500/25",
-      badgeColor: "bg-sky-500/20 text-sky-300 border-sky-500/30",
+      badgeColor: "bg-info/10 text-info border-info/40",
       accent: "#38bdf8",
     },
   ];
@@ -143,14 +135,8 @@ export const CloudAssetsTab: React.FC = () => {
       {/* 顶部标题与多平台同步控制 */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 className="text-base font-bold text-white tracking-tight flex items-center gap-2">
-            多平台云端曲库与账号资产
-            <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded-full bg-white/[0.08] text-white/80 border border-white/[0.15]">
-              CLOUD SYNC
-            </span>
-          </h3>
-          <p className="text-xs text-white/50 mt-0.5">
-            聚合网易云、QQ音乐、酷狗、汽水等账号的自建歌单、红心收藏与每日推荐
+          <p className="text-subhead text-fg-tertiary">
+            登录网易云、QQ 音乐、酷狗或汽水后，自建歌单和红心收藏会出现在这里
           </p>
         </div>
 
@@ -159,16 +145,16 @@ export const CloudAssetsTab: React.FC = () => {
             type="button"
             onClick={handleSyncAllCloud}
             disabled={isSyncing}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-white/[0.08] hover:bg-white/[0.16] text-white text-xs font-semibold border border-white/[0.12] transition-all active:scale-95 disabled:opacity-50 cursor-pointer shadow-sm"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-ink/[0.07] hover:bg-ink/[0.06] text-fg text-caption font-semibold border border-line transition-all disabled:opacity-50 cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin text-white/90" : ""}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin text-fg" : ""}`} />
             <span>{isSyncing ? "全量同步中..." : "一键同步全部云端歌单"}</span>
           </button>
 
           <button
             type="button"
             onClick={() => openManagementModal()}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-white text-black font-semibold hover:bg-white/90 text-xs transition-all active:scale-95 cursor-pointer shadow-[0_2px_12px_rgba(255,255,255,0.25)]"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-ink text-paper font-semibold hover:bg-ink/85 text-caption transition-all cursor-pointer"
           >
             <KeyRound className="w-3.5 h-3.5" />
             <span>账号与鉴权管理</span>
@@ -177,7 +163,7 @@ export const CloudAssetsTab: React.FC = () => {
       </div>
 
       {syncFeedback && (
-        <div className="p-3 rounded-2xl bg-white/10 border border-white/20 text-xs text-white text-center font-medium backdrop-blur-xl animate-fade-in">
+        <div className="p-3 bg-ink/[0.07] border border-line text-caption text-fg text-center font-medium animate-fade-in">
           {syncFeedback}
         </div>
       )}
@@ -189,20 +175,20 @@ export const CloudAssetsTab: React.FC = () => {
           return (
             <div
               key={p.id}
-              className={`p-4 rounded-3xl bg-gradient-to-br ${p.color} border ${p.border} backdrop-blur-3xl shadow-[0_12px_32px_rgba(0,0,0,0.6)] flex flex-col justify-between`}
+              className="flex flex-col justify-between border-t-[3px] border-ink bg-surface-content p-4"
             >
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
                   <span
-                    className="w-2.5 h-2.5 rounded-full shadow-sm"
+                    className="w-2.5 h-2.5 rounded-full"
                     style={{ backgroundColor: p.accent }}
                   />
-                  <span className="text-xs font-bold text-white tracking-tight">{p.name}</span>
+                  <span className="text-caption font-bold text-fg tracking-tight">{p.name}</span>
                 </div>
 
                 <span
-                  className={`text-[10px] px-2 py-0.5 rounded-full border font-semibold ${
-                    isAuthed ? p.badgeColor : "bg-white/5 text-white/40 border-white/10"
+                  className={`text-caption px-2 py-0.5 border font-semibold ${
+                    isAuthed ? p.badgeColor : "bg-surface-content text-fg-tertiary border-line"
                   }`}
                 >
                   {isAuthed ? "已连接" : "未登录"}
@@ -211,7 +197,7 @@ export const CloudAssetsTab: React.FC = () => {
 
               {isAuthed ? (
                 <div className="flex items-center gap-3 my-1">
-                  <div className="w-10 h-10 rounded-full overflow-hidden bg-white/10 border border-white/20 shrink-0">
+                  <div className="w-10 h-10 rounded-full overflow-hidden bg-ink/[0.07] border border-line shrink-0">
                     <img
                       src={p.user?.avatarUrl || "/default-cover.svg"}
                       alt={p.user?.nickname || "Avatar"}
@@ -219,27 +205,27 @@ export const CloudAssetsTab: React.FC = () => {
                     />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-white truncate leading-tight">
+                    <p className="text-caption font-bold text-fg truncate leading-tight">
                       {p.user?.nickname || "已登录用户"}
                     </p>
-                    <p className="text-[10px] text-white/50 truncate font-mono mt-0.5">
+                    <p className="text-caption text-fg-tertiary truncate tabular-nums mt-0.5">
                       {p.user?.vipType ? "VIP 会员" : "普通用户"} · ID: {p.user?.userId || "Active"}
                     </p>
                   </div>
                 </div>
               ) : (
-                <div className="py-2.5 text-center text-white/40 text-[11px]">
+                <div className="py-2.5 text-center text-fg-tertiary text-caption">
                   未配置 Cookie 或扫码凭证
                 </div>
               )}
 
-              <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between">
+              <div className="mt-3 pt-2.5 border-t border-line flex items-center justify-between">
                 <button
                   type="button"
                   onClick={() => openManagementModal()}
-                  className="text-[11px] text-white/70 hover:text-white flex items-center gap-1 font-medium transition-colors cursor-pointer"
+                  className="text-caption text-fg-secondary hover:text-fg flex items-center gap-1 font-medium transition-colors cursor-pointer"
                 >
-                  <QrCode className="w-3 h-3 text-white/50" />
+                  <QrCode className="w-3 h-3 text-fg-tertiary" />
                   <span>{isAuthed ? "账号设置" : "立即扫码/登录"}</span>
                 </button>
 
@@ -247,7 +233,7 @@ export const CloudAssetsTab: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleSyncAllCloud}
-                    className="p-1 rounded-lg bg-white/5 hover:bg-white/15 text-white/60 hover:text-white transition-all cursor-pointer"
+                    className="p-1 bg-surface-content hover:bg-ink/[0.06] text-fg-secondary hover:text-fg transition-all cursor-pointer"
                     title="刷新该平台歌单"
                   >
                     <RefreshCw className="w-3 h-3" />
@@ -260,15 +246,15 @@ export const CloudAssetsTab: React.FC = () => {
       </div>
 
       {/* 云端歌单与合辑 Grid */}
-      <div className="p-5 rounded-3xl bg-white/[0.04] border border-white/[0.12] backdrop-blur-3xl shadow-[0_20px_50px_rgba(0,0,0,0.7)] space-y-4">
+      <div className="p-5 bg-surface-content border border-line space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <FolderHeart className="w-4 h-4 text-pink-400" />
-            <h4 className="text-xs font-bold text-white tracking-tight">
+            <FolderHeart className="w-4 h-4 text-danger" />
+            <h4 className="text-caption font-bold text-fg tracking-tight">
               云端歌单资产库 ({userPlaylists.length} 个歌单)
             </h4>
           </div>
-          <span className="text-[10px] text-white/40">支持一键整单下载缓存至本地</span>
+          <span className="text-caption text-fg-tertiary">支持一键整单下载缓存至本地</span>
         </div>
 
         {userPlaylists.length > 0 ? (
@@ -279,10 +265,10 @@ export const CloudAssetsTab: React.FC = () => {
                 <div
                   key={pl.id}
                   onClick={() => handleOpenPlaylistDetail(pl)}
-                  className="p-3 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-cyan-400/40 transition-all flex items-center justify-between gap-3 group cursor-pointer shadow-md hover:shadow-cyan-500/10 active:scale-[0.99]"
+                  className="p-3 bg-surface-content hover:bg-ink/[0.06] border border-line hover:border-info/40 transition-all flex items-center justify-between gap-3 group cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="relative w-11 h-11 rounded-xl overflow-hidden bg-white/10 border border-white/15 shrink-0 shadow-md">
+                    <div className="relative w-11 h-11 overflow-hidden bg-ink/[0.07] border border-line shrink-0">
                       <img
                         src={pl.coverImgUrl || "/default-cover.svg"}
                         alt={pl.name || "Playlist"}
@@ -290,10 +276,10 @@ export const CloudAssetsTab: React.FC = () => {
                       />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-white truncate leading-tight group-hover:text-cyan-300 transition-colors">
+                      <p className="text-caption font-bold text-fg truncate leading-tight group-hover:text-info transition-colors">
                         {pl.name || "未命名歌单"}
                       </p>
-                      <p className="text-[11px] text-white/40 truncate mt-0.5">
+                      <p className="text-caption text-fg-tertiary truncate mt-0.5">
                         {count} 首曲目 · {pl.source.toUpperCase()}
                       </p>
                     </div>
@@ -323,7 +309,7 @@ export const CloudAssetsTab: React.FC = () => {
                           setTimeout(() => setSyncFeedback(null), 3500);
                         }
                       }}
-                      className="p-1.5 rounded-xl bg-white/10 hover:bg-cyan-500 hover:text-black text-white/80 transition-all active:scale-95 cursor-pointer shadow-sm"
+                      className="p-1.5 bg-ink/[0.07] hover:bg-ink hover:text-paper text-fg transition-all cursor-pointer"
                       title="一键将整张歌单全部离线下载"
                     >
                       <Download className="w-3.5 h-3.5" />
@@ -350,7 +336,7 @@ export const CloudAssetsTab: React.FC = () => {
                           setTimeout(() => setSyncFeedback(null), 3000);
                         }
                       }}
-                      className="p-1.5 rounded-xl bg-white/10 hover:bg-white hover:text-black text-white/80 transition-all active:scale-95 cursor-pointer shadow-sm"
+                      className="p-1.5 bg-ink/[0.07] hover:bg-ink hover:text-paper text-fg transition-all cursor-pointer"
                       title="播放此歌单整单"
                     >
                       <Play className="w-3.5 h-3.5 fill-current" />
@@ -361,30 +347,30 @@ export const CloudAssetsTab: React.FC = () => {
             })}
           </div>
         ) : (
-          <div className="py-10 text-center text-white/40 text-xs">
+          <div className="py-10 text-center text-fg-tertiary text-caption">
             暂无已同步的云端歌单，点击上方「账号与鉴权管理」登录网易云/QQ音乐即可一键拉取。
           </div>
         )}
       </div>
 
       {/* 跨平台曲目聚合检索与单曲下载 */}
-      <div className="p-5 rounded-3xl bg-white/[0.04] border border-white/[0.12] backdrop-blur-3xl shadow-[0_20px_50px_rgba(0,0,0,0.7)] space-y-4">
+      <div className="p-5 bg-surface-content border border-line space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Music2 className="w-4 h-4 text-cyan-400" />
-            <h4 className="text-xs font-bold text-white tracking-tight">
+            <Music2 className="w-4 h-4 text-info" />
+            <h4 className="text-caption font-bold text-fg tracking-tight">
               全网曲目检索与单曲离线中枢 ({filteredSongs.length} 首)
             </h4>
           </div>
 
           <div className="relative flex items-center">
-            <Search className="w-3.5 h-3.5 text-white/40 absolute left-3" />
+            <Search className="w-3.5 h-3.5 text-fg-tertiary absolute left-3" />
             <input
               type="text"
               placeholder="快速检索云端歌曲、歌手、专辑..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full sm:w-64 bg-white/10 border border-white/15 rounded-2xl pl-8 pr-3 py-1.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-cyan-400/50 shadow-[inset_0_1px_1px_rgba(0,0,0,0.3)] transition-all"
+              className="w-full sm:w-64 bg-ink/[0.07] border border-line pl-8 pr-3 py-1.5 text-caption text-fg placeholder:text-fg-tertiary focus:outline-none focus:border-info/40 transition-all"
             />
           </div>
         </div>
@@ -396,13 +382,13 @@ export const CloudAssetsTab: React.FC = () => {
             return (
               <div
                 key={song.id || idx}
-                className="flex items-center justify-between p-2.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/5 hover:border-white/15 transition-all group"
+                className="flex items-center justify-between p-2.5 bg-surface-content hover:bg-ink/[0.06] border border-line hover:border-line transition-all group"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="text-xs font-mono text-white/30 w-5 text-right shrink-0">
+                  <span className="text-caption tabular-nums text-fg-tertiary w-5 text-right shrink-0">
                     {idx + 1}
                   </span>
-                  <div className="w-9 h-9 rounded-lg overflow-hidden bg-white/5 border border-white/10 shrink-0">
+                  <div className="w-9 h-9 overflow-hidden bg-surface-content border border-line shrink-0">
                     <img
                       src={song.cover || "/default-cover.svg"}
                       alt={song.title}
@@ -410,15 +396,15 @@ export const CloudAssetsTab: React.FC = () => {
                     />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-white truncate leading-tight flex items-center gap-1.5">
+                    <p className="text-caption font-semibold text-fg truncate leading-tight flex items-center gap-1.5">
                       {song.title}
                       {isOffline && (
-                        <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono">
+                        <span className="text-caption px-1.5 py-0.2 bg-success/10 text-success border border-success/40 tabular-nums">
                           已离线
                         </span>
                       )}
                     </p>
-                    <p className="text-[11px] text-white/45 truncate mt-0.5">
+                    <p className="text-caption text-fg-tertiary truncate mt-0.5">
                       {song.artist} · {song.album || "Cloud Master"}
                     </p>
                   </div>
@@ -429,10 +415,10 @@ export const CloudAssetsTab: React.FC = () => {
                     type="button"
                     onClick={() => addDownload(song, "lossless")}
                     disabled={isOffline}
-                    className={`flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-xl border transition-all active:scale-95 cursor-pointer ${
+                    className={`flex items-center gap-1 text-caption px-2.5 py-1 border transition-all cursor-pointer ${
                       isOffline
-                        ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-300 opacity-60 cursor-default"
-                        : "bg-white/10 hover:bg-cyan-500 hover:text-black border-white/15 text-white"
+                        ? "bg-success/10 border-success/40 text-success opacity-60 cursor-default"
+                        : "bg-ink/[0.07] hover:bg-ink hover:text-paper border-line text-fg"
                     }`}
                   >
                     <Download className="w-3 h-3" />
@@ -442,7 +428,7 @@ export const CloudAssetsTab: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => playSong(song)}
-                    className="p-1.5 rounded-xl bg-white/10 hover:bg-white hover:text-black text-white/80 transition-all active:scale-95 cursor-pointer shadow-sm"
+                    className="p-1.5 bg-ink/[0.07] hover:bg-ink hover:text-paper text-fg transition-all cursor-pointer"
                     title="立即试听"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />

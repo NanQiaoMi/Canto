@@ -4,21 +4,21 @@ export type StatusKind = "ok" | "warn" | "error" | "idle";
 
 const TONE: Record<StatusKind, { dot: string; text: string; label: string }> = {
   ok: {
-    dot: "bg-emerald-400 shadow-[0_0_6px_rgba(52,199,89,0.75)]",
-    text: "text-emerald-300",
+    dot: "bg-success",
+    text: "text-success",
     label: "正常",
   },
   warn: {
-    dot: "bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.75)]",
-    text: "text-amber-300",
+    dot: "bg-warning",
+    text: "text-warning",
     label: "需处理",
   },
   error: {
-    dot: "bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.75)]",
-    text: "text-rose-300",
+    dot: "bg-danger",
+    text: "text-danger",
     label: "异常",
   },
-  idle: { dot: "bg-white/30", text: "text-white/40", label: "未测试" },
+  idle: { dot: "bg-fg/30", text: "text-fg-tertiary", label: "未测试" },
 };
 
 export interface StatusDotProps {
@@ -36,7 +36,7 @@ export function StatusDot({ status, label, showLabel = true, latencyMs }: Status
   const text = label ?? (latencyMs != null ? `${latencyMs}ms` : tone.label);
   return (
     <span
-      className={`inline-flex items-center gap-1.5 text-[11px] font-medium tabular-nums ${tone.text}`}
+      className={`inline-flex items-center gap-1.5 text-caption font-medium tabular-nums ${tone.text}`}
       data-status={status}
     >
       <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${tone.dot}`} />

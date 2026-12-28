@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { inkPalette, readCoverInk } from "@/lib/theme/coverInk";
 import type { ShelfItem } from "./shelf3dItems";
 
 const SLEEVE_SIZE = 768;
@@ -114,14 +115,11 @@ function drawCoverSquare(
 /** 没有封面时的素色封套：压印的唱片纹路，左下角印名字 */
 function drawPlainSleeve(ctx: CanvasRenderingContext2D, title: string) {
   const s = SLEEVE_SIZE;
-  const paper = ctx.createLinearGradient(0, 0, s, s);
-  paper.addColorStop(0, "#34343a");
-  paper.addColorStop(1, "#1d1d21");
-  ctx.fillStyle = paper;
+  ctx.fillStyle = "#e3dac8";
   ctx.fillRect(0, 0, s, s);
 
   ctx.lineWidth = 2;
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
+  ctx.strokeStyle = "rgba(25, 23, 21, 0.10)";
   for (let r = s * 0.12; r < s * 0.46; r += 22) {
     ctx.beginPath();
     ctx.arc(s / 2, s / 2, r, 0, Math.PI * 2);
@@ -129,8 +127,8 @@ function drawPlainSleeve(ctx: CanvasRenderingContext2D, title: string) {
   }
 
   const margin = 60;
-  ctx.font = `600 46px ${getComputedStyle(document.body).fontFamily || "sans-serif"}`;
-  ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+  ctx.font = `800 46px ${getComputedStyle(document.body).fontFamily || "sans-serif"}`;
+  ctx.fillStyle = "#191715";
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
   const lines = [""];
@@ -280,12 +278,12 @@ export function createVinylSheenTexture(): THREE.CanvasTexture {
   return createTexture(canvas);
 }
 
-/** 倒影的淡出：贴着地面最实，往下很快消失 */
-export function createReflectionFade(strength: number): THREE.DataTexture {
+/** 影子的淡出：贴着地面最实，往下很快消失 */
+export function createShadowFade(strength: number): THREE.DataTexture {
   const rows = 64;
   const data = new Uint8Array(rows * 4);
   for (let y = 0; y < rows; y += 1) {
-    const t = Math.max(0, 1 - y / (rows * 0.5));
+    const t = Math.max(0, 1 - y / (rows * 0.2));
     data.fill(Math.round(255 * strength * t * t), y * 4, y * 4 + 4);
   }
   const texture = new THREE.DataTexture(data, 1, rows, THREE.RGBAFormat);
@@ -297,33 +295,26 @@ export function createReflectionFade(strength: number): THREE.DataTexture {
 
 let samplerContext: CanvasRenderingContext2D | null | undefined;
 
-/** 封面的平均颜色，给背景染一点色；直接从原图取，不从显卡回读整张封套 */
-export function sampleCoverColor(item: ShelfItem): string | null {
+/** 封面 → 背后色带的颜色，规则与全站一致；直接从原图取，不从显卡回读整张封套 */
+export function sampleSleeveField(item: ShelfItem): string {
   if (samplerContext === undefined) {
     const canvas = document.createElement("canvas");
-    canvas.width = 8;
-    canvas.height = 8;
+    canvas.width = 32;
+    canvas.height = 32;
     samplerContext = canvas.getContext("2d", { willReadFrequently: true });
   }
   const ctx = samplerContext;
-  if (!ctx) return null;
+  const plain = inkPalette(null).field.join(" ");
+  if (!ctx) return plain;
   try {
-    ctx.fillStyle = "#28282c";
-    ctx.fillRect(0, 0, 8, 8);
-    const tile = item.covers.length === 4 ? 4 : 8;
+    ctx.clearRect(0, 0, 32, 32);
+    const tile = item.covers.length === 4 ? 16 : 32;
     item.covers.forEach((url, i) => {
       const image = coverImageCache.get(url);
       if (image) ctx.drawImage(image, (i % 2) * tile, Math.floor(i / 2) * tile, tile, tile);
     });
-    const { data } = ctx.getImageData(0, 0, 8, 8);
-    const sum = [0, 0, 0];
-    for (let i = 0; i < data.length; i += 4) {
-      for (let k = 0; k < 3; k += 1) sum[k] += data[i + k];
-    }
-    // 亮度统一，只留色相，免得白封面把背景照亮
-    const scale = 120 / Math.max(1, ...sum);
-    return `rgb(${sum.map((value) => Math.round(value * scale)).join(" ")})`;
+    return inkPalette(readCoverInk(ctx.getImageData(0, 0, 32, 32).data)).field.join(" ");
   } catch {
-    return null;
+    return plain;
   }
 }

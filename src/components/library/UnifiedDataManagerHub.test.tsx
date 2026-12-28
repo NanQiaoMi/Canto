@@ -41,7 +41,9 @@ vi.mock("./hub/HealthStorageTab", () => ({
   HealthStorageTab: () => <div data-testid="health-tab">HealthStorageTab Mock</div>,
 }));
 vi.mock("./LocalMusicManager", () => ({
-  LocalMusicManager: () => <div data-testid="local-tab">LocalMusicManager Mock</div>,
+  LocalMusicManager: ({ droppedFiles }: { droppedFiles: File[] | null }) => (
+    <div data-testid="local-tab">{droppedFiles?.map((file) => file.name)}</div>
+  ),
 }));
 
 // Mock Canvas 2D
@@ -90,7 +92,7 @@ describe("UnifiedDataManagerHub", () => {
     container.remove();
   });
 
-  it("renders the unified 5 tabs and master title", async () => {
+  it("lists every section plus the shelf and import entries", async () => {
     await act(async () => {
       root.render(<UnifiedDataManagerHub initialTab="songs" />);
     });
@@ -101,6 +103,13 @@ describe("UnifiedDataManagerHub", () => {
     expect(container.textContent).toContain("歌单");
     expect(container.textContent).toContain("云端");
     expect(container.textContent).toContain("存储");
+    expect(container.querySelector("h1")?.textContent).toBe("歌曲");
+
+    const shelf = Array.from(container.querySelectorAll("nav button")).find(
+      (button) => button.textContent === "唱片架"
+    ) as HTMLButtonElement;
+    await act(async () => shelf.click());
+    expect(usePanelStore.getState().panels.shelf3D).toBe(true);
   });
 
   it("renders a persisted active tab after store hydration", async () => {
@@ -114,8 +123,8 @@ describe("UnifiedDataManagerHub", () => {
 
     const searchTab = container.querySelector('[data-testid="lx-search-tab"]');
     expect(searchTab).not.toBeNull();
-    const songsWrapper = searchTab?.closest(".transform-gpu");
-    expect(songsWrapper?.className).toContain("block opacity-100");
+    const songsWrapper = searchTab?.closest<HTMLElement>("[data-tab]");
+    expect(songsWrapper?.hidden).toBe(false);
 
     const storageButton = Array.from(container.querySelectorAll("button")).find((button) =>
       button.textContent?.includes("存储")
@@ -123,7 +132,7 @@ describe("UnifiedDataManagerHub", () => {
     expect(storageButton).toBeDefined();
     await act(async () => storageButton?.click());
     expect(container.querySelector('[data-testid="lx-search-tab"]')).toBe(searchTab);
-    expect(songsWrapper?.className).toContain("hidden opacity-0");
+    expect(songsWrapper?.hidden).toBe(true);
 
     const songsButton = Array.from(container.querySelectorAll("button")).find((button) =>
       button.textContent?.includes("歌曲")
@@ -131,28 +140,47 @@ describe("UnifiedDataManagerHub", () => {
     expect(songsButton).toBeDefined();
     await act(async () => songsButton?.click());
     expect(container.querySelector('[data-testid="lx-search-tab"]')).toBe(searchTab);
-    expect(songsWrapper?.className).toContain("block opacity-100");
+    expect(songsWrapper?.hidden).toBe(false);
   });
 
-  it("uses one width-safe 1720px workspace and preserves the 1400px navigation handoff", async () => {
+  it("leaves Escape to whatever panel is open on top of the library page", async () => {
+    const onClose = vi.fn();
+    usePanelStore.getState().closeAllPanels();
     await act(async () => {
-      root.render(<UnifiedDataManagerHub initialTab="dashboard" />);
+      root.render(<UnifiedDataManagerHub isStandalonePage onClose={onClose} />);
+    });
+    const pressEscape = () =>
+      act(async () => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      });
+
+    await act(async () => usePanelStore.getState().openPanel("shelf3D"));
+    await pressEscape();
+    expect(onClose).not.toHaveBeenCalled();
+
+    await act(async () => usePanelStore.getState().closeAllPanels());
+    const layer = document.body.appendChild(document.createElement("div"));
+    layer.dataset.libraryLayer = "";
+    await pressEscape();
+    expect(onClose).not.toHaveBeenCalled();
+
+    layer.remove();
+    await pressEscape();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("imports files dropped anywhere on the page", async () => {
+    await act(async () => {
+      root.render(<UnifiedDataManagerHub initialTab="songs" />);
+    });
+    const file = new File(["x"], "a.mp3", { type: "audio/mpeg" });
+    const drop = new Event("drop", { bubbles: true, cancelable: true });
+    Object.defineProperty(drop, "dataTransfer", { value: { types: ["Files"], files: [file] } });
+    await act(async () => {
+      container.querySelector("main")?.dispatchEvent(drop);
     });
 
-    const main = container.querySelector("main");
-    expect(main?.className).toContain("max-w-[1720px]");
-    expect(main?.className).toContain("min-w-0");
-
-    const wideNavigation = Array.from(container.querySelectorAll("header > div")).find((element) =>
-      element.className.includes("min-[1400px]:flex")
-    );
-    const compactNavigation = Array.from(container.querySelectorAll("div")).find(
-      (element) =>
-        element.className.includes("min-[1400px]:hidden") &&
-        element.className.includes("overflow-x-auto")
-    );
-
-    expect(wideNavigation).toBeDefined();
-    expect(compactNavigation).toBeDefined();
+    expect(drop.defaultPrevented).toBe(true);
+    expect(container.querySelector('[data-testid="local-tab"]')?.textContent).toBe("a.mp3");
   });
 });
