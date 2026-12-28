@@ -16,9 +16,17 @@ const mockPlayerState = {
   },
 };
 
-const seekTo = vi.hoisted(() => vi.fn());
+const audio = vi.hoisted(() => ({
+  seekTo: vi.fn(),
+  nextSong: vi.fn(),
+  prevSong: vi.fn(),
+  togglePlaybackIntent: vi.fn(),
+}));
 vi.mock("@/store/audioStore", () => ({
-  useAudioStore: (selector: (s: { seekTo: typeof seekTo }) => unknown) => selector({ seekTo }),
+  useAudioStore: (selector: (s: typeof audio) => unknown) => selector(audio),
+}));
+vi.mock("@/lib/audio/AudioEngine", () => ({
+  AudioEngine: { getInstance: () => ({ resume: () => Promise.resolve() }) },
 }));
 
 const mockClockState = {
@@ -35,15 +43,7 @@ vi.mock("@/hooks/usePlaybackClock", () => ({
   usePlaybackClock: (selector: (s: typeof mockClockState) => unknown) => selector(mockClockState),
 }));
 
-vi.mock("@/hooks/useAlbumTheme", () => ({
-  useAlbumTheme: () => ({
-    themeColors: {
-      primary: "#1a1a2e",
-      secondary: "#16213e",
-      accent: "#0f3460",
-    },
-  }),
-}));
+vi.mock("@/hooks/useCoverBrightness", () => ({ useCoverBrightness: () => 0.5 }));
 
 vi.mock("./LyricSettingsPanel", () => ({
   LyricSettingsPanel: ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) =>
@@ -180,14 +180,14 @@ describe("FullscreenLyrics", () => {
   it("点某一句跳转到那句，不退出", () => {
     const onClose = vi.fn();
     const lyrics = "[00:01.00]一\n[00:05.50]二\n[00:10.00]三\n[00:15.00]四";
-    seekTo.mockClear();
+    audio.seekTo.mockClear();
     mount(<FullscreenLyrics isOpen={true} onClose={onClose} lyrics={lyrics} />);
 
     click(container.querySelectorAll("[data-lyric-line] p")[1]);
     // 双击的第二下可能落在滚动后的空白处，不能当成退出
     click(container.querySelector(".cursor-pointer")!);
 
-    expect(seekTo).toHaveBeenCalledWith(5.5);
+    expect(audio.seekTo).toHaveBeenCalledWith(5.5);
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -239,10 +239,10 @@ describe("FullscreenLyrics", () => {
     // currentTime = 12 => idx 2 是当前行
     expect(lines[2].getAttribute("data-active")).toBe("true");
     expect(lines[2].getAttribute("data-blur")).toBe("blur(0px)");
-    expect(lines[1].getAttribute("data-blur")).toBe("blur(0.45px)");
-    expect(lines[0].getAttribute("data-blur")).toBe("blur(0.9px)");
-    expect(lines[5].getAttribute("data-blur")).toBe("blur(1.35px)");
-    expect(lines[6].getAttribute("data-blur")).toBe("blur(2.8px)");
+    expect(lines[1].getAttribute("data-blur")).toBe("blur(0.2px)");
+    expect(lines[0].getAttribute("data-blur")).toBe("blur(0.4px)");
+    expect(lines[5].getAttribute("data-blur")).toBe("blur(0.6px)");
+    expect(lines[6].getAttribute("data-blur")).toBe("blur(0.8px)");
 
     // 模拟 prefers-reduced-motion: reduce
     const originalMatchMedia = window.matchMedia;
@@ -270,7 +270,7 @@ describe("FullscreenLyrics", () => {
     expectRestrainedClasses();
   });
 
-  it("当前行具备柔和发光对比阴影，顶部按钮与底部进度条采用液态玻璃与微光样式", () => {
+  it("当前行带对比阴影，并跟随设置里的发光参数", () => {
     const syncedLyrics = [
       "[00:00.00]第一行",
       "[00:05.00]第二行",
@@ -300,23 +300,51 @@ describe("FullscreenLyrics", () => {
     );
     expect((customShadowParagraph as HTMLElement).style.textShadow).toContain("18px");
 
-    // 丝绒暗角遮罩、顶部浮层液态玻璃控制按钮与发光进度条
     expect(container.querySelector("[data-backdrop-vignette]")).not.toBeNull();
-
-    const settingsBtn = container.querySelector("[data-settings-button]");
-    const closeBtn = container.querySelector("[data-close-button]");
-    for (const btn of [settingsBtn, closeBtn]) {
-      expect(btn).not.toBeNull();
-      expect(btn?.className).toContain("backdrop-blur-float");
-      expect(btn?.className).toContain("border-line-strong");
-      expect(btn?.className).toContain("shadow-float");
-      expect(btn?.className).toContain("hover:shadow-glow");
-    }
-
-    const progressFill = container.querySelector("[data-progress-fill]");
-    expect(progressFill).not.toBeNull();
-    expect(progressFill?.className).toContain("shadow-glow");
     expectRestrainedClasses();
+  });
+
+  it("底栏可以切歌、暂停，有译文时给开关", () => {
+    const button = (label: string) =>
+      container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+    const plain = "[00:01.00]One\n[00:02.00]Two\n[00:03.00]Three\n[00:04.00]Four";
+    mount(<FullscreenLyrics isOpen={true} onClose={() => {}} lyrics={plain} />);
+    click(button("上一首")!);
+    click(button("暂停")!);
+    click(button("下一首")!);
+    expect(audio.prevSong).toHaveBeenCalledTimes(1);
+    expect(audio.togglePlaybackIntent).toHaveBeenCalledTimes(1);
+    expect(audio.nextSong).toHaveBeenCalledTimes(1);
+    expect(button("显示译文")).toBeNull();
+
+    mount(
+      <FullscreenLyrics
+        isOpen={true}
+        onClose={() => {}}
+        lyrics={plain}
+        translationLyrics="[00:01.00]一"
+      />
+    );
+    expect(container.textContent).not.toContain("一");
+    click(button("显示译文")!);
+    expect(container.textContent).toContain("一");
+    expectRestrainedClasses();
+  });
+
+  it("播放中几秒不动就收起控件，动一下再出现", () => {
+    vi.useFakeTimers();
+    try {
+      mount(<FullscreenLyrics isOpen={true} onClose={() => {}} />);
+      const closeButton = container.querySelector("[data-close-button]")!;
+      act(() => vi.advanceTimersByTime(3100));
+      expect(closeButton.className).toContain("opacity-0");
+      act(() => {
+        window.dispatchEvent(new Event("pointermove"));
+      });
+      expect(closeButton.className).toContain("opacity-100");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("同步多行歌词支持双语翻译与音译展示", () => {

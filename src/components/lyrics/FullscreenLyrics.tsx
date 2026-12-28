@@ -8,12 +8,21 @@ import { isAnyPanelOpen } from "@/store/actions/shellActions";
 import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import { useBilingualLyricParser } from "@/hooks/useBilingualLyricParser";
 import { useLyricSettingsStore } from "@/store/lyricSettingsStore";
-import { useAlbumTheme } from "@/hooks/useAlbumTheme";
+import { useCoverBrightness } from "@/hooks/useCoverBrightness";
+import { useIdleHide } from "@/hooks/useIdleHide";
+import { useViewportSize } from "@/hooks/useHomeStageLayout";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { surfaceClassName } from "@/components/ui/base";
 
 import { Settings, Music2, X } from "lucide-react";
+import { FullscreenLyricsDock } from "./FullscreenLyricsDock";
 import { LyricSettingsPanel } from "./LyricSettingsPanel";
+import {
+  computeFullscreenLyricLayout,
+  INACTIVE_LINE_SCALE,
+  lyricAlignClass,
+  lyricFontClass,
+  lyricSpacing,
+} from "@/lib/lyrics/lyricLayout";
 
 interface FullscreenLyricsProps {
   isOpen: boolean;
@@ -34,17 +43,17 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
   translationLyrics,
   transliterationLyrics,
 }) => {
-  const currentTime = usePlaybackClock((state) => state.currentTime);
   const currentSong = usePlayerStore((state) => state.currentSong);
   const seekTo = useAudioStore((state) => state.seekTo);
-  const duration = usePlaybackClock((state) => state.duration);
-
-  const { themeColors } = useAlbumTheme(currentSong?.cover);
+  const isPlaying = usePlaybackClock((state) => state.isPlaying);
+  const coverBrightness = useCoverBrightness(currentSong?.cover);
+  const viewport = useViewportSize();
   const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
 
   const showTranslation = useLyricSettingsStore((state) => state.showTranslation);
   const showTransliteration = useLyricSettingsStore((state) => state.showTransliteration);
   const fontSize = useLyricSettingsStore((state) => state.fontSize);
+  const lineHeight = useLyricSettingsStore((state) => state.lineHeight);
   const fontFamily = useLyricSettingsStore((state) => state.fontFamily);
   const fontWeight = useLyricSettingsStore((state) => state.fontWeight);
   const alignment = useLyricSettingsStore((state) => state.alignment);
@@ -62,7 +71,7 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
   const translationContent = translationLyrics || currentSong?.translationLyrics || "";
   const transliterationContent = transliterationLyrics || currentSong?.transliterationLyrics || "";
 
-  const { lyrics, getCurrentLyricIndex, hasLyrics } = useBilingualLyricParser(
+  const { lyrics, getCurrentLyricIndex, hasLyrics, hasTranslation } = useBilingualLyricParser(
     originalContent,
     translationContent,
     transliterationContent
@@ -70,11 +79,19 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const lyricsContainerRef = useRef<HTMLDivElement>(null);
-  const currentIndex = getCurrentLyricIndex(currentTime);
+  const listRef = useRef<HTMLDivElement>(null);
+  // 只订阅「第几句」，不跟着时间每秒重绘整页
+  const currentIndex = usePlaybackClock((state) => getCurrentLyricIndex(state.currentTime));
   const [showSettings, setShowSettings] = useState(false);
   const [showHint, setShowHint] = useState(true);
 
   const lastClickTimeRef = useRef<number>(0);
+  const controlsHidden = useIdleHide(!isPlaying || showSettings);
+  // 触屏上控件隐藏时，点空白处先叫出控件，不直接退出
+  const tapOnlyWakesRef = useRef(false);
+
+  const layout = computeFullscreenLyricLayout(viewport.width, viewport.height, fontSize);
+  const spacing = lyricSpacing(lineHeight, layout.fontSize * 0.55);
 
   // 隐藏退出提示
   useEffect(() => {
@@ -112,6 +129,8 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
         return;
       }
 
+      if (tapOnlyWakesRef.current) return;
+
       const now = Date.now();
       if (now - lastClickTimeRef.current < CLICK_DELAY) {
         return;
@@ -123,29 +142,8 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
     [onClose, seekTo]
   );
 
-  // 字体映射
-  const fontFamilyClass = React.useMemo(() => {
-    switch (fontFamily) {
-      case "serif":
-        return "font-serif";
-      case "cursive":
-        return "font-mono";
-      default:
-        return "font-sans";
-    }
-  }, [fontFamily]);
-
-  // 对齐映射
-  const alignmentClass = React.useMemo(() => {
-    switch (alignment) {
-      case "left":
-        return "items-start text-left";
-      case "right":
-        return "items-end text-right";
-      default:
-        return "items-center text-center";
-    }
-  }, [alignment]);
+  const fontFamilyClass = lyricFontClass(fontFamily);
+  const alignmentClass = lyricAlignClass(alignment);
 
   const lyricRefs = useRef<(HTMLDivElement | null)[]>([]);
   const [offsetY, setOffsetY] = useState(0);
@@ -156,20 +154,25 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
   }, [lyrics.merged]);
 
   const [containerHeight, setContainerHeight] = useState(0);
+  const [listHeight, setListHeight] = useState(0);
 
   // 监听容器大小变化
   useEffect(() => {
-    if (!lyricsContainerRef.current) return;
+    const container = lyricsContainerRef.current;
+    if (!container) return;
 
+    // 译文开关、字号、窗口变化都会改变列表高度，跟着重新居中
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        setContainerHeight(entry.contentRect.height);
+        if (entry.target === container) setContainerHeight(entry.contentRect.height);
+        else setListHeight(entry.contentRect.height);
       }
     });
 
-    observer.observe(lyricsContainerRef.current);
+    observer.observe(container);
+    if (listRef.current) observer.observe(listRef.current);
     return () => observer.disconnect();
-  }, []);
+  }, [lyrics.merged]);
 
   const isInstrumentalOrShort = React.useMemo(() => {
     return hasLyrics && lyrics.merged.length <= 3;
@@ -194,7 +197,7 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
     } else if (currentIndex === -1 || containerHeight === 0) {
       setOffsetY(0);
     }
-  }, [currentIndex, lyrics.merged, containerHeight, isInstrumentalOrShort]);
+  }, [currentIndex, lyrics.merged, containerHeight, listHeight, isInstrumentalOrShort]);
 
   // 滚动过渡配置
   const scrollTransition = React.useMemo(
@@ -211,14 +214,16 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
     [prefersReducedMotion]
   );
 
-  const floatingButtonClass = `${surfaceClassName("float")} rounded-full p-3 text-fg-secondary hover:text-fg hover:bg-white/15 hover:border-white/25 hover:shadow-glow transition-all duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60`;
+  const fadeClass = `transition-opacity duration-500 ${
+    controlsHidden ? "opacity-0 pointer-events-none" : "opacity-100"
+  }`;
+  const buttonOffset = layout.phone || viewport.height < 480 ? 12 : 24;
+  const floatingButtonClass = `absolute z-30 rounded-full p-3 border border-line-strong bg-white/10 text-fg-secondary hover:text-fg hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${fadeClass}`;
 
   const hasCustomInactiveColor =
     Boolean(inactiveLineColor) && inactiveLineColor !== DEFAULT_INACTIVE_COLOR;
   const hasCustomTranslationColor =
     Boolean(translationColor) && translationColor !== DEFAULT_TRANSLATION_COLOR;
-
-  const progressPercent = Math.min(100, Math.max(0, (currentTime / (duration || 1)) * 100));
 
   if (!isOpen) return null;
 
@@ -230,44 +235,30 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.3 }}
-        className="fixed inset-0 z-50 overflow-hidden bg-surface-base"
+        className={`fixed inset-0 z-50 overflow-hidden bg-surface-base ${controlsHidden ? "cursor-none" : ""}`}
+        onPointerDownCapture={(e) => {
+          tapOnlyWakesRef.current = controlsHidden && e.pointerType !== "mouse";
+        }}
       >
-        {/* 背景层 - 专辑封面模糊与主题色渐变（歌词背景允许渐变） */}
-        <div className="absolute inset-0">
+        {/* 背景层：模糊封面，亮度按封面本身调到白字清楚的程度 */}
+        <div className="absolute inset-0 pointer-events-none">
           {currentSong?.cover && (
             <div
+              data-backdrop-cover
+              className="absolute -inset-[10%] bg-cover bg-center"
               style={{
-                backgroundImage: `url(${currentSong.cover})`,
-                backgroundSize: "cover",
-                backgroundPosition: "center",
-                filter: "blur(100px) brightness(0.25) saturate(1.2)",
-                position: "absolute",
-                inset: "-10%",
+                backgroundImage: `url("${currentSong.cover}")`,
+                filter: `blur(80px) brightness(${coverBrightness}) saturate(1.15)`,
               }}
             />
           )}
-
-          <div
-            className="absolute inset-0 opacity-60"
-            style={{
-              background: `linear-gradient(
-                135deg, 
-                ${themeColors.primary} 0%, 
-                ${themeColors.secondary} 50%, 
-                ${themeColors.accent} 100%
-              )`,
-            }}
-          />
-
-          <div className="absolute inset-0 bg-black/25" />
-
-          {/* 丝绒暗角遮罩 - 保证明暗封面下白色歌词均清晰易读 */}
+          {/* 四周略暗，托住上下两端的控件 */}
           <div
             data-backdrop-vignette
-            className="absolute inset-0 pointer-events-none"
+            className="absolute inset-0"
             style={{
               background:
-                "radial-gradient(ellipse at center, rgba(11,11,12,0.08) 0%, rgba(11,11,12,0.52) 100%)",
+                "radial-gradient(ellipse at center, rgba(11,11,12,0) 30%, rgba(11,11,12,0.5) 100%)",
             }}
           />
         </div>
@@ -278,7 +269,9 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
           data-settings-button
           aria-label="歌词设置"
           onClick={() => setShowSettings(true)}
-          className={`absolute top-8 left-8 z-30 ${floatingButtonClass}`}
+          data-keep-visible
+          className={floatingButtonClass}
+          style={{ top: buttonOffset, left: buttonOffset }}
         >
           <Settings className="w-5 h-5" />
         </button>
@@ -289,7 +282,9 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
           data-close-button
           aria-label="退出全屏歌词"
           onClick={onClose}
-          className={`absolute top-8 right-8 z-30 ${floatingButtonClass}`}
+          data-keep-visible
+          className={floatingButtonClass}
+          style={{ top: buttonOffset, right: buttonOffset }}
         >
           <X className="w-5 h-5" />
         </button>
@@ -298,8 +293,10 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
         <div
           ref={lyricsContainerRef}
           onClick={handleLyricsClick}
-          className="absolute inset-x-0 top-0 bottom-28 overflow-hidden px-8 cursor-pointer z-10"
+          className={`absolute inset-x-0 overflow-hidden px-4 z-10 ${controlsHidden ? "cursor-none" : "cursor-pointer"}`}
           style={{
+            top: layout.top,
+            bottom: layout.bottom,
             maskImage: isInstrumentalOrShort
               ? "none"
               : "linear-gradient(to bottom, transparent 0%, black 20%, black 80%, transparent 100%)",
@@ -328,7 +325,7 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.3, ease: "easeOut" }}
-              className="w-full h-full flex flex-col justify-center items-center text-center px-4"
+              className="w-full h-full flex flex-col justify-center items-center text-center px-2"
             >
               <div
                 data-instrumental-icon
@@ -352,8 +349,8 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
                         }`}
                         style={{
                           fontSize: isCurrent
-                            ? `${Math.max(32, fontSize + 16)}px`
-                            : `${Math.max(18, fontSize + 2)}px`,
+                            ? `${layout.fontSize}px`
+                            : `${Math.round(layout.fontSize * INACTIVE_LINE_SCALE)}px`,
                           lineHeight: 1.3,
                           fontWeight: isCurrent ? Math.max(700, fontWeight) : 500,
                           color: isCurrent ? currentLineColor || undefined : undefined,
@@ -366,6 +363,11 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
                       >
                         {lyric.original}
                       </p>
+                      {showTranslation && lyric.translation && (
+                        <p className={`${fontFamilyClass} mt-2 text-title text-fg-secondary`}>
+                          {lyric.translation}
+                        </p>
+                      )}
 
                       {isCurrent && (
                         <motion.div
@@ -382,30 +384,26 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
             </motion.div>
           ) : (
             <motion.div
+              ref={listRef}
               animate={{ y: offsetY }}
               transition={scrollTransition}
-              className={`absolute top-0 left-0 right-0 flex flex-col ${alignmentClass} space-y-10 max-w-5xl mx-auto w-full px-6`}
+              className={`absolute inset-x-0 top-0 mx-auto flex w-full max-w-6xl flex-col px-6 ${alignmentClass}`}
               style={{
                 paddingTop: containerHeight / 2,
                 paddingBottom: containerHeight / 2,
+                gap: spacing.gap,
                 willChange: "transform",
               }}
             >
               {lyrics.merged.map((lyric, idx) => {
                 const isCurrent = idx === currentIndex;
                 const distance = Math.abs(idx - currentIndex);
-                const isNear = distance <= 3;
-                const targetOpacity = isCurrent
-                  ? 1
-                  : isNear
-                    ? Math.max(0.35, 0.65 - distance * 0.12)
-                    : 0.2;
+                // 远处的句子主要靠变淡，只带一点点模糊
+                const targetOpacity = isCurrent ? 1 : Math.max(0.22, 0.68 - distance * 0.1);
                 const targetFilter =
                   prefersReducedMotion || isCurrent
                     ? "blur(0px)"
-                    : isNear
-                      ? `blur(${Math.min(distance * 0.45, 1.8)}px)`
-                      : "blur(2.8px)";
+                    : `blur(${Math.min(distance * 0.2, 1).toFixed(1)}px)`;
 
                 return (
                   <motion.div
@@ -420,7 +418,7 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
                     }}
                     initial={false}
                     animate={{
-                      scale: isCurrent ? (prefersReducedMotion ? 1 : 1.04) : 1,
+                      scale: isCurrent ? 1 : INACTIVE_LINE_SCALE,
                       opacity: targetOpacity,
                       filter: targetFilter,
                     }}
@@ -428,18 +426,16 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
                       prefersReducedMotion ? { duration: 0.15 } : { duration: 0.4, ease: "easeOut" }
                     }
                     className={`flex flex-col ${alignmentClass}`}
+                    style={{ transformOrigin: alignment, textWrap: "balance" }}
                   >
                     {/* 原文 */}
                     <p
-                      className={`${fontFamilyClass} leading-snug tracking-tight text-fg`}
+                      className={`${fontFamilyClass} tracking-tight text-fg`}
                       style={{
-                        fontSize: isCurrent
-                          ? `${Math.max(28, fontSize + 14)}px`
-                          : `${Math.max(18, fontSize + 2)}px`,
-                        lineHeight: 1.3,
-                        fontWeight: isCurrent
-                          ? Math.max(700, fontWeight)
-                          : Math.max(500, fontWeight - 100),
+                        fontSize: layout.fontSize,
+                        lineHeight: spacing.lineHeight,
+                        // 粗细不随当前句变化，免得切句时折行跳动
+                        fontWeight,
                         color: isCurrent
                           ? currentLineColor || undefined
                           : hasCustomInactiveColor
@@ -462,12 +458,10 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
                     {/* 翻译 */}
                     {showTranslation && lyric.translation && (
                       <p
-                        className={`${fontFamilyClass} mt-4 font-medium text-fg-secondary`}
+                        className={`${fontFamilyClass} mt-2 font-medium text-fg-secondary`}
                         style={{
-                          fontSize: isCurrent
-                            ? `${Math.max(18, fontSize + 2)}px`
-                            : `${Math.max(15, fontSize - 2)}px`,
-                          lineHeight: 1.4,
+                          fontSize: Math.round(layout.fontSize * 0.54),
+                          lineHeight: spacing.lineHeight,
                           color:
                             isCurrent && hasCustomTranslationColor ? translationColor : undefined,
                         }}
@@ -479,12 +473,10 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
                     {/* 音译 */}
                     {showTransliteration && lyric.transliteration && (
                       <p
-                        className={`${fontFamilyClass} mt-2 italic font-light text-fg-secondary`}
+                        className={`${fontFamilyClass} mt-1.5 font-light text-fg-secondary`}
                         style={{
-                          fontSize: isCurrent
-                            ? `${Math.max(16, fontSize)}px`
-                            : `${Math.max(13, fontSize - 4)}px`,
-                          lineHeight: 1.4,
+                          fontSize: Math.round(layout.fontSize * 0.46),
+                          lineHeight: spacing.lineHeight,
                         }}
                       >
                         {lyric.transliteration}
@@ -497,12 +489,12 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
           )}
         </div>
 
-        {/* 底部歌曲信息 */}
-        <div className="absolute bottom-6 left-0 right-0 px-8 text-center pointer-events-none">
-          <h3 className="text-fg text-subhead font-medium mb-1 truncate">
-            {currentSong?.title || "未选择歌曲"}
-          </h3>
-          <p className="text-fg-secondary text-body truncate">{currentSong?.artist || ""}</p>
+        {/* 底栏：歌曲、播放键、译文开关 */}
+        <div
+          data-keep-visible
+          className={`absolute inset-x-0 bottom-0 z-20 ${layout.phone ? "px-4 pb-3" : "px-8 pb-5"} ${fadeClass}`}
+        >
+          <FullscreenLyricsDock phone={layout.phone} hasTranslation={hasTranslation} />
         </div>
 
         {/* 点击提示 */}
@@ -513,23 +505,13 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.25 }}
-              className="absolute bottom-20 inset-x-0 text-center pointer-events-none"
+              className="absolute inset-x-16 text-center pointer-events-none"
+              style={{ top: buttonOffset + 14 }}
             >
               <p className="text-fg-tertiary text-caption">点歌词跳转，点空白处退出</p>
             </motion.div>
           )}
         </AnimatePresence>
-
-        {/* 进度指示器 */}
-        <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/10">
-          <div
-            data-progress-fill
-            className="h-full bg-fg/75 shadow-glow transition-[width] duration-150"
-            style={{
-              width: `${progressPercent}%`,
-            }}
-          />
-        </div>
       </motion.div>
 
       {/* 设置面板 */}

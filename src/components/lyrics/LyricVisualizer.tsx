@@ -9,6 +9,7 @@ import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import { useBilingualLyricParser } from "@/hooks/useBilingualLyricParser";
 import { useLyricSettingsStore } from "@/store/lyricSettingsStore";
 import { usePanelStore } from "@/store/panelStore";
+import { lyricSpacing } from "@/lib/lyrics/lyricLayout";
 
 interface LyricVisualizerProps {
   lyrics?: string;
@@ -29,6 +30,8 @@ export const LyricVisualizer: React.FC<LyricVisualizerProps> = ({
   const showTranslation = useLyricSettingsStore((state) => state.showTranslation);
   const showTransliteration = useLyricSettingsStore((state) => state.showTransliteration);
   const fontSize = useLyricSettingsStore((state) => state.fontSize);
+  const lineHeight = useLyricSettingsStore((state) => state.lineHeight);
+  const spacing = lyricSpacing(lineHeight, 40);
   const fontFamily = useLyricSettingsStore((state) => state.fontFamily);
   const fontWeight = useLyricSettingsStore((state) => state.fontWeight);
   const _opacity = useLyricSettingsStore((state) => state.opacity);
@@ -120,7 +123,7 @@ export const LyricVisualizer: React.FC<LyricVisualizerProps> = ({
     } else if (currentIndex === -1 || containerHeight === 0) {
       setOffsetY(0);
     }
-  }, [currentIndex, lyrics.merged, containerHeight, isInstrumentalOrShort]);
+  }, [currentIndex, lyrics.merged, containerHeight, lineHeight, isInstrumentalOrShort]);
 
   const scrollTransition = useMemo(
     () => ({
@@ -242,10 +245,11 @@ export const LyricVisualizer: React.FC<LyricVisualizerProps> = ({
         <motion.div
           animate={{ y: offsetY }}
           transition={shouldReduceMotion ? { duration: 0 } : scrollTransition}
-          className={`absolute top-0 left-0 right-0 flex flex-col ${alignmentClass} space-y-10 max-w-full mx-auto w-full`}
+          className={`absolute top-0 left-0 right-0 flex flex-col ${alignmentClass} max-w-full mx-auto w-full`}
           style={{
             paddingTop: containerHeight / 2,
             paddingBottom: containerHeight / 2,
+            gap: spacing.gap,
             willChange: "transform",
           }}
         >
@@ -291,7 +295,7 @@ export const LyricVisualizer: React.FC<LyricVisualizerProps> = ({
                     fontSize: isCurrent
                       ? `${Math.max(26, fontSize + 10)}px`
                       : `${Math.max(17, fontSize)}px`,
-                    lineHeight: 1.3,
+                    lineHeight: spacing.lineHeight,
                     fontWeight: isCurrent
                       ? Math.max(700, fontWeight)
                       : Math.max(500, fontWeight - 100),

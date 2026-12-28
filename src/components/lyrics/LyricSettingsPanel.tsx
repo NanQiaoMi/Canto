@@ -1,8 +1,8 @@
-﻿/* eslint-disable @typescript-eslint/no-explicit-any */
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import { motion } from "framer-motion";
+import { useShallow } from "zustand/react/shallow";
 import {
   useLyricSettingsStore,
   LyricAlignment,
@@ -14,11 +14,9 @@ import {
   AlignLeft,
   AlignCenter,
   AlignRight,
-  Eye,
-  EyeOff,
   Sparkles,
   Type,
-  Sliders,
+  Languages,
   RotateCcw,
   Palette,
   Film,
@@ -26,6 +24,11 @@ import {
   Mic2,
   Check,
 } from "lucide-react";
+import { Button } from "@/components/ui/base";
+import { useBilingualLyricParser } from "@/hooks/useBilingualLyricParser";
+import { usePlaybackClock } from "@/hooks/usePlaybackClock";
+import { lyricFontClass } from "@/lib/lyrics/lyricLayout";
+import { usePlayerStore } from "@/store/playerStore";
 import { GlassPanel } from "@/components/shared/Glass/GlassPanel";
 import { LYRIC_READABILITY_PRESETS, LyricReadabilityPreset } from "@/lib/lyrics/readabilityPresets";
 
@@ -34,7 +37,111 @@ interface LyricSettingsPanelProps {
   onClose: () => void;
 }
 
-type SettingsTab = "presets" | "typography" | "motion" | "effects";
+type SettingsTab = "presets" | "typography" | "bilingual" | "effects";
+
+/** 过渡动画、动画速率、律动强度还没接到歌词上，调了没有效果；接好后改成 true 即可恢复入口。 */
+const MOTION_CONTROLS_READY = false;
+
+const CARD = "p-3.5 rounded-card bg-white/[0.05] border border-line";
+const HEADING = "text-caption font-semibold text-fg-secondary";
+const VALUE = "tabular-nums font-semibold text-fg";
+const SLIDER = "w-full h-1.5 bg-white/15 rounded-full appearance-none cursor-pointer accent-white";
+const optionClass = (selected: boolean) =>
+  selected
+    ? "bg-white/15 border-white/60 text-fg"
+    : "bg-white/[0.05] border-line text-fg-secondary hover:bg-white/10 hover:text-fg";
+
+function SettingSwitch({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={`relative h-6 w-12 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+        checked ? "bg-emphasis" : "bg-white/15"
+      }`}
+    >
+      <span
+        className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full transition-transform ${
+          checked ? "translate-x-6 bg-surface-base" : "bg-white"
+        }`}
+      />
+    </button>
+  );
+}
+
+/** 用正在播放的歌词预览；没有歌词时用歌名和歌手 */
+function LyricPreview() {
+  const currentSong = usePlayerStore((state) => state.currentSong);
+  const settings = useLyricSettingsStore(
+    useShallow((state) => ({
+      showTranslation: state.showTranslation,
+      fontSize: state.fontSize,
+      lineHeight: state.lineHeight,
+      fontFamily: state.fontFamily,
+      fontWeight: state.fontWeight,
+      alignment: state.alignment,
+      currentLineColor: state.currentLineColor,
+      inactiveLineColor: state.inactiveLineColor,
+      translationColor: state.translationColor,
+      textShadow: state.textShadow
+        ? `0 0 ${state.textShadowBlur}px ${state.textShadowColor}`
+        : "none",
+      textStroke: state.textStroke ? `${state.textStrokeWidth}px ${state.textStrokeColor}` : "none",
+    }))
+  );
+  const { lyrics, getCurrentLyricIndex } = useBilingualLyricParser(
+    currentSong?.lyrics,
+    currentSong?.translationLyrics,
+    currentSong?.transliterationLyrics
+  );
+  const index = usePlaybackClock((state) => Math.max(0, getCurrentLyricIndex(state.currentTime)));
+
+  const current = lyrics.merged[index];
+  const previous = lyrics.merged[index - 1]?.original;
+  const next = current ? lyrics.merged[index + 1]?.original : currentSong?.artist;
+  const sideStyle = {
+    color: settings.inactiveLineColor,
+    fontSize: Math.max(12, Math.round(settings.fontSize * 0.85)),
+  };
+
+  return (
+    <div
+      data-lyric-preview
+      className={`flex min-h-28 flex-col justify-center rounded-card border border-line bg-black/30 p-4 ${lyricFontClass(settings.fontFamily)}`}
+      style={{ textAlign: settings.alignment, lineHeight: settings.lineHeight }}
+    >
+      {previous && <p style={sideStyle}>{previous}</p>}
+      <p
+        style={{
+          color: settings.currentLineColor,
+          fontSize: settings.fontSize,
+          fontWeight: settings.fontWeight,
+          textShadow: settings.textShadow,
+          WebkitTextStroke: settings.textStroke,
+        }}
+      >
+        {current?.original || currentSong?.title || "播放一首歌即可预览"}
+      </p>
+      {settings.showTranslation && current?.translation && (
+        <p className="text-caption" style={{ color: settings.translationColor }}>
+          {current.translation}
+        </p>
+      )}
+      {next && <p style={sideStyle}>{next}</p>}
+    </div>
+  );
+}
 
 export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, onClose }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>("presets");
@@ -46,7 +153,6 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
   const lineHeight = useLyricSettingsStore((state) => state.lineHeight);
   const fontFamily = useLyricSettingsStore((state) => state.fontFamily);
   const fontWeight = useLyricSettingsStore((state) => state.fontWeight);
-  const _opacity = useLyricSettingsStore((state) => state.opacity);
   const alignment = useLyricSettingsStore((state) => state.alignment);
   const animationType = useLyricSettingsStore((state) => state.animationType);
   const animationSpeed = useLyricSettingsStore((state) => state.animationSpeed);
@@ -55,10 +161,8 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
   const inactiveLineColor = useLyricSettingsStore((state) => state.inactiveLineColor);
   const translationColor = useLyricSettingsStore((state) => state.translationColor);
   const textShadow = useLyricSettingsStore((state) => state.textShadow);
-  const textShadowColor = useLyricSettingsStore((state) => state.textShadowColor);
   const textShadowBlur = useLyricSettingsStore((state) => state.textShadowBlur);
   const textStroke = useLyricSettingsStore((state) => state.textStroke);
-  const textStrokeColor = useLyricSettingsStore((state) => state.textStrokeColor);
   const textStrokeWidth = useLyricSettingsStore((state) => state.textStrokeWidth);
   const setShowTranslation = useLyricSettingsStore((state) => state.setShowTranslation);
   const setShowTransliteration = useLyricSettingsStore((state) => state.setShowTransliteration);
@@ -78,7 +182,6 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
   const setTextShadowColor = useLyricSettingsStore((state) => state.setTextShadowColor);
   const setTextShadowBlur = useLyricSettingsStore((state) => state.setTextShadowBlur);
   const setTextStroke = useLyricSettingsStore((state) => state.setTextStroke);
-  const _setTextStrokeColor = useLyricSettingsStore((state) => state.textStrokeColor);
   const setTextStrokeWidth = useLyricSettingsStore((state) => state.setTextStrokeWidth);
   const applyPreset = useLyricSettingsStore((state) => state.applyPreset);
   const resetSettings = useLyricSettingsStore((state) => state.resetSettings);
@@ -90,21 +193,21 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
   ];
 
   const fontOptions = [
-    { value: "sans-serif" as LyricFontFamily, label: "无衬线", sub: "SF Pro" },
-    { value: "serif" as LyricFontFamily, label: "衬线", sub: "New York" },
-    { value: "cursive" as LyricFontFamily, label: "手写体", sub: "Script" },
+    { value: "sans-serif" as LyricFontFamily, label: "无衬线" },
+    { value: "serif" as LyricFontFamily, label: "衬线" },
+    { value: "cursive" as LyricFontFamily, label: "手写体" },
   ];
 
-  const readablePresetIcons: Record<string, any> = {
+  const readablePresetIcons: Record<string, typeof Film> = {
     cinema: Film,
     reading: BookOpen,
     karaoke: Mic2,
   };
 
   const readablePresetTitles: Record<string, { title: string; desc: string }> = {
-    cinema: { title: "影院沉浸", desc: "大字焦点、暗场微光、沉浸式视效" },
-    reading: { title: "纯享阅读", desc: "适宜行距与呼吸感排版、长久舒适" },
-    karaoke: { title: "卡拉OK", desc: "焦点高亮发光、清晰双语对照" },
+    cinema: { title: "影院", desc: "大字，其余句子更暗" },
+    reading: { title: "阅读", desc: "行距宽松，显示译文" },
+    karaoke: { title: "卡拉OK", desc: "当前句暖黄发光，显示译文" },
   };
 
   const applyReadablePreset = (preset: LyricReadabilityPreset) => {
@@ -137,97 +240,30 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
       isOpen={isOpen}
       onClose={onClose}
       title="歌词设置"
+      className="max-w-full [color-scheme:dark]"
       headerRight={
         <button
           type="button"
-          onClick={resetSettings}
-          title="重置为默认设置"
-          className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white/70 hover:text-white transition-colors"
+          onClick={() => {
+            resetSettings();
+            setActiveReadablePreset(null);
+          }}
+          aria-label="恢复默认"
+          title="恢复默认"
+          className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-fg-secondary hover:text-fg transition-colors"
         >
           <RotateCcw className="w-3.5 h-3.5" />
         </button>
       }
     >
-      <div className="p-5 space-y-5 text-white select-none">
-        {/* 🌟 1. 顶部 Apple 风格实时动态歌词预览卡片 */}
-        <div className="relative rounded-2xl bg-black/40 border border-white/15 p-4 backdrop-blur-xl shadow-[0_8px_32px_rgba(0,0,0,0.4)] overflow-hidden">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-semibold text-white/40 tracking-wider uppercase">
-              实时效果预览 (Live Preview)
-            </span>
-            <div className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-              <span className="text-[10px] text-cyan-400 font-mono">LIVE</span>
-            </div>
-          </div>
+      <div className="p-5 space-y-5 text-white">
+        <LyricPreview />
 
-          <div
-            className="space-y-1.5 py-2 transition-all duration-300"
-            style={{ textAlign: alignment }}
-          >
-            {/* 前一行 (非焦点行) */}
-            <p
-              className="transition-all duration-200"
-              style={{
-                fontFamily,
-                color: inactiveLineColor,
-                fontSize: `${Math.max(12, Math.round(fontSize * 0.85))}px`,
-                lineHeight,
-              }}
-            >
-              前方的路 依然漫长而温柔
-            </p>
-
-            {/* 当前焦点行 */}
-            <p
-              className="font-bold transition-all duration-200"
-              style={{
-                fontFamily,
-                fontWeight,
-                color: currentLineColor,
-                fontSize: `${fontSize}px`,
-                lineHeight,
-                textShadow: textShadow ? `0 0 ${textShadowBlur}px ${textShadowColor}` : "none",
-                WebkitTextStroke: textStroke ? `${textStrokeWidth}px ${textStrokeColor}` : "none",
-              }}
-            >
-              这一刻 时间仿佛静止了
-            </p>
-
-            {/* 翻译行 */}
-            {showTranslation && (
-              <p
-                className="text-xs transition-all duration-200"
-                style={{
-                  color: translationColor,
-                  fontFamily,
-                }}
-              >
-                In this very moment, time stands still
-              </p>
-            )}
-
-            {/* 后一行 (非焦点行) */}
-            <p
-              className="transition-all duration-200"
-              style={{
-                fontFamily,
-                color: inactiveLineColor,
-                fontSize: `${Math.max(12, Math.round(fontSize * 0.85))}px`,
-                lineHeight,
-              }}
-            >
-              星河璀璨 陪伴着每一个梦境
-            </p>
-          </div>
-        </div>
-
-        {/* 🎛️ 2. Apple 经典 Segmented Control 分段标签栏 */}
-        <div className="grid grid-cols-4 p-1 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md">
+        <div className="grid grid-cols-4 p-1 rounded-card bg-white/[0.05] border border-line">
           {[
             { id: "presets", label: "预设", icon: Sparkles },
             { id: "typography", label: "排版", icon: Type },
-            { id: "motion", label: "动效", icon: Sliders },
+            { id: "bilingual", label: "双语", icon: Languages },
             { id: "effects", label: "特效", icon: Palette },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -237,14 +273,15 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id as SettingsTab)}
-                className={`relative flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold tracking-tight transition-all duration-200 ${
-                  isActive ? "text-white shadow-sm" : "text-white/50 hover:text-white/80"
+                aria-pressed={isActive}
+                className={`relative flex items-center justify-center py-2 rounded-control text-caption font-semibold transition-colors ${
+                  isActive ? "text-fg" : "text-fg-tertiary hover:text-fg"
                 }`}
               >
                 {isActive && (
                   <motion.div
                     layoutId="activeLyricTabBadge"
-                    className="absolute inset-0 bg-[#0071e3] rounded-xl"
+                    className="absolute inset-0 bg-white/15 rounded-control"
                     transition={{ type: "spring", stiffness: 380, damping: 30 }}
                   />
                 )}
@@ -257,7 +294,6 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
           })}
         </div>
 
-        {/* 📋 3. 标签页内容区域 */}
         <div className="space-y-5">
           {/* TAB 1: 预设方案 */}
           {activeTab === "presets" && (
@@ -269,12 +305,10 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
               {/* 阅读情景预设 */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-semibold text-white/60 uppercase tracking-wider">
-                    阅读情景方案
-                  </h4>
+                  <h4 className={HEADING}>阅读方案</h4>
                   {activeReadablePreset === "custom" && (
-                    <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] text-white/50">
-                      自定义调整中
+                    <span className="px-2 py-0.5 rounded-full bg-white/10 text-caption text-fg-tertiary">
+                      已自定义
                     </span>
                   )}
                 </div>
@@ -291,15 +325,15 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
                         key={preset.id}
                         type="button"
                         onClick={() => applyReadablePreset(preset)}
-                        className={`flex items-start gap-3 p-3.5 rounded-2xl text-left border transition-all duration-200 ${
+                        className={`flex items-start gap-3 p-3.5 rounded-card text-left border transition-all duration-200 ${optionClass(
                           isSelected
-                            ? "bg-[#0071e3]/20 border-[#0071e3] shadow-[0_0_20px_rgba(0,113,227,0.25)]"
-                            : "bg-white/5 border-white/10 hover:bg-white/10"
-                        }`}
+                        )}`}
                       >
                         <div
-                          className={`p-2 rounded-xl mt-0.5 ${
-                            isSelected ? "bg-[#0071e3] text-white" : "bg-white/10 text-white/70"
+                          className={`p-2 rounded-card mt-0.5 ${
+                            isSelected
+                              ? "bg-emphasis text-emphasis-contrast"
+                              : "bg-white/10 text-fg-secondary"
                           }`}
                         >
                           <Icon className="w-4 h-4" />
@@ -307,9 +341,9 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between">
                             <span className="text-sm font-bold text-white">{info.title}</span>
-                            {isSelected && <Check className="w-4 h-4 text-[#0071e3]" />}
+                            {isSelected && <Check className="w-4 h-4 text-fg" />}
                           </div>
-                          <p className="text-xs text-white/50 mt-0.5 leading-relaxed">
+                          <p className="text-caption text-fg-tertiary mt-0.5 leading-relaxed">
                             {info.desc}
                           </p>
                         </div>
@@ -321,16 +355,14 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
 
               {/* 视觉主题预设 */}
               <div className="space-y-2.5">
-                <h4 className="text-xs font-semibold text-white/60 uppercase tracking-wider">
-                  经典视觉风格
-                </h4>
+                <h4 className={HEADING}>配色风格</h4>
                 <div className="grid grid-cols-2 gap-2.5">
                   {lyricPresets.map((preset) => (
                     <button
                       key={preset.name}
                       type="button"
                       onClick={() => applyPreset(preset)}
-                      className="p-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 transition-all text-left group"
+                      className="p-3 rounded-card bg-white/[0.05] hover:bg-white/10 border border-line transition-all text-left group"
                     >
                       <div className="flex items-center gap-2 mb-1.5">
                         <div
@@ -342,11 +374,9 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
                               : "none",
                           }}
                         />
-                        <span className="text-sm font-bold text-white group-hover:text-cyan-300 transition-colors">
-                          {preset.name}
-                        </span>
+                        <span className="text-sm font-bold text-white ">{preset.name}</span>
                       </div>
-                      <p className="text-[11px] text-white/40 leading-snug line-clamp-2">
+                      <p className="text-caption text-fg-tertiary leading-snug line-clamp-2">
                         {preset.description}
                       </p>
                     </button>
@@ -364,55 +394,49 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
               className="space-y-4"
             >
               {/* 字体大小 */}
-              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
-                <div className="flex justify-between items-center text-xs">
-                  <span className="font-semibold text-white/80">字体大小</span>
-                  <span className="font-mono text-[#0071e3] font-bold bg-[#0071e3]/10 px-2 py-0.5 rounded-md">
-                    {fontSize} px
-                  </span>
+              <div className={`${CARD} space-y-2`}>
+                <div className="flex justify-between items-center text-caption">
+                  <span className="font-semibold text-fg-secondary">字体大小</span>
+                  <span className={VALUE}>{fontSize} px</span>
                 </div>
                 <input
                   type="range"
                   min="12"
-                  max="32"
+                  max="24"
                   value={fontSize}
                   onChange={(e) => {
                     markCustom();
                     setFontSize(parseFloat(e.target.value));
                   }}
-                  className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-[#0071e3]"
+                  className={SLIDER}
                 />
               </div>
 
               {/* 行高 */}
-              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
-                <div className="flex justify-between items-center text-xs">
-                  <span className="font-semibold text-white/80">行距比例</span>
-                  <span className="font-mono text-[#0071e3] font-bold bg-[#0071e3]/10 px-2 py-0.5 rounded-md">
-                    {lineHeight.toFixed(1)} x
-                  </span>
+              <div className={`${CARD} space-y-2`}>
+                <div className="flex justify-between items-center text-caption">
+                  <span className="font-semibold text-fg-secondary">行距</span>
+                  <span className={VALUE}>{lineHeight.toFixed(1)} x</span>
                 </div>
                 <input
                   type="range"
                   min="1.0"
-                  max="2.4"
+                  max="2.0"
                   step="0.1"
                   value={lineHeight}
                   onChange={(e) => {
                     markCustom();
                     setLineHeight(parseFloat(e.target.value));
                   }}
-                  className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-[#0071e3]"
+                  className={SLIDER}
                 />
               </div>
 
               {/* 字体粗细 */}
-              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
-                <div className="flex justify-between items-center text-xs">
-                  <span className="font-semibold text-white/80">字体粗细 (Weight)</span>
-                  <span className="font-mono text-[#0071e3] font-bold bg-[#0071e3]/10 px-2 py-0.5 rounded-md">
-                    {fontWeight}
-                  </span>
+              <div className={`${CARD} space-y-2`}>
+                <div className="flex justify-between items-center text-caption">
+                  <span className="font-semibold text-fg-secondary">字体粗细</span>
+                  <span className={VALUE}>{fontWeight}</span>
                 </div>
                 <input
                   type="range"
@@ -424,27 +448,24 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
                     markCustom();
                     setFontWeight(parseInt(e.target.value));
                   }}
-                  className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-[#0071e3]"
+                  className={SLIDER}
                 />
               </div>
 
-              {/* 字体家族 */}
+              {/* 字体 */}
               <div className="space-y-1.5">
-                <span className="text-xs font-semibold text-white/60">字体家族</span>
+                <span className={HEADING}>字体</span>
                 <div className="grid grid-cols-3 gap-2">
                   {fontOptions.map((option) => (
                     <button
                       key={option.value}
                       type="button"
                       onClick={() => setFontFamily(option.value)}
-                      className={`p-3 rounded-xl border text-center transition-all ${
+                      className={`p-3 rounded-card border text-center transition-all ${optionClass(
                         fontFamily === option.value
-                          ? "bg-[#0071e3]/20 border-[#0071e3] text-white"
-                          : "bg-white/5 border-white/10 text-white/60 hover:bg-white/10 hover:text-white"
-                      }`}
+                      )}`}
                     >
-                      <div className="text-xs font-bold">{option.label}</div>
-                      <div className="text-[10px] opacity-40 mt-0.5">{option.sub}</div>
+                      <div className="text-caption font-bold">{option.label}</div>
                     </button>
                   ))}
                 </div>
@@ -452,7 +473,7 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
 
               {/* 对齐方式 */}
               <div className="space-y-1.5">
-                <span className="text-xs font-semibold text-white/60">对齐方式</span>
+                <span className={HEADING}>对齐方式</span>
                 <div className="grid grid-cols-3 gap-2">
                   {alignmentOptions.map((option) => {
                     const Icon = option.icon;
@@ -462,14 +483,12 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
                         key={option.value}
                         type="button"
                         onClick={() => setAlignment(option.value)}
-                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border transition-all ${
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-card border transition-all ${optionClass(
                           isSelected
-                            ? "bg-[#0071e3]/20 border-[#0071e3] text-white"
-                            : "bg-white/5 border-white/10 text-white/60 hover:bg-white/10 hover:text-white"
-                        }`}
+                        )}`}
                       >
                         <Icon className="w-4 h-4" />
-                        <span className="text-xs font-medium">{option.label}</span>
+                        <span className="text-caption font-medium">{option.label}</span>
                       </button>
                     );
                   })}
@@ -478,8 +497,8 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
             </motion.div>
           )}
 
-          {/* TAB 3: 双语与动效 */}
-          {activeTab === "motion" && (
+          {/* TAB 3: 双语（与暂未接通的动效） */}
+          {activeTab === "bilingual" && (
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -487,154 +506,117 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
             >
               {/* 双语开关 */}
               <div className="space-y-2">
-                <h4 className="text-xs font-semibold text-white/60 uppercase tracking-wider">
-                  双语显示
-                </h4>
-
-                {/* 翻译开关 */}
-                <div className="flex items-center justify-between p-3.5 rounded-2xl bg-white/5 border border-white/10">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-xl bg-white/10 text-white">
-                      {showTranslation ? (
-                        <Eye className="w-4 h-4" />
-                      ) : (
-                        <EyeOff className="w-4 h-4 text-white/40" />
-                      )}
-                    </div>
-                    <div>
-                      <div className="text-xs font-bold text-white">显示歌词翻译</div>
-                      <div className="text-[11px] text-white/40">呈现多语言译文对照</div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowTranslation(!showTranslation)}
-                    className={`w-12 h-6 rounded-full transition-colors relative ${
-                      showTranslation ? "bg-[#34c759]" : "bg-white/15"
-                    }`}
+                {[
+                  {
+                    label: "显示译文",
+                    desc: "歌词带译文时，显示在原文下方",
+                    checked: showTranslation,
+                    onChange: setShowTranslation,
+                  },
+                  {
+                    label: "显示音译",
+                    desc: "歌词带拼音或罗马音时显示",
+                    checked: showTransliteration,
+                    onChange: setShowTransliteration,
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className={`${CARD} flex items-center justify-between gap-3`}
                   >
-                    <motion.div
-                      className="w-5 h-5 rounded-full bg-white absolute top-0.5 shadow-md"
-                      animate={{ left: showTranslation ? "26px" : "2px" }}
-                      transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                    />
-                  </button>
-                </div>
-
-                {/* 音译开关 */}
-                <div className="flex items-center justify-between p-3.5 rounded-2xl bg-white/5 border border-white/10">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-xl bg-white/10 text-white">
-                      {showTransliteration ? (
-                        <Eye className="w-4 h-4" />
-                      ) : (
-                        <EyeOff className="w-4 h-4 text-white/40" />
-                      )}
-                    </div>
                     <div>
-                      <div className="text-xs font-bold text-white">显示拼音 / 罗马音</div>
-                      <div className="text-[11px] text-white/40">辅助发音与跟唱</div>
+                      <div className="text-body font-semibold text-fg">{item.label}</div>
+                      <div className="text-caption text-fg-tertiary">{item.desc}</div>
                     </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowTransliteration(!showTransliteration)}
-                    className={`w-12 h-6 rounded-full transition-colors relative ${
-                      showTransliteration ? "bg-[#34c759]" : "bg-white/15"
-                    }`}
-                  >
-                    <motion.div
-                      className="w-5 h-5 rounded-full bg-white absolute top-0.5 shadow-md"
-                      animate={{ left: showTransliteration ? "26px" : "2px" }}
-                      transition={{ type: "spring", stiffness: 500, damping: 30 }}
+                    <SettingSwitch
+                      label={item.label}
+                      checked={item.checked}
+                      onChange={(checked) => {
+                        markCustom();
+                        item.onChange(checked);
+                      }}
                     />
-                  </button>
-                </div>
+                  </div>
+                ))}
               </div>
 
-              {/* 动画模式 */}
-              <div className="space-y-2">
-                <h4 className="text-xs font-semibold text-white/60 uppercase tracking-wider">
-                  过渡动画模式
-                </h4>
-                <div className="space-y-1.5">
-                  {[
-                    {
-                      value: "fade" as LyricAnimationType,
-                      label: "柔和淡入淡出",
-                      desc: "平缓自然的透明度渐变",
-                    },
-                    {
-                      value: "scroll" as LyricAnimationType,
-                      label: "丝滑平滑滚动",
-                      desc: "弹性阻尼流畅滚动居中",
-                    },
-                    {
-                      value: "rhythm" as LyricAnimationType,
-                      label: "节拍律动同步",
-                      desc: "跟随底鼓与瞬态击打呼吸",
-                    },
-                  ].map((option) => (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => setAnimationType(option.value)}
-                      className={`w-full flex items-center justify-between p-3 rounded-xl border text-left transition-all ${
-                        animationType === option.value
-                          ? "bg-[#0071e3]/20 border-[#0071e3] text-white"
-                          : "bg-white/5 border-white/10 text-white/60 hover:bg-white/10 hover:text-white"
-                      }`}
-                    >
-                      <div>
-                        <div className="text-xs font-bold">{option.label}</div>
-                        <div className="text-[10px] opacity-40">{option.desc}</div>
+              {MOTION_CONTROLS_READY && (
+                <>
+                  {/* 动画模式 */}
+                  <div className="space-y-2">
+                    <h4 className={HEADING}>过渡动画模式</h4>
+                    <div className="space-y-1.5">
+                      {[
+                        {
+                          value: "fade" as LyricAnimationType,
+                          label: "柔和淡入淡出",
+                          desc: "平缓自然的透明度渐变",
+                        },
+                        {
+                          value: "scroll" as LyricAnimationType,
+                          label: "丝滑平滑滚动",
+                          desc: "弹性阻尼流畅滚动居中",
+                        },
+                        {
+                          value: "rhythm" as LyricAnimationType,
+                          label: "节拍律动同步",
+                          desc: "跟随底鼓与瞬态击打呼吸",
+                        },
+                      ].map((option) => (
+                        <button
+                          key={option.value}
+                          type="button"
+                          onClick={() => setAnimationType(option.value)}
+                          className={`w-full flex items-center justify-between p-3 rounded-card border text-left transition-all ${optionClass(
+                            animationType === option.value
+                          )}`}
+                        >
+                          <div>
+                            <div className="text-caption font-bold">{option.label}</div>
+                            <div className="text-caption opacity-40">{option.desc}</div>
+                          </div>
+                          {animationType === option.value && <Check className="w-4 h-4 text-fg" />}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 动画速度与强度 */}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="p-3 rounded-card bg-white/[0.05] border border-line space-y-1.5">
+                      <div className="flex justify-between text-caption">
+                        <span className="text-fg-secondary">动画速率</span>
+                        <span className={VALUE}>{animationSpeed.toFixed(1)}x</span>
                       </div>
-                      {animationType === option.value && (
-                        <Check className="w-4 h-4 text-[#0071e3]" />
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </div>
+                      <input
+                        type="range"
+                        min="0.5"
+                        max="2.0"
+                        step="0.1"
+                        value={animationSpeed}
+                        onChange={(e) => setAnimationSpeed(parseFloat(e.target.value))}
+                        className={SLIDER}
+                      />
+                    </div>
 
-              {/* 动画速度与强度 */}
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="p-3 rounded-2xl bg-white/5 border border-white/10 space-y-1.5">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-white/70">动画速率</span>
-                    <span className="text-[#0071e3] font-mono font-bold">
-                      {animationSpeed.toFixed(1)}x
-                    </span>
+                    <div className="p-3 rounded-card bg-white/[0.05] border border-line space-y-1.5">
+                      <div className="flex justify-between text-caption">
+                        <span className="text-fg-secondary">律动强度</span>
+                        <span className={VALUE}>{Math.round(animationIntensity * 100)}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0.5"
+                        max="1.5"
+                        step="0.1"
+                        value={animationIntensity}
+                        onChange={(e) => setAnimationIntensity(parseFloat(e.target.value))}
+                        className={SLIDER}
+                      />
+                    </div>
                   </div>
-                  <input
-                    type="range"
-                    min="0.5"
-                    max="2.0"
-                    step="0.1"
-                    value={animationSpeed}
-                    onChange={(e) => setAnimationSpeed(parseFloat(e.target.value))}
-                    className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-[#0071e3]"
-                  />
-                </div>
-
-                <div className="p-3 rounded-2xl bg-white/5 border border-white/10 space-y-1.5">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-white/70">律动强度</span>
-                    <span className="text-[#0071e3] font-mono font-bold">
-                      {Math.round(animationIntensity * 100)}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min="0.5"
-                    max="1.5"
-                    step="0.1"
-                    value={animationIntensity}
-                    onChange={(e) => setAnimationIntensity(parseFloat(e.target.value))}
-                    className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-[#0071e3]"
-                  />
-                </div>
-              </div>
+                </>
+              )}
             </motion.div>
           )}
 
@@ -647,24 +629,22 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
             >
               {/* 配色设置 */}
               <div className="space-y-2.5">
-                <h4 className="text-xs font-semibold text-white/60 uppercase tracking-wider">
-                  歌词配色自定义
-                </h4>
+                <h4 className={HEADING}>歌词颜色</h4>
                 {[
-                  { label: "当前高亮行", value: currentLineColor, set: setCurrentLineColor },
-                  { label: "非焦点背景行", value: inactiveLineColor, set: setInactiveLineColor },
-                  { label: "双语译文行", value: translationColor, set: setTranslationColor },
+                  { label: "当前句", value: currentLineColor, set: setCurrentLineColor },
+                  { label: "其余句", value: inactiveLineColor, set: setInactiveLineColor },
+                  { label: "译文", value: translationColor, set: setTranslationColor },
                 ].map((item) => (
                   <div
                     key={item.label}
-                    className="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10"
+                    className="flex items-center justify-between p-3 rounded-card bg-white/[0.05] border border-line"
                   >
                     <div className="flex items-center gap-3">
                       <div
-                        className="w-6 h-6 rounded-full border border-white/30 shadow-md"
+                        className="w-6 h-6 rounded-full border border-white/30"
                         style={{ backgroundColor: item.value }}
                       />
-                      <span className="text-xs font-bold text-white">{item.label}</span>
+                      <span className="text-caption font-bold text-white">{item.label}</span>
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -674,6 +654,7 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
                           <button
                             key={color}
                             type="button"
+                            aria-label={`${item.label}设为 ${color}`}
                             onClick={() => item.set(color)}
                             className="w-4 h-4 rounded-full border border-white/20 hover:scale-125 transition-transform"
                             style={{ backgroundColor: color }}
@@ -682,6 +663,7 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
                       </div>
                       <input
                         type="color"
+                        aria-label={`自选${item.label}颜色`}
                         value={item.value.startsWith("#") ? item.value : "#FFFFFF"}
                         onChange={(e) => item.set(e.target.value)}
                         className="w-6 h-6 rounded-lg cursor-pointer border-0 bg-transparent"
@@ -692,34 +674,20 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
               </div>
 
               {/* 文字发光 (Bloom) */}
-              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-3">
+              <div className={`${CARD} space-y-3`}>
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-xs font-bold text-white">文字霓虹发光 (Bloom Glow)</div>
-                    <div className="text-[11px] text-white/40">为高亮焦点行注入荧光微晕</div>
+                    <div className="text-caption font-bold text-white">文字发光</div>
+                    <div className="text-caption text-fg-tertiary">给当前句加一圈光晕</div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setTextShadow(!textShadow)}
-                    className={`w-12 h-6 rounded-full transition-colors relative ${
-                      textShadow ? "bg-[#0071e3]" : "bg-white/15"
-                    }`}
-                  >
-                    <motion.div
-                      className="w-5 h-5 rounded-full bg-white absolute top-0.5 shadow-md"
-                      animate={{ left: textShadow ? "26px" : "2px" }}
-                      transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                    />
-                  </button>
+                  <SettingSwitch label="文字发光" checked={textShadow} onChange={setTextShadow} />
                 </div>
 
                 {textShadow && (
-                  <div className="pt-2 border-t border-white/10 space-y-2.5">
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="text-white/70">光晕扩散半径</span>
-                      <span className="font-mono text-[#0071e3] font-bold">
-                        {textShadowBlur} px
-                      </span>
+                  <div className="pt-2 border-t border-line space-y-2.5">
+                    <div className="flex justify-between items-center text-caption">
+                      <span className="text-fg-secondary">光晕大小</span>
+                      <span className={VALUE}>{textShadowBlur} px</span>
                     </div>
                     <input
                       type="range"
@@ -727,41 +695,27 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
                       max="50"
                       value={textShadowBlur}
                       onChange={(e) => setTextShadowBlur(parseInt(e.target.value))}
-                      className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-[#0071e3]"
+                      className={SLIDER}
                     />
                   </div>
                 )}
               </div>
 
               {/* 文字描边 */}
-              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-3">
+              <div className={`${CARD} space-y-3`}>
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-xs font-bold text-white">立体描边 (Text Stroke)</div>
-                    <div className="text-[11px] text-white/40">增强复杂背景下的辨识度</div>
+                    <div className="text-caption font-bold text-white">文字描边</div>
+                    <div className="text-caption text-fg-tertiary">背景杂乱时更容易看清</div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setTextStroke(!textStroke)}
-                    className={`w-12 h-6 rounded-full transition-colors relative ${
-                      textStroke ? "bg-[#0071e3]" : "bg-white/15"
-                    }`}
-                  >
-                    <motion.div
-                      className="w-5 h-5 rounded-full bg-white absolute top-0.5 shadow-md"
-                      animate={{ left: textStroke ? "26px" : "2px" }}
-                      transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                    />
-                  </button>
+                  <SettingSwitch label="文字描边" checked={textStroke} onChange={setTextStroke} />
                 </div>
 
                 {textStroke && (
-                  <div className="pt-2 border-t border-white/10 space-y-2.5">
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="text-white/70">描边粗细</span>
-                      <span className="font-mono text-[#0071e3] font-bold">
-                        {textStrokeWidth} px
-                      </span>
+                  <div className="pt-2 border-t border-line space-y-2.5">
+                    <div className="flex justify-between items-center text-caption">
+                      <span className="text-fg-secondary">描边粗细</span>
+                      <span className={VALUE}>{textStrokeWidth} px</span>
                     </div>
                     <input
                       type="range"
@@ -770,7 +724,7 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
                       step="0.5"
                       value={textStrokeWidth}
                       onChange={(e) => setTextStrokeWidth(parseFloat(e.target.value))}
-                      className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-[#0071e3]"
+                      className={SLIDER}
                     />
                   </div>
                 )}
@@ -779,16 +733,9 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
           )}
         </div>
 
-        {/* 底部 Apple 胶囊完成按钮 */}
-        <div className="pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-full py-2.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white font-bold text-xs shadow-[0_4px_20px_rgba(0,113,227,0.4)] transition-transform active:scale-98"
-          >
-            完成并保存设置
-          </button>
-        </div>
+        <Button variant="primary" onClick={onClose} className="h-10 w-full">
+          完成
+        </Button>
       </div>
     </GlassPanel>
   );
