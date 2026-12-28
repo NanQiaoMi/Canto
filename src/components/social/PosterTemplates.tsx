@@ -4,6 +4,7 @@ import React from "react";
 import { Music, QrCode } from "lucide-react";
 import type { Song } from "@/types/song";
 import type { PosterConfig } from "@/utils/posterWorkshop";
+import { DEFAULT_POSTER_CONFIG } from "@/utils/posterWorkshop";
 
 const RENDER_WIDTH = 800;
 
@@ -11,7 +12,7 @@ export const parseLyrics = (lyricString?: string): string[] => {
   if (!lyricString) return [];
   const lines = lyricString.split("\n");
   const textLines = lines
-    .map((line) => line.replace(/\[\d{2}:\d{2}\.\d{2,3}\]/g, "").trim())
+    .map((line) => line.replace(/\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]/g, "").trim())
     .filter((line) => line.length > 0);
   return Array.from(new Set(textLines));
 };
@@ -41,7 +42,12 @@ export const PosterPreview = ({
   // derived lyric styling
   const lyricAlignment = config.lyricAlignment;
   const lyricLineHeight = config.lineSpacing;
-  const lyricColor = config.lyricColor;
+  // 底色浅的样子上，没改过的默认白字看不见，换成深色
+  const isLightPaper = ["minimal", "vinyl", "cassette"].includes(config.template);
+  const lyricColor =
+    isLightPaper && config.lyricColor === DEFAULT_POSTER_CONFIG.lyricColor
+      ? "#191715"
+      : config.lyricColor;
 
   const getFontFamily = (font: string) => {
     switch (font) {
@@ -233,7 +239,7 @@ export const PosterPreview = ({
                   textTransform: "uppercase",
                 }}
               >
-                mimimusic
+                Canto
               </span>
             </div>
             {config.showWaveform && (
@@ -1176,7 +1182,7 @@ export const PosterPreview = ({
                 textTransform: "uppercase",
               }}
             >
-              mimimusic
+              Canto
             </span>
             {config.showWaveform && (
               <div style={{ display: "flex", gap: 3, alignItems: "flex-end", marginLeft: 8 }}>

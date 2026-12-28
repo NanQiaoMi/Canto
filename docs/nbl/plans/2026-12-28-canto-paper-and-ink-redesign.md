@@ -1,6 +1,6 @@
 # Canto 界面重做：纸与专色
 
-> 状态：第 1–6 步已完成（分支 `feat/paper-redesign`），第 7–8 步待确认。
+> 状态：第 1–7 步已完成（分支 `feat/paper-redesign`），第 8 步待确认。
 > 设计稿：`scratch/design-paper/index.html`（本地文件，不进仓库，因为里面有真实封面和歌词）。
 > 确认后本文取代 `docs/nbl/DESIGN.md` 的 §0–§4；开屏的画面与节奏不动。
 

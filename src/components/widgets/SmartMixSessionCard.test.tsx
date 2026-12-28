@@ -82,7 +82,7 @@ describe("SmartMixSessionCard", () => {
     });
 
     const startButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("Start mix")
+      button.textContent?.includes("排一组")
     );
 
     await act(async () => {
@@ -90,19 +90,19 @@ describe("SmartMixSessionCard", () => {
     });
 
     const status = container.querySelector('[role="status"]');
-    expect(status?.textContent).toContain("Mix ready: 3 首曲目 from Midnight City");
+    expect(status?.textContent).toContain("从《Midnight City》排出了 3 首");
     expect(container.textContent).toContain("Midnight City");
     expect(container.textContent).toContain("A Real Hero");
 
     const playButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("播放混音")
+      button.textContent?.includes("播放这一组")
     );
 
     await act(async () => {
       playButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
 
-    expect(status?.textContent).toContain("Queued 3 Smart Mix 首曲目");
+    expect(status?.textContent).toContain("正在放这 3 首");
     expect(mocks.playQueue).toHaveBeenCalledWith(expect.any(Array), 0);
 
     await act(async () => {
@@ -122,7 +122,7 @@ describe("SmartMixSessionCard", () => {
     });
 
     const startButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("Start mix")
+      button.textContent?.includes("排一组")
     );
 
     await act(async () => {
@@ -130,7 +130,7 @@ describe("SmartMixSessionCard", () => {
     });
 
     const regenerateButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("重新生成")
+      button.textContent?.includes("换一组")
     );
 
     await act(async () => {
@@ -138,7 +138,7 @@ describe("SmartMixSessionCard", () => {
     });
 
     const status = container.querySelector('[role="status"]');
-    expect(status?.textContent).toContain("Regenerated mix: 3 首曲目 from Midnight City");
+    expect(status?.textContent).toContain("换了一组，3 首");
 
     await act(async () => {
       root.unmount();
@@ -158,7 +158,7 @@ describe("SmartMixSessionCard", () => {
     });
 
     const startButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("Start mix")
+      button.textContent?.includes("排一组")
     );
 
     await act(async () => {
@@ -166,11 +166,11 @@ describe("SmartMixSessionCard", () => {
     });
 
     const saveButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("保存播放列表")
+      button.textContent?.includes("存成歌单")
     );
 
     await act(async () => {
-      saveButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      saveButton?.click();
     });
 
     const status = container.querySelector('[role="status"]');
@@ -178,7 +178,7 @@ describe("SmartMixSessionCard", () => {
       .getState()
       .groups.find((group) => group.name.includes("Midnight City"));
 
-    expect(status?.textContent).toContain("Saved 3 首曲目 to Smart Mix - Midnight City");
+    expect(status?.textContent).toContain("已存成歌单「从《Midnight City》排的」，3 首");
     expect(savedGroup?.type).toBe("custom");
     expect(savedGroup?.songs.map((song) => song.id)).toEqual(["seed", "track-3", "track-2"]);
 

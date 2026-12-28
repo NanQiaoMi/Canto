@@ -42,7 +42,7 @@
     },
     {
       "file": "src/components/ai-agent/AIAgentPanel.tsx",
-      "line": 79,
+      "line": 73,
       "category": "other",
       "reason": "面板滚动/高度同步的事件节流，单帧后结束，不产生持续 rAF 链。"
     },

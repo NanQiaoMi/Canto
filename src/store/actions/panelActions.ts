@@ -13,6 +13,7 @@ const SELF_ESCAPE_PANELS: ReadonlySet<PanelName> = new Set<PanelName>([
   "keyboardShortcuts",
   "dailyRecommendation",
   "aiAgent",
+  "aiSettings",
   "shelf3D",
   "dataManager",
 ]);

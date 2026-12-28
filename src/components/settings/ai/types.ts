@@ -1,5 +1,13 @@
 export type CategoryFilter = "all" | "domestic" | "global" | "local" | "custom";
 
+export const CATEGORY_OPTIONS: readonly (readonly [CategoryFilter, string])[] = [
+  ["all", "全部"],
+  ["domestic", "国内"],
+  ["global", "国外"],
+  ["local", "这台电脑上"],
+  ["custom", "自定义"],
+];
+
 export interface ProviderPreset {
   id: string;
   name: string;
@@ -16,24 +24,7 @@ export interface ProviderPreset {
 export interface PromptPreset {
   id: string;
   title: string;
-  icon: string;
   description: string;
   systemPrompt: string;
   temperature: number;
-}
-
-export interface DiagnosticResult {
-  status: "success" | "error" | "warning";
-  code?: number;
-  message: string;
-  advice: string;
-  ttft?: number;
-  latency?: number;
-  tokensPerSec?: number;
-  totalTokens?: number;
-}
-
-export interface TestMessage {
-  role: "system" | "user" | "assistant";
-  content: string;
 }

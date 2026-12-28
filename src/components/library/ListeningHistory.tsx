@@ -2,10 +2,11 @@
 
 import React, { useMemo, useState } from "react";
 import { TextTabs } from "@/components/library/hub/TextTabs";
-import { SideSheet, SongRow, formatArtist, sheetStyles } from "@/components/paper/SideSheet";
+import { SideSheet, SongRow, Word, formatArtist, sheetStyles } from "@/components/paper/SideSheet";
 import { useListeningHistory } from "@/hooks/useListeningHistory";
 import { useKnownCovers } from "@/hooks/useMissingCovers";
 import { useAudioStore } from "@/store/audioStore";
+import { usePanelStore } from "@/store/panelStore";
 import { useStatsAchievementsStore } from "@/store/statsAchievementsStore";
 import { summarizeListeningStats } from "@/utils/listeningInsights";
 import { RecentPlaysTab } from "./RecentPlaysTab";
@@ -46,10 +47,17 @@ const formatDuration = (ms: number): string => {
 };
 
 export const ListeningHistory: React.FC<ListeningHistoryProps> = ({ isOpen, onClose }) => {
+  const openPanel = usePanelStore((state) => state.openPanel);
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("recent");
 
   return (
-    <SideSheet isOpen={isOpen} onClose={onClose} title="听歌记录" width={620}>
+    <SideSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      title="听歌记录"
+      width={620}
+      actions={<Word onClick={() => openPanel("listeningJournal")}>今天</Word>}
+    >
       <div className="mt-4 shrink-0">
         <TextTabs label="听歌记录" value={tab} options={TABS} onChange={setTab} />
       </div>

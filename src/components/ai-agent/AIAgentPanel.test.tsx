@@ -49,17 +49,15 @@ describe("AIAgentPanel", () => {
     expect(container.innerHTML).toBe("");
   });
 
-  it("renders AIAgentPanel with greeting and suggested prompt pills when open", async () => {
+  it("renders AIAgentPanel with a greeting and questions to start from when open", async () => {
     await act(async () => {
       root.render(<AIAgentPanel isOpen={true} onClose={() => undefined} />);
     });
 
-    expect(container.textContent).toContain("音乐策展人");
-    expect(container.textContent).toContain("CURATOR");
-    expect(container.textContent).toContain("自适应灵感探索");
-    expect(container.textContent).toContain("灵感寻歌");
-    expect(container.textContent).toContain("沉浸播控");
-    expect(container.textContent).toContain("Enter 发送 / Shift+Enter 换行");
+    expect(container.textContent).toContain("AI 找歌");
+    expect(container.textContent).toContain("只记得一句歌词");
+    expect(container.textContent).toContain("聊过的");
+    expect(container.textContent).toContain("按回车发送，Shift 加回车换行");
   });
 
   it("renders user messages and assistant song results", async () => {
@@ -107,6 +105,19 @@ describe("AIAgentPanel", () => {
     expect(container.textContent).toContain("网易云");
   });
 
+  it("swaps the sheet for past conversations and comes back on Escape", async () => {
+    const onClose = vi.fn();
+    await act(async () => {
+      root.render(<AIAgentPanel isOpen={true} onClose={onClose} />);
+    });
+    await act(async () => useAIAgentStore.getState().openSessionDrawer());
+    expect(container.querySelector("h2")?.textContent).toBe("聊过的");
+
+    await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(container.querySelector("h2")?.textContent).toBe("AI 找歌");
+  });
+
   it("renders warning banner when no active AI config is available", async () => {
     useAIStore.setState({
       configs: [],
@@ -118,7 +129,7 @@ describe("AIAgentPanel", () => {
       root.render(<AIAgentPanel isOpen={true} onClose={() => undefined} />);
     });
 
-    expect(container.textContent).toContain("尚未配置 API Key");
-    expect(container.textContent).toContain("配置端点");
+    expect(container.textContent).toContain("还没有填 AI 的密钥");
+    expect(container.textContent).toContain("打开 AI 设置");
   });
 });

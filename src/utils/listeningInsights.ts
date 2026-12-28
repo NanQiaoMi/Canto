@@ -56,11 +56,11 @@ export function getTopTimeWindow(hourlyDistribution: Record<number, number>): {
 }
 
 export function getListeningNextAction(summary: ListeningInsightSummary): string {
-  if (summary.skipRate >= 35) return "整理高跳过率歌曲";
-  if (summary.explorationScore < 25) return "试试新歌手发现";
-  if (summary.replayScore >= 40) return "继续复听核心曲目";
-  if (summary.completionRate < 65) return "开启完整专注收听";
-  return summary.trend === "cooling" ? "开启完整专注收听" : "继续复听核心曲目";
+  if (summary.skipRate >= 35) return "把常跳过的歌理一理";
+  if (summary.explorationScore < 25) return "听几位新歌手";
+  if (summary.replayScore >= 40) return "接着听常放的几首";
+  if (summary.completionRate < 65) return "找时间听完一张专辑";
+  return summary.trend === "cooling" ? "找时间听完一张专辑" : "接着听常放的几首";
 }
 
 export function summarizeListeningStats(stats: ListeningStats): ListeningInsightSummary {
@@ -117,17 +117,17 @@ export function summarizeListeningStats(stats: ListeningStats): ListeningInsight
       {
         label: "完整听完率",
         value: `${completionRate}%`,
-        hint: skipRate > 35 ? "最近切歌偏多" : "耐心收听表现稳定",
+        hint: skipRate > 35 ? "最近切歌偏多" : "大多能听完",
       },
       {
         label: "探索倾向",
         value: `${explorationScore}%`,
-        hint: explorationScore > 45 ? "偏向持续找新歌手" : "更偏爱熟悉内容",
+        hint: explorationScore > 45 ? "常听新的歌手" : "多半听熟悉的歌手",
       },
       {
         label: "复听倾向",
         value: `${replayScore}%`,
-        hint: replayScore > 40 ? "常回到固定爱歌" : "近期曲库流动较高",
+        hint: replayScore > 40 ? "常回到那几首" : "很少重复",
       },
       {
         label: "活跃时段",

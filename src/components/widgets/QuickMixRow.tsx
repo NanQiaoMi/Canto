@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useCallback } from "react";
-import { Shuffle } from "lucide-react";
-import { Button, Surface } from "@/components/ui/base";
+import { sheetStyles } from "@/components/paper/SideSheet";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
 import { useAudioStore } from "@/store/audioStore";
@@ -24,7 +23,7 @@ export function QuickMixRow({ onPlayed }: { onPlayed?: () => void }) {
   const handleGenerate = useCallback(
     (count: number) => {
       if (songs.length === 0) {
-        toast.error("请先导入音乐");
+        toast.error("先导入歌曲");
         return;
       }
       const picked = buildInstantMix(songs, count, { getPlayCount, getLastPlayedAt });
@@ -33,41 +32,31 @@ export function QuickMixRow({ onPlayed }: { onPlayed?: () => void }) {
         return;
       }
       playQueue(picked, 0);
-      toast.success(`已随机播放 ${picked.length} 首`);
+      toast.success(`正在放挑好的 ${picked.length} 首`);
       onPlayed?.();
     },
     [songs, getPlayCount, getLastPlayedAt, playQueue, onPlayed]
   );
 
   return (
-    <Surface
-      level="content"
-      as="section"
-      aria-label="快速来一组"
-      className="mt-3 flex flex-wrap items-center gap-3 border border-line p-4"
-    >
-      <div className="flex min-w-0 flex-1 items-center gap-3">
-        <Shuffle className="h-4 w-4 shrink-0 text-fg-tertiary" aria-hidden="true" />
-        <div className="min-w-0">
-          <h4 className="text-subhead font-medium text-fg">快速来一组</h4>
-          <p className="text-caption text-fg-tertiary">
-            不选种子曲，优先久未听和没听过的歌，同一歌手不扎堆。
-          </p>
-        </div>
+    <section aria-label="随手来一组" className={`${sheetStyles.now} flex-wrap`}>
+      <div className={`${sheetStyles.text} !basis-56`}>
+        <b className={sheetStyles.big}>随手来一组</b>
+        <span>先挑没听过和很久没听的，同一位歌手不会挤在一起。</span>
       </div>
-      <div className="flex gap-2">
+      <div className={sheetStyles.acts}>
         {QUICK_MIX_COUNTS.map((count) => (
-          <Button
+          <button
             key={count}
-            variant="secondary"
-            size="sm"
+            type="button"
+            className={`${sheetStyles.word} text-title`}
             onClick={() => handleGenerate(count)}
             disabled={songs.length === 0}
           >
             {count} 首
-          </Button>
+          </button>
         ))}
       </div>
-    </Surface>
+    </section>
   );
 }

@@ -70,17 +70,17 @@ export const POSTER_TEMPLATE_META: PosterTemplateMeta[] = [
     icon: "apple",
     gradient: "from-blue-500 to-purple-500",
     description: "Frosted glass with blurred cover backdrop.",
-    descriptionZh: "磨砂玻璃与封面背景虚化。",
+    descriptionZh: "封面虚化当背景。",
     supportsThemeColor: false,
   },
   {
     id: "spotify",
     name: "Spotify Vibrant",
-    nameZh: "Spotify 活力",
+    nameZh: "鲜艳",
     icon: "music",
     gradient: "from-green-400 to-emerald-600",
     description: "Bold gradient with cover at bottom-right.",
-    descriptionZh: "高饱和渐变与右下角封面。",
+    descriptionZh: "颜色鲜艳，封面在右下角。",
     supportsThemeColor: true,
   },
   {
@@ -90,7 +90,7 @@ export const POSTER_TEMPLATE_META: PosterTemplateMeta[] = [
     icon: "stars",
     gradient: "from-purple-600 to-blue-900",
     description: "Deep gradient sky with floating cover art.",
-    descriptionZh: "深色渐变星空与悬浮封面。",
+    descriptionZh: "深色夜空，封面浮在上面。",
     supportsThemeColor: true,
   },
   {
@@ -100,7 +100,7 @@ export const POSTER_TEMPLATE_META: PosterTemplateMeta[] = [
     icon: "disc",
     gradient: "from-[#d5cebc] to-[#c2ba9e]",
     description: "Warm vinyl record with cream paper texture.",
-    descriptionZh: "温暖黑胶唱片与纸张纹理。",
+    descriptionZh: "黑胶唱片放在纸上。",
     supportsThemeColor: true,
   },
   {
@@ -110,7 +110,7 @@ export const POSTER_TEMPLATE_META: PosterTemplateMeta[] = [
     icon: "cassette",
     gradient: "from-gray-700 to-gray-900",
     description: "Nostalgic cassette tape with reels and sticker.",
-    descriptionZh: "怀旧磁带、卷轴与贴纸元素。",
+    descriptionZh: "一盘老磁带。",
     supportsThemeColor: true,
   },
   {
@@ -120,7 +120,7 @@ export const POSTER_TEMPLATE_META: PosterTemplateMeta[] = [
     icon: "sparkle",
     gradient: "from-gray-100 to-gray-300",
     description: "Clean white canvas with large cover art.",
-    descriptionZh: "干净白底与大幅封面。",
+    descriptionZh: "白底，大封面。",
     supportsThemeColor: false,
   },
   {
@@ -130,7 +130,7 @@ export const POSTER_TEMPLATE_META: PosterTemplateMeta[] = [
     icon: "sparkle",
     gradient: "from-violet-500 to-fuchsia-500",
     description: "Luminous shapes with soft glow.",
-    descriptionZh: "发光形状与柔和光晕。",
+    descriptionZh: "柔和的光斑。",
     supportsThemeColor: true,
   },
   {
@@ -140,7 +140,7 @@ export const POSTER_TEMPLATE_META: PosterTemplateMeta[] = [
     icon: "grid",
     gradient: "from-cyan-500 to-yellow-500",
     description: "Neon-lit digital grid with glitch accents.",
-    descriptionZh: "霓虹数字网格与故障装饰。",
+    descriptionZh: "霓虹网格。",
     supportsThemeColor: true,
   },
 ];
@@ -171,8 +171,8 @@ export const DEFAULT_POSTER_CONFIG: PosterConfig = {
 
 export const POSTER_ASPECT_RATIO_PRESETS = [
   { name: "1:1 Square", nameZh: "1:1 方形", value: 1 },
-  { name: "4:5 Feed", nameZh: "4:5 信息流", value: 0.8 },
-  { name: "9:16 Story", nameZh: "9:16 故事", value: 0.5625 },
+  { name: "4:5 Feed", nameZh: "4:5 动态", value: 0.8 },
+  { name: "9:16 Story", nameZh: "9:16 满屏", value: 0.5625 },
   { name: "3:4 Portrait", nameZh: "3:4 竖版", value: 0.75 },
 ];
 
@@ -197,9 +197,9 @@ export const POSTER_QUICK_PRESETS: PosterPreset[] = [
   {
     id: "story",
     name: "Story",
-    nameZh: "动态",
+    nameZh: "满屏竖图",
     description: "Vertical social poster with balanced cover, lyric, and QR.",
-    descriptionZh: "竖版社交海报，平衡封面、歌词与二维码。",
+    descriptionZh: "竖着的一张，封面和歌词都有。",
     config: {
       template: "apple",
       aspectRatio: 0.5625,
@@ -213,9 +213,9 @@ export const POSTER_QUICK_PRESETS: PosterPreset[] = [
   {
     id: "feed",
     name: "Feed",
-    nameZh: "信息流",
+    nameZh: "动态",
     description: "Compact 4:5 layout for feed sharing.",
-    descriptionZh: "适合信息流分享的紧凑 4:5 布局。",
+    descriptionZh: "4:5，适合发在动态里。",
     config: {
       template: "spotify",
       aspectRatio: 0.8,
@@ -229,9 +229,9 @@ export const POSTER_QUICK_PRESETS: PosterPreset[] = [
   {
     id: "lyric-focus",
     name: "Lyric",
-    nameZh: "歌词",
+    nameZh: "突出歌词",
     description: "Quiet quote card with larger lyric and fewer lines.",
-    descriptionZh: "更大的歌词与更少行数，适合引用卡片。",
+    descriptionZh: "字大、行少，突出一两句歌词。",
     config: {
       template: "minimal",
       aspectRatio: 1,
@@ -249,9 +249,9 @@ export const POSTER_QUICK_PRESETS: PosterPreset[] = [
   {
     id: "cover-focus",
     name: "Cover",
-    nameZh: "封面",
+    nameZh: "突出封面",
     description: "Album-art led poster for high-impact cover sharing.",
-    descriptionZh: "突出专辑封面的高冲击分享海报。",
+    descriptionZh: "封面放大，歌词少。",
     config: {
       template: "gradient",
       aspectRatio: 0.75,
@@ -307,9 +307,7 @@ export function getPosterQualityChecks({
       detail: hasCover
         ? "Cover art is available."
         : "Missing cover art; fallback artwork will export.",
-      detailZh: hasCover
-        ? "Cover art is available."
-        : "Missing cover art; fallback artwork will export.",
+      detailZh: hasCover ? "这首歌有封面。" : "这首歌没有封面，会用默认图案。",
       passed: hasCover,
       severity: "warning",
     },
@@ -321,55 +319,46 @@ export function getPosterQualityChecks({
         lyricLineCount > 0
           ? `${lyricLineCount} lyric line${lyricLineCount === 1 ? "" : "s"} selected.`
           : "No lyric line selected; poster will rely on song metadata.",
-      detailZh:
-        lyricLineCount > 0
-          ? `已选择 ${lyricLineCount} 行歌词。`
-          : "未选择歌词，海报将仅使用歌曲信息。",
+      detailZh: lyricLineCount > 0 ? `选了 ${lyricLineCount} 行。` : "没选歌词，只放歌名和歌手。",
       passed: lyricLineCount > 0,
       severity: "info",
     },
     {
       id: "resolution",
       label: "Resolution",
-      labelZh: "分辨率",
+      labelZh: "清晰度",
       detail:
         resolution >= 2
           ? "Export resolution is ready for sharing."
           : "Use HD or Ultra for crisper text.",
-      detailZh:
-        resolution >= 2
-          ? "Export resolution is ready for sharing."
-          : "Use HD or Ultra for crisper text.",
+      detailZh: resolution >= 2 ? "够清楚，可以直接发。" : "选高清或超清，字会更清楚。",
       passed: resolution >= 2,
       severity: "warning",
     },
     {
       id: "lyric-density",
       label: "Lyric density",
-      labelZh: "歌词密度",
+      labelZh: "歌词行数",
       detail:
         config.maxLyricLines <= 5
           ? "Lyric density is easy to scan."
           : "Too many lyric lines can crowd small posters.",
-      detailZh:
-        config.maxLyricLines <= 5
-          ? "Lyric density is easy to scan."
-          : "Too many lyric lines can crowd small posters.",
+      detailZh: config.maxLyricLines <= 5 ? "行数合适。" : "行数偏多，小图上会挤。",
       passed: config.maxLyricLines <= 5,
       severity: "warning",
     },
     {
       id: "contrast",
       label: "Contrast",
-      labelZh: "对比度",
+      labelZh: "好不好认",
       detail:
         config.textEffect === "none" && config.template !== "minimal"
           ? "Consider shadow or glow for busy artwork."
           : "Text treatment should remain readable.",
       detailZh:
         config.textEffect === "none" && config.template !== "minimal"
-          ? "Consider shadow or glow for busy artwork."
-          : "Text treatment should remain readable.",
+          ? "封面花的话，给字加点阴影会好认。"
+          : "字能看清。",
       passed: config.textEffect !== "none" || config.template === "minimal",
       severity: "info",
     },

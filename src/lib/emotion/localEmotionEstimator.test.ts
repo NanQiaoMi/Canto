@@ -131,7 +131,7 @@ describe("localEmotionEstimator", () => {
       makeSong({ id: "local-song", title: "阳光晴天" }),
     ];
     const points = buildEmotionPointsFromSongs(songs, {
-      "ai-song": { x: -0.6, y: 0.5, description: "AI 校准", source: "ai" },
+      "ai-song": { x: -0.6, y: 0.5, description: "AI 看过", source: "ai" },
     });
 
     const aiPoint = points.find((p) => p.id === "ai-song");
@@ -141,8 +141,8 @@ describe("localEmotionEstimator", () => {
     expect(localPoint?.source).toBe("local");
     expect(localPoint?.isTagged).toBe(true);
     expect(localPoint!.x).toBeGreaterThan(0);
-    expect(getEmotionSourceLabel("ai")).toBe("AI 校准");
-    expect(getEmotionSourceLabel("local")).toBe("本地估算");
-    expect(getEmotionSourceLabel("manual")).toBe("手动标记");
+    expect(getEmotionSourceLabel("ai")).toBe("AI 看过");
+    expect(getEmotionSourceLabel("local")).toBe("估的");
+    expect(getEmotionSourceLabel("manual")).toBe("自己标的");
   });
 });

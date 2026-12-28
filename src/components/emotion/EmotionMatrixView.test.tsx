@@ -108,7 +108,7 @@ describe("EmotionMatrixView", () => {
     });
 
     const calibrateBtn = Array.from(container.querySelectorAll("button")).find(
-      (btn) => btn.textContent?.trim() === "AI 校准"
+      (btn) => btn.textContent?.trim() === "让 AI 看一遍"
     );
     expect(calibrateBtn).toBeDefined();
 
@@ -120,7 +120,7 @@ describe("EmotionMatrixView", () => {
     const { points } = useEmotionStore.getState();
     expect(points.every((p) => p.source === "ai")).toBe(true);
     const notice = container.querySelector('[data-testid="emotion-status-notice"]');
-    expect(notice?.textContent).toContain("已使用 AI 校准全部 2 首曲目");
+    expect(notice?.textContent).toContain("2 首都由 AI 看过");
   });
 
   it("shows honest empty state when library has no songs", async () => {
@@ -130,7 +130,7 @@ describe("EmotionMatrixView", () => {
       root.render(<EmotionMatrixView isOpen onClose={() => undefined} />);
     });
 
-    expect(container.textContent).toContain("暂无可展示的曲目坐标");
+    expect(container.textContent).toContain("导入歌曲后");
     expect(container.querySelector('[data-testid="emotion-visualizer-mock"]')).toBeNull();
   });
 });

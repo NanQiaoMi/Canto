@@ -112,11 +112,11 @@ describe("AISettingsPanel", () => {
       root.render(<AISettingsPanel isOpen={true} onClose={() => {}} />);
     });
 
-    expect(container.textContent).toContain("AI 模型与接口设置");
+    expect(container.textContent).toContain("AI 设置");
     expect(container.textContent).toContain("SenseNova API");
     expect(container.textContent).toContain("DeepSeek Official");
     expect(container.textContent).toContain("280ms");
-    expect(container.textContent).toContain("当前主模型");
+    expect(container.textContent).toContain("正在用");
   });
 
   it("does not render when isOpen is false", async () => {
@@ -133,7 +133,7 @@ describe("AISettingsPanel", () => {
     });
 
     const paramTabButton = Array.from(container.querySelectorAll("button")).find((btn) =>
-      btn.textContent?.includes("参数与人设")
+      btn.textContent?.includes("回答方式")
     );
     expect(paramTabButton).toBeTruthy();
 
@@ -141,8 +141,8 @@ describe("AISettingsPanel", () => {
       paramTabButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
 
-    expect(container.textContent).toContain("模型生成动力学参数");
-    expect(container.textContent).toContain("音乐场景专属 Prompt 预设人设");
+    expect(container.textContent).toContain("随意程度");
+    expect(container.textContent).toContain("让它用什么口吻");
   });
 
   it("没有失效标记时不显示任何密钥警告", async () => {
@@ -166,7 +166,7 @@ describe("AISettingsPanel", () => {
     });
 
     // 端点列表状态行：与「在线/异常/未测试」并列的常驻标记
-    expect(container.textContent).toContain("密钥失效·已用服务端密钥");
+    expect(container.textContent).toContain("你的密钥失效，先用着自带的");
     // 详情页头部：说明后果与处置方式
     expect(container.textContent).toContain("你填写的密钥已被拒绝");
     // 端点本身是通的，不能被误报成离线
@@ -184,8 +184,38 @@ describe("AISettingsPanel", () => {
       root.render(<AISettingsPanel isOpen={true} onClose={() => {}} />);
     });
 
-    expect(container.textContent).toContain("密钥失效·已用服务端密钥");
+    expect(container.textContent).toContain("你的密钥失效，先用着自带的");
     // 详情页看的是选中的 cfg-1，它没被拒，所以详情页不该出现警告
     expect(container.textContent).not.toContain("你填写的密钥已被拒绝");
+  });
+
+  it("导入没带密钥的备份时，保留这台设备上已经填好的密钥", async () => {
+    await act(async () => root.render(<AISettingsPanel isOpen={true} onClose={() => {}} />));
+    const press = async (name: string) =>
+      act(async () => {
+        Array.from(container.querySelectorAll("button"))
+          .find((button) => button.textContent === name)
+          ?.click();
+      });
+    await press("导入导出");
+    const exported = container.querySelector("textarea")!.value;
+    expect(exported).not.toContain("sk-sensenova-test");
+
+    await press("导入");
+    const box = container.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
+        box,
+        exported
+      );
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const submit = container.querySelectorAll("button");
+    await act(async () => submit[submit.length - 1].click());
+
+    expect(useAIStore.getState().configs.map((config) => config.apiKey)).toEqual([
+      "sk-sensenova-test",
+      "sk-deepseek-test",
+    ]);
   });
 });

@@ -1,8 +1,8 @@
-﻿"use client";
+"use client";
 
 import React, { useEffect, useMemo } from "react";
-import { Search, SlidersHorizontal, X } from "lucide-react";
-import { Button, Surface } from "@/components/ui/base";
+import { TextTabs } from "@/components/library/hub/TextTabs";
+import { SideSheet, Word, sheetStyles } from "@/components/paper/SideSheet";
 import { EMOTION_LOCAL_ESTIMATE_NOTICE } from "@/lib/emotion/localEmotionEstimator";
 import { useAIStore } from "@/store/aiStore";
 import { useCrossfadeStore } from "@/store/crossfadeStore";
@@ -69,22 +69,20 @@ const EmotionMatrixView: React.FC<EmotionMatrixViewProps> = ({ isOpen, onClose }
 
   const provenanceSummary = useMemo(() => {
     if (songs.length === 0) {
-      return "曲库暂无歌曲，导入歌曲后将自动生成本地估算坐标";
+      return "曲库里还没有歌";
     }
     const aiCount = points.filter((p) => p.source === "ai").length;
     if (!hasAIConfig) {
       return EMOTION_LOCAL_ESTIMATE_NOTICE;
     }
     if (aiCount === 0) {
-      return "已使用本地估算 · 点击 AI 校准可进一步细化坐标";
+      return "位置是按节拍、调式和歌词估的，还没问过 AI";
     }
     if (aiCount < points.length) {
-      return `已使用 AI 校准 ${aiCount} 首 · 其余 ${points.length - aiCount} 首为本地估算`;
+      return `AI 看过 ${aiCount} 首，其余 ${points.length - aiCount} 首是估的`;
     }
-    return `已使用 AI 校准全部 ${aiCount} 首曲目`;
+    return `${aiCount} 首都由 AI 看过`;
   }, [songs.length, points, hasAIConfig]);
-
-  if (!isOpen) return null;
 
   const handleAnalyze = () => {
     if (songs.length === 0) return;
@@ -92,142 +90,59 @@ const EmotionMatrixView: React.FC<EmotionMatrixViewProps> = ({ isOpen, onClose }
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 sm:p-6"
-      role="dialog"
-      aria-modal="true"
-      aria-label="情感矩阵"
+    <SideSheet
+      full
+      isOpen={isOpen}
+      onClose={onClose}
+      title="情感矩阵"
+      actions={
+        taggingStatus ? (
+          <Word onClick={stopTagging}>
+            停下（{taggingStatus.current}/{taggingStatus.total}）
+          </Word>
+        ) : hasAIConfig ? (
+          <Word disabled={songs.length === 0} onClick={handleAnalyze}>
+            让 AI 看一遍
+          </Word>
+        ) : (
+          <>
+            <Word disabled={songs.length === 0} onClick={handleAnalyze}>
+              重新估一遍
+            </Word>
+            <Word onClick={() => openPanel("aiSettings")}>设置 AI</Word>
+          </>
+        )
+      }
     >
-      <Surface
-        level="float"
-        className="flex h-[84vh] w-full max-w-5xl flex-col overflow-hidden text-fg"
-      >
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
-          <div className="min-w-0">
-            <h2 className="text-title font-semibold text-fg">情感矩阵</h2>
-            <p
-              data-testid="emotion-status-notice"
-              className="mt-0.5 text-caption text-fg-secondary"
-            >
-              {provenanceSummary}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search
-                size={14}
-                aria-hidden="true"
-                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-tertiary"
-              />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="筛选曲目或歌手"
-                aria-label="筛选曲目或歌手"
-                className="h-8 w-44 rounded-control border border-line bg-surface-content pl-8 pr-2.5 text-body text-fg placeholder:text-fg-tertiary focus:outline-none focus:ring-2 focus:ring-emphasis/40"
-              />
-            </div>
-
-            <div className="flex items-center rounded-control border border-line bg-surface-content p-0.5">
-              <button
-                type="button"
-                onClick={() => setViewMode("matrix")}
-                className={`h-7 rounded-control px-2.5 text-caption font-medium transition-colors ${
-                  viewMode === "matrix"
-                    ? "bg-emphasis text-emphasis-contrast"
-                    : "text-fg-secondary hover:text-fg"
-                }`}
-              >
-                散点
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("heatmap")}
-                className={`h-7 rounded-control px-2.5 text-caption font-medium transition-colors ${
-                  viewMode === "heatmap"
-                    ? "bg-emphasis text-emphasis-contrast"
-                    : "text-fg-secondary hover:text-fg"
-                }`}
-              >
-                热力图
-              </button>
-            </div>
-
-            {taggingStatus ? (
-              <Button variant="secondary" size="sm" onClick={stopTagging}>
-                停止 ({taggingStatus.current}/{taggingStatus.total})
-              </Button>
-            ) : hasAIConfig ? (
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={songs.length === 0}
-                onClick={handleAnalyze}
-              >
-                AI 校准
-              </Button>
-            ) : (
-              <>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={songs.length === 0}
-                  onClick={handleAnalyze}
-                >
-                  更新本地估算
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  icon={<SlidersHorizontal size={14} />}
-                  onClick={() => openPanel("aiSettings")}
-                >
-                  配置 AI
-                </Button>
-              </>
-            )}
-
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="关闭情感矩阵"
-              icon={<X size={16} />}
-              onClick={onClose}
-            />
-          </div>
-        </header>
-
-        <div className="relative flex-1 min-h-0 bg-surface-base">
-          {songs.length === 0 ? (
-            <div className="flex h-full items-center justify-center p-8">
-              <Surface
-                level="content"
-                className="max-w-sm border border-line px-6 py-5 text-center"
-              >
-                <p className="text-subhead font-medium text-fg">暂无可展示的曲目坐标</p>
-                <p className="mt-1.5 text-body text-fg-secondary">
-                  导入本地音乐后，将根据节拍、调式与歌词信息自动计算本地情感坐标。
-                </p>
-              </Surface>
-            </div>
-          ) : (
-            <EmotionVisualizer />
-          )}
-        </div>
-
-        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-2.5 text-caption text-fg-tertiary">
-          <span>曲目数 {points.length}</span>
-          <div className="flex items-center gap-4">
-            <span>右上 · 高能明亮</span>
-            <span>左上 · 张力阴郁</span>
-            <span>左下 · 平静低沉</span>
-            <span>右下 · 舒缓明亮</span>
-          </div>
-        </footer>
-      </Surface>
-    </div>
+      <div className={sheetStyles.sub}>
+        <span data-testid="emotion-status-notice">{provenanceSummary}</span>
+        <TextTabs
+          label="怎么看"
+          value={viewMode}
+          options={[
+            ["matrix", "一首一个点"],
+            ["heatmap", "看疏密"],
+          ]}
+          onChange={setViewMode}
+        />
+      </div>
+      <input
+        type="search"
+        value={searchQuery}
+        onChange={(event) => setSearchQuery(event.target.value)}
+        placeholder="找歌名或歌手，找到的会标出来"
+        aria-label="找歌名或歌手"
+        className={`${sheetStyles.field} mt-3 shrink-0`}
+      />
+      <div className="relative my-4 min-h-0 flex-1">
+        {songs.length === 0 ? (
+          <p className="py-6 text-soft">导入歌曲后，会按节拍、调式和歌词给每首歌找一个位置。</p>
+        ) : (
+          <EmotionVisualizer />
+        )}
+      </div>
+      <p className="shrink-0 pb-5 text-soft">{points.length} 首歌，点一个点就播放。</p>
+    </SideSheet>
   );
 };
 

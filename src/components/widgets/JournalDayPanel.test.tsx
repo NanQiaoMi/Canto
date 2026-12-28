@@ -1,4 +1,4 @@
-import { act } from "react";
+import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Song } from "@/types/song";
@@ -15,9 +15,8 @@ const songs: Song[] = [
 ];
 
 vi.mock("framer-motion", () => ({
-  motion: {
-    div: "div",
-  },
+  AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  motion: { div: ({ children }: { children: React.ReactNode }) => <div>{children}</div> },
 }));
 
 vi.mock("@/store/playlistStore", () => ({
@@ -75,7 +74,7 @@ describe("JournalDayPanel", () => {
     });
 
     const status = container.querySelector('[role="status"]');
-    expect(status?.textContent).toContain("Saved note for 2026-05-20");
+    expect(status?.textContent).toContain("写好了");
     expect(useListeningJournalStore.getState().days["2026-05-20"].note).toBe(
       "Late night listening"
     );

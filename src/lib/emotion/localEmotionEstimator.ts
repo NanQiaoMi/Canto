@@ -2,7 +2,7 @@ import { isDetectedBPM, isLowConfidenceBPM, type BPMInfo } from "@/lib/audio/bpm
 import type { EmotionCoordinate, EmotionPoint, EmotionSource } from "@/types/emotion";
 import type { Song } from "@/types/song";
 
-export const EMOTION_LOCAL_ESTIMATE_NOTICE = "已使用本地估算 · 配置 AI 后可进一步校准";
+export const EMOTION_LOCAL_ESTIMATE_NOTICE = "位置是按节拍、调式和歌词估的，设置好 AI 可以更准";
 
 export interface LocalEmotionEstimateOptions {
   /** PR-14 real BPM detection result; records without `detector` are ignored. */
@@ -604,7 +604,7 @@ export function parseAIEmotionPayload(rawContent: string): {
 }
 
 export function getEmotionSourceLabel(source?: EmotionSource): string {
-  if (source === "ai") return "AI 校准";
-  if (source === "manual") return "手动标记";
-  return "本地估算";
+  if (source === "ai") return "AI 看过";
+  if (source === "manual") return "自己标的";
+  return "估的";
 }

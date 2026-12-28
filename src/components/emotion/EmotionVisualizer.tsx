@@ -5,74 +5,53 @@ import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
-import { Music2 } from "lucide-react";
-import { motion } from "framer-motion";
+import { CoverImage } from "@/components/shared/ui/CoverImage";
+import { formatArtist } from "@/components/paper/SideSheet";
 import type { EmotionPoint } from "@/types/emotion";
 import { getEmotionSourceLabel } from "@/lib/emotion/localEmotionEstimator";
 import { cancelRaf, requestRaf } from "@/lib/perf/rafScheduler";
 
-const SAFE_PADDING = 80;
+/** 四周留白，窄屏上少留一点 */
+const getPadding = (width: number) => Math.min(80, width * 0.1);
 
-const getPointColor = (v: number, e: number, alpha: number = 1) => {
-  // Continuous HSL color mapping based on Russell Circumplex Model
-  // Angle determines Hue, Magnitude determines Saturation/Lightness
+/** 网点的间距；密的地方点大，疏的地方点小 */
+const DOT_GAP = 16;
+const BLUR = [0.06, 0.12, 0.2, 0.24, 0.2, 0.12, 0.06];
 
-  // Calculate angle in degrees (0 to 360)
-  // atan2(y, x) -> atan2(energy, valence)
-  let angle = Math.atan2(e, v) * (180 / Math.PI);
-  if (angle < 0) angle += 360;
-
-  // Magnitude (distance from center)
-  const mag = Math.sqrt(v * v + e * e);
-  const clampedMag = Math.min(1, mag);
-
-  // Hue mapping:
-  // 0 deg (Right, v+) -> Hue 45 (Yellow/Orange - Happy)
-  // 90 deg (Top, e+) -> Hue 0 (Red - Energetic/Passionate)
-  // 180 deg (Left, v-) -> Hue 240 (Blue - Sad/Melancholy)
-  // 270 deg (Bottom, e-) -> Hue 140 (Green/Teal - Calm/Peaceful)
-
-  // Linear interpolation of hue between primary emotion points
-  let hue = 0;
-  if (angle <= 90) {
-    // Q1: Happy/Energetic
-    hue = 45 - (angle / 90) * 45; // 45 down to 0
-  } else if (angle <= 180) {
-    // Q2: Angry/Tense
-    hue = 360 - ((angle - 90) / 90) * 120; // 360 down to 240
-  } else if (angle <= 270) {
-    // Q3: Sad/Calm
-    hue = 240 - ((angle - 180) / 90) * 100; // 240 down to 140
-  } else {
-    // Q4: Peaceful/Happy
-    hue = 140 - ((angle - 270) / 90) * 95; // 140 down to 45
+/** 把每首歌落到格子里再抹匀，得到每个网点有多密（0–1） */
+function measureDensity(spots: { x: number; y: number }[], columns: number, rows: number) {
+  let grid = new Float32Array(columns * rows);
+  for (const spot of spots) {
+    const column = Math.floor(spot.x / DOT_GAP);
+    const row = Math.floor(spot.y / DOT_GAP);
+    if (column >= 0 && column < columns && row >= 0 && row < rows) grid[row * columns + column]++;
   }
-
-  // Saturation increases with magnitude
-  const saturation = 40 + clampedMag * 50;
-  // Lightness: brighter for high valence, darker for low valence
-  const lightness = 45 + v * 15;
-
-  return `hsla(${hue}, ${saturation}%, ${lightness}%, ${alpha})`;
-};
+  for (const [stepX, stepY] of [
+    [1, 0],
+    [0, 1],
+    [1, 0],
+    [0, 1],
+  ]) {
+    const next = new Float32Array(grid.length);
+    for (let row = 0; row < rows; row++) {
+      for (let column = 0; column < columns; column++) {
+        let sum = 0;
+        BLUR.forEach((weight, index) => {
+          const x = column + (index - 3) * stepX;
+          const y = row + (index - 3) * stepY;
+          if (x >= 0 && x < columns && y >= 0 && y < rows) sum += grid[y * columns + x] * weight;
+        });
+        next[row * columns + column] = sum;
+      }
+    }
+    grid = next;
+  }
+  const peak = grid.reduce((max, value) => Math.max(max, value), 0);
+  return peak > 0 ? grid.map((value) => value / peak) : grid;
+}
 
 const EmotionVisualizer: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const animationRef = useRef<number>(0);
-  const timeRef = useRef<number>(0);
-  const lastTimeRef = useRef<number>(0);
-  const stardustRef = useRef<{ x: number; y: number; size: number; speed: number }[]>([]);
-
-  // Initialize stardust once
-  useEffect(() => {
-    stardustRef.current = Array.from({ length: 150 }, () => ({
-      x: Math.random(),
-      y: Math.random(),
-      size: Math.random() * 1.5 + 0.5,
-      speed: Math.random() * 0.01 + 0.005,
-    }));
-  }, []);
-
   const isDraggingRef = useRef(false);
   const startPosRef = useRef({ x: 0, y: 0 });
   const [hoveredPoint, setHoveredPoint] = useState<EmotionPoint | null>(null);
@@ -85,22 +64,21 @@ const EmotionVisualizer: React.FC = () => {
   const points = useEmotionStore((state) => state.points);
   const selectedIds = useEmotionStore((state) => state.selectedIds);
   const setHoveredPointId = useEmotionStore((state) => state.setHoveredPointId);
-  const _searchResults = useEmotionStore((state) => state.searchResults);
 
   const getPixelPos = (p: { x: number; y: number }, w: number, h: number) => {
-    const innerW = w - SAFE_PADDING * 2;
-    const innerH = h - SAFE_PADDING * 2;
+    const innerW = w - getPadding(w) * 2;
+    const innerH = h - getPadding(w) * 2;
     return {
-      x: SAFE_PADDING + (p.x * 0.5 + 0.5) * innerW,
-      y: SAFE_PADDING + (-p.y * 0.5 + 0.5) * innerH,
+      x: getPadding(w) + (p.x * 0.5 + 0.5) * innerW,
+      y: getPadding(w) + (-p.y * 0.5 + 0.5) * innerH,
     };
   };
 
   const canvasToWorld = (cx: number, cy: number, w: number, h: number) => {
-    const innerW = w - SAFE_PADDING * 2;
-    const innerH = h - SAFE_PADDING * 2;
-    const wx = ((cx - SAFE_PADDING) / innerW - 0.5) * 2;
-    const wy = -(((cy - SAFE_PADDING) / innerH - 0.5) * 2);
+    const innerW = w - getPadding(w) * 2;
+    const innerH = h - getPadding(w) * 2;
+    const wx = ((cx - getPadding(w)) / innerW - 0.5) * 2;
+    const wy = -(((cy - getPadding(w)) / innerH - 0.5) * 2);
     return { x: wx, y: wy };
   };
 
@@ -115,272 +93,145 @@ const EmotionVisualizer: React.FC = () => {
     const ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) return;
 
+    let frame = 0;
+    // 画面是静止的：只有数据、选择、尺寸或昼夜变了才重画一次
+    const schedule = () => {
+      if (!frame) frame = requestRaf(draw);
+    };
+
     const handleResize = () => {
       const parent = canvas.parentElement;
-      if (parent) {
-        const width = parent.clientWidth;
-        const height = parent.clientHeight;
-        canvas.width = width * window.devicePixelRatio;
-        canvas.height = height * window.devicePixelRatio;
-        ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
-        setCanvasMetrics({ width, height, clientWidth: width });
+      if (!parent) return;
+      const width = parent.clientWidth;
+      const height = parent.clientHeight;
+      canvas.width = width * window.devicePixelRatio;
+      canvas.height = height * window.devicePixelRatio;
+      setCanvasMetrics({ width, height, clientWidth: width });
+      schedule();
+    };
+
+    const draw = () => {
+      frame = 0;
+      const { points, viewMode, selectionMode, lassoPath, marqueeRect, ...state } =
+        getEmotionSnapshot();
+      const width = canvas.width / window.devicePixelRatio;
+      const height = canvas.height / window.devicePixelRatio;
+      const style = getComputedStyle(canvas);
+      const color = (name: string, alpha = 1) =>
+        `rgb(${style.getPropertyValue(name).trim()} / ${alpha})`;
+      const dot = (x: number, y: number, radius: number) => {
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+      };
+
+      ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      // 中间一横一竖
+      ctx.strokeStyle = color("--c-ink", 0.3);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(width / 2, 32);
+      ctx.lineTo(width / 2, height - 32);
+      ctx.moveTo(getPadding(width) * 0.75, height / 2);
+      ctx.lineTo(width - getPadding(width) * 0.75, height / 2);
+      ctx.stroke();
+
+      if (viewMode === "heatmap") {
+        const columns = Math.ceil(width / DOT_GAP);
+        const rows = Math.ceil(height / DOT_GAP);
+        const density = measureDensity(
+          points.filter((p) => p.isTagged).map((p) => getPixelPos(p, width, height)),
+          columns,
+          rows
+        );
+        ctx.fillStyle = color("--c-spot");
+        density.forEach((value, index) => {
+          if (value < 0.02) return;
+          const x = ((index % columns) + 0.5) * DOT_GAP;
+          const y = (Math.floor(index / columns) + 0.5) * DOT_GAP;
+          dot(x, y, Math.sqrt(value) * DOT_GAP * 0.62);
+          ctx.fill();
+        });
       }
+
+      // 选中的几首离得近就连起来
+      const selected = points.filter((p) => state.selectedIds.includes(p.id));
+      ctx.strokeStyle = color("--c-ink", 0.3);
+      ctx.beginPath();
+      selected.forEach((a, index) => {
+        const from = getPixelPos(a, width, height);
+        for (const b of selected.slice(index + 1)) {
+          const to = getPixelPos(b, width, height);
+          if (Math.hypot(from.x - to.x, from.y - to.y) >= 200) continue;
+          ctx.moveTo(from.x, from.y);
+          ctx.lineTo(to.x, to.y);
+        }
+      });
+      ctx.stroke();
+
+      for (const p of points) {
+        const raw = getPixelPos(p, width, height);
+        // 同一个位置的歌错开一点点，免得叠成一个；按编号算，每次都一样
+        const seed = p.id.split("").reduce((sum, char) => sum + char.charCodeAt(0), 0);
+        const x = raw.x + Math.sin(seed * 1.23) * 3;
+        const y = raw.y + Math.cos(seed * 4.56) * 3;
+        const isCurrent = audioCurrentSong?.id === p.id;
+        const isSelected = state.selectedIds.includes(p.id);
+        const isFound = state.searchResults.includes(p.id);
+        const isHovered = state.hoveredPointId === p.id;
+        const isMarked = isCurrent || isSelected || isFound;
+        // 看疏密时只留要紧的几个点
+        if (viewMode === "heatmap" && !isMarked && !isHovered) continue;
+
+        dot(x, y, (isMarked ? 7 : p.isTagged ? 3.5 : 2) * (isHovered ? 1.5 : 1));
+        ctx.fillStyle =
+          viewMode === "heatmap"
+            ? color("--c-ink")
+            : isMarked
+              ? color("--c-spot")
+              : color("--c-ink", isHovered ? 1 : p.isTagged ? 0.6 : 0.3);
+        ctx.fill();
+        if (isCurrent || isSelected) {
+          dot(x, y, 13);
+          ctx.strokeStyle = color("--c-ink");
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      }
+
+      // 圈选和框选的痕迹
+      ctx.strokeStyle = color("--c-ink");
+      ctx.fillStyle = color("--c-ink", 0.06);
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 5]);
+      if (selectionMode === "lasso" && lassoPath.length > 1) {
+        ctx.beginPath();
+        ctx.moveTo(lassoPath[0].x, lassoPath[0].y);
+        lassoPath.forEach((p) => ctx.lineTo(p.x, p.y));
+        ctx.fill();
+        ctx.stroke();
+      }
+      if (selectionMode === "marquee" && marqueeRect) {
+        const { x1, y1, x2, y2 } = marqueeRect;
+        ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
+        ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+      }
+      ctx.setLineDash([]);
     };
 
     const ro = new ResizeObserver(handleResize);
     if (canvas.parentElement) ro.observe(canvas.parentElement);
     handleResize();
-
-    const draw = (time: number) => {
-      const state = getEmotionSnapshot();
-      const {
-        points,
-        viewMode,
-        selectionMode,
-        lassoPath,
-        marqueeRect,
-        selectedIds,
-        searchResults,
-        hoveredPointId,
-      } = state;
-
-      const _deltaTime = (time - lastTimeRef.current) / 1000;
-      lastTimeRef.current = time;
-      timeRef.current = time * 0.001;
-      const t = timeRef.current;
-
-      const width = canvas.width / window.devicePixelRatio;
-      const height = canvas.height / window.devicePixelRatio;
-
-      ctx.clearRect(0, 0, width, height);
-
-      // 0. Atmospheric Quadrant Glows (Moved from CSS to Canvas for smoother blending)
-      ctx.save();
-      ctx.globalCompositeOperation = "screen";
-
-      const drawQuadrantGlow = (cx: number, cy: number, color: string) => {
-        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(width, height) * 0.8);
-        g.addColorStop(0, color);
-        g.addColorStop(0.6, "transparent");
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, width, height);
-      };
-
-      drawQuadrantGlow(width * 0.75, height * 0.25, "rgba(234, 179, 8, 0.03)"); // Q1
-      drawQuadrantGlow(width * 0.25, height * 0.25, "rgba(239, 68, 68, 0.03)"); // Q2
-      drawQuadrantGlow(width * 0.25, height * 0.75, "rgba(59, 130, 246, 0.03)"); // Q3
-      drawQuadrantGlow(width * 0.75, height * 0.75, "rgba(16, 185, 129, 0.03)"); // Q4
-
-      ctx.restore();
-
-      // 1. Stardust Background - Hide in heatmap for maximum purity
-      if (viewMode !== "heatmap") {
-        ctx.fillStyle = "rgba(255, 255, 255, 0.03)";
-        stardustRef.current.forEach((star) => {
-          const sx = ((star.x + t * star.speed) % 1) * width;
-          const sy = ((star.y + t * star.speed * 0.5) % 1) * height;
-          ctx.beginPath();
-          ctx.arc(sx, sy, star.size * 0.8, 0, Math.PI * 2);
-          ctx.fill();
-        });
-      }
-
-      // 2. Grid
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.02)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(width / 2, 40);
-      ctx.lineTo(width / 2, height - 40);
-      ctx.moveTo(40, height / 2);
-      ctx.lineTo(width - 40, height / 2);
-      ctx.stroke();
-
-      // 3. Heatmap (Nebula Effect) - REFINED SILK & SMOKE
-      if (viewMode === "heatmap") {
-        ctx.save();
-        ctx.globalCompositeOperation = "screen";
-
-        points.forEach((p) => {
-          if (!p.isTagged) return;
-          const pos = getPixelPos(p, width, height);
-
-          // Ultra-slow atmospheric drift
-          const seed = (p.x + p.y) * 100;
-          const driftX = Math.sin(t * 0.3 + seed) * 15;
-          const driftY = Math.cos(t * 0.2 + seed) * 15;
-
-          const gradSize = 220; // Much wider for smoother blending
-
-          const grad = ctx.createRadialGradient(
-            pos.x + driftX,
-            pos.y + driftY,
-            0,
-            pos.x + driftX,
-            pos.y + driftY,
-            gradSize
-          );
-
-          // Very low alpha steps for silk-like texture
-          grad.addColorStop(0, getPointColor(p.x, p.y, 0.03));
-          grad.addColorStop(0.4, getPointColor(p.x, p.y, 0.01));
-          grad.addColorStop(1, "transparent");
-
-          ctx.fillStyle = grad;
-          ctx.fillRect(
-            pos.x + driftX - gradSize,
-            pos.y + driftY - gradSize,
-            gradSize * 2,
-            gradSize * 2
-          );
-        });
-
-        ctx.restore();
-      }
-
-      // 4. Constellations (Connections between selected points)
-      if (selectedIds.length > 1) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
-        ctx.lineWidth = 0.5;
-        const selectedPoints = points.filter((p) => selectedIds.includes(p.id));
-        for (let i = 0; i < selectedPoints.length; i++) {
-          for (let j = i + 1; j < selectedPoints.length; j++) {
-            const p1 = getPixelPos(selectedPoints[i], width, height);
-            const p2 = getPixelPos(selectedPoints[j], width, height);
-            const dist = Math.sqrt((p1.x - p2.x) ** 2 + (p1.y - p2.y) ** 2);
-            if (dist < 200) {
-              ctx.moveTo(p1.x, p1.y);
-              ctx.lineTo(p2.x, p2.y);
-            }
-          }
-        }
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // 3. Draw Stars
-      points.forEach((p) => {
-        const rawPos = getPixelPos(p, width, height);
-
-        // Quantum Jitter: Deterministic micro-shift based on ID to prevent "piling"
-        // This makes the map look more organic without changing the data
-        const idSeed = p.id.split("").reduce((a, b) => a + b.charCodeAt(0), 0);
-        const jitterX = Math.sin(idSeed * 1.23) * 3;
-        const jitterY = Math.cos(idSeed * 4.56) * 3;
-        const pos = { x: rawPos.x + jitterX, y: rawPos.y + jitterY };
-
-        const isSelected = selectedIds.includes(p.id);
-        const isHovered = hoveredPointId === p.id;
-        const isCurrent = audioCurrentSong?.id === p.id;
-        const isSearchResult = searchResults.includes(p.id);
-        const color = getPointColor(p.x, p.y);
-
-        if (p.isTagged || isSelected || isSearchResult) {
-          const pulse = Math.sin(t * 3 + (p.x + p.y) * 2) * 0.1 + 0.9;
-          let radius = isCurrent ? 6 : isSelected ? 5 : 3;
-          if (isHovered) radius *= 1.4;
-          if (isSearchResult) radius = 8;
-
-          const finalRadius = radius * (isCurrent ? pulse * 1.2 : 1.0);
-
-          // Glow
-          ctx.beginPath();
-          const glowRadius = finalRadius * (isSelected ? 6 : 4);
-          const grad = ctx.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, glowRadius);
-          if (isSearchResult) {
-            grad.addColorStop(0, "rgba(251, 191, 36, 0.4)");
-          } else if (isSelected) {
-            grad.addColorStop(0, getPointColor(p.x, p.y, 0.4));
-          } else {
-            grad.addColorStop(0, getPointColor(p.x, p.y, 0.13));
-          }
-          grad.addColorStop(1, "transparent");
-          ctx.fillStyle = grad;
-          ctx.arc(pos.x, pos.y, glowRadius, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Selection Rings
-          if (isSelected) {
-            ctx.beginPath();
-            ctx.arc(pos.x, pos.y, finalRadius + 5 + Math.sin(t * 4) * 2, 0, Math.PI * 2);
-            ctx.strokeStyle = "rgba(255, 255, 255, 0.3)";
-            ctx.lineWidth = 1;
-            ctx.stroke();
-          }
-
-          // Core
-          ctx.beginPath();
-          ctx.arc(pos.x, pos.y, finalRadius, 0, Math.PI * 2);
-
-          if (isSearchResult) {
-            ctx.fillStyle = "#fbbf24";
-          } else if (isSelected) {
-            ctx.fillStyle = "#fff";
-          } else if (isHovered) {
-            ctx.fillStyle = "#fff";
-          } else if (isCurrent) {
-            ctx.fillStyle = "#fff";
-          } else {
-            ctx.fillStyle = color;
-          }
-          ctx.fill();
-
-          // Premium Outer Glow for Selection
-          if (isSelected || isCurrent) {
-            ctx.beginPath();
-            ctx.arc(pos.x, pos.y, finalRadius + 8 + Math.sin(t * 2) * 3, 0, Math.PI * 2);
-            ctx.strokeStyle = isSelected ? "rgba(255, 255, 255, 0.4)" : color;
-            ctx.lineWidth = 1.5;
-            ctx.stroke();
-
-            if (isSelected) {
-              ctx.beginPath();
-              ctx.arc(pos.x, pos.y, finalRadius + 12 + Math.sin(t * 3) * 4, 0, Math.PI * 2);
-              ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
-              ctx.stroke();
-            }
-          }
-        } else {
-          // Untagged
-          ctx.beginPath();
-          ctx.arc(pos.x, pos.y, 1.5, 0, Math.PI * 2);
-          ctx.fillStyle = isHovered ? "rgba(255, 255, 255, 0.4)" : "rgba(255, 255, 255, 0.08)";
-          ctx.fill();
-        }
-      });
-
-      // 4. Tools Visuals
-      if (selectionMode === "lasso" && lassoPath.length > 1) {
-        ctx.beginPath();
-        ctx.moveTo(lassoPath[0].x, lassoPath[0].y);
-        lassoPath.forEach((p) => ctx.lineTo(p.x, p.y));
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.4)";
-        ctx.setLineDash([5, 5]);
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.fillStyle = "rgba(255, 255, 255, 0.03)";
-        ctx.fill();
-        ctx.setLineDash([]);
-      }
-
-      if (selectionMode === "marquee" && marqueeRect) {
-        const { x1, y1, x2, y2 } = marqueeRect;
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.4)";
-        ctx.setLineDash([5, 5]);
-        ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
-        ctx.fillStyle = "rgba(255, 255, 255, 0.03)";
-        ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
-        ctx.setLineDash([]);
-      }
-
-      animationRef.current = requestRaf(draw);
-    };
-
-    animationRef.current = requestRaf(draw);
+    const unsubscribe = useEmotionStore.subscribe(schedule);
+    // 昼夜和封面取色都写在 html 上
+    const inkObserver = new MutationObserver(schedule);
+    inkObserver.observe(document.documentElement, { attributes: true });
     return () => {
       ro.disconnect();
-      cancelRaf(animationRef.current);
+      inkObserver.disconnect();
+      unsubscribe();
+      if (frame) cancelRaf(frame);
     };
   }, [audioCurrentSong]);
 
@@ -426,7 +277,7 @@ const EmotionVisualizer: React.FC = () => {
         const width = canvas.width / window.devicePixelRatio;
         const height = canvas.height / window.devicePixelRatio;
         const worldPos = canvasToWorld(x, y, width, height);
-        const radiusInWorld = (brushRadius / (width - SAFE_PADDING * 2)) * 2;
+        const radiusInWorld = (brushRadius / (width - getPadding(width) * 2)) * 2;
 
         const newSelected = points
           .filter((p) => {
@@ -515,6 +366,10 @@ const EmotionVisualizer: React.FC = () => {
     }
   };
 
+  const selectedPoint =
+    selectedIds.length === 1 ? points.find((p) => p.id === selectedIds[0]) : undefined;
+  const shownPoint = isDragging ? null : hoveredPoint || selectedPoint;
+
   return (
     <div className="absolute inset-0 overflow-hidden">
       <canvas
@@ -527,135 +382,53 @@ const EmotionVisualizer: React.FC = () => {
           setHoveredPoint(null);
           setHoveredPointId(null);
         }}
-        className="w-full h-full cursor-crosshair"
+        className={`h-full w-full ${hoveredPoint ? "cursor-pointer" : "cursor-crosshair"}`}
       />
-      {hoveredPoint && !isDragging && (
-        <div
-          className="absolute z-[100] pointer-events-none px-6 py-4 bg-black/80 backdrop-blur-3xl rounded-[32px] border border-white/10 text-white shadow-[0_20px_50px_rgba(0,0,0,0.5)] transition-all min-w-[240px]"
-          style={{
-            left: Math.min(
-              getPixelPos(hoveredPoint, canvasMetrics.width, canvasMetrics.height).x + 30,
-              canvasMetrics.clientWidth - 260
-            ),
-            top: Math.max(
-              getPixelPos(hoveredPoint, canvasMetrics.width, canvasMetrics.height).y - 120,
-              20
-            ),
-          }}
-        >
-          <div className="flex flex-col gap-4">
-            <div className="flex items-center gap-4">
-              {hoveredPoint.cover ? (
-                <img
-                  src={hoveredPoint.cover}
-                  className="w-12 h-12 rounded-2xl shadow-2xl object-cover border border-white/10"
-                />
-              ) : (
-                <div className="w-12 h-12 rounded-2xl bg-white/5 flex items-center justify-center border border-white/10">
-                  <Music2 size={20} className="text-white/20" />
-                </div>
-              )}
-              <div className="flex-1 min-w-0">
-                <div className="text-[13px] font-black tracking-tight truncate leading-tight">
-                  {hoveredPoint.title}
-                </div>
-                <div className="text-[10px] text-white/40 uppercase tracking-[0.2em] truncate mt-1 font-bold">
-                  {hoveredPoint.artist}
-                </div>
-              </div>
-            </div>
-
-            {hoveredPoint.description && (
-              <div className="pt-3 border-t border-white/5">
-                <div className="text-[10px] text-indigo-400 font-black uppercase tracking-[0.3em] mb-2 opacity-50">
-                  情绪意境 archeology
-                </div>
-                <div className="text-[11px] text-white/70 italic leading-relaxed font-medium">
-                  &quot;{hoveredPoint.description}&quot;
-                </div>
-              </div>
-            )}
-
-            <div className="flex items-center gap-3 mt-1">
-              <div className="px-2 py-1 bg-white/5 rounded-lg border border-white/5 flex items-center gap-2">
-                <div
-                  className="w-1.5 h-1.5 rounded-full"
-                  style={{ backgroundColor: getPointColor(hoveredPoint.x, hoveredPoint.y) }}
-                />
-                <span className="text-[9px] font-black text-white/30 uppercase tracking-widest">
-                  {hoveredPoint.x.toFixed(2)}, {hoveredPoint.y.toFixed(2)}
-                </span>
-              </div>
-              <div className="px-2 py-1 bg-white/5 rounded-lg border border-white/5">
-                <span className="text-[9px] font-medium text-white/50">
-                  {getEmotionSourceLabel(hoveredPoint.source)}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-      {selectedIds.length === 1 &&
-        !hoveredPoint &&
-        !isDragging &&
+      <div aria-hidden="true" className="pointer-events-none text-body font-bold">
+        <span className="absolute left-1/2 top-1 -translate-x-1/2">有劲</span>
+        <span className="absolute bottom-1 left-1/2 -translate-x-1/2">安静</span>
+        <span className="absolute left-0 top-1/2 -translate-y-1/2 [writing-mode:vertical-rl]">
+          低沉
+        </span>
+        <span className="absolute right-0 top-1/2 -translate-y-1/2 [writing-mode:vertical-rl]">
+          明亮
+        </span>
+      </div>
+      {shownPoint &&
         (() => {
-          const p = points.find((p) => p.id === selectedIds[0]);
-          if (!p || !p.description) return null;
+          const { width, height, clientWidth } = canvasMetrics;
+          const spot = getPixelPos(shownPoint, width, height);
           return (
-            <motion.div
-              initial={{ opacity: 0, x: -20, y: 20 }}
-              animate={{ opacity: 1, x: 0, y: 0 }}
-              className="absolute bottom-24 left-10 z-[90] pointer-events-none w-[320px] bg-black/60 backdrop-blur-3xl rounded-[32px] border border-white/10 p-8 shadow-2xl overflow-hidden"
+            <div
+              className="pointer-events-none absolute z-10 flex w-[280px] max-w-full items-start gap-3 border-2 border-ink bg-sheet p-3"
+              style={{
+                left: Math.max(0, Math.min(spot.x + 24, clientWidth - 284)),
+                top: Math.max(0, Math.min(spot.y - 40, height - 150)),
+              }}
             >
-              {/* Tactical Accents */}
-              <div className="absolute top-0 left-0 w-12 h-12 border-t-2 border-l-2 border-indigo-500/30 rounded-tl-[32px]" />
-              <div className="absolute bottom-0 right-0 w-12 h-12 border-b-2 border-r-2 border-indigo-500/30 rounded-br-[32px]" />
-
-              <div className="relative space-y-6">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-2 h-2 bg-indigo-500 rounded-full animate-pulse shadow-[0_0_10px_#6366f1]" />
-                    <span className="text-[10px] text-indigo-400 font-black uppercase tracking-[0.4em]">
-                      深度意境解构 ANALYSIS
-                    </span>
-                  </div>
-                  <span className="text-[10px] text-white/20 font-mono">
-                    #{p.id.slice(0, 8).toUpperCase()}
-                  </span>
-                </div>
-
-                <div className="space-y-4">
-                  <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ duration: 1 }}
-                    className="text-sm text-white/90 font-medium italic leading-relaxed tracking-tight"
-                  >
-                    &quot;{p.description}&quot;
-                  </motion.div>
-
-                  <div className="grid grid-cols-2 gap-4 pt-4 border-t border-white/5">
-                    <div>
-                      <div className="text-[9px] text-white/20 uppercase font-black tracking-widest mb-1">
-                        坐标 VECTOR
-                      </div>
-                      <div className="text-xs font-mono text-indigo-400/80">
-                        {p.x.toFixed(3)}, {p.y.toFixed(3)}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[9px] text-white/20 uppercase font-black tracking-widest mb-1">
-                        维度 DOMAIN
-                      </div>
-                      <div className="text-xs font-mono text-emerald-400/80">
-                        {p.x >= 0 ? "BRIGHT" : "DARK"} / {p.y >= 0 ? "ENERGY" : "CALM"} ·{" "}
-                        {getEmotionSourceLabel(p.source)}
-                      </div>
-                    </div>
-                  </div>
-                </div>
+              <span className="relative h-12 w-12 shrink-0 overflow-hidden bg-paper">
+                <CoverImage
+                  src={shownPoint.cover}
+                  alt=""
+                  size="sm"
+                  sizes="48px"
+                  className="object-cover"
+                />
+              </span>
+              <div className="min-w-0 flex-1">
+                <b className="block truncate">{shownPoint.title}</b>
+                <span className="block truncate text-body text-soft">
+                  {formatArtist(shownPoint.artist)}
+                </span>
+                {shownPoint.description && (
+                  <p className="mt-1 line-clamp-3 text-body">{shownPoint.description}</p>
+                )}
+                <span className="mt-1 block text-body text-soft">
+                  {shownPoint.x >= 0 ? "明亮" : "低沉"}，{shownPoint.y >= 0 ? "有劲" : "安静"}，
+                  {getEmotionSourceLabel(shownPoint.source)}
+                </span>
               </div>
-            </motion.div>
+            </div>
           );
         })()}
     </div>

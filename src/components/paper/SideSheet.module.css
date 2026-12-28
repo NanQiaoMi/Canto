@@ -68,6 +68,8 @@
   margin-inline: -40px;
   padding-inline: 40px;
   overflow-y: auto;
+  scrollbar-color: rgb(var(--c-ink) / 0.35) transparent;
+  scrollbar-width: thin;
 }
 .foot {
   display: flex;

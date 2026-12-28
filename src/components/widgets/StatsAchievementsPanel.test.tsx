@@ -1,3 +1,5 @@
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Achievement, ListeningStats } from "@/store/statsAchievementsStore";
@@ -34,19 +36,8 @@ const stats: ListeningStats = {
 };
 
 vi.mock("framer-motion", () => ({
-  motion: {
-    div: "div",
-  },
-}));
-
-vi.mock("@/components/stats/StatsVisuals", () => ({
-  ActivityTrend: () => <div />,
-  AudioQualityGauge: () => <div />,
-  ListeningClock: () => <div />,
-  ListeningHeatmap: () => <div />,
-  MoodFlow: () => <div />,
-  MusicalDNARadar: () => <div />,
-  ProToolMasteryRadar: () => <div />,
+  AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  motion: { div: ({ children }: { children: React.ReactNode }) => <div>{children}</div> },
 }));
 
 vi.mock("@/store/statsAchievementsStore", () => ({
@@ -64,15 +55,30 @@ describe("StatsAchievementsPanel", () => {
   it("renders weekly momentum and streak summary on the overview tab", async () => {
     const { StatsAchievementsPanel } = await import("./StatsAchievementsPanel");
 
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 4, 20, 12));
     const html = renderToStaticMarkup(
       <StatsAchievementsPanel isOpen={true} onClose={() => undefined} />
     );
 
-    expect(html).toContain("每周势头");
-    expect(html).toContain("21 次播放");
-    expect(html).toContain("87 分钟 本周");
-    expect(html).toContain("连续听歌");
-    expect(html).toContain("3-day streak");
-    expect(html).toContain("最佳连续：3 天");
+    vi.useRealTimers();
+    expect(html).toContain("最近 7 天");
+    expect(html.replaceAll("<!-- -->", "")).toContain("放了 21 次，听了 1 小时 27 分钟");
+    expect(html).toContain("连着 3 天");
+    expect(html).toContain("最长 3 天");
+  });
+
+  it("没有流派记录时如实说没有，不拿示例数据充数", async () => {
+    const { StatsAchievementsPanel } = await import("./StatsAchievementsPanel");
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => root.render(<StatsAchievementsPanel isOpen onClose={() => undefined} />));
+    const tab = Array.from(container.querySelectorAll("button")).find(
+      (button) => button.textContent === "细看"
+    );
+    await act(async () => tab?.click());
+    expect(container.textContent).toContain("流派还没有记录");
+    expect(container.textContent).not.toContain("Electronic");
+    await act(async () => root.unmount());
   });
 });

@@ -40,37 +40,37 @@ export function buildOverviewMetrics(stats: Partial<ListeningStats>): MetricCard
   return [
     {
       id: "plays",
-      label: "Total plays",
+      label: "放过",
       value: String(stats.totalPlayCount || 0),
       tone: "amber",
     },
     {
       id: "time",
-      label: "Listening time",
+      label: "听了",
       value: `${Math.floor((stats.totalListenTime || 0) / 3600)}h`,
       tone: "emerald",
     },
     {
       id: "artists",
-      label: "Artists",
+      label: "歌手",
       value: String(stats.uniqueArtists || 0),
       tone: "violet",
     },
     {
       id: "albums",
-      label: "Albums",
+      label: "专辑",
       value: String(stats.uniqueAlbums || 0),
       tone: "blue",
     },
     {
       id: "songs",
-      label: "Songs",
+      label: "歌曲",
       value: String(stats.uniqueSongs || 0),
       tone: "pink",
     },
     {
       id: "completion",
-      label: "Completion",
+      label: "听完的",
       value: `${completionRate(stats)}%`,
       tone: "indigo",
     },
@@ -86,6 +86,22 @@ export function buildDailyHistory(stats: Partial<ListeningStats>): DailyHistoryR
       playCount: row.playCount || 0,
       listenMinutes: Math.round((row.listenTime || 0) / 60),
     }));
+}
+
+/** 截到今天的连续 count 天，没听歌的那天补 0，这样「最近 7 天」真的是 7 天 */
+export function fillRecentDays(
+  rows: ListeningStats["dailyPlayData"] | undefined,
+  count: number
+): ListeningStats["dailyPlayData"] {
+  const byDate = new Map((rows || []).map((row) => [row.date, row]));
+  return Array.from({ length: count }, (_, index) => {
+    const day = new Date();
+    day.setDate(day.getDate() - (count - 1 - index));
+    const date = [day.getFullYear(), day.getMonth() + 1, day.getDate()]
+      .map((part) => String(part).padStart(2, "0"))
+      .join("-");
+    return byDate.get(date) || { date, playCount: 0, listenTime: 0 };
+  });
 }
 
 export function buildWeeklyMomentum(stats: Partial<ListeningStats>): WeeklyMomentumModel {
@@ -122,7 +138,7 @@ export function buildListeningStreak(stats: Partial<ListeningStats>): ListeningS
       currentDays: 0,
       bestDays: 0,
       lastActiveDate: null,
-      label: "No streak",
+      label: "还没有连着听",
     };
   }
 
@@ -150,7 +166,7 @@ export function buildListeningStreak(stats: Partial<ListeningStats>): ListeningS
     currentDays,
     bestDays,
     lastActiveDate,
-    label: currentDays === 1 ? "1-day streak" : `${currentDays}-day streak`,
+    label: `连着 ${currentDays} 天`,
   };
 }
 
