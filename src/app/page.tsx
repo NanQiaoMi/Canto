@@ -6,6 +6,7 @@ import { useDynamicTheme } from "@/hooks/useDynamicTheme";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { useRestoreAfterHydration } from "@/hooks/useRestoreAfterHydration";
 import { useAmbientMotionGate } from "@/hooks/useAmbientMotionGate";
+import { useRestoreLocalSongDetails } from "@/hooks/useRestoreLocalSongDetails";
 
 import dynamic from "next/dynamic";
 
@@ -76,6 +77,7 @@ export default function Home() {
   useDynamicTheme();
   useKeyboardShortcuts();
   useAmbientMotionGate();
+  useRestoreLocalSongDetails();
 
   // S6-2c: 只启动一次显式 hydrate。恢复/初始化由 useRestoreAfterHydration 在
   // status 变为 ready 后触发；idle/hydrating 保持默认 UI，error 时跳过恢复但页面

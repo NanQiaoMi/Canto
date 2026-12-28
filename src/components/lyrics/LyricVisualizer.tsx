@@ -133,10 +133,13 @@ export const LyricVisualizer: React.FC<LyricVisualizerProps> = ({
     []
   );
 
+  // 手机上歌词区只有两三行高，空状态只留一句话和两个按钮
+  const isShortArea = containerHeight > 0 && containerHeight < 260;
+
   return (
     <div
       ref={lyricsContainerRef}
-      className="relative w-full h-full overflow-hidden px-8"
+      className={`relative w-full h-full overflow-hidden ${isShortArea ? "px-2" : "px-8"}`}
       style={{
         maskImage: isInstrumentalOrShort
           ? "none"
@@ -151,27 +154,33 @@ export const LyricVisualizer: React.FC<LyricVisualizerProps> = ({
           initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: shouldReduceMotion ? 0 : 0.35 }}
-          className={`w-full h-full flex flex-col justify-center ${alignmentClass} px-4 sm:px-12 text-center`}
+          className={`w-full h-full flex flex-col justify-center ${alignmentClass} sm:px-12 text-center`}
         >
-          <div className="w-12 h-12 rounded-2xl bg-white/10 backdrop-blur-xl border border-white/15 flex items-center justify-center mb-4 text-white/80 shadow-[0_0_25px_rgba(255,255,255,0.1)]">
-            <Music2 className="w-6 h-6" />
-          </div>
+          {!isShortArea && (
+            <div className="w-12 h-12 rounded-2xl bg-white/10 backdrop-blur-xl border border-white/15 flex items-center justify-center mb-4 text-white/80 shadow-[0_0_25px_rgba(255,255,255,0.1)]">
+              <Music2 className="w-6 h-6" />
+            </div>
+          )}
           <p className="text-xs uppercase tracking-[0.2em] text-white/50 mb-2 font-semibold">
             暂无同步歌词
           </p>
-          <p className="text-2xl font-bold text-white mb-2 tracking-tight">
-            {currentSong?.title || "暂无歌词同步"}
-          </p>
-          <p className="text-sm text-white/70 mb-6 font-medium">
-            {currentSong?.artist
-              ? `${currentSong.artist} 还没有可用歌词`
-              : "当前歌曲还没有可用歌词"}
-          </p>
+          {!isShortArea && (
+            <>
+              <p className="text-2xl font-bold text-white mb-2 tracking-tight">
+                {currentSong?.title || "暂无歌词同步"}
+              </p>
+              <p className="text-sm text-white/70 mb-6 font-medium">
+                {currentSong?.artist
+                  ? `${currentSong.artist} 还没有可用歌词`
+                  : "当前歌曲还没有可用歌词"}
+              </p>
+            </>
+          )}
           <div className="flex flex-wrap justify-center gap-3">
             <button
               type="button"
               onClick={() => openPanel("lyricsSearch")}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-black text-sm font-semibold hover:bg-white/90 shadow-lg transition-all active:scale-95"
+              className="inline-flex items-center gap-2 px-5 py-2.5 whitespace-nowrap rounded-xl bg-white text-black text-sm font-semibold hover:bg-white/90 shadow-lg transition-all active:scale-95"
             >
               <Search className="w-4 h-4" />
               搜索歌词
@@ -179,7 +188,7 @@ export const LyricVisualizer: React.FC<LyricVisualizerProps> = ({
             <button
               type="button"
               onClick={() => openPanel("lyricsImport")}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white/15 text-white text-sm font-medium hover:bg-white/25 border border-white/10 backdrop-blur-md transition-all active:scale-95"
+              className="inline-flex items-center gap-2 px-5 py-2.5 whitespace-nowrap rounded-xl bg-white/15 text-white text-sm font-medium hover:bg-white/25 border border-white/10 backdrop-blur-md transition-all active:scale-95"
             >
               <FileText className="w-4 h-4" />
               手动导入
@@ -280,6 +289,7 @@ export const LyricVisualizer: React.FC<LyricVisualizerProps> = ({
                 transition={
                   shouldReduceMotion ? { duration: 0 } : { duration: 0.45, ease: "easeOut" }
                 }
+                data-lyric-line
                 onClick={() => seekTo(lyric.time)}
                 title="点击跳转至此句播放"
                 className={`flex flex-col ${alignmentClass} transition-colors duration-300 cursor-pointer hover:opacity-95 active:scale-98`}

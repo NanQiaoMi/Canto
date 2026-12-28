@@ -1427,7 +1427,8 @@ export const useAudioPlayer = () => {
         const hits: {
           offline: Awaited<ReturnType<typeof getOfflineAudio>>;
           cache: Awaited<ReturnType<typeof getCachedAudio>>;
-        } = { offline: null, cache: null };
+          local: Awaited<ReturnType<typeof getStoredMusic>>;
+        } = { offline: null, cache: null, local: null };
 
         // S1-9：离线 / 本地导入 / 网络缓存 / 网络解析四路在 t0 并发，先成功者胜出。
         // 各路由闭包按当前歌曲绑定，未命中或不适用的分支直接返回 null，优先级保持不变：
@@ -1470,6 +1471,7 @@ export const useAudioPlayer = () => {
               if (!storedMusic?.fileData) return null;
               const storedUrl = createBlobUrlFromStoredMusic(storedMusic);
               if (!storedUrl) return null;
+              hits.local = storedMusic;
               return {
                 url: storedUrl,
                 cleanup: () => BlobUrlRegistry.getInstance().revoke(storedUrl),
@@ -1570,6 +1572,11 @@ export const useAudioPlayer = () => {
                 `[useAudioPlayer] 🚀 命中本地离线母带文件 (0ms 纯本地直读秒播): 《${currentSong.title}》- ${(hits.offline.fileSize / 1024 / 1024).toFixed(2)}MB`
               );
             } else if (firstSound.kind === "local") {
+              // 随歌曲导入的歌词优先于下面的联网歌词
+              if (hits.local?.lyrics && !currentSong.lyrics) {
+                currentSong.lyrics = hits.local.lyrics;
+                commitCurrentSongLyrics(hits.local.lyrics);
+              }
               console.info(
                 `[useAudioPlayer] 📁 命中本地导入音频 (0ms 直读): 《${currentSong.title}》`
               );

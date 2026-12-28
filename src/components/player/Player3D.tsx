@@ -9,6 +9,7 @@ import type { MotionValue } from "framer-motion";
 import { useAudioStore } from "@/store/audioStore";
 import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import { usePlayerStore, type LoopMode } from "@/store/playerStore";
+import type { AudioError } from "@/store/audioStore";
 import { MISSING_AUDIO_SOURCE_HELP_TEXT } from "@/lib/audio/playableAudioSource";
 import { usePanelStore } from "@/store/panelStore";
 import { useUiShellStore } from "@/store/uiShellStore";
@@ -20,6 +21,7 @@ import { getAudioAnalyser } from "@/hooks/useAudioPlayer";
 import { analyserHub } from "@/lib/audio/AnalyserHub";
 import { AudioEngine } from "@/lib/audio/AudioEngine";
 import { AppleAudioSourceIndicator } from "@/components/player/AppleAudioSourceIndicator";
+import { usePlayerLayout } from "@/hooks/usePlayerLayout";
 import { smoothAudioValue } from "@/lib/audio/audioMotionSmoothing";
 import { usePlaybackRuntimeStore } from "@/store/playbackRuntimeStore";
 import {
@@ -44,6 +46,7 @@ import {
   Volume2,
   VolumeX,
   ListMusic,
+  Maximize2,
 } from "lucide-react";
 
 const CHUNK_RETRY_PREFIX = "dynamic-import-retry:";
@@ -180,6 +183,21 @@ const APPLE_SPRING_CONFIG = {
 
 const DEFAULT_COVER_SRC = "/default-cover.svg";
 
+/** 播放器抛出的原始错误是英文，界面只给中文说明；原文仍在控制台可查 */
+function describePlaybackError(error: AudioError): string {
+  const isReadable = /[\u4e00-\u9fff]/.test(error.message);
+  if (error.type === "network") {
+    return isReadable ? `${error.message}：请检查网络连接后重试` : "网络连接有问题，请检查后重试";
+  }
+  if (error.type === "load") {
+    const reason = isReadable ? error.message : "这首歌的音频无法播放";
+    return reason.includes(MISSING_AUDIO_SOURCE_HELP_TEXT)
+      ? reason
+      : `${reason}：${MISSING_AUDIO_SOURCE_HELP_TEXT}`;
+  }
+  return isReadable ? error.message : "播放失败，请重试或更换音源";
+}
+
 const DEFAULT_THEME_PRIMARY = "rgba(0, 0, 0, 0.9)";
 
 const CoverWith3DEffect: React.FC<CoverWith3DEffectProps> = memo(
@@ -233,7 +251,7 @@ const CoverWith3DEffect: React.FC<CoverWith3DEffectProps> = memo(
     return (
       <motion.div
         layoutId={albumId ? `album-cover-${albumId}` : undefined}
-        className="relative w-full max-w-[460px] mx-auto lg:mx-0"
+        className="relative w-full"
         animate={{
           rotateX: shouldReduceMotion ? 0 : tilt.x,
           rotateY: shouldReduceMotion ? 0 : tilt.y,
@@ -311,6 +329,7 @@ CoverWith3DEffect.displayName = "CoverWith3DEffect";
 
 export const Player3D: React.FC = () => {
   const shouldReduceMotion = useReducedMotion();
+  const layout = usePlayerLayout();
   const isPlaying = usePlaybackClock((state) => state.isPlaying);
   const playbackPhase = usePlaybackRuntimeStore((state) => state.phase);
   const isVisualPlaybackActive = isPlayer3DVisualsActive(
@@ -459,13 +478,6 @@ export const Player3D: React.FC = () => {
   );
 
   const trackChangeMotion = getPlayer3DTrackMotion(shouldReduceMotion === true);
-  const errorDetail =
-    error?.type === "network"
-      ? "请检查网络连接后重试"
-      : error?.type === "load"
-        ? MISSING_AUDIO_SOURCE_HELP_TEXT
-        : null;
-
   return (
     <Surface
       level="base"
@@ -477,61 +489,78 @@ export const Player3D: React.FC = () => {
         intensity={1}
       />
 
-      <div className="w-full max-w-7xl mx-auto h-[90vh] px-8 lg:px-16 flex flex-col">
+      <div
+        className={`w-full max-w-7xl mx-auto h-full flex flex-col ${
+          layout.phone ? "px-4" : "px-8 lg:px-16"
+        }`}
+        style={{ paddingTop: layout.paddingTop, paddingBottom: layout.paddingBottom }}
+      >
         {/* 主要内容区域：无额外外框，直接落在底层画布上 */}
-        <div className="flex-1 flex items-center min-h-0">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center w-full">
+        <div className="flex-1 min-h-0">
+          <div
+            className={
+              layout.twoColumns
+                ? "grid grid-cols-2 grid-rows-[minmax(0,1fr)] gap-12 items-center w-full h-full"
+                : "flex flex-col items-center gap-3 w-full h-full"
+            }
+          >
             {/* 左侧列：封面、曲目信息与克制操作 */}
             <motion.div
-              className="flex flex-col items-center lg:items-start lg:pl-8"
+              className={`flex flex-col min-w-0 shrink-0 ${
+                layout.twoColumns ? "items-start lg:pl-8" : "items-center w-full"
+              }`}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
             >
-              <AnimatePresence initial={false} mode={PLAYER3D_PRESENCE_MODE}>
-                {currentSong ? (
-                  <motion.div
-                    key={`cover-${currentSong.id}`}
-                    className="relative z-10 w-full"
-                    initial={trackChangeMotion.initial}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={trackChangeMotion.exit}
-                    transition={trackChangeMotion.transition}
-                  >
-                    <CoverWith3DEffect
-                      cover={currentSong.cover}
-                      title={currentSong.title}
-                      isPlaying={isVisualPlaybackActive}
-                      albumId={currentSong.id}
-                      auraOpacity={auraOpacity}
-                      coverScale={coverScale}
-                      themeColors={themeColors}
-                    />
-                  </motion.div>
-                ) : (
-                  <motion.div
-                    key="empty-cover"
-                    className="relative z-10 w-full"
-                    initial={trackChangeMotion.initial}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={trackChangeMotion.exit}
-                    transition={trackChangeMotion.transition}
-                  >
-                    <div className="relative w-full max-w-[460px] aspect-square rounded-card border border-line-strong bg-surface-content shadow-stage flex items-center justify-center mx-auto lg:mx-0">
-                      <svg
-                        className="w-20 h-20 text-fg-tertiary"
-                        fill="currentColor"
-                        viewBox="0 0 24 24"
+              {layout.coverSize > 0 && (
+                <div className="relative mb-5" style={{ width: layout.coverSize }}>
+                  <AnimatePresence initial={false} mode={PLAYER3D_PRESENCE_MODE}>
+                    {currentSong ? (
+                      <motion.div
+                        key={`cover-${currentSong.id}`}
+                        className="relative z-10 w-full"
+                        initial={trackChangeMotion.initial}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={trackChangeMotion.exit}
+                        transition={trackChangeMotion.transition}
                       >
-                        <path d="M12 6v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
-                      </svg>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                        <CoverWith3DEffect
+                          cover={currentSong.cover}
+                          title={currentSong.title}
+                          isPlaying={isVisualPlaybackActive}
+                          albumId={currentSong.id}
+                          auraOpacity={auraOpacity}
+                          coverScale={coverScale}
+                          themeColors={themeColors}
+                        />
+                      </motion.div>
+                    ) : (
+                      <motion.div
+                        key="empty-cover"
+                        className="relative z-10 w-full"
+                        initial={trackChangeMotion.initial}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={trackChangeMotion.exit}
+                        transition={trackChangeMotion.transition}
+                      >
+                        <div className="relative w-full aspect-square rounded-card border border-line-strong bg-surface-content shadow-stage flex items-center justify-center">
+                          <svg
+                            className="w-20 h-20 text-fg-tertiary"
+                            fill="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path d="M12 6v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
+                          </svg>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
 
               <motion.div
-                className="mt-8 text-center lg:text-left w-full max-w-[460px]"
+                className={`w-full max-w-[500px] ${layout.twoColumns ? "text-left" : "text-center"}`}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, delay: 0.2 }}
@@ -545,16 +574,22 @@ export const Player3D: React.FC = () => {
                     exit={trackChangeMotion.exit}
                     transition={trackChangeMotion.transition}
                   >
-                    <div className="mb-2.5 flex justify-center lg:justify-start">
-                      <AppleAudioSourceIndicator />
-                    </div>
+                    {!layout.compactInfo && (
+                      <div
+                        className={`mb-2.5 flex ${
+                          layout.twoColumns ? "justify-start" : "justify-center"
+                        }`}
+                      >
+                        <AppleAudioSourceIndicator />
+                      </div>
+                    )}
                     <h2 className="text-display font-semibold text-fg tracking-tight truncate">
                       {currentSong?.title || "未选择歌曲"}
                     </h2>
                     <p className="text-subhead text-fg-secondary truncate mt-1.5">
                       {currentSong?.artist || "请选择歌曲播放"}
                     </p>
-                    {currentSong?.album && (
+                    {currentSong?.album && !layout.compactInfo && (
                       <p className="text-caption text-fg-tertiary mt-1 truncate">
                         {currentSong.album}
                       </p>
@@ -564,7 +599,7 @@ export const Player3D: React.FC = () => {
               </motion.div>
 
               <motion.div
-                className="flex items-center gap-3 mt-6"
+                className="flex items-center gap-2 mt-4"
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, delay: 0.3 }}
@@ -591,6 +626,18 @@ export const Player3D: React.FC = () => {
                   type="button"
                   whileHover={{ scale: 1.04 }}
                   whileTap={{ scale: 0.94 }}
+                  onClick={() => setShowFullscreenLyrics(true)}
+                  aria-label="全屏歌词"
+                  title="全屏歌词"
+                  className="w-11 h-11 rounded-full flex items-center justify-center border border-line-strong bg-surface-float backdrop-blur-glass shadow-raise hover:shadow-float text-fg-secondary transition-all hover:text-fg hover:border-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60"
+                >
+                  <Maximize2 className="w-5 h-5" />
+                </motion.button>
+
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.04 }}
+                  whileTap={{ scale: 0.94 }}
                   onClick={() => {
                     setIsTransitioning(true);
                     requestAnimationFrame(() => {
@@ -607,23 +654,20 @@ export const Player3D: React.FC = () => {
               </motion.div>
             </motion.div>
 
-            {/* 右侧歌词区域：无外层卡片装饰 */}
+            {/* 歌词区域：点空白处进全屏；点歌词行只跳转，点按钮只做按钮的事 */}
             <motion.div
-              role="button"
-              tabIndex={0}
-              aria-label="点击进入全屏歌词"
-              className="w-full h-[500px] lg:h-[600px] cursor-pointer relative overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 rounded-card"
+              data-testid="player-lyrics-area"
+              className={`w-full min-w-0 cursor-pointer relative overflow-hidden rounded-card ${
+                layout.twoColumns ? "h-full max-h-[600px]" : "flex-1 min-h-0"
+              }`}
               initial={{ opacity: 0, x: 30 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1], delay: 0.1 }}
-              onClick={() => setShowFullscreenLyrics(true)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setShowFullscreenLyrics(true);
-                }
+              onClick={(e) => {
+                if ((e.target as Element).closest("button, [data-lyric-line]")) return;
+                setShowFullscreenLyrics(true);
               }}
-              title="点击进入全屏歌词"
+              title="点击空白处进入全屏歌词"
             >
               <LyricVisualizer key={currentSong?.id} />
             </motion.div>
@@ -632,14 +676,16 @@ export const Player3D: React.FC = () => {
 
         {/* 下方播放控制：全页唯一的 float 磨砂浮层 */}
         <motion.div
-          className="mt-8 pb-4"
+          className="mt-5"
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.4 }}
         >
           <Surface
             level="float"
-            className="relative overflow-hidden max-w-4xl mx-auto px-6 sm:px-8 py-5"
+            className={`relative overflow-hidden max-w-4xl mx-auto ${
+              layout.phone ? "px-3 py-3" : "px-8 py-4"
+            }`}
           >
             {/* Subtle top-left liquid-glass specular highlight sheen */}
             <div
@@ -657,20 +703,15 @@ export const Player3D: React.FC = () => {
                   pointA={pointA}
                   pointB={pointB}
                   onSeek={seekTo}
-                  accentColor={
-                    themeColors && themeColors.primary !== "rgba(0, 0, 0, 0.9)"
-                      ? themeColors.primary
-                      : undefined
-                  }
                   disabled={!currentSong}
                   loadingShimmer={isPlayerViewActive && Boolean(currentSong)}
                 />
               </div>
 
               {/* 控制按钮 */}
-              <div className="flex items-center justify-between">
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center">
                 {/* 左侧控制 */}
-                <div className="flex items-center gap-3">
+                <div className={`flex items-center ${layout.phone ? "" : "gap-3"}`}>
                   <motion.button
                     type="button"
                     whileHover={{ scale: 1.05 }}
@@ -734,7 +775,9 @@ export const Player3D: React.FC = () => {
                 </div>
 
                 {/* 中间播放控制 */}
-                <div className="flex items-center gap-6">
+                <div
+                  className={`flex items-center ${layout.phone ? "min-[360px]:gap-2" : "gap-6"}`}
+                >
                   <motion.button
                     type="button"
                     whileHover={{ scale: 1.08 }}
@@ -742,9 +785,9 @@ export const Player3D: React.FC = () => {
                     onClick={prevSong}
                     disabled={!currentSong}
                     aria-label="上一首"
-                    className="p-3 rounded-full text-fg-secondary hover:text-fg hover:bg-white/[0.06] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-30"
+                    className={`${layout.phone ? "p-1.5" : "p-3"} rounded-full text-fg-secondary hover:text-fg hover:bg-white/[0.06] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-30`}
                   >
-                    <SkipBack className="w-7 h-7" />
+                    <SkipBack className={layout.phone ? "w-6 h-6" : "w-7 h-7"} />
                   </motion.button>
 
                   <motion.button
@@ -765,7 +808,7 @@ export const Player3D: React.FC = () => {
                     aria-busy={isPlaybackPending}
                     aria-label={isPlaybackPending ? "正在加载或缓冲" : isPlaying ? "暂停" : "播放"}
                     title={isPlaybackPending ? "正在加载或缓冲" : isPlaying ? "暂停" : "播放"}
-                    className={`w-16 h-16 rounded-full bg-fg text-surface-base shadow-glow hover:scale-105 hover:bg-white/95 flex items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-30 ${
+                    className={`${layout.phone ? "w-[52px] h-[52px]" : "w-16 h-16"} rounded-full bg-fg text-surface-base shadow-glow hover:scale-105 hover:bg-white/95 flex items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-30 ${
                       isPlaybackPending ? "ring-4 ring-white/25" : ""
                     }`}
                   >
@@ -783,14 +826,14 @@ export const Player3D: React.FC = () => {
                     onClick={nextSong}
                     disabled={!currentSong}
                     aria-label="下一首"
-                    className="p-3 rounded-full text-fg-secondary hover:text-fg hover:bg-white/[0.06] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-30"
+                    className={`${layout.phone ? "p-1.5" : "p-3"} rounded-full text-fg-secondary hover:text-fg hover:bg-white/[0.06] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-30`}
                   >
-                    <SkipForward className="w-7 h-7" />
+                    <SkipForward className={layout.phone ? "w-6 h-6" : "w-7 h-7"} />
                   </motion.button>
                 </div>
 
                 {/* 右侧音量与队列控制 */}
-                <div className="flex items-center gap-3">
+                <div className={`flex items-center justify-end ${layout.phone ? "" : "gap-3"}`}>
                   <motion.button
                     type="button"
                     whileHover={{ scale: 1.05 }}
@@ -805,16 +848,19 @@ export const Player3D: React.FC = () => {
                       <Volume2 className="w-5 h-5" />
                     )}
                   </motion.button>
-                  <input
-                    type="range"
-                    min="0"
-                    max="1"
-                    step="0.01"
-                    value={isMuted ? 0 : volume}
-                    onChange={(e) => setVolume(parseFloat(e.target.value))}
-                    aria-label="音量"
-                    className="w-24 h-1.5 bg-white/20 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:bg-emphasis [&::-webkit-slider-thumb]:rounded-full"
-                  />
+                  {/* 手机上用机身音量键，这里只留静音 */}
+                  {!layout.phone && (
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.01"
+                      value={isMuted ? 0 : volume}
+                      onChange={(e) => setVolume(parseFloat(e.target.value))}
+                      aria-label="音量"
+                      className="w-24 h-1.5 bg-white/20 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:bg-emphasis [&::-webkit-slider-thumb]:rounded-full"
+                    />
+                  )}
 
                   <motion.button
                     type="button"
@@ -823,7 +869,7 @@ export const Player3D: React.FC = () => {
                     onClick={() => togglePanel("shelf3D")}
                     aria-label="3D 空间唱片架"
                     aria-pressed={isQueueOpen}
-                    className={`p-2 rounded-control transition-all ml-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
+                    className={`p-2 rounded-control transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
                       isQueueOpen
                         ? "text-fg bg-white/15 shadow-glow"
                         : "text-fg-secondary hover:text-fg hover:bg-white/[0.06]"
@@ -853,7 +899,7 @@ export const Player3D: React.FC = () => {
         onClick={handleBack}
         aria-label="返回首页"
         title="返回首页"
-        className="absolute top-8 right-8 w-11 h-11 rounded-full bg-surface-float backdrop-blur-glass border border-line-strong shadow-raise hover:shadow-float text-fg-secondary flex items-center justify-center transition-all hover:text-fg hover:border-white/25 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 z-50"
+        className={`absolute ${layout.phone ? "top-3 right-3" : "top-8 right-8"} w-11 h-11 rounded-full bg-surface-float backdrop-blur-glass border border-line-strong shadow-raise hover:shadow-float text-fg-secondary flex items-center justify-center transition-all hover:text-fg hover:border-white/25 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 z-50`}
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.4, duration: 0.3 }}
@@ -870,24 +916,29 @@ export const Player3D: React.FC = () => {
 
       <AnimatePresence>
         {error && (
-          <motion.div
-            initial={{ opacity: 0, y: 20, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            transition={{ duration: 0.2 }}
-            className="absolute bottom-8 left-1/2 -translate-x-1/2 z-50"
+          <div
+            className="absolute inset-x-4 z-50 flex justify-center pointer-events-none"
+            style={{ bottom: layout.dockHeight + layout.paddingBottom + 12 }}
           >
-            <Toast
-              kind="error"
-              message={errorDetail ? `${error.message}：${errorDetail}` : error.message}
-              action={
-                error.type === "network"
-                  ? { label: "重试", onClick: () => window.location.reload() }
-                  : undefined
-              }
-              onClose={clearError}
-            />
-          </motion.div>
+            <motion.div
+              initial={{ opacity: 0, y: 20, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 20, scale: 0.95 }}
+              transition={{ duration: 0.2 }}
+              className="pointer-events-auto max-w-md"
+            >
+              <Toast
+                kind="error"
+                message={describePlaybackError(error)}
+                action={
+                  error.type === "network"
+                    ? { label: "重试", onClick: () => window.location.reload() }
+                    : undefined
+                }
+                onClose={clearError}
+              />
+            </motion.div>
+          </div>
         )}
       </AnimatePresence>
     </Surface>

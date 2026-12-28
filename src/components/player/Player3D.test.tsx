@@ -12,11 +12,15 @@ const player3DTestState = vi.hoisted(() => ({
   themeColors: null as { primary: string; secondary: string; accent: string } | null,
   getAudioAnalyser: vi.fn(() => null),
   resumeAudioContext: vi.fn(() => Promise.resolve()),
+  fullscreenRenders: 0,
   motionExitTargets: [] as Array<{ childTypes: string[]; exit: unknown }>,
 }));
 
 vi.mock("next/dynamic", () => ({
-  default: () => () => null,
+  default: () => (props: { isOpen?: boolean }) => {
+    if (props.isOpen) player3DTestState.fullscreenRenders += 1;
+    return null;
+  },
 }));
 
 vi.mock("next/image", async () => {
@@ -510,9 +514,7 @@ describe("Player3D", () => {
     expect(baseSurfaces).toHaveLength(1);
     expect(floatSurfaces).toHaveLength(1);
 
-    const lyricsRegion = host.querySelector<HTMLElement>('[aria-label="点击进入全屏歌词"]');
-    expect(lyricsRegion?.getAttribute("role")).toBe("button");
-    expect(lyricsRegion?.getAttribute("tabindex")).toBe("0");
+    expect(host.querySelector('button[aria-label="全屏歌词"]')).not.toBeNull();
   });
 
   it("toggles favorite with liquid-glass styling and warm rose danger glow instead of saturated pink", async () => {
@@ -590,5 +592,36 @@ describe("Player3D", () => {
     });
 
     expect(useAudioStore.getState().error).toBeNull();
+  });
+
+  it("explains raw media errors in Chinese", async () => {
+    useAudioStore.setState({
+      error: {
+        type: "load",
+        message: "Audio file is not available. (code 4): MEDIA_ELEMENT_ERROR: Format error",
+        timestamp: Date.now(),
+      },
+    });
+    await act(async () => root.render(<Player3D />));
+    const text = host.querySelector('[role="alert"]')?.textContent ?? "";
+    expect(text).toContain("这首歌的音频无法播放");
+    expect(text).not.toMatch(/MEDIA_ELEMENT|not available/);
+  });
+
+  it("opens fullscreen lyrics from blank space only, not from lyric lines or buttons", async () => {
+    await act(async () => root.render(<Player3D />));
+    const area = host.querySelector<HTMLElement>('[data-testid="player-lyrics-area"]')!;
+    const line = document.createElement("div");
+    line.setAttribute("data-lyric-line", "");
+    const button = document.createElement("button");
+    area.append(line, button);
+    player3DTestState.fullscreenRenders = 0;
+    await act(async () => line.click());
+    await act(async () => button.click());
+    expect(player3DTestState.fullscreenRenders).toBe(0);
+    await act(async () => area.click());
+    expect(player3DTestState.fullscreenRenders).toBeGreaterThan(0);
+    line.remove();
+    button.remove();
   });
 });

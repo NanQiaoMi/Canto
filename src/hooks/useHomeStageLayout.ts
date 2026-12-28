@@ -63,10 +63,15 @@ const subscribe = (onChange: () => void) => {
 const getSnapshot = () => `${window.innerWidth}x${window.innerHeight}`;
 const getServerSnapshot = () => "1400x900";
 
-export function useHomeStageLayout(): HomeStageLayout {
+export function useViewportSize(): { width: number; height: number } {
   const viewport = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   return useMemo(() => {
     const [width, height] = viewport.split("x").map(Number);
-    return computeHomeStageLayout(width, height);
+    return { width, height };
   }, [viewport]);
+}
+
+export function useHomeStageLayout(): HomeStageLayout {
+  const { width, height } = useViewportSize();
+  return useMemo(() => computeHomeStageLayout(width, height), [width, height]);
 }
