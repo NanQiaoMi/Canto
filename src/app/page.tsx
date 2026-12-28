@@ -40,17 +40,9 @@ const DesktopLyrics = dynamic(
   () => import("@/components/features-v7/DesktopLyrics").then((m) => m.DesktopLyrics),
   { ssr: false }
 );
-const GlassRadarWidget = dynamic(
-  () => import("@/components/widgets/GlassRadarWidget").then((m) => m.GlassRadarWidget),
-  { ssr: false }
-);
 const MusicLibrarySyncProvider = dynamic(
   () =>
     import("@/components/library/MusicLibrarySyncProvider").then((m) => m.MusicLibrarySyncProvider),
-  { ssr: false }
-);
-const MusicBackstory = dynamic(
-  () => import("@/components/widgets/MusicBackstory").then((m) => m.MusicBackstory),
   { ssr: false }
 );
 
@@ -70,7 +62,6 @@ import { getHydrationStatus } from "@/lib/hydrationStatus";
  * - HomeView / PlayerView: Decoupled UI modules for different application states.
  */
 export default function Home() {
-  const currentView = useUiShellStore((state) => state.currentView);
   const isTransitioning = useUiShellStore((state) => state.isTransitioning);
 
   // Initialize Global Services & Hooks
@@ -118,12 +109,6 @@ export default function Home() {
         <VisualizationView />
       </PanelErrorBoundary>
       <DesktopLyrics />
-      {currentView === "player" && (
-        <PanelErrorBoundary panelName="Player HUD Overlay">
-          <GlassRadarWidget />
-          <MusicBackstory />
-        </PanelErrorBoundary>
-      )}
       <MusicLibrarySyncProvider />
       <Apple3DQueueDrawer />
 

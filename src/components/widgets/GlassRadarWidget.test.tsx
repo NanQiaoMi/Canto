@@ -112,17 +112,28 @@ describe("GlassRadarWidget", () => {
       root.render(<GlassRadarWidget />);
     });
 
-    const toggle = container.querySelector(".cursor-pointer");
+    const toggle = container.querySelector('button[aria-label="情绪标记"]');
     expect(toggle).not.toBeNull();
 
     await act(async () => {
       toggle?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
 
-    expect(container.textContent).toContain("情绪偏好矩阵");
-    expect(container.textContent).toContain("高能明亮");
-    expect(container.textContent).toContain("忧郁阴影");
-    expect(container.textContent).toContain("平静低沉");
-    expect(container.textContent).toContain("欢快明亮");
+    const text = document.querySelector("[data-widget-popover]")?.textContent;
+    expect(text).toContain("情绪偏好矩阵");
+    expect(text).toContain("高能明亮");
+    expect(text).toContain("忧郁阴影");
+    expect(text).toContain("平静低沉");
+    expect(text).toContain("欢快明亮");
+
+    // Esc 与点外面都收起，且不把这次 Esc 漏给全局「返回首页」
+    const leaked = vi.fn();
+    window.addEventListener("keydown", leaked);
+    await act(async () => {
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    window.removeEventListener("keydown", leaked);
+    expect(document.querySelector("[data-widget-popover]")).toBeNull();
+    expect(leaked).not.toHaveBeenCalled();
   });
 });

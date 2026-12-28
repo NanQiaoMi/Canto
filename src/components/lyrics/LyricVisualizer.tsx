@@ -157,19 +157,17 @@ export const LyricVisualizer: React.FC<LyricVisualizerProps> = ({
           className={`w-full h-full flex flex-col justify-center ${alignmentClass} sm:px-12 text-center`}
         >
           {!isShortArea && (
-            <div className="w-12 h-12 rounded-2xl bg-white/10 backdrop-blur-xl border border-white/15 flex items-center justify-center mb-4 text-white/80 shadow-[0_0_25px_rgba(255,255,255,0.1)]">
+            <div className="mb-4 text-fg-tertiary">
               <Music2 className="w-6 h-6" />
             </div>
           )}
-          <p className="text-xs uppercase tracking-[0.2em] text-white/50 mb-2 font-semibold">
-            暂无同步歌词
-          </p>
+          <p className="text-body text-fg-tertiary mb-2">暂无同步歌词</p>
           {!isShortArea && (
             <>
-              <p className="text-2xl font-bold text-white mb-2 tracking-tight">
+              <p className="text-title font-semibold text-fg mb-2 tracking-tight">
                 {currentSong?.title || "暂无歌词同步"}
               </p>
-              <p className="text-sm text-white/70 mb-6 font-medium">
+              <p className="text-body text-fg-secondary mb-6">
                 {currentSong?.artist
                   ? `${currentSong.artist} 还没有可用歌词`
                   : "当前歌曲还没有可用歌词"}
@@ -180,7 +178,7 @@ export const LyricVisualizer: React.FC<LyricVisualizerProps> = ({
             <button
               type="button"
               onClick={() => openPanel("lyricsSearch")}
-              className="inline-flex items-center gap-2 px-5 py-2.5 whitespace-nowrap rounded-xl bg-white text-black text-sm font-semibold hover:bg-white/90 shadow-lg transition-all active:scale-95"
+              className="inline-flex items-center gap-2 px-5 py-2.5 whitespace-nowrap rounded-control bg-white/15 text-fg text-body font-medium hover:bg-white/20 transition-colors"
             >
               <Search className="w-4 h-4" />
               搜索歌词
@@ -188,7 +186,7 @@ export const LyricVisualizer: React.FC<LyricVisualizerProps> = ({
             <button
               type="button"
               onClick={() => openPanel("lyricsImport")}
-              className="inline-flex items-center gap-2 px-5 py-2.5 whitespace-nowrap rounded-xl bg-white/15 text-white text-sm font-medium hover:bg-white/25 border border-white/10 backdrop-blur-md transition-all active:scale-95"
+              className="inline-flex items-center gap-2 px-5 py-2.5 whitespace-nowrap rounded-control text-fg-secondary text-body hover:text-fg hover:bg-white/[0.06] border border-line-strong transition-colors"
             >
               <FileText className="w-4 h-4" />
               手动导入
@@ -203,14 +201,7 @@ export const LyricVisualizer: React.FC<LyricVisualizerProps> = ({
           transition={{ duration: 0.4, ease: "easeOut" }}
           className="w-full h-full flex flex-col justify-center items-center text-center px-4"
         >
-          {/* 纯音乐光环微标 */}
-          <motion.div
-            animate={{ scale: [1, 1.05, 1], opacity: [0.85, 1, 0.85] }}
-            transition={{ repeat: Infinity, duration: 3.5, ease: "easeInOut" }}
-            className="w-14 h-14 rounded-2xl bg-white/10 backdrop-blur-2xl border border-white/20 flex items-center justify-center mb-6 text-white shadow-[0_0_35px_rgba(255,255,255,0.18)]"
-          >
-            <Music2 className="w-7 h-7 text-white" />
-          </motion.div>
+          {!isShortArea && <Music2 className="mb-6 w-7 h-7 text-fg-tertiary" />}
 
           <div className="space-y-4 max-w-lg">
             {lyrics.merged.map((lyric, idx) => {
@@ -237,7 +228,7 @@ export const LyricVisualizer: React.FC<LyricVisualizerProps> = ({
                   {isCurrent && (
                     <motion.div
                       layoutId="instrumentalUnderline"
-                      className="mt-3.5 h-1 rounded-full bg-gradient-to-r from-transparent via-white to-transparent shadow-[0_0_12px_rgba(255,255,255,0.8)]"
+                      className="mt-3 h-0.5 rounded-full bg-emphasis"
                       style={{ width: "48%" }}
                     />
                   )}

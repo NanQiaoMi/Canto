@@ -70,17 +70,13 @@ describe("GlassProgressBar component", () => {
     expect(html).toContain("width:30%");
   });
 
-  it("applies custom dynamic accent color correctly", () => {
+  it("keeps a plain white fill without a permanent sweep", () => {
     const html = renderToStaticMarkup(
-      <GlassProgressBar
-        currentTime={50}
-        duration={100}
-        accentColor="rgb(236, 72, 153)"
-        onSeek={vi.fn()}
-      />
+      <GlassProgressBar currentTime={50} duration={100} onSeek={vi.fn()} />
     );
 
-    expect(html).toContain("rgb(236, 72, 153)");
+    expect(html).toContain("rgba(255,255,255,0.92)");
+    expect(html).not.toContain("shimmer");
   });
 
   it("gracefully displays 0:00 when duration is unavailable", () => {

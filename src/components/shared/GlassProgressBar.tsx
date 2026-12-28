@@ -12,7 +12,6 @@ export interface GlassProgressBarProps {
   pointA?: number | null;
   pointB?: number | null;
   onSeek: (time: number) => void;
-  accentColor?: string;
   className?: string;
   showTimeLabels?: boolean;
   disabled?: boolean;
@@ -39,7 +38,6 @@ export const GlassProgressBar: React.FC<GlassProgressBarProps> = memo(
     pointA = null,
     pointB = null,
     onSeek,
-    accentColor,
     className = "",
     showTimeLabels = true,
     disabled = false,
@@ -233,15 +231,15 @@ export const GlassProgressBar: React.FC<GlassProgressBarProps> = memo(
       <div className={`w-full flex flex-col select-none group/progressbar ${className}`}>
         {/* Apple Refined Time Labels */}
         {showTimeLabels && (
-          <div className="flex justify-between items-center text-[11px] font-mono mb-1.5 px-0.5 tracking-wider font-medium">
-            <span className="tabular-nums text-white/80 font-medium select-none">
+          <div className="flex justify-between items-center text-caption mb-1 px-0.5">
+            <span className="tabular-nums text-fg-secondary select-none">
               {formatTime(displayCurrentTime)}
             </span>
             <button
               type="button"
               onClick={toggleTimeDisplayMode}
               disabled={!hasValidDuration}
-              className="tabular-nums text-white/50 hover:text-white/90 active:scale-95 transition-all text-right cursor-pointer select-none"
+              className="tabular-nums text-fg-tertiary hover:text-fg transition-colors text-right cursor-pointer select-none"
               title="点击切换总时长 / 剩余倒计时"
             >
               {rightTimeLabel}
@@ -275,7 +273,7 @@ export const GlassProgressBar: React.FC<GlassProgressBarProps> = memo(
         >
           {/* Inner Morphing Track (Apple 4px -> 6px Spring Transition) */}
           <div
-            className={`w-full relative rounded-full overflow-hidden transition-all duration-200 ease-out bg-white/[0.12] backdrop-blur-md ${
+            className={`w-full relative rounded-full overflow-hidden transition-all duration-200 ease-out bg-white/[0.12] ${
               isHovered || isDragging ? "h-1.5 bg-white/[0.18]" : "h-1"
             }`}
           >
@@ -310,35 +308,13 @@ export const GlassProgressBar: React.FC<GlassProgressBarProps> = memo(
               pointBPercent !== null &&
               pointBPercent > pointAPercent && (
                 <div
-                  className="absolute top-0 bottom-0 bg-gradient-to-r from-purple-500/35 via-indigo-500/35 to-purple-500/35 border-x border-white/40 pointer-events-none z-10 rounded-sm"
+                  className="absolute top-0 bottom-0 bg-white/30 border-x border-white/60 pointer-events-none z-10 rounded-sm"
                   style={{
                     left: `${pointAPercent}%`,
                     width: `${pointBPercent - pointAPercent}%`,
                   }}
                 />
               )}
-
-            {/* AB Loop Point A Marker */}
-            {abLoopEnabled && pointAPercent !== null && (
-              <div
-                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 z-20 pointer-events-none flex flex-col items-center"
-                style={{ left: `${pointAPercent}%` }}
-              >
-                <div className="w-1 h-3 bg-purple-400 rounded-full shadow-[0_0_8px_rgba(192,132,252,0.9)]" />
-                <span className="text-[7px] font-bold text-purple-300 -mt-0.5">A</span>
-              </div>
-            )}
-
-            {/* AB Loop Point B Marker */}
-            {abLoopEnabled && pointBPercent !== null && (
-              <div
-                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 z-20 pointer-events-none flex flex-col items-center"
-                style={{ left: `${pointBPercent}%` }}
-              >
-                <div className="w-1 h-3 bg-indigo-400 rounded-full shadow-[0_0_8px_rgba(129,140,248,0.9)]" />
-                <span className="text-[7px] font-bold text-indigo-300 -mt-0.5">B</span>
-              </div>
-            )}
 
             {/* Hover Ghost Track */}
             {isHovered && !isDragging && hoverPercent !== null && (
@@ -353,18 +329,31 @@ export const GlassProgressBar: React.FC<GlassProgressBarProps> = memo(
               className="absolute top-0 bottom-0 left-0 rounded-full pointer-events-none transition-[width] duration-75 overflow-hidden"
               style={{
                 width: `${currentPercent}%`,
-                background: accentColor
-                  ? `linear-gradient(90deg, rgba(255,255,255,0.92) 0%, ${accentColor} 100%)`
-                  : "linear-gradient(90deg, rgba(255,255,255,0.88) 0%, rgba(255,255,255,1) 100%)",
-                boxShadow: accentColor
-                  ? `0 0 10px ${accentColor}80`
-                  : "0 0 8px rgba(255,255,255,0.35)",
+                background: "rgba(255,255,255,0.92)",
               }}
-            >
-              {/* Subtle internal liquid shimmer sweep */}
-              <div className="ambient-motion absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent -translate-x-full animate-[shimmer_2.5s_infinite]" />
-            </div>
+            ></div>
           </div>
+
+          {/* A / B 点标记：放在裁切轨道外面，否则会被轨道切掉 */}
+          {abLoopEnabled &&
+            [
+              { name: "A", percent: pointAPercent },
+              { name: "B", percent: pointBPercent },
+            ].map(
+              ({ name, percent }) =>
+                percent !== null && (
+                  <div
+                    key={name}
+                    className="absolute top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+                    style={{ left: `${percent}%` }}
+                  >
+                    <div className="w-0.5 h-3 rounded-full bg-emphasis" />
+                    <span className="absolute left-1/2 bottom-full -translate-x-1/2 text-caption leading-none text-fg-secondary">
+                      {name}
+                    </span>
+                  </div>
+                )
+            )}
 
           {/* Apple Refined Frosted Pearl Thumb / Scrubber Handle */}
           {hasValidDuration && (
@@ -377,20 +366,7 @@ export const GlassProgressBar: React.FC<GlassProgressBarProps> = memo(
               }}
               transition={{ type: "spring", stiffness: 450, damping: 28 }}
             >
-              <div className="relative flex items-center justify-center">
-                {/* 外部极光柔雾光环 */}
-                <div
-                  className="w-3.5 h-3.5 rounded-full bg-white/25 backdrop-blur-xl border border-white/60 shadow-[0_0_10px_rgba(255,255,255,0.7),0_2px_4px_rgba(0,0,0,0.35)] flex items-center justify-center transition-all duration-200"
-                  style={{
-                    boxShadow: accentColor
-                      ? `0 0 12px ${accentColor}90, 0 2px 4px rgba(0,0,0,0.4)`
-                      : "0 0 10px rgba(255,255,255,0.75), 0 2px 4px rgba(0,0,0,0.4)",
-                  }}
-                >
-                  {/* 内部极清纯白高光微核 */}
-                  <div className="w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_5px_rgba(255,255,255,1)]" />
-                </div>
-              </div>
+              <div className="w-3 h-3 rounded-full bg-emphasis shadow-raise" />
             </motion.div>
           )}
 
@@ -407,9 +383,8 @@ export const GlassProgressBar: React.FC<GlassProgressBarProps> = memo(
                   left: `clamp(24px, ${previewPercent}%, calc(100% - 24px))`,
                 }}
               >
-                <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/85 backdrop-blur-2xl border border-white/20 shadow-[0_4px_16px_rgba(0,0,0,0.6)] text-white text-[11px] font-mono tracking-wider whitespace-nowrap">
-                  <span className="w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.9)] animate-pulse" />
-                  <span>{formatTime(previewTime)}</span>
+                <div className="px-2.5 py-0.5 rounded-full bg-surface-base border border-line-strong shadow-raise text-fg text-caption tabular-nums whitespace-nowrap">
+                  {formatTime(previewTime)}
                 </div>
               </motion.div>
             )}

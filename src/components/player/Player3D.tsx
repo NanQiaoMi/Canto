@@ -21,6 +21,8 @@ import { getAudioAnalyser } from "@/hooks/useAudioPlayer";
 import { analyserHub } from "@/lib/audio/AnalyserHub";
 import { AudioEngine } from "@/lib/audio/AudioEngine";
 import { AppleAudioSourceIndicator } from "@/components/player/AppleAudioSourceIndicator";
+import { PanelErrorBoundary } from "@/components/shared/PanelErrorBoundary";
+import { useModKeyLabel } from "@/hooks/useModKeyLabel";
 import { usePlayerLayout } from "@/hooks/usePlayerLayout";
 import { smoothAudioValue } from "@/lib/audio/audioMotionSmoothing";
 import { usePlaybackRuntimeStore } from "@/store/playbackRuntimeStore";
@@ -96,6 +98,23 @@ const FullscreenLyrics = dynamic(
   { ssr: false }
 );
 
+const GlassRadarWidget = dynamic(
+  () =>
+    loadWithChunkRetry(
+      () => import("@/components/widgets/GlassRadarWidget").then((m) => m.GlassRadarWidget),
+      "glass-radar-widget"
+    ),
+  { ssr: false }
+);
+const MusicBackstory = dynamic(
+  () =>
+    loadWithChunkRetry(
+      () => import("@/components/widgets/MusicBackstory").then((m) => m.MusicBackstory),
+      "music-backstory"
+    ),
+  { ssr: false }
+);
+
 const HeartIcon = memo(({ filled }: { filled: boolean }) => (
   <svg
     className={`w-5 h-5 transition-colors ${filled ? "text-danger fill-danger" : "text-fg-secondary"}`}
@@ -112,50 +131,6 @@ const HeartIcon = memo(({ filled }: { filled: boolean }) => (
   </svg>
 ));
 HeartIcon.displayName = "HeartIcon";
-
-const BreathingBorder = memo(
-  ({
-    isPlaying,
-    isEnabled,
-    intensity = 1,
-  }: {
-    isPlaying: boolean;
-    isEnabled: boolean;
-    intensity?: number;
-  }) => {
-    const clampedIntensity = Math.max(0, Math.min(1, intensity));
-
-    if (!isEnabled) return null;
-
-    return (
-      <div
-        aria-hidden="true"
-        className="fixed bottom-0 left-0 right-0 z-50 pointer-events-none overflow-hidden"
-      >
-        <motion.div
-          className="h-px w-full bg-white/30"
-          animate={
-            isPlaying
-              ? {
-                  opacity: [
-                    0.15 * clampedIntensity,
-                    0.45 * clampedIntensity,
-                    0.15 * clampedIntensity,
-                  ],
-                }
-              : { opacity: 0.1 * clampedIntensity }
-          }
-          transition={
-            isPlaying
-              ? { repeat: Infinity, duration: 3.2, ease: [0.4, 0, 0.2, 1], delay: 1.6 }
-              : { duration: 0.8 }
-          }
-        />
-      </div>
-    );
-  }
-);
-BreathingBorder.displayName = "BreathingBorder";
 
 interface CoverThemeColors {
   primary: string;
@@ -330,6 +305,7 @@ CoverWith3DEffect.displayName = "CoverWith3DEffect";
 export const Player3D: React.FC = () => {
   const shouldReduceMotion = useReducedMotion();
   const layout = usePlayerLayout();
+  const shelfKeyLabel = useModKeyLabel("L");
   const isPlaying = usePlaybackClock((state) => state.isPlaying);
   const playbackPhase = usePlaybackRuntimeStore((state) => state.phase);
   const isVisualPlaybackActive = isPlayer3DVisualsActive(
@@ -376,13 +352,13 @@ export const Player3D: React.FC = () => {
   // S6-4: 混音/循环字段读 playerStore
   const volume = usePlayerStore((state) => state.volume);
   const isMuted = usePlayerStore((state) => state.isMuted);
+  const volumePercent = Math.round((isMuted ? 0 : volume) * 100);
   const toggleMute = usePlayerStore((state) => state.toggleMute);
   const setVolume = usePlayerStore((state) => state.setVolume);
   const loopMode = usePlayerStore((state) => state.loopMode);
   const setLoopMode = usePlayerStore((state) => state.setLoopMode);
   const togglePlaybackIntent = useAudioStore((state) => state.togglePlaybackIntent);
 
-  const [breathingEffectEnabled] = useState(true);
   const [showFullscreenLyrics, setShowFullscreenLyrics] = useState(false);
   const audioLevelRef = useRef(0);
   const audioLastFrameAtRef = useRef(0);
@@ -483,12 +459,6 @@ export const Player3D: React.FC = () => {
       level="base"
       className="absolute inset-0 flex items-center justify-center overflow-hidden"
     >
-      <BreathingBorder
-        isPlaying={isVisualPlaybackActive}
-        isEnabled={breathingEffectEnabled && !shouldReduceMotion}
-        intensity={1}
-      />
-
       <div
         className={`w-full max-w-7xl mx-auto h-full flex flex-col ${
           layout.phone ? "px-4" : "px-8 lg:px-16"
@@ -651,6 +621,12 @@ export const Player3D: React.FC = () => {
                 >
                   <Sparkles className="w-5 h-5" />
                 </motion.button>
+
+                {/* 离开播放页时换 key 重建，弹出的小面板随之收起 */}
+                <PanelErrorBoundary panelName="Player Widgets" silent>
+                  <GlassRadarWidget key={`radar-${isPlayerViewActive}`} />
+                  <MusicBackstory key={`story-${isPlayerViewActive}`} />
+                </PanelErrorBoundary>
               </motion.div>
             </motion.div>
 
@@ -785,7 +761,7 @@ export const Player3D: React.FC = () => {
                     onClick={prevSong}
                     disabled={!currentSong}
                     aria-label="上一首"
-                    className={`${layout.phone ? "p-1.5" : "p-3"} rounded-full text-fg-secondary hover:text-fg hover:bg-white/[0.06] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-30`}
+                    className={`${layout.phone ? "p-1 min-[360px]:p-1.5" : "p-3"} rounded-full text-fg-secondary hover:text-fg hover:bg-white/[0.06] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-30`}
                   >
                     <SkipBack className={layout.phone ? "w-6 h-6" : "w-7 h-7"} />
                   </motion.button>
@@ -826,7 +802,7 @@ export const Player3D: React.FC = () => {
                     onClick={nextSong}
                     disabled={!currentSong}
                     aria-label="下一首"
-                    className={`${layout.phone ? "p-1.5" : "p-3"} rounded-full text-fg-secondary hover:text-fg hover:bg-white/[0.06] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-30`}
+                    className={`${layout.phone ? "p-1 min-[360px]:p-1.5" : "p-3"} rounded-full text-fg-secondary hover:text-fg hover:bg-white/[0.06] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 disabled:opacity-30`}
                   >
                     <SkipForward className={layout.phone ? "w-6 h-6" : "w-7 h-7"} />
                   </motion.button>
@@ -858,7 +834,10 @@ export const Player3D: React.FC = () => {
                       value={isMuted ? 0 : volume}
                       onChange={(e) => setVolume(parseFloat(e.target.value))}
                       aria-label="音量"
-                      className="w-24 h-1.5 bg-white/20 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:bg-emphasis [&::-webkit-slider-thumb]:rounded-full"
+                      style={{
+                        background: `linear-gradient(to right, rgba(255,255,255,0.9) ${volumePercent}%, rgba(255,255,255,0.16) ${volumePercent}%)`,
+                      }}
+                      className="w-24 h-1 rounded-full appearance-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:bg-emphasis [&::-webkit-slider-thumb]:rounded-full"
                     />
                   )}
 
@@ -874,7 +853,7 @@ export const Player3D: React.FC = () => {
                         ? "text-fg bg-white/15 shadow-glow"
                         : "text-fg-secondary hover:text-fg hover:bg-white/[0.06]"
                     }`}
-                    title="3D 空间唱片架 (快捷键 Q / ⌘L)"
+                    title={`3D 空间唱片架 (快捷键 Q / ${shelfKeyLabel})`}
                   >
                     <ListMusic className="w-5 h-5" />
                   </motion.button>
