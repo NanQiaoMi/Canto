@@ -81,7 +81,7 @@ export const HomeVinylDisc: React.FC<HomeVinylDiscProps> = ({
       data-testid={isCenter ? "home-vinyl-disc" : undefined}
       initial={false}
       animate={{
-        x: isCenter ? (isHovered ? 152 : 130) : 0,
+        x: isCenter ? sleeveSize * (isHovered ? 0.47 : 0.4) : 0,
         opacity: isCenter ? 1 : 0,
         scale: isCenter ? 1 : 0.9,
       }}
@@ -165,7 +165,7 @@ export const HomeVinylDisc: React.FC<HomeVinylDiscProps> = ({
         </svg>
 
         {/* Double-ring center LP record label with subtle bevel & clean spindle hole */}
-        <div className="relative w-28 h-28 rounded-full p-1 bg-[#141418] border border-line-strong shadow-raise flex items-center justify-center">
+        <div className="relative w-[38%] h-[38%] rounded-full p-1 bg-[#141418] border border-line-strong shadow-raise flex items-center justify-center">
           <div className="relative w-full h-full rounded-full p-0.5 bg-[#0c0c0f] border border-white/15 flex items-center justify-center">
             <div className="relative w-full h-full rounded-full overflow-hidden border border-white/10">
               <CoverImage
@@ -182,8 +182,8 @@ export const HomeVinylDisc: React.FC<HomeVinylDiscProps> = ({
           </div>
 
           {/* Crisp machined dark-metallic spindle hole */}
-          <div className="absolute inset-0 m-auto w-5 h-5 rounded-full bg-[#121216] border border-white/25 flex items-center justify-center pointer-events-none">
-            <div className="w-2.5 h-2.5 rounded-full bg-surface-base border border-white/30" />
+          <div className="absolute inset-0 m-auto w-[18%] h-[18%] rounded-full bg-[#121216] border border-white/25 flex items-center justify-center pointer-events-none">
+            <div className="w-1/2 h-1/2 rounded-full bg-surface-base border border-white/30" />
           </div>
         </div>
       </div>

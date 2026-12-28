@@ -33,6 +33,8 @@ import {
   Archive,
   Compass,
   ArrowRightLeft,
+  Plus,
+  UserRound,
 } from "lucide-react";
 import { usePanelStore, type PanelName } from "@/store/panelStore";
 import { useSourceConfigStore } from "@/store/sourceConfigStore";
@@ -40,7 +42,13 @@ import { useUiShellStore } from "@/store/uiShellStore";
 import { useToastStore } from "@/store/toastStore";
 import { useGestureSettingsStore } from "@/store/gestureSettingsStore";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { HEADER_COMPACT_QUERY } from "@/components/layout/headerBreakpoints";
+import { useModKeyLabel } from "@/hooks/useModKeyLabel";
+import { useUserAccountStore } from "@/store/userAccountStore";
+import {
+  HEADER_COLLAPSE_QUERY,
+  HEADER_COMPACT_QUERY,
+  HEADER_PHONE_QUERY,
+} from "@/components/layout/headerBreakpoints";
 
 export interface NavHubSubItem {
   id: PanelName | string;
@@ -115,6 +123,10 @@ export function AppleUnifiedNavIsland({
   // 微按钮组收起（并让出左侧计数）的断点由 HeaderToolbar 共用，数字来历见 headerBreakpoints.ts：
   // 岛收起后宽 612，配上右集群全量标签 446，正好让「岛居中」在 1600 以上成立。
   const isCompactHeader = useMediaQuery(HEADER_COMPACT_QUERY);
+  const isCollapsed = useMediaQuery(HEADER_COLLAPSE_QUERY);
+  const isPhone = useMediaQuery(HEADER_PHONE_QUERY);
+  const searchShortcut = useModKeyLabel("K");
+  const accountName = useUserAccountStore((state) => state.neteaseUser?.nickname);
   const [moreOpen, setMoreOpen] = useState(false);
 
   const [activeHubId, setActiveHubId] = useState<string | null>(null);
@@ -366,6 +378,34 @@ export function AppleUnifiedNavIsland({
     },
   ];
 
+  // 窄窗口下，顶栏右侧四个入口放不下，由「更多」菜单承接
+  const headerActions = [
+    {
+      id: "aiAgent",
+      title: "AI 找歌",
+      onClick: () => openPanel("aiAgent"),
+      icon: <Sparkles className="w-4 h-4" />,
+    },
+    {
+      id: "sources",
+      title: "音源管理",
+      onClick: () => openManagementModal(),
+      icon: <Radio className="w-4 h-4" />,
+    },
+    {
+      id: "account",
+      title: accountName || "登录云音乐",
+      onClick: () => openPanel("accountCenter"),
+      icon: <UserRound className="w-4 h-4" />,
+    },
+    {
+      id: "library",
+      title: "管理曲库",
+      onClick: () => router.push("/data-manager"),
+      icon: <Plus className="w-4 h-4" />,
+    },
+  ];
+
   // 全局 Click-Outside, Esc 与 Wheel 滚动自动收回监听
   useEffect(() => {
     setIsNavMenuOpen(activeHubId !== null);
@@ -437,7 +477,7 @@ export function AppleUnifiedNavIsland({
     >
       {/* 核心玻璃岛胶囊 (Mac Style Monolithic Capsule) */}
       <div
-        className={`relative h-[42px] px-2.5 rounded-full bg-[#16161a]/90 border border-white/[0.14] backdrop-blur-[40px] backdrop-saturate-[190%] flex items-center gap-1 transition-all duration-300 ${
+        className={`relative h-[42px] ${isPhone ? "px-1 gap-0" : "px-2.5 gap-1"} rounded-full bg-[#16161a]/90 border border-white/[0.14] backdrop-blur-[40px] backdrop-saturate-[190%] flex items-center transition-all duration-300 ${
           isSearchOpen
             ? "shadow-[0_20px_50px_rgba(0,0,0,0.85),inset_0_1px_1px_rgba(255,255,255,0.25)]"
             : "shadow-[0_12px_40px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.22)]"
@@ -450,12 +490,13 @@ export function AppleUnifiedNavIsland({
           const isHovered = hoveredHubId === hub.id;
 
           return (
-            <div key={hub.id} className="relative">
+            // 手机上下拉浮窗改为相对整个岛右对齐，否则中间两项会伸出屏幕
+            <div key={hub.id} className={isPhone ? undefined : "relative"}>
               <button
                 type="button"
                 onMouseEnter={() => handleMouseEnterHub(hub.id)}
                 onClick={() => setActiveHubId(isActive ? null : hub.id)}
-                className="relative h-[32px] px-2.5 sm:px-3 rounded-full flex items-center gap-1.5 text-[12.5px] font-medium tracking-tight whitespace-nowrap flex-shrink-0 transition-colors z-10"
+                className={`relative h-[32px] ${isPhone ? "px-1.5" : "px-3"} rounded-full flex items-center gap-1.5 text-[12.5px] font-medium tracking-tight whitespace-nowrap flex-shrink-0 transition-colors z-10`}
                 style={{
                   color: isActive || isHovered ? "#ffffff" : "rgba(255, 255, 255, 0.75)",
                 }}
@@ -474,20 +515,24 @@ export function AppleUnifiedNavIsland({
                   />
                 )}
 
-                <span className="shrink-0 flex items-center justify-center">{hub.icon}</span>
+                {!isPhone && (
+                  <span className="shrink-0 flex items-center justify-center">{hub.icon}</span>
+                )}
                 <span className="whitespace-nowrap">{hub.label}</span>
 
-                <motion.div
-                  animate={{
-                    opacity: isActive || isHovered ? 0.85 : 0,
-                    rotate: isActive ? 180 : 0,
-                    scale: isActive || isHovered ? 1 : 0.6,
-                  }}
-                  transition={{ duration: 0.2 }}
-                  className="w-3 h-3 flex items-center justify-center shrink-0"
-                >
-                  <ChevronDown className="w-3 h-3 text-white/80" />
-                </motion.div>
+                {!isPhone && (
+                  <motion.div
+                    animate={{
+                      opacity: isActive || isHovered ? 0.85 : 0,
+                      rotate: isActive ? 180 : 0,
+                      scale: isActive || isHovered ? 1 : 0.6,
+                    }}
+                    transition={{ duration: 0.2 }}
+                    className="w-3 h-3 flex items-center justify-center shrink-0"
+                  >
+                    <ChevronDown className="w-3 h-3 text-white/80" />
+                  </motion.div>
+                )}
               </button>
 
               {/* 紧凑自适应下拉浮窗 (直接相对该按钮锚定，宽度 220px，绝不遮挡中央大时钟) */}
@@ -503,12 +548,12 @@ export function AppleUnifiedNavIsland({
                       damping: 28,
                       mass: 0.6,
                     }}
-                    className={`absolute top-full mt-2.5 w-[220px] bg-[#141416]/98 backdrop-blur-3xl rounded-[20px] border border-white/[0.16] shadow-[0_24px_64px_rgba(0,0,0,0.95),0_0_0_1px_rgba(255,255,255,0.1)] overflow-hidden z-[9999] ${
-                      index > 1 ? "right-0" : "left-0"
+                    className={`absolute top-full mt-2.5 w-[220px] bg-[#141416]/95 backdrop-blur-3xl rounded-[20px] border border-white/[0.16] shadow-[0_24px_64px_rgba(0,0,0,0.95),0_0_0_1px_rgba(255,255,255,0.1)] overflow-hidden z-[9999] ${
+                      isPhone || index > 1 ? "right-0" : "left-0"
                     }`}
                   >
                     <div className="mineradio-glass-specular-glint" />
-                    <div className="p-1.5 space-y-0.5">
+                    <div className="p-1.5 space-y-0.5 max-h-[calc(100vh-80px)] overflow-y-auto">
                       {hub.items.map((item) => (
                         <motion.button
                           key={item.id}
@@ -574,7 +619,7 @@ export function AppleUnifiedNavIsland({
             data-panel-prefetch="search"
             onClick={() => openPanel("search")}
             className="w-7 h-7 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/[0.12] transition-all hover:scale-105 active:scale-95"
-            title="全局搜索 (⌘K / Ctrl+K)"
+            title={`全局搜索 (${searchShortcut})`}
           >
             <Search className="w-3.5 h-3.5" />
           </button>
@@ -592,6 +637,22 @@ export function AppleUnifiedNavIsland({
               </button>
               {moreOpen && (
                 <div className="absolute right-0 top-full mt-2 w-52 rounded-2xl bg-[#16161a]/95 backdrop-blur-xl border border-white/10 shadow-2xl overflow-hidden z-50 py-1">
+                  {isCollapsed && (
+                    <div className="pb-1 mb-1 border-b border-line">
+                      {headerActions.map((action) => (
+                        <QuickActionMenuItem
+                          key={action.id}
+                          title={action.title}
+                          onClick={() => {
+                            action.onClick();
+                            setMoreOpen(false);
+                          }}
+                        >
+                          {action.icon}
+                        </QuickActionMenuItem>
+                      ))}
+                    </div>
+                  )}
                   {quickActions.map((action) => (
                     <QuickActionMenuItem
                       key={action.id}

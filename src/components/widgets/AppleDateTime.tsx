@@ -38,7 +38,12 @@ const getDateTimeSnapshot = (): DateTimeSnapshot => {
   };
 };
 
-export const AppleDateTime: React.FC = () => {
+interface AppleDateTimeProps {
+  /** 时钟数字的字号（px），由主界面按窗口高度给出 */
+  fontSize?: number;
+}
+
+export const AppleDateTime: React.FC<AppleDateTimeProps> = ({ fontSize = 76 }) => {
   const isNavMenuOpen = useUiShellStore((state) => state.isNavMenuOpen);
   const [dateTime, setDateTime] = useState<DateTimeSnapshot>(EMPTY_DATE_TIME);
 
@@ -79,16 +84,16 @@ export const AppleDateTime: React.FC = () => {
       className="flex flex-col items-center justify-center select-none font-sans"
     >
       {/* 统一高奢极细数字时钟 */}
-      <div className="flex items-baseline justify-center tracking-[-0.04em]">
-        <span className="text-[76px] font-extralight text-white/90 drop-shadow-[0_4px_24px_rgba(255,255,255,0.15)]">
+      <div className="flex items-baseline justify-center tracking-[-0.04em]" style={{ fontSize }}>
+        <span className="font-extralight text-white/90 drop-shadow-[0_4px_24px_rgba(255,255,255,0.15)]">
           {time.hours}
         </span>
 
-        <span className="animate-clock-colon text-[64px] font-thin text-white/40 mx-2 select-none">
+        <span className="animate-clock-colon text-[0.84em] font-thin text-white/40 mx-2 select-none">
           :
         </span>
 
-        <span className="text-[76px] font-extralight text-white/90 drop-shadow-[0_4px_24px_rgba(255,255,255,0.15)]">
+        <span className="font-extralight text-white/90 drop-shadow-[0_4px_24px_rgba(255,255,255,0.15)]">
           {time.minutes}
         </span>
       </div>
@@ -96,7 +101,7 @@ export const AppleDateTime: React.FC = () => {
       {/* 精致日期与渐变微细线 */}
       <div className="mt-1 flex items-center gap-4">
         <div className="h-[1px] w-8 bg-gradient-to-l from-white/20 to-transparent" />
-        <span className="text-[12px] font-medium tracking-[0.2em] text-white/50 uppercase">
+        <span className="text-[12px] font-medium tracking-[0.2em] text-white/50 uppercase whitespace-nowrap">
           {dateStr}
         </span>
         <div className="h-[1px] w-8 bg-gradient-to-r from-white/20 to-transparent" />

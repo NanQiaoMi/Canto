@@ -4,9 +4,11 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { motion } from "framer-motion";
 import { Box } from "lucide-react";
 import { surfaceClassName } from "@/components/ui/base";
+import { useModKeyLabel } from "@/hooks/useModKeyLabel";
 import { usePanelStore } from "@/store/panelStore";
 
 export function Apple3DQueueDrawer() {
+  const shelfShortcut = useModKeyLabel("L");
   const isOpen = usePanelStore((state) => Boolean(state.panels.shelf3D));
   const openPanel = usePanelStore((state) => state.openPanel);
   const closePanel = usePanelStore((state) => state.closePanel);
@@ -126,7 +128,7 @@ export function Apple3DQueueDrawer() {
             }
           }}
           className="fixed top-1/2 -translate-y-1/2 right-0 z-40 h-36 flex items-center justify-end pointer-events-auto cursor-pointer select-none group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 rounded-l-float"
-          title="点击或停驻呼出 3D 空间唱片架 (快捷键 Q / ⌘L)"
+          title={`点击或停驻呼出 3D 空间唱片架 (快捷键 Q / ${shelfShortcut})`}
         >
           <motion.div
             animate={{

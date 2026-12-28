@@ -1,0 +1,68 @@
+"use client";
+
+import { useMemo, useSyncExternalStore } from "react";
+
+/** 封套的设计尺寸：唱片、邻卡间距等都按它的比例缩放 */
+export const BASE_SLEEVE_SIZE = 324;
+
+/** 底部歌单架入口（高 36，距底 20）加留白 */
+const SHELF_RESERVE = 72;
+/** 封面下方到歌手名底部的高度（间距 36 + 歌名 28 + 歌手 26 + 余量 8） */
+const CAPTION_HEIGHT = 98;
+/** 封面流一行的高度 = 封套 × 1.12（居中卡片会放大到 1.08） */
+export const STAGE_ROW_RATIO = 1.12;
+
+const clamp = (min: number, value: number, max: number) => Math.min(max, Math.max(min, value));
+
+export interface HomeStageLayout {
+  /** 太矮的窗口（如手机横屏）放不下时钟，直接不显示 */
+  showClock: boolean;
+  clockTop: number;
+  clockFontSize: number;
+  stageTop: number;
+  stageBottom: number;
+  sleeveSize: number;
+}
+
+/**
+ * 主界面竖向排布：时钟 → 封面 → 歌名 → 歌单架，依次占位，互不重叠。
+ * 尺寸由窗口宽高推出，而不是写死，否则矮窗口里封面会盖住日期。
+ */
+export function computeHomeStageLayout(width: number, height: number): HomeStageLayout {
+  const showClock = height >= 520;
+  const clockTop = Math.round(clamp(64, height * 0.09, 104));
+  const clockFontSize = Math.round(clamp(44, height * 0.0845, 76));
+  // 时钟行高 1.5 倍字号，日期行约 24
+  const clockHeight = Math.round(clockFontSize * 1.5) + 24;
+  const stageTop = showClock ? clockTop + clockHeight + 16 : 64;
+
+  const fitHeight = (height - stageTop - SHELF_RESERVE - CAPTION_HEIGHT) / STAGE_ROW_RATIO;
+  // 手机上给两侧邻卡和露出的唱片留位置
+  const fitWidth = width * 0.66;
+  const sleeveSize = Math.floor(Math.max(96, Math.min(fitHeight, fitWidth, BASE_SLEEVE_SIZE)));
+
+  return {
+    showClock,
+    clockTop,
+    clockFontSize,
+    stageTop,
+    stageBottom: SHELF_RESERVE,
+    sleeveSize,
+  };
+}
+
+const subscribe = (onChange: () => void) => {
+  window.addEventListener("resize", onChange);
+  return () => window.removeEventListener("resize", onChange);
+};
+// 快照用字符串，尺寸不变时引用稳定
+const getSnapshot = () => `${window.innerWidth}x${window.innerHeight}`;
+const getServerSnapshot = () => "1400x900";
+
+export function useHomeStageLayout(): HomeStageLayout {
+  const viewport = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  return useMemo(() => {
+    const [width, height] = viewport.split("x").map(Number);
+    return computeHomeStageLayout(width, height);
+  }, [viewport]);
+}

@@ -28,3 +28,14 @@
  */
 export const HEADER_COMPACT_QUERY = "(max-width: 1679px)";
 export const HEADER_ICON_ONLY_QUERY = "(max-width: 1599px)";
+
+/**
+ * 再窄就放不下「居中的岛 + 右侧图标」（见上：1008），右侧四个入口收进岛上的「更多」菜单。
+ */
+export const HEADER_COLLAPSE_QUERY = "(max-width: 1007px)";
+
+/**
+ * 手机与很窄的窗口：岛只留文字、左侧只留徽标。
+ * 纯文字的岛约 230px，加徽标胶囊 46px，320 宽也放得下。
+ */
+export const HEADER_PHONE_QUERY = "(max-width: 719px)";

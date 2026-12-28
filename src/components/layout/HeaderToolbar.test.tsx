@@ -162,6 +162,41 @@ describe("HeaderToolbar", () => {
     });
   });
 
+  describe("窄窗口", () => {
+    const markupAt = async (width: number) => {
+      vi.stubGlobal("matchMedia", (q: string) => {
+        const m = /max-width:\s*(\d+)/.exec(q);
+        return {
+          matches: m ? width <= Number(m[1]) : false,
+          media: q,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        };
+      });
+      const host = document.createElement("div");
+      const r = createRoot(host);
+      await act(async () => r.render(<HeaderToolbar />));
+      const html = host.innerHTML;
+      await act(async () => r.unmount());
+      vi.unstubAllGlobals();
+      return html;
+    };
+
+    it("hands the right-side entries to the island menu below 1008", async () => {
+      expect(await markupAt(1008)).toContain('title="导入与管理曲库"');
+      const html = await markupAt(1007);
+      expect(html).not.toContain('title="导入与管理曲库"');
+      expect(html).not.toContain('title="AI 找歌助手"');
+      expect(html).toContain('title="更多快捷操作"');
+    });
+
+    it("keeps the logo but drops the library label on phones", async () => {
+      const html = await markupAt(390);
+      expect(html).toContain('data-testid="logo"');
+      expect(html).not.toContain(">音乐库<");
+    });
+  });
+
   describe("library manager navigation", () => {
     let container: HTMLDivElement;
     let root: Root;

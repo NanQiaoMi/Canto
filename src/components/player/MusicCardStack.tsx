@@ -16,6 +16,7 @@ import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
 import { getCoverFromCache, saveCoverToCache } from "@/services/coverCache";
 import { multiSourceResolver } from "@/services/MultiSourceResolver";
 import { getStoredMusic } from "@/services/localMusicStorage";
+import { BASE_SLEEVE_SIZE, STAGE_ROW_RATIO } from "@/hooks/useHomeStageLayout";
 import { Song } from "@/types/song";
 import Link from "next/link";
 
@@ -29,11 +30,20 @@ const COVER_FLOW_SPRING = {
 };
 
 const DEFAULT_COVER_SRC = "/default-cover.svg";
-const SLEEVE_SIZE = 324;
-const DISC_SIZE = 294;
+/** 唱片直径与封套边长之比 */
+const DISC_RATIO = 294 / BASE_SLEEVE_SIZE;
 const MAX_VISIBLE_HALF = 3; // 左右各显示 3 张，共 7 张黄金视野，大幅降低 3D 渲染开销
 
-export const MusicCardStack: React.FC = () => {
+interface MusicCardStackProps {
+  /** 封套边长（px）；间距、唱片都按它的比例缩放 */
+  sleeveSize?: number;
+}
+
+export const MusicCardStack: React.FC<MusicCardStackProps> = ({
+  sleeveSize = BASE_SLEEVE_SIZE,
+}) => {
+  const k = sleeveSize / BASE_SLEEVE_SIZE;
+  const coverSizes = `${Math.ceil(sleeveSize * 1.1)}px`;
   const songs = usePlaylistStore((state) => state.songs);
   const recentPlayed = usePlaylistStore((state) => state.recentPlayed);
   const setSelectedSong = usePlaylistStore((state) => state.setSelectedSong);
@@ -364,7 +374,7 @@ export const MusicCardStack: React.FC = () => {
       <div
         className="relative flex items-center justify-center w-full"
         style={{
-          height: Math.round(SLEEVE_SIZE * 1.12),
+          height: Math.round(sleeveSize * STAGE_ROW_RATIO),
           transformStyle: "preserve-3d",
         }}
       >
@@ -375,8 +385,8 @@ export const MusicCardStack: React.FC = () => {
             const isPlayingThis = isCenter && isPlaying && currentSong?.id === card.id;
 
             // 右侧为露出的黑胶唱片留出呼吸空间，避免右侧邻卡与碟片重叠
-            const x = card.offset > 0 ? card.offset * 215 + 56 : card.offset * 215;
-            const z = isCenter ? 50 : -absOffset * 110;
+            const x = (card.offset > 0 ? card.offset * 215 + 56 : card.offset * 215) * k;
+            const z = isCenter ? 50 : -absOffset * 110 * k;
             const rotateY = isCenter ? 0 : card.offset < 0 ? 38 : -38;
             const scale = isCenter
               ? isCenterHovered
@@ -403,8 +413,8 @@ export const MusicCardStack: React.FC = () => {
                 }}
                 style={{
                   position: "absolute",
-                  width: SLEEVE_SIZE,
-                  height: SLEEVE_SIZE,
+                  width: sleeveSize,
+                  height: sleeveSize,
                   zIndex,
                   transformStyle: "preserve-3d",
                   cursor: "pointer",
@@ -449,8 +459,8 @@ export const MusicCardStack: React.FC = () => {
                   {/* ─── 1. 哑光黑胶唱片（仅播放中缓慢旋转，空闲静止） ─── */}
                   <HomeVinylDisc
                     cover={card.cover}
-                    size={DISC_SIZE}
-                    sleeveSize={SLEEVE_SIZE}
+                    size={Math.round(sleeveSize * DISC_RATIO)}
+                    sleeveSize={sleeveSize}
                     isCenter={isCenter}
                     isHovered={isCenterHovered}
                     isPlaying={isPlayingThis}
@@ -463,8 +473,8 @@ export const MusicCardStack: React.FC = () => {
                       isCenter ? "shadow-stage" : "shadow-raise"
                     }`}
                     style={{
-                      width: SLEEVE_SIZE,
-                      height: SLEEVE_SIZE,
+                      width: sleeveSize,
+                      height: sleeveSize,
                       transform: "translateZ(0)",
                       willChange: "transform",
                     }}
@@ -475,7 +485,7 @@ export const MusicCardStack: React.FC = () => {
                       alt={card.title}
                       fill
                       size="lg"
-                      sizes="324px"
+                      sizes={coverSizes}
                       priority={isCenter}
                       className="object-cover"
                     />
@@ -530,7 +540,7 @@ export const MusicCardStack: React.FC = () => {
                         alt="reflection"
                         fill
                         size="lg"
-                        sizes="324px"
+                        sizes={coverSizes}
                         className="object-cover"
                       />
                     </div>

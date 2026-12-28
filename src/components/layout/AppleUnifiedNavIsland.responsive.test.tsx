@@ -58,7 +58,7 @@ describe("AppleUnifiedNavIsland responsive quick buttons", () => {
   it("renders all five quick buttons at 1800", async () => {
     stubViewport(1800);
     const html = await renderIsland();
-    expect(html).toContain('title="全局搜索 (⌘K / Ctrl+K)"');
+    expect(html).toContain('title="全局搜索 (Ctrl+K)"');
     expect(html).toContain('title="偏好设置"');
     expect(html).not.toContain('title="更多快捷操作"');
   });
@@ -78,10 +78,41 @@ describe("AppleUnifiedNavIsland responsive quick buttons", () => {
   it("collapses to search + overflow at 1024", async () => {
     stubViewport(1024);
     const html = await renderIsland();
-    expect(html).toContain('title="全局搜索 (⌘K / Ctrl+K)"');
+    expect(html).toContain('title="全局搜索 (Ctrl+K)"');
     expect(html).toContain('title="更多快捷操作"');
     expect(html).not.toContain('title="偏好设置"');
     expect(html).not.toContain('title="隔空手势控制"');
+  });
+
+  const openMore = async () => {
+    const more = container.querySelector<HTMLButtonElement>('button[title="更多快捷操作"]');
+    await act(async () => more!.click());
+  };
+  const HEADER_ENTRIES = ["AI 找歌", "音源管理", "登录云音乐", "管理曲库"];
+
+  it("takes over the four right-side entries once the header has no room for them", async () => {
+    stubViewport(1007);
+    await renderIsland();
+    await openMore();
+    HEADER_ENTRIES.forEach((title) => {
+      expect(container.querySelectorAll(`button[title="${title}"]`)).toHaveLength(1);
+    });
+  });
+
+  it("does not duplicate those entries while the header still shows them", async () => {
+    stubViewport(1008);
+    await renderIsland();
+    await openMore();
+    HEADER_ENTRIES.forEach((title) => {
+      expect(container.querySelector(`button[title="${title}"]`)).toBeNull();
+    });
+  });
+
+  it("shows Mac shortcut labels on Apple devices", async () => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    stubViewport(1400);
+    expect(await renderIsland()).toContain('title="全局搜索 (⌘K)"');
+    vi.restoreAllMocks();
   });
 
   it("closes the overflow menu on Escape and on outside click", async () => {

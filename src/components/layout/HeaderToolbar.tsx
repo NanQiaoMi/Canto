@@ -15,8 +15,10 @@ import { Logo } from "@/components/layout/Logo";
 import { AppleUnifiedNavIsland } from "@/components/layout/AppleUnifiedNavIsland";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import {
+  HEADER_COLLAPSE_QUERY,
   HEADER_COMPACT_QUERY,
   HEADER_ICON_ONLY_QUERY,
+  HEADER_PHONE_QUERY,
 } from "@/components/layout/headerBreakpoints";
 
 export function HeaderToolbar() {
@@ -29,6 +31,9 @@ export function HeaderToolbar() {
   // 两档断点的数字来历见 headerBreakpoints.ts（由「岛要居中」这条要求倒推）
   const isCompactHeader = useMediaQuery(HEADER_COMPACT_QUERY);
   const isVeryNarrow = useMediaQuery(HEADER_ICON_ONLY_QUERY);
+  // 更窄时右侧四个入口由导航岛的「更多」菜单承接，这里不再渲染，避免被挤出屏幕
+  const isCollapsed = useMediaQuery(HEADER_COLLAPSE_QUERY);
+  const isPhone = useMediaQuery(HEADER_PHONE_QUERY);
 
   return (
     <motion.header
@@ -57,9 +62,11 @@ export function HeaderToolbar() {
           >
             <Logo size={22} className="shrink-0" />
             <div className="flex items-baseline gap-1.5 min-w-0">
-              <span className="text-[13px] font-semibold text-white tracking-tight leading-none whitespace-nowrap">
-                音乐库
-              </span>
+              {!isPhone && (
+                <span className="text-[13px] font-semibold text-white tracking-tight leading-none whitespace-nowrap">
+                  音乐库
+                </span>
+              )}
               {!isCompactHeader && (
                 <span className="text-[11px] text-[#86868b] font-medium leading-none whitespace-nowrap">
                   {songCount > 0 ? `${songCount} 首歌曲` : "多平台云音乐已就绪"}
@@ -80,100 +87,106 @@ export function HeaderToolbar() {
 
         {/* 右侧栏: AI 找歌 + 音源管理 + 多平台账号胶囊 + 管理曲库（等宽见左侧栏注释） */}
         <div className="flex-1 flex items-center justify-end gap-2.5 z-10">
-          {/* AI 找歌助手入口（窄屏只留图标） */}
-          <button
-            type="button"
-            onClick={() => openPanel("aiAgent")}
-            className={`h-[36px] rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] shadow-sm flex items-center transition-all active:scale-[0.98] group shrink-0 ${
-              isVeryNarrow ? "w-9 justify-center px-0" : "px-3 gap-1.5"
-            }`}
-            title="AI 找歌助手"
-          >
-            {!isVeryNarrow && <div className="w-1.5 h-1.5 rounded-full bg-purple-400 shrink-0" />}
-            <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-            {!isVeryNarrow && (
-              <span className="text-[12px] font-medium text-white/90 group-hover:text-white whitespace-nowrap">
-                AI 找歌
-              </span>
-            )}
-          </button>
-
-          {/* 音源管理中心入口（窄屏只留图标） */}
-          <button
-            type="button"
-            onClick={() => openManagementModal()}
-            className={`h-[36px] rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] shadow-sm flex items-center transition-all active:scale-[0.98] group shrink-0 ${
-              isVeryNarrow ? "w-9 justify-center px-0" : "px-3 gap-1.5"
-            }`}
-            title="音源"
-          >
-            {!isVeryNarrow && <div className="w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0" />}
-            <Radio className="w-3.5 h-3.5 text-cyan-400" />
-            {!isVeryNarrow && (
-              <span className="text-[12px] font-medium text-white/90 group-hover:text-white whitespace-nowrap">
-                音源管理
-              </span>
-            )}
-          </button>
-
-          {/* Apple ID 风格多平台账号胶囊（窄屏只留头像） */}
-          <button
-            type="button"
-            onClick={() => openPanel("accountCenter")}
-            className={`h-[36px] rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] shadow-sm flex items-center transition-all active:scale-[0.98] group shrink-0 ${
-              isVeryNarrow ? "w-9 justify-center px-0" : "px-3 gap-2"
-            }`}
-            title="多平台账号与云端资产"
-          >
-            {neteaseUser.avatarUrl ? (
-              <div className="relative w-5 h-5 rounded-full overflow-hidden border border-[#0071e3] shrink-0">
-                <Image src={neteaseUser.avatarUrl} alt="Avatar" fill className="object-cover" />
-              </div>
-            ) : (
-              <div className="w-5 h-5 rounded-full bg-gradient-to-br from-red-500 to-rose-600 flex items-center justify-center text-white shrink-0 shadow-sm">
-                <Crown className="w-3 h-3" />
-              </div>
-            )}
-            {!isVeryNarrow && (
-              <>
-                <span className="text-[12px] font-medium text-white/90 group-hover:text-white max-w-[90px] md:max-w-[120px] truncate whitespace-nowrap">
-                  {neteaseUser.nickname || "登录云音乐"}
-                </span>
-                {neteaseUser.isVip && (
-                  <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">
-                    VIP
+          {!isCollapsed && (
+            <>
+              {/* AI 找歌助手入口（窄屏只留图标） */}
+              <button
+                type="button"
+                onClick={() => openPanel("aiAgent")}
+                className={`h-[36px] rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] shadow-sm flex items-center transition-all active:scale-[0.98] group shrink-0 ${
+                  isVeryNarrow ? "w-9 justify-center px-0" : "px-3 gap-1.5"
+                }`}
+                title="AI 找歌助手"
+              >
+                {!isVeryNarrow && (
+                  <div className="w-1.5 h-1.5 rounded-full bg-purple-400 shrink-0" />
+                )}
+                <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+                {!isVeryNarrow && (
+                  <span className="text-[12px] font-medium text-white/90 group-hover:text-white whitespace-nowrap">
+                    AI 找歌
                   </span>
                 )}
-              </>
-            )}
-          </button>
+              </button>
 
-          {/* Apple 磨砂高光「管理曲库」胶囊（窄屏只留图标） */}
-          <motion.a
-            href="/data-manager"
-            onClick={(event) => {
-              if (
-                event.button !== 0 ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.shiftKey ||
-                event.altKey
-              ) {
-                return;
-              }
-              event.preventDefault();
-              router.push("/data-manager");
-            }}
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            className={`h-[36px] rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/10 text-white text-[12px] font-medium flex items-center transition-all shadow-sm whitespace-nowrap shrink-0 ${
-              isVeryNarrow ? "w-9 justify-center px-0" : "px-3.5 gap-1.5"
-            }`}
-            title="导入与管理曲库"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            {!isVeryNarrow && <span>管理曲库</span>}
-          </motion.a>
+              {/* 音源管理中心入口（窄屏只留图标） */}
+              <button
+                type="button"
+                onClick={() => openManagementModal()}
+                className={`h-[36px] rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] shadow-sm flex items-center transition-all active:scale-[0.98] group shrink-0 ${
+                  isVeryNarrow ? "w-9 justify-center px-0" : "px-3 gap-1.5"
+                }`}
+                title="音源"
+              >
+                {!isVeryNarrow && <div className="w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0" />}
+                <Radio className="w-3.5 h-3.5 text-cyan-400" />
+                {!isVeryNarrow && (
+                  <span className="text-[12px] font-medium text-white/90 group-hover:text-white whitespace-nowrap">
+                    音源管理
+                  </span>
+                )}
+              </button>
+
+              {/* Apple ID 风格多平台账号胶囊（窄屏只留头像） */}
+              <button
+                type="button"
+                onClick={() => openPanel("accountCenter")}
+                className={`h-[36px] rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] shadow-sm flex items-center transition-all active:scale-[0.98] group shrink-0 ${
+                  isVeryNarrow ? "w-9 justify-center px-0" : "px-3 gap-2"
+                }`}
+                title="多平台账号与云端资产"
+              >
+                {neteaseUser.avatarUrl ? (
+                  <div className="relative w-5 h-5 rounded-full overflow-hidden border border-[#0071e3] shrink-0">
+                    <Image src={neteaseUser.avatarUrl} alt="Avatar" fill className="object-cover" />
+                  </div>
+                ) : (
+                  <div className="w-5 h-5 rounded-full bg-gradient-to-br from-red-500 to-rose-600 flex items-center justify-center text-white shrink-0 shadow-sm">
+                    <Crown className="w-3 h-3" />
+                  </div>
+                )}
+                {!isVeryNarrow && (
+                  <>
+                    <span className="text-[12px] font-medium text-white/90 group-hover:text-white max-w-[90px] md:max-w-[120px] truncate whitespace-nowrap">
+                      {neteaseUser.nickname || "登录云音乐"}
+                    </span>
+                    {neteaseUser.isVip && (
+                      <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">
+                        VIP
+                      </span>
+                    )}
+                  </>
+                )}
+              </button>
+
+              {/* Apple 磨砂高光「管理曲库」胶囊（窄屏只留图标） */}
+              <motion.a
+                href="/data-manager"
+                onClick={(event) => {
+                  if (
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  ) {
+                    return;
+                  }
+                  event.preventDefault();
+                  router.push("/data-manager");
+                }}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                className={`h-[36px] rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/10 text-white text-[12px] font-medium flex items-center transition-all shadow-sm whitespace-nowrap shrink-0 ${
+                  isVeryNarrow ? "w-9 justify-center px-0" : "px-3.5 gap-1.5"
+                }`}
+                title="导入与管理曲库"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                {!isVeryNarrow && <span>管理曲库</span>}
+              </motion.a>
+            </>
+          )}
         </div>
       </div>
     </motion.header>
