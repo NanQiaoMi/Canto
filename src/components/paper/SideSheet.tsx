@@ -1,0 +1,242 @@
+"use client";
+
+import React, { useEffect, useRef } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { CoverImage } from "@/components/shared/ui/CoverImage";
+import styles from "./SideSheet.module.css";
+
+const FOCUSABLE =
+  'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]';
+
+interface FrameProps {
+  /** 读屏念的名字，也是默认的大标题 */
+  title: string;
+  onClose: () => void;
+  /** 标题右边、「关闭」左边的几个词 */
+  actions?: React.ReactNode;
+  /** 用别的内容代替大标题那一行（搜索框）；要自己放「关闭」 */
+  header?: React.ReactNode;
+  footer?: React.ReactNode;
+  testId?: string;
+  children: React.ReactNode;
+}
+
+interface SideSheetProps extends FrameProps {
+  isOpen: boolean;
+  width?: number;
+}
+
+function Frame({ title, onClose, actions, header, footer, testId, children }: FrameProps) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  useEffect(() => {
+    const sheet = ref.current;
+    const opener = document.activeElement;
+    if (sheet && !sheet.contains(opener)) sheet.focus();
+    return () => {
+      const active = document.activeElement;
+      const isLost = !active || active === document.body || sheet?.contains(active);
+      if (isLost && opener instanceof HTMLElement && opener.isConnected) {
+        opener.focus({ preventScroll: true });
+      }
+    };
+  }, []);
+
+  const keepFocusInside = (event: React.KeyboardEvent) => {
+    if (event.key !== "Tab" || !ref.current) return;
+    const stops = ref.current.querySelectorAll<HTMLElement>(FOCUSABLE);
+    const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
+    const active = document.activeElement;
+    if (active !== edge && !(event.shiftKey && active === ref.current)) return;
+    event.preventDefault();
+    (event.shiftKey ? stops[stops.length - 1] : stops[0])?.focus();
+  };
+
+  return (
+    <div
+      ref={ref}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      tabIndex={-1}
+      data-testid={testId}
+      onKeyDown={keepFocusInside}
+      className={`paper ${styles.sheet}`}
+    >
+      {header ?? (
+        <div className={styles.head}>
+          <h2 className={styles.title}>{title}</h2>
+          {actions && <div className={styles.acts}>{actions}</div>}
+          <button
+            type="button"
+            title="关闭（Esc）"
+            onClick={onClose}
+            className={`${styles.word} ${styles.close}`}
+          >
+            关闭
+          </button>
+        </div>
+      )}
+      {children}
+      {footer && <div className={styles.foot}>{footer}</div>}
+    </div>
+  );
+}
+
+/** 常用面板共用的纸：从右边滑进来，点旁边或按 Esc 收回，手机上占满整屏 */
+export function SideSheet({ isOpen, width = 560, ...frame }: SideSheetProps) {
+  const isStill =
+    typeof window !== "undefined" &&
+    Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+
+  return (
+    <>
+      {isOpen && <div className={styles.back} onClick={frame.onClose} aria-hidden="true" />}
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            className={styles.slot}
+            style={{ "--sheet-width": `${width}px` } as React.CSSProperties}
+            initial={{ x: "105%" }}
+            animate={{ x: 0 }}
+            exit={{ x: "105%" }}
+            transition={isStill ? { duration: 0 } : { duration: 0.32, ease: [0.2, 0.8, 0.2, 1] }}
+          >
+            <Frame {...frame} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
+  );
+}
+
+interface BarSliderProps {
+  label: string;
+  value: number;
+  min?: number;
+  max?: number;
+  step?: number;
+  /** 右边显示的数 */
+  display: React.ReactNode;
+  onChange: (value: number) => void;
+}
+
+/** 和播放进度条同一条粗横线。透明的原生滑块负责拖动、键盘和读屏 */
+export function BarSlider({
+  label,
+  value,
+  min = 0,
+  max = 100,
+  step = 1,
+  display,
+  onChange,
+}: BarSliderProps) {
+  const percent = Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
+  return (
+    <div className={styles.slider}>
+      <span>{label}</span>
+      <div className={styles.bar}>
+        <div className={styles.fill} style={{ width: `${percent}%` }} />
+        <input
+          type="range"
+          aria-label={label}
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          onChange={(event) => onChange(Number(event.currentTarget.value))}
+        />
+      </div>
+      <span>{display}</span>
+    </div>
+  );
+}
+
+interface SwitchRowProps {
+  label: string;
+  note?: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+export function SwitchRow({ label, note, checked, disabled, onChange }: SwitchRowProps) {
+  return (
+    <div className={styles.row}>
+      <div className={styles.text}>
+        <b className={styles.name}>{label}</b>
+        {note && <span className={styles.note}>{note}</span>}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className={styles.switch}
+      />
+    </div>
+  );
+}
+
+interface SongRowProps extends React.HTMLAttributes<HTMLDivElement> {
+  title: string;
+  note: React.ReactNode;
+  cover?: string;
+  number?: number;
+  /** 平时右边的字，一般是时长 */
+  meta?: React.ReactNode;
+  /** 移上去时换成的几个词 */
+  tools?: React.ReactNode;
+}
+
+/** 一首歌一行。整行可点；键盘走到歌名上按回车是一样的 */
+export function SongRow({ title, note, cover, number, meta, tools, ...rest }: SongRowProps) {
+  return (
+    <div {...rest} className={`${styles.row} ${styles.song}`}>
+      {number !== undefined && <span className={styles.number}>{number}</span>}
+      <span className={styles.cover}>
+        <CoverImage
+          src={cover?.trim()}
+          alt={title}
+          size="sm"
+          sizes="50px"
+          className="object-cover"
+        />
+      </span>
+      <div className={styles.text}>
+        <button type="button" className={styles.name} title={title}>
+          {title}
+        </button>
+        <span className={styles.note}>{note}</span>
+      </div>
+      {meta && <span className={styles.meta}>{meta}</span>}
+      {tools && (
+        <div className={styles.tools} onClick={(event) => event.stopPropagation()}>
+          {tools}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 一个能点的词 */
+export function Word({ className = "", ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button type="button" {...props} className={`${styles.word} ${className}`} />;
+}
+
+/** 曲库里多位歌手用分号隔开，显示时换成顿号 */
+export const formatArtist = (artist?: string) => (artist || "未知歌手").replace(/;/g, "、");
+
+export { styles as sheetStyles };

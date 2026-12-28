@@ -106,7 +106,7 @@ export function Shelf3DTrackPanel({
             disabled={empty}
             onClick={() => onEnqueue(songs)}
           >
-            加入队列
+            加到接着放
           </Button>
         </div>
 

@@ -82,7 +82,7 @@ export function SmartMixSessionCard() {
         <div>
           <h3 className="text-title font-semibold text-fg">智能混音</h3>
           <p className="mt-0.5 text-body text-fg-secondary">
-            从一首种子曲目和三个简单控制创建播放队列。
+            从一首种子曲目和三个简单控制排出接着放的歌。
           </p>
         </div>
         <div className="shrink-0 rounded-control border border-line bg-surface-base px-2.5 py-1 text-caption text-fg-secondary">

@@ -81,8 +81,10 @@ describe("SearchResultsList", () => {
     expect(container.textContent).toContain("晴天");
     expect(container.textContent).toContain("4:29");
 
-    const addNextBtn = container.querySelector('button[title="下一首播放"]');
-    const addQueueBtn = container.querySelector('button[title="添加到队列"]');
+    const addNextBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent === "下一首放"
+    );
+    const addQueueBtn = container.querySelector('button[title="加到接着放的最后"]');
     await act(async () => {
       addNextBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       addQueueBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -167,7 +169,7 @@ describe("SearchResultsList", () => {
     });
     expect(onArtistClick).toHaveBeenCalledWith("周杰伦");
 
-    const queueBtn = container.querySelector('button[title="添加到队列"]');
+    const queueBtn = container.querySelector('button[title="加到接着放的最后"]');
     const downloadBtn = container.querySelector('button[title="离线下载"]');
     const moreBtn = container.querySelector('button[title="更多操作"]');
     await act(async () => {

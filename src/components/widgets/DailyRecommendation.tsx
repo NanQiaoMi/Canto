@@ -626,8 +626,8 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                               .getState()
                               .showToast(`已将《${heroSong.title}》加入播放列表`, "info", 1800);
                           }}
-                          aria-label="加入播放队列"
-                          title="加入播放队列"
+                          aria-label="加到接着放"
+                          title="加到接着放"
                           icon={<Plus className="h-3.5 w-3.5" />}
                           className="h-7 w-7 px-0"
                         />

@@ -446,8 +446,8 @@ export const LibraryHealthPanel: React.FC<LibraryHealthPanelProps> = ({ isOpen, 
 
                 <p className="text-xs text-white/70 leading-relaxed">
                   即将永久彻底删除 <strong>{songsToPurgeConfirm.length}</strong>{" "}
-                  首无实际信息或死链音乐。该操作将级联清理曲库列表、播放队列、封面缓存及本地
-                  IndexedDB 存储。
+                  首无实际信息或死链音乐。该操作将级联清理曲库列表、接着放、封面缓存及本地 IndexedDB
+                  存储。
                 </p>
 
                 <div className="mt-3 max-h-36 overflow-y-auto custom-scrollbar rounded-xl bg-black/30 p-2 text-[11px] text-white/60 space-y-1">

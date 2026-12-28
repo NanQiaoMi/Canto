@@ -51,7 +51,7 @@ const TOOL_CONFIG: Record<string, { label: string; icon: React.FC<{ className?: 
     icon: Heart,
   },
   add_to_queue: {
-    label: "正在更新待播清单与播放队列...",
+    label: "正在更新「接着放」...",
     icon: ListPlus,
   },
   switch_visualizer: {

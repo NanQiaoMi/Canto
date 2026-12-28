@@ -633,7 +633,7 @@ describe("LxMusicSearchTab", () => {
     expect(statusBar?.textContent).toContain("网易云 1 条");
     expect(statusBar?.textContent).toContain("QQ 音乐 1 条");
 
-    const addToQueueBtn = container.querySelector('button[title="添加到队列"]');
+    const addToQueueBtn = container.querySelector('button[title="加到接着放的最后"]');
     expect(addToQueueBtn).not.toBeNull();
 
     const altToggle = Array.from(container.querySelectorAll("button")).find((button) =>

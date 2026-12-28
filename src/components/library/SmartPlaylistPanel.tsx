@@ -65,7 +65,7 @@ const FORMAT_OPTIONS: { value: PlaylistExportFormat; label: string; ext: string;
 /** 系统歌单的显示文案；store 里的原始名称不动，避免影响已保存的数据。 */
 const SYSTEM_PLAYLIST_COPY: Record<string, { name: string; description: string }> = {
   "recently-added": { name: "最近添加", description: "最近 30 天加入曲库的歌曲" },
-  "recently-played": { name: "最近播放", description: "来自最近的播放队列" },
+  "recently-played": { name: "最近播放", description: "来自最近放过的歌" },
   "most-played": { name: "播放最多", description: "播放次数最多的 50 首" },
   "least-played": { name: "播放最少", description: "播放次数最少的歌曲" },
   favorites: { name: "统计常听", description: "听歌统计中排名靠前的歌曲" },
@@ -94,7 +94,7 @@ function playSongs(songs: Song[]) {
   }
   setPlaybackQueue(songs);
   playQueue(songs, 0);
-  toast.success(`已将 ${songs.length} 首歌曲加入队列`);
+  toast.success(`${songs.length} 首歌加到了「接着放」`);
 }
 
 export const SmartPlaylistPanel: React.FC<SmartPlaylistPanelProps> = ({ isOpen, onClose }) => {
@@ -136,7 +136,9 @@ export const SmartPlaylistPanel: React.FC<SmartPlaylistPanelProps> = ({ isOpen, 
             </div>
             <div>
               <h2 className="text-xl font-semibold text-white">智能歌单</h2>
-              <p className="text-sm text-white/50">用系统歌单、自定义规则或歌单文件生成播放队列</p>
+              <p className="text-sm text-white/50">
+                用系统歌单、自定义规则或歌单文件生成接着放的歌
+              </p>
             </div>
           </div>
           <button
@@ -590,7 +592,7 @@ function ImportExportTab({
     setImportedCount(matched.length);
     if (matched.length > 0) {
       setPlaybackQueue(matched);
-      toast.success(`已将 ${matched.length} 首歌曲加入队列`);
+      toast.success(`${matched.length} 首歌加到了「接着放」`);
     } else {
       toast.info("曲库中没有与导入歌单匹配的歌曲");
     }
@@ -661,7 +663,7 @@ function ImportExportTab({
           className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/15 disabled:cursor-not-allowed disabled:text-white/35"
         >
           <Upload className="h-4 w-4" />
-          匹配并加入队列
+          匹配并加到接着放
         </button>
         {importedCount !== null && (
           <p className="mt-3 text-sm text-white/50">上次导入匹配 {importedCount} 首歌曲</p>

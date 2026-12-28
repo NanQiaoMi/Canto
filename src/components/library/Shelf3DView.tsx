@@ -1454,7 +1454,7 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
           onEnqueue={(songs) => {
             playCardSelectTick();
             songs.forEach((song) => addToQueue(song));
-            toast.success(`已加入队列：${songs.length} 首`);
+            toast.success(`${songs.length} 首歌加到了「接着放」`);
           }}
           onRetry={() => {
             if (currentItem?.cloudId) void loadCloudTracks(currentItem.cloudId);

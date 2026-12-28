@@ -1,14 +1,35 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { getCoverFromCache, saveCoverToCache } from "@/services/coverCache";
 import { getStoredMusic } from "@/services/localMusicStorage";
 import { multiSourceResolver } from "@/services/MultiSourceResolver";
 import { usePlayerStore } from "@/store/playerStore";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { useQueueStore } from "@/store/queueStore";
+import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
 import type { Song } from "@/types/song";
 
 export const hasCover = (cover: string | undefined): cover is string =>
   Boolean(cover) && !cover!.includes("default-cover");
+
+/** 存下来的播放列表不带封面：先从曲库和离线记录里借 */
+export function useKnownCovers(list: Song[]): Song[] {
+  const songs = usePlaylistStore((state) => state.songs);
+  const offlineRecords = useOfflineDownloadStore((state) => state.offlineRecords);
+
+  return useMemo(() => {
+    if (list.every((song) => hasCover(song.cover))) return list;
+    const known = new Map<string, string>();
+    for (const { songId, cover } of offlineRecords) {
+      if (hasCover(cover)) known.set(String(songId), cover);
+    }
+    for (const { id, cover } of songs) if (hasCover(cover)) known.set(String(id), cover);
+    return list.map((song) =>
+      hasCover(song.cover) || !known.has(String(song.id))
+        ? song
+        : { ...song, cover: known.get(String(song.id)) }
+    );
+  }, [list, songs, offlineRecords]);
+}
 
 async function findCover(song: Song): Promise<string | null> {
   const cached = await getCoverFromCache(song.id);

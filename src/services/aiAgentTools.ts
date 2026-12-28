@@ -680,7 +680,7 @@ export async function executeTool(
           clearPlaybackQueue();
           return {
             success: true,
-            message: "已清空播放队列",
+            message: "已清空「接着放」",
           };
         }
 

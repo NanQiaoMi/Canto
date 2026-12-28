@@ -192,7 +192,7 @@ export const RecentPlaysTab: React.FC = () => {
                         <button
                           onClick={() => handleAddToQueue(song)}
                           className="p-1.5 text-white/40 hover:text-white rounded-full transition-colors"
-                          title="添加到队列"
+                          title="加到接着放"
                         >
                           <svg
                             className="w-4 h-4"

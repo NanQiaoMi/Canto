@@ -20,7 +20,7 @@ vi.mock("@/components/library/UnifiedDataManagerHub", () => ({
 vi.mock("@/components/player/QueuePanel", () => ({
   QueuePanel: ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) =>
     isOpen ? (
-      <section role="dialog" aria-label="播放队列" data-testid="loaded-queue-panel">
+      <section role="dialog" aria-label="接着放" data-testid="loaded-queue-panel">
         <button type="button" aria-label="关闭队列" onClick={onClose}>
           关闭队列
         </button>
@@ -54,7 +54,7 @@ describe("/data-manager queue panel host", () => {
       );
     });
 
-    expect(container.querySelector('[role="dialog"][aria-label="播放队列"]')).not.toBeNull();
+    expect(container.querySelector('[role="dialog"][aria-label="接着放"]')).not.toBeNull();
 
     await act(async () => {
       container.querySelector<HTMLButtonElement>('[aria-label="关闭队列"]')?.click();

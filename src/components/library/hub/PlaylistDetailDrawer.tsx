@@ -367,7 +367,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
     const selected = tracks.filter((t) => selectedIds.has(t.id));
     if (selected.length === 0) return;
     selected.forEach((s) => addToQueue(s));
-    showNotice(`已将选中的 ${selected.length} 首歌曲加入播放队列末尾`);
+    showNotice(`选中的 ${selected.length} 首歌加到了「接着放」`);
   };
 
   // 批量收藏
@@ -1024,7 +1024,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                   className="px-3.5 py-1.5 bg-ink/[0.07] hover:bg-ink/[0.06] text-fg font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-40"
                 >
                   <ListPlus className="w-3.5 h-3.5" />
-                  <span>加入队列</span>
+                  <span>加到接着放</span>
                 </button>
 
                 <button

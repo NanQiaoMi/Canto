@@ -9,7 +9,7 @@ import { fitTitle } from "@/components/paper/fitTitle";
 import { PaperIcon } from "@/components/paper/icons";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
 import { useDayNight } from "@/hooks/useDayNight";
-import { hasCover, useMissingCovers } from "@/hooks/useMissingCovers";
+import { hasCover, useKnownCovers, useMissingCovers } from "@/hooks/useMissingCovers";
 import { useShownSong } from "@/hooks/useShownSong";
 import { useHydrationStatus } from "@/lib/hydrationStatus";
 import { useAudioStore } from "@/store/audioStore";
@@ -18,34 +18,18 @@ import { usePlaylistStore } from "@/store/playlistStore";
 import { useQueueStore } from "@/store/queueStore";
 import { useUIStore } from "@/store/uiStore";
 import { useUiShellStore } from "@/store/uiShellStore";
-import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
 import type { Song } from "@/types/song";
 import styles from "./HomeStage.module.css";
 
 const NEXT_COUNT = 4;
 const PHONE_WIDTH = 760;
 
-/** 播放列表 → 曲库 → 最近播放，谁有歌用谁；缺的封面先从曲库和离线记录里借 */
+/** 播放列表 → 曲库 → 最近播放，谁有歌用谁 */
 function useHomeSongs(): Song[] {
   const queue = useQueueStore((state) => state.queue);
   const songs = usePlaylistStore((state) => state.songs);
   const recentPlayed = usePlaylistStore((state) => state.recentPlayed);
-  const offlineRecords = useOfflineDownloadStore((state) => state.offlineRecords);
-
-  return useMemo(() => {
-    const list = queue.length > 0 ? queue : songs.length > 0 ? songs : recentPlayed;
-    if (list.every((song) => hasCover(song.cover))) return list;
-    const known = new Map<string, string>();
-    for (const { songId, cover } of offlineRecords) {
-      if (hasCover(cover)) known.set(String(songId), cover);
-    }
-    for (const { id, cover } of songs) if (hasCover(cover)) known.set(String(id), cover);
-    return list.map((song) =>
-      hasCover(song.cover) || !known.has(String(song.id))
-        ? song
-        : { ...song, cover: known.get(String(song.id)) }
-    );
-  }, [queue, songs, recentPlayed, offlineRecords]);
+  return useKnownCovers(queue.length > 0 ? queue : songs.length > 0 ? songs : recentPlayed);
 }
 
 /** 左下角一行小字：日期时间，和切换白天 / 夜间 */

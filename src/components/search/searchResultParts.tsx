@@ -3,13 +3,12 @@
 import React, { memo } from "react";
 import { Download, ListPlus, MoreHorizontal, Play, Plus, RotateCw } from "lucide-react";
 import { Song } from "@/types/song";
+import { SongRow, Word, formatArtist, sheetStyles } from "@/components/paper/SideSheet";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
 import { SEARCH_PROVIDER_LABELS, type SearchProviderStatus } from "@/lib/search/onlineSearch";
 
-// Row = 12px padding + 36px cover = 48px; + 4px gap = 52px VirtualList item slot.
-export const SEARCH_ROW_CONTENT_HEIGHT = 48;
-export const SEARCH_RESULT_ROW_HEIGHT = 52;
-export const SEARCH_LIST_MAX_HEIGHT = 420;
+/** 和 SideSheet 里歌曲行的高度一致 */
+export const SEARCH_RESULT_ROW_HEIGHT = 70;
 
 const SOURCE_LABEL_ALIASES: Record<string, string> = {
   ...SEARCH_PROVIDER_LABELS,
@@ -176,7 +175,6 @@ export function SearchAlternateSourcesDrawer({
 
 export function SearchRowActions({
   song,
-  variant,
   isDownloaded,
   onPlay,
   onAddNext,
@@ -185,7 +183,6 @@ export function SearchRowActions({
   onContextMenu,
 }: {
   song: Song;
-  variant: "compact" | "table";
   isDownloaded: boolean;
   onPlay: (song: Song) => void;
   onAddNext: (song: Song) => void;
@@ -198,27 +195,23 @@ export function SearchRowActions({
     fn();
   };
   const btnCls =
-    variant === "compact"
-      ? "flex h-6 w-6 items-center justify-center rounded-control bg-white/10 text-fg-secondary transition-colors hover:bg-white/20 hover:text-fg"
-      : "flex h-7 w-7 items-center justify-center rounded-control bg-white/10 text-fg-secondary transition-colors hover:bg-white/20 hover:text-fg";
+    "flex h-7 w-7 items-center justify-center rounded-control bg-white/10 text-fg-secondary transition-colors hover:bg-white/20 hover:text-fg";
 
   return (
     <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-      {variant === "table" && (
-        <button
-          type="button"
-          onClick={(e) => stop(e, () => onPlay(song))}
-          className={btnCls}
-          title="立即播放"
-        >
-          <Play className="h-3.5 w-3.5 fill-current" />
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={(e) => stop(e, () => onPlay(song))}
+        className={btnCls}
+        title="立即播放"
+      >
+        <Play className="h-3.5 w-3.5 fill-current" />
+      </button>
       <button
         type="button"
         onClick={(e) => stop(e, () => onAddNext(song))}
         className={btnCls}
-        title="下一首播放"
+        title="下一首放"
       >
         <ListPlus className="h-3.5 w-3.5" />
       </button>
@@ -226,7 +219,7 @@ export function SearchRowActions({
         type="button"
         onClick={(e) => stop(e, () => onAddToQueue(song))}
         className={btnCls}
-        title="添加到队列"
+        title="加到接着放的最后"
       >
         <Plus className="h-3.5 w-3.5" />
       </button>
@@ -241,7 +234,7 @@ export function SearchRowActions({
           <Download className="h-3.5 w-3.5" />
         </button>
       )}
-      {variant === "table" && onContextMenu && (
+      {onContextMenu && (
         <button
           type="button"
           onClick={(e) => stop(e, () => onContextMenu(e, song))}
@@ -267,81 +260,88 @@ interface CompactRowProps {
   isAlternatesExpanded: boolean;
 }
 
-export const CompactSearchResultRow = memo(function CompactSearchResultRow({
+function CompactActions({
   song,
-  index,
-  onPlay,
   onAddNext,
   onAddToQueue,
   onDownload,
   isDownloaded,
   onToggleAlternates,
   isAlternatesExpanded,
-}: CompactRowProps) {
+}: Omit<CompactRowProps, "index" | "onPlay">) {
   const altCount = song.alternateSources?.length ?? 0;
+  return (
+    <>
+      {altCount > 0 && (
+        <Word
+          aria-expanded={isAlternatesExpanded}
+          title="这首歌在别的音源也有"
+          onClick={() => onToggleAlternates(song)}
+        >
+          +{altCount} 备用源
+        </Word>
+      )}
+      <Word onClick={() => onAddNext(song)}>下一首放</Word>
+      <Word title="加到接着放的最后" onClick={() => onAddToQueue(song)}>
+        加到最后
+      </Word>
+      {onDownload && (
+        <Word disabled={isDownloaded} onClick={() => onDownload(song)}>
+          {isDownloaded ? "已离线" : "离线下载"}
+        </Word>
+      )}
+    </>
+  );
+}
+
+const describeSong = (song: Song) =>
+  `${formatArtist(song.artist)}${song.album ? `，《${song.album}》` : ""}，${getSearchSourceLabel(song.source)}`;
+
+/** 搜索面板里的一行 */
+export const CompactSearchResultRow = memo(function CompactSearchResultRow({
+  index,
+  onPlay,
+  ...actions
+}: CompactRowProps) {
+  const { song } = actions;
+  return (
+    <SongRow
+      data-search-index={index}
+      onClick={() => onPlay(song)}
+      title={song.title}
+      note={describeSong(song)}
+      cover={song.cover}
+      meta={formatSearchDuration(song.duration)}
+      tools={<CompactActions {...actions} />}
+    />
+  );
+});
+CompactSearchResultRow.displayName = "CompactSearchResultRow";
+
+/** 最像的一首放大，放进色块 */
+export function BestSearchResult({ index, onPlay, ...actions }: CompactRowProps) {
+  const { song } = actions;
   return (
     <div
       data-search-index={index}
       onClick={() => onPlay(song)}
-      style={{ height: SEARCH_ROW_CONTENT_HEIGHT }}
-      className="group flex cursor-pointer items-center gap-2.5 rounded-card p-1.5 transition-colors hover:bg-white/10"
+      className={`${sheetStyles.now} cursor-pointer`}
     >
-      <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-control bg-surface-content">
-        <CoverImage
-          src={song.cover}
-          alt={song.title}
-          fill
-          size="sm"
-          sizes="36px"
-          className="object-cover"
-        />
-        <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
-          <Play className="h-4 w-4 fill-white text-white" />
-        </div>
+      <div className="relative h-[76px] w-[76px] shrink-0 md:h-28 md:w-28">
+        <CoverImage src={song.cover} alt={song.title} sizes="112px" className="object-cover" />
       </div>
-
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          <span className="truncate text-body font-medium text-fg">{song.title}</span>
-          <SearchSourceBadge source={song.source} />
+        <b className={sheetStyles.big}>{song.title}</b>
+        <div className="mt-1 truncate">
+          {describeSong(song)}，{formatSearchDuration(song.duration)}
         </div>
-        <div className="mt-0.5 truncate text-caption text-fg-tertiary">
-          {song.artist} {song.album ? `• ${song.album}` : ""}
+        <div className={`${sheetStyles.acts} mt-3`} onClick={(event) => event.stopPropagation()}>
+          <CompactActions {...actions} />
         </div>
       </div>
-
-      <div className="mr-1 shrink-0 font-mono text-caption tabular-nums text-fg-tertiary">
-        {formatSearchDuration(song.duration)}
-      </div>
-
-      {altCount > 0 && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleAlternates(song);
-          }}
-          className={`shrink-0 rounded-control border px-2 py-0.5 text-caption transition-colors ${
-            isAlternatesExpanded
-              ? "border-emphasis bg-emphasis text-emphasis-contrast"
-              : "border-line bg-surface-content text-fg-secondary hover:text-fg"
-          }`}
-          title="查看同曲目在线备用音源"
-        >
-          +{altCount} 备用源
-        </button>
-      )}
-
-      <SearchRowActions
-        song={song}
-        variant="compact"
-        isDownloaded={isDownloaded}
-        onPlay={onPlay}
-        onAddNext={onAddNext}
-        onAddToQueue={onAddToQueue}
-        onDownload={onDownload}
-      />
+      <button type="button" className={`${sheetStyles.solid} max-md:hidden`}>
+        播放
+      </button>
     </div>
   );
-});
-CompactSearchResultRow.displayName = "CompactSearchResultRow";
+}

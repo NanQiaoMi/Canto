@@ -137,13 +137,13 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   },
   {
     id: "toggle-queue",
-    label: "播放列表",
+    label: "唱片架",
     category: "界面切换",
     // Q 与 Ctrl+L 都归这一条（导航岛也把 ⌘L 标为 3D 歌单架）。
     // 原先 Apple3DQueueDrawer 与 HomeView 各自也监听这两个键去开关同一个面板，
     // 同一个键被开关两次会互相抵消，表现为"按了没反应"。
     keys: ["Q", "Ctrl+L"],
-    description: "展开或收起播放列表抽屉",
+    description: "打开或收起唱片架",
   },
   {
     id: "speed-up",

@@ -173,7 +173,7 @@ describe("PlayBar", () => {
     expect(container.querySelector<HTMLInputElement>('[aria-label="播放进度"]')?.value).toBe("31");
     expect(container.querySelector<HTMLButtonElement>('[aria-label="暂停"]')).not.toBeNull();
     expect(
-      container.querySelector<HTMLButtonElement>('[aria-label^="播放列表"]')?.textContent
+      container.querySelector<HTMLButtonElement>('[aria-label^="接着放"]')?.textContent
     ).toContain("2");
 
     await act(async () => {
@@ -190,7 +190,7 @@ describe("PlayBar", () => {
     expect(container.querySelector<HTMLInputElement>('[aria-label="播放进度"]')?.value).toBe("57");
     expect(container.querySelector<HTMLButtonElement>('[aria-label="播放"]')).not.toBeNull();
     expect(
-      container.querySelector<HTMLButtonElement>('[aria-label^="播放列表"]')?.textContent
+      container.querySelector<HTMLButtonElement>('[aria-label^="接着放"]')?.textContent
     ).toContain("3");
   });
 
@@ -248,7 +248,7 @@ describe("PlayBar", () => {
     }
     expect(useAudioStore.getState().currentTime).toBe(52);
 
-    await clickButton(container.querySelector<HTMLButtonElement>('[aria-label^="播放列表"]'));
+    await clickButton(container.querySelector<HTMLButtonElement>('[aria-label^="接着放"]'));
     expect(usePanelStore.getState().panels.queue).toBe(true);
   });
 

@@ -106,14 +106,14 @@ export const GESTURE_ACTION_DEFINITIONS: readonly GestureActionDefinition[] = [
     label: "下一首",
     shortLabel: "下一首",
     icon: "skip-next",
-    description: "切到播放队列的下一首",
+    description: "切到下一首",
   },
   {
     id: "prev_track",
     label: "上一首",
     shortLabel: "上一首",
     icon: "skip-prev",
-    description: "切到播放队列的上一首",
+    description: "切到上一首",
   },
   {
     id: "volume_up",

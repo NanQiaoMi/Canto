@@ -133,7 +133,7 @@ describe("executeGestureAction 播放控制", () => {
     const nextOutcome = executeGestureAction("next_track", createDeps(audio, createUiMock()));
     expect(nextOutcome.ok).toBe(false);
     expect(nextOutcome.tone).toBe("error");
-    expect(nextOutcome.detail).toContain("队列为空");
+    expect(nextOutcome.detail).toContain("没有歌");
     expect(audio.nextSong).not.toHaveBeenCalled();
 
     const prevOutcome = executeGestureAction("prev_track", createDeps(audio, createUiMock()));

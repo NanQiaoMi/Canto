@@ -174,8 +174,8 @@ export function PlayBar() {
           <button
             type="button"
             data-panel-prefetch="queue"
-            aria-label={`播放列表，${queueLength} 首`}
-            title="打开播放列表"
+            aria-label={`接着放，${queueLength} 首`}
+            title="接着放"
             onClick={() => openPanel("queue")}
             className={styles.queue}
           >

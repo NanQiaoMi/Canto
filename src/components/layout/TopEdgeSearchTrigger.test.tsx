@@ -27,24 +27,36 @@ describe("TopEdgeSearchTrigger", () => {
     vi.restoreAllMocks();
   });
 
-  it("opens search panel when mouse moves within top 15px", async () => {
-    await act(async () => {
-      root.render(<TopEdgeSearchTrigger />);
+  const moveTo = (clientY: number) =>
+    act(async () => {
+      window.dispatchEvent(new MouseEvent("mousemove", { clientY, bubbles: true }));
     });
 
+  it("opens search after the mouse rests on the top edge", async () => {
+    vi.useFakeTimers();
+    await act(async () => root.render(<TopEdgeSearchTrigger />));
+
+    await moveTo(10);
     expect(usePanelStore.getState().panels.search).toBe(false);
 
-    // Trigger mousemove at clientY = 10 (within top 15px)
-    await act(async () => {
-      window.dispatchEvent(
-        new MouseEvent("mousemove", {
-          clientY: 10,
-          bubbles: true,
-        })
-      );
-    });
-
+    await act(async () => vi.advanceTimersByTime(400));
     expect(usePanelStore.getState().panels.search).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it("ignores a mouse that only passes the top edge", async () => {
+    vi.useFakeTimers();
+    await act(async () => root.render(<TopEdgeSearchTrigger />));
+
+    await moveTo(10);
+    await moveTo(60);
+    await act(async () => vi.advanceTimersByTime(400));
+    await moveTo(5);
+    document.documentElement.dispatchEvent(new MouseEvent("mouseleave"));
+    await act(async () => vi.advanceTimersByTime(400));
+
+    expect(usePanelStore.getState().panels.search).toBe(false);
+    vi.useRealTimers();
   });
 
   it("does not stack search over an open panel", async () => {
@@ -77,21 +89,6 @@ describe("TopEdgeSearchTrigger", () => {
     });
 
     expect(usePanelStore.getState().panels.search).toBe(false);
-  });
-
-  it("opens search panel when mouse enters the invisible top sensor bar", async () => {
-    await act(async () => {
-      root.render(<TopEdgeSearchTrigger />);
-    });
-
-    const sensor = container.querySelector('[data-testid="top-edge-search-sensor"]');
-    expect(sensor).not.toBeNull();
-
-    await act(async () => {
-      sensor?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-    });
-
-    expect(usePanelStore.getState().panels.search).toBe(true);
   });
 
   it("opens search panel on touch pull-down from top edge", async () => {

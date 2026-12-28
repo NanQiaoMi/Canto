@@ -588,7 +588,7 @@ export const LxMusicSearchTab: React.FC = () => {
   const handleAddSongToQueue = useCallback(
     (song: Song) => {
       addToQueue(song);
-      showToast(`已将《${song.title}》加入播放队列`);
+      showToast(`《${song.title}》加到了「接着放」`);
     },
     [addToQueue, showToast]
   );
@@ -612,7 +612,7 @@ export const LxMusicSearchTab: React.FC = () => {
   const handlePlayAll = () => {
     if (processedSongs.length > 0) {
       playQueue(processedSongs, 0);
-      showToast(`已将 ${processedSongs.length} 首搜索结果加入播放队列`);
+      showToast(`${processedSongs.length} 首搜索结果加到了「接着放」`);
     }
   };
 
@@ -630,7 +630,7 @@ export const LxMusicSearchTab: React.FC = () => {
     const toAdd =
       selectedIds.size > 0 ? processedSongs.filter((s) => selectedIds.has(s.id)) : processedSongs;
     toAdd.forEach((s) => addToQueue(s));
-    showToast(`已将 ${toAdd.length} 首歌曲追加至当前播放队列`);
+    showToast(`${toAdd.length} 首歌加到了「接着放」`);
   };
 
   // 歌单卡片点击
@@ -1154,7 +1154,7 @@ export const LxMusicSearchTab: React.FC = () => {
               className="px-4 py-2 bg-ink/[0.07] hover:bg-ink/[0.06] text-fg font-semibold transition-all flex items-center gap-1.5 cursor-pointer"
             >
               <ListPlus className="w-4 h-4" />
-              批量加入队列
+              加到接着放
             </button>
 
             <button
@@ -1209,14 +1209,14 @@ export const LxMusicSearchTab: React.FC = () => {
               onClick={() => {
                 if (contextMenu.song) {
                   addToQueue(contextMenu.song);
-                  showToast("已加入播放队列");
+                  showToast("已加到「接着放」");
                 }
                 setContextMenu(null);
               }}
               className="w-full px-3 py-1.5 hover:bg-ink/[0.06] flex items-center gap-2.5 text-left transition-colors"
             >
               <Music2 className="w-3.5 h-3.5" />
-              加入播放队列
+              加到接着放
             </button>
             <button
               type="button"
