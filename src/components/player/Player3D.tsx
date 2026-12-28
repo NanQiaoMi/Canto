@@ -359,7 +359,8 @@ export const Player3D: React.FC = () => {
   const setLoopMode = usePlayerStore((state) => state.setLoopMode);
   const togglePlaybackIntent = useAudioStore((state) => state.togglePlaybackIntent);
 
-  const [showFullscreenLyrics, setShowFullscreenLyrics] = useState(false);
+  const showFullscreenLyrics = useUiShellStore((state) => state.fullscreenSurface === "lyrics");
+  const setShowFullscreenLyrics = useUiShellStore((state) => state.setFullscreenLyrics);
   const audioLevelRef = useRef(0);
   const audioLastFrameAtRef = useRef(0);
   const auraOpacity = useMotionValue(0);
@@ -873,25 +874,27 @@ export const Player3D: React.FC = () => {
         )}
       </AnimatePresence>
 
-      <motion.button
-        type="button"
-        onClick={handleBack}
-        aria-label="返回首页"
-        title="返回首页"
-        className={`absolute ${layout.phone ? "top-3 right-3" : "top-8 right-8"} w-11 h-11 rounded-full bg-surface-float backdrop-blur-glass border border-line-strong shadow-raise hover:shadow-float text-fg-secondary flex items-center justify-center transition-all hover:text-fg hover:border-white/25 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 z-50`}
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.4, duration: 0.3 }}
-      >
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M6 18L18 6M6 6l12 12"
-          />
-        </svg>
-      </motion.button>
+      {!showFullscreenLyrics && (
+        <motion.button
+          type="button"
+          onClick={handleBack}
+          aria-label="返回首页"
+          title="返回首页"
+          className={`absolute ${layout.phone ? "top-3 right-3" : "top-8 right-8"} w-11 h-11 rounded-full bg-surface-float backdrop-blur-glass border border-line-strong shadow-raise hover:shadow-float text-fg-secondary flex items-center justify-center transition-all hover:text-fg hover:border-white/25 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 z-50`}
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4, duration: 0.3 }}
+        >
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M6 18L18 6M6 6l12 12"
+            />
+          </svg>
+        </motion.button>
+      )}
 
       <AnimatePresence>
         {error && (

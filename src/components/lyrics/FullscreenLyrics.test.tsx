@@ -16,6 +16,11 @@ const mockPlayerState = {
   },
 };
 
+const seekTo = vi.hoisted(() => vi.fn());
+vi.mock("@/store/audioStore", () => ({
+  useAudioStore: (selector: (s: { seekTo: typeof seekTo }) => unknown) => selector({ seekTo }),
+}));
+
 const mockClockState = {
   currentTime: 12,
   duration: 240,
@@ -147,6 +152,43 @@ describe("FullscreenLyrics", () => {
     )!;
     click(closeSettingsBtn);
     expect(container.querySelector('[data-testid="lyric-settings-panel"]')).toBeNull();
+  });
+
+  it("Esc 先收设置再退出，且不传给全局快捷键", () => {
+    const onClose = vi.fn();
+    const globalShortcut = vi.fn();
+    window.addEventListener("keydown", globalShortcut);
+    const pressEscape = () =>
+      act(() => {
+        document.body.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+        );
+      });
+    mount(<FullscreenLyrics isOpen={true} onClose={onClose} />);
+    click(container.querySelector("[data-settings-button]")!);
+
+    pressEscape();
+    expect(container.querySelector('[data-testid="lyric-settings-panel"]')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+
+    pressEscape();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(globalShortcut).not.toHaveBeenCalled();
+    window.removeEventListener("keydown", globalShortcut);
+  });
+
+  it("点某一句跳转到那句，不退出", () => {
+    const onClose = vi.fn();
+    const lyrics = "[00:01.00]一\n[00:05.50]二\n[00:10.00]三\n[00:15.00]四";
+    seekTo.mockClear();
+    mount(<FullscreenLyrics isOpen={true} onClose={onClose} lyrics={lyrics} />);
+
+    click(container.querySelectorAll("[data-lyric-line] p")[1]);
+    // 双击的第二下可能落在滚动后的空白处，不能当成退出
+    click(container.querySelector(".cursor-pointer")!);
+
+    expect(seekTo).toHaveBeenCalledWith(5.5);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("无歌词时展示克制的空态与底部歌曲信息", () => {

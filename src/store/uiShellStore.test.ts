@@ -102,6 +102,19 @@ describe("fullscreenSurface enum (S6-8a)", () => {
     expect(surface()).toBe("lyrics");
   });
 
+  it("opens lyrics on the player view and closes them when leaving it", () => {
+    useUiShellStore.getState().toggleFullscreenLyrics();
+    expect(useUiShellStore.getState().currentView).toBe("player");
+    expect(surface()).toBe("lyrics");
+
+    // 窗口全屏切换不影响已打开的歌词
+    useUiShellStore.getState().syncNativeFullscreen(true);
+    expect(surface()).toBe("lyrics");
+
+    useUiShellStore.getState().setCurrentView("home");
+    expect(surface()).toBe("none");
+  });
+
   it("does not notify subscribers for a no-op surface write", () => {
     const listener = vi.fn();
     const unsubscribe = useUiShellStore.subscribe(listener);

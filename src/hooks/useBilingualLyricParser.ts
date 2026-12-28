@@ -14,6 +14,31 @@ export interface BilingualLyrics {
   merged: BilingualLyricLine[];
 }
 
+/** 同一时间有两行的句子占到这个比例，才认为整份歌词是「原文 + 译文」 */
+const BILINGUAL_RATIO = 0.3;
+
+/**
+ * 很多 LRC 把原文和译文写在同一个文件里，用相同的时间标记。
+ * 先出现的是原文，其余作译文；只有零星几处同时间（如开头的词曲信息）时并成一行，都不丢。
+ */
+function groupSameTimeLines(lines: BilingualLyricLine[]): BilingualLyricLine[] {
+  const groups = new Map<number, string[]>();
+  for (const line of lines) {
+    const texts = groups.get(line.time);
+    if (texts) texts.push(line.original);
+    else groups.set(line.time, [line.original]);
+  }
+
+  const paired = Array.from(groups.values()).filter((texts) => texts.length > 1).length;
+  const isBilingual = paired > 0 && paired >= groups.size * BILINGUAL_RATIO;
+
+  return Array.from(groups, ([time, texts]) =>
+    isBilingual && texts.length > 1
+      ? { time, original: texts[0], translation: texts.slice(1).join(" ") }
+      : { time, original: texts.join(" ") }
+  );
+}
+
 export const useBilingualLyricParser = (
   originalLrc?: string,
   translationLrc?: string,
@@ -80,11 +105,8 @@ export const useBilingualLyricParser = (
       const merged = new Map<number, BilingualLyricLine>();
 
       // Add original lyrics
-      original.forEach((line) => {
-        merged.set(line.time, {
-          time: line.time,
-          original: line.original,
-        });
+      groupSameTimeLines(original).forEach((line) => {
+        merged.set(line.time, line);
       });
 
       // Merge translation
@@ -181,7 +203,10 @@ export const useBilingualLyricParser = (
     [getCurrentLyricIndex, lyrics.merged]
   );
 
-  const hasTranslation = lyrics.translation.length > 0;
+  const hasTranslation = useMemo(
+    () => lyrics.merged.some((line) => Boolean(line.translation)),
+    [lyrics.merged]
+  );
   const hasTransliteration = lyrics.transliteration.length > 0;
   const hasLyrics = lyrics.original.length > 0;
 

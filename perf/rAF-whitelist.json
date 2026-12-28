@@ -72,19 +72,19 @@
     },
     {
       "file": "src/components/player/Player3D.tsx",
-      "line": 384,
+      "line": 385,
       "category": "player3d-pending",
       "reason": "TODO(S5-3b): 音频电平采样自建持续 rAF 链（带 visibility 停表）；待 S5-3b 迁移。E5-1 显式记 pending。"
     },
     {
       "file": "src/components/player/Player3D.tsx",
-      "line": 440,
+      "line": 441,
       "category": "player3d-pending",
       "reason": "TODO(S5-3b): 返回首页的视图切换延后一帧仍用原生 rAF；待 S5-3b 统一。E5-1 显式记 pending。"
     },
     {
       "file": "src/components/player/Player3D.tsx",
-      "line": 613,
+      "line": 614,
       "category": "player3d-pending",
       "reason": "TODO(S5-3b): 进入可视化视图的切换延后一帧仍用原生 rAF；待 S5-3b 统一。E5-1 显式记 pending。"
     },

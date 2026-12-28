@@ -2,7 +2,9 @@
 
 import React, { useEffect, useRef, useCallback, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
+import { isAnyPanelOpen } from "@/store/actions/shellActions";
 import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import { useBilingualLyricParser } from "@/hooks/useBilingualLyricParser";
 import { useLyricSettingsStore } from "@/store/lyricSettingsStore";
@@ -10,7 +12,7 @@ import { useAlbumTheme } from "@/hooks/useAlbumTheme";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { surfaceClassName } from "@/components/ui/base";
 
-import { Settings, ChevronDown, Music2, X } from "lucide-react";
+import { Settings, Music2, X } from "lucide-react";
 import { LyricSettingsPanel } from "./LyricSettingsPanel";
 
 interface FullscreenLyricsProps {
@@ -34,6 +36,7 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
 }) => {
   const currentTime = usePlaybackClock((state) => state.currentTime);
   const currentSong = usePlayerStore((state) => state.currentSong);
+  const seekTo = useAudioStore((state) => state.seekTo);
   const duration = usePlaybackClock((state) => state.duration);
 
   const { themeColors } = useAlbumTheme(currentSong?.cover);
@@ -83,26 +86,29 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
     }
   }, [isOpen]);
 
-  // ESC 键退出全屏
+  // Esc 每次只退一层：先收设置，再退出全屏歌词。捕获阶段截断，免得又被全局快捷键拿去返回首页
   useEffect(() => {
+    if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isOpen) {
-        onClose();
-      }
+      if (e.key !== "Escape" || e.isComposing) return;
+      if (showSettings) setShowSettings(false);
+      else if (isAnyPanelOpen()) return;
+      else onClose();
+      e.preventDefault();
+      e.stopImmediatePropagation();
     };
 
-    if (isOpen) {
-      window.addEventListener("keydown", handleKeyDown);
-      return () => {
-        window.removeEventListener("keydown", handleKeyDown);
-      };
-    }
-  }, [isOpen, onClose]);
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => window.removeEventListener("keydown", handleKeyDown, true);
+  }, [isOpen, onClose, showSettings]);
 
-  // 处理歌词区域点击 - 退出全屏
+  // 点歌词跳到那一句，点空白处退出；跳转后短时间内的第二下不算退出
   const handleLyricsClick = useCallback(
     (e: React.MouseEvent) => {
-      if ((e.target as HTMLElement).closest("[data-settings-button], [data-close-button]")) {
+      const line = (e.target as HTMLElement).closest<HTMLElement>("[data-lyric-time]");
+      if (line) {
+        lastClickTimeRef.current = Date.now();
+        seekTo(Number(line.dataset.lyricTime));
         return;
       }
 
@@ -114,7 +120,7 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
       lastClickTimeRef.current = now;
       onClose();
     },
-    [onClose]
+    [onClose, seekTo]
   );
 
   // 字体映射
@@ -292,7 +298,7 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
         <div
           ref={lyricsContainerRef}
           onClick={handleLyricsClick}
-          className="relative h-full w-full overflow-hidden px-8 cursor-pointer z-10"
+          className="absolute inset-x-0 top-0 bottom-28 overflow-hidden px-8 cursor-pointer z-10"
           style={{
             maskImage: isInstrumentalOrShort
               ? "none"
@@ -335,7 +341,11 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
                 {lyrics.merged.map((lyric, idx) => {
                   const isCurrent = idx === currentIndex || (currentIndex === -1 && idx === 0);
                   return (
-                    <div key={`${lyric.time}-${idx}`} className="flex flex-col items-center">
+                    <div
+                      key={`${lyric.time}-${idx}`}
+                      data-lyric-time={lyric.time}
+                      className="flex flex-col items-center"
+                    >
                       <p
                         className={`${fontFamilyClass} tracking-tight transition-colors duration-300 ${
                           isCurrent ? "text-fg" : "text-fg-tertiary"
@@ -374,7 +384,7 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
             <motion.div
               animate={{ y: offsetY }}
               transition={scrollTransition}
-              className={`absolute top-0 left-0 right-0 flex flex-col ${alignmentClass} space-y-10 max-w-5xl mx-auto w-full`}
+              className={`absolute top-0 left-0 right-0 flex flex-col ${alignmentClass} space-y-10 max-w-5xl mx-auto w-full px-6`}
               style={{
                 paddingTop: containerHeight / 2,
                 paddingBottom: containerHeight / 2,
@@ -401,6 +411,8 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
                   <motion.div
                     key={`${lyric.time}-${idx}`}
                     data-lyric-line
+                    data-lyric-time={lyric.time}
+                    title="跳到这一句"
                     data-active={isCurrent ? "true" : "false"}
                     data-blur={targetFilter}
                     ref={(el) => {
@@ -486,11 +498,11 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
         </div>
 
         {/* 底部歌曲信息 */}
-        <div className="absolute bottom-8 left-0 right-0 text-center pointer-events-none">
-          <h3 className="text-fg text-subhead font-medium mb-1">
+        <div className="absolute bottom-6 left-0 right-0 px-8 text-center pointer-events-none">
+          <h3 className="text-fg text-subhead font-medium mb-1 truncate">
             {currentSong?.title || "未选择歌曲"}
           </h3>
-          <p className="text-fg-secondary text-body">{currentSong?.artist || ""}</p>
+          <p className="text-fg-secondary text-body truncate">{currentSong?.artist || ""}</p>
         </div>
 
         {/* 点击提示 */}
@@ -501,10 +513,9 @@ export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.25 }}
-              className="absolute bottom-24 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 pointer-events-none"
+              className="absolute bottom-20 inset-x-0 text-center pointer-events-none"
             >
-              <ChevronDown className="w-5 h-5 text-fg-tertiary" />
-              <p className="text-fg-tertiary text-caption">点击歌词区域退出全屏</p>
+              <p className="text-fg-tertiary text-caption">点歌词跳转，点空白处退出</p>
             </motion.div>
           )}
         </AnimatePresence>
