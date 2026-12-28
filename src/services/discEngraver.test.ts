@@ -1,0 +1,84 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { EngraveRequest } from "@/lib/disc/engrave.worker";
+
+const storage = vi.hoisted(() => ({
+  getStoredMusic: vi.fn(async () => null as { fileData: ArrayBuffer } | null),
+  getOfflineAudio: vi.fn(async () => null),
+}));
+vi.mock("@/services/localMusicStorage", () => storage);
+
+const posted: EngraveRequest[] = [];
+class FakeWorker {
+  onmessage: ((event: { data: unknown }) => void) | null = null;
+  postMessage(request: EngraveRequest) {
+    posted.push(request);
+    const bitmap = { width: request.size, height: request.size };
+    queueMicrotask(() => this.onmessage?.({ data: { id: request.id, bitmap } }));
+  }
+}
+
+const size = { size: 400, gap: 4 };
+const load = () => import("./discEngraver");
+
+beforeEach(() => {
+  vi.resetModules();
+  posted.length = 0;
+  vi.stubGlobal("Worker", FakeWorker);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("discEngraver", () => {
+  it("engraves a record once and then hands it out immediately", async () => {
+    const { engraveDisc, peekDisc } = await load();
+    const [first, second] = await Promise.all([
+      engraveDisc({ id: "a" }, size),
+      engraveDisc({ id: "a" }, size),
+    ]);
+    expect(first).toBe(second);
+    expect(posted).toHaveLength(1);
+    expect(peekDisc({ id: "a" }, size)).toBe(first);
+  });
+
+  it("engraves again once the loudness of the song is known", async () => {
+    storage.getStoredMusic.mockResolvedValueOnce({ fileData: new ArrayBuffer(8) });
+    vi.stubGlobal(
+      "OfflineAudioContext",
+      class {
+        decodeAudioData = async () => ({ getChannelData: () => new Float32Array([0, 1, 0.5]) });
+      }
+    );
+    const { engraveDisc, listenForDisc } = await load();
+    await engraveDisc({ id: "a" }, size);
+    expect(posted[0].loudness).toBeNull();
+    expect(await listenForDisc("a")).toBe(true);
+    await engraveDisc({ id: "a" }, size);
+    expect(posted[1].loudness).toBeInstanceOf(Uint8Array);
+  });
+
+  it("does not invent sound for songs without local audio", async () => {
+    vi.stubGlobal("OfflineAudioContext", class {});
+    const { listenForDisc, engraveDisc } = await load();
+    expect(await listenForDisc("online")).toBe(false);
+    await engraveDisc({ id: "online" }, size);
+    expect(posted[0].loudness).toBeNull();
+  });
+
+  it("prepares the next record in the size on screen, latest page first", async () => {
+    const { registerStageDisc, warmStageDisc } = await load();
+    await warmStageDisc({ id: "a" });
+    expect(posted).toHaveLength(0);
+    registerStageDisc(size);
+    const leave = registerStageDisc({ size: 900, gap: 5 });
+    await warmStageDisc({ id: "a" });
+    expect(posted.at(-1)?.size).toBe(900);
+    leave();
+    await warmStageDisc({ id: "b" });
+    expect(posted.at(-1)?.size).toBe(400);
+  });
+
+  it("gives up quietly where background threads are missing", async () => {
+    vi.stubGlobal("Worker", undefined);
+    const { engraveDisc } = await load();
+    expect(await engraveDisc({ id: "a" }, size)).toBeNull();
+  });
+});

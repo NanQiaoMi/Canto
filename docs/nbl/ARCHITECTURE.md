@@ -68,7 +68,7 @@ src/
 │
 ├── components/
 │   ├── layout/                # 应用壳：Background, PanelOrchestrator, PlayerView, HomeView, HomeStage
-│   ├── paper/                 # 新界面共用件：TopBar, PlayBar, PaperProgress, PaperLyrics, Sleeve
+│   ├── paper/                 # 新界面共用件：TopBar, PlayBar, PaperProgress, PaperLyrics, EngravedDisc
 │   ├── player/                # 播放器UI：QueuePanel, SearchPanel, PlayerStage
 │   ├── visualization/         # 当前挂载的 V7 可视化（14 effects）
 │   ├── emotion/               # 情感矩阵：EmotionMatrixView, EmotionVisualizer

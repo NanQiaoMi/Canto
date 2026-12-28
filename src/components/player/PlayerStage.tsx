@@ -2,14 +2,14 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { EngravedDisc } from "@/components/paper/EngravedDisc";
 import { PaperLyrics } from "@/components/paper/PaperLyrics";
-import { Sleeve } from "@/components/paper/Sleeve";
 import { AppleAudioSourceIndicator } from "@/components/player/AppleAudioSourceIndicator";
+import { CoverImage } from "@/components/shared/ui/CoverImage";
 import { PanelErrorBoundary } from "@/components/shared/PanelErrorBoundary";
 import { GlassRadarWidget } from "@/components/widgets/GlassRadarWidget";
 import { MusicBackstory } from "@/components/widgets/MusicBackstory";
 import { useLoopMode } from "@/hooks/useLoopMode";
-import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import { useShownSong } from "@/hooks/useShownSong";
 import { useViewportSize } from "@/hooks/useViewportSize";
 import { describePlaybackError } from "@/lib/audio/describePlaybackError";
@@ -42,10 +42,9 @@ function PlaybackErrorStrip() {
   );
 }
 
-/** 播放页：左边是印着封面颜色的色块，右边是纸和歌词。播放控制在共用的底栏。 */
+/** 播放页：左边是色块和这首歌的唱片，右边是纸和歌词。播放控制在共用的底栏。 */
 export function PlayerStage() {
   const song = useShownSong();
-  const isPlaying = usePlaybackClock((state) => state.isPlaying);
   const { width } = useViewportSize();
   const lyricSize = useLyricSettingsStore((state) => state.fontSize);
   const setCurrentView = useUiShellStore((state) => state.setCurrentView);
@@ -63,14 +62,28 @@ export function PlayerStage() {
   return (
     <div className={styles.player}>
       <div className={styles.field} aria-hidden="true" />
-      <Sleeve
-        cover={song?.cover}
-        title={song?.title ?? "未选择歌曲"}
-        isPlaying={isPlaying}
-        className={styles.sleeve}
-      />
+      {song && (
+        <EngravedDisc
+          id={song.id}
+          cover={song.cover}
+          title={`${song.title}的唱片`}
+          stage
+          className={styles.disc}
+        />
+      )}
 
       <div className={styles.meta}>
+        {song && (
+          <span className={styles.cover}>
+            <CoverImage
+              src={song.cover}
+              alt={song.title}
+              sizes="104px"
+              priority
+              className="object-cover"
+            />
+          </span>
+        )}
         <div className={styles.names}>
           <h1>{song?.title ?? "还没有播放歌曲"}</h1>
           {song ? (

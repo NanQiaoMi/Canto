@@ -1,9 +1,11 @@
-/* 与开屏同一套构图：横线在 45vh，-42° 的斜杠变成封面背后的色带 */
+/* 与开屏同一套构图：横线在 45vh，-42° 的斜杠变成唱片背后的色带 */
 .home {
-  --s: min(27vw, 46vh, 460px);
-  --sleeve-x: calc(6vw + 60px);
+  /* 右边至少留 400px 给歌名和按钮；一行小唱片和唱片底边对齐 */
+  --s: min(54vw, 100vh - 124px, 100vw - 8vw - 456px);
+  --disc-x: 4vw;
+  --disc-y: calc(88px + (100vh - 88px - 28px - var(--s)) / 2);
+  --hero-x: calc(var(--disc-x) + var(--s) + max(36px, 3.4vw));
   --rule-y: 45vh;
-  --next: clamp(76px, 7.2vw, 128px);
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -12,10 +14,10 @@
 }
 .band {
   position: absolute;
-  left: calc(var(--sleeve-x) + var(--s) / 2);
-  top: var(--rule-y);
+  left: calc(var(--disc-x) + var(--s) / 2);
+  top: calc(var(--disc-y) + var(--s) / 2);
   width: 170vmax;
-  height: calc(var(--s) * 0.78);
+  height: calc(var(--s) * 0.46);
   background: rgb(var(--c-field));
   transform: translate(-50%, -50%) rotate(-42deg);
 }
@@ -23,21 +25,26 @@
 :global(:root:not(.light)) .band {
   background: color-mix(in srgb, rgb(var(--c-field)) 58%, rgb(var(--c-paper)));
 }
-.sleeve {
-  left: var(--sleeve-x);
-  top: calc(var(--rule-y) - var(--s) / 2);
-}
-.emptySleeve {
+.disc {
   position: absolute;
+  left: var(--disc-x);
+  top: var(--disc-y);
   width: var(--s);
   height: var(--s);
-  background: rgb(var(--c-sheet));
+  border-radius: 50%;
+}
+.fill {
+  width: 100%;
+  height: 100%;
+}
+.emptyDisc {
   border: 3px solid #191715;
+  background: rgb(var(--c-sheet));
 }
 .hero {
   position: absolute;
-  left: 50vw;
-  right: 6vw;
+  left: var(--hero-x);
+  right: 4vw;
   top: var(--rule-y);
 }
 .title {
@@ -62,6 +69,18 @@
   align-items: center;
   gap: 18px;
   margin-top: 22px;
+}
+.by {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 22px;
+}
+.cover {
+  position: relative;
+  flex: none;
+  width: 60px;
+  height: 60px;
 }
 .who {
   flex: 1;
@@ -106,8 +125,8 @@
 }
 .next {
   position: absolute;
-  left: 50vw;
-  right: 6vw;
+  left: var(--hero-x);
+  right: 4vw;
   bottom: 34px;
 }
 .next h2 {
@@ -120,18 +139,16 @@
   gap: 18px;
 }
 .covers button {
-  width: var(--next);
-  flex: none;
+  flex: 0 1 128px;
+  min-width: 0;
   overflow: hidden;
   padding-top: 6px;
-  text-align: left;
+  text-align: center;
   font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .covers button > span {
-  position: relative;
-  display: block;
   aspect-ratio: 1;
   margin-bottom: 8px;
   transition: transform 0.18s;
@@ -141,11 +158,10 @@
 }
 .clock {
   position: absolute;
-  left: 6vw;
-  bottom: 34px;
+  left: 4vw;
+  bottom: 30px;
   display: flex;
   gap: 18px;
-  color: rgb(var(--c-soft));
   font-size: 14px;
 }
 .clock button {
@@ -153,62 +169,95 @@
   text-underline-offset: 4px;
 }
 .clock button:hover {
-  color: rgb(var(--c-ink));
-}
-@media (max-width: 1100px) {
-  .home {
-    --sleeve-x: 6vw;
-  }
-  /* 放不下五张时，后面的留给滚轮 */
-  .covers button:nth-child(n + 5) {
-    display: none;
-  }
+  text-decoration-thickness: 3px;
 }
 @media (max-height: 599px) {
   .next {
     display: none;
   }
 }
+/* 横放的手机：唱片占满高度，角上放不下时间 */
+@media (max-height: 559px) {
+  .clock {
+    display: none;
+  }
+}
+/* 竖放的平板：上面唱片，下面歌名 */
+@media (min-width: 760px) and (orientation: portrait) {
+  .home {
+    --s: min(76vw, 41vh);
+    --disc-x: calc((100vw - var(--s)) / 2);
+    --disc-y: 92px;
+    --hero-x: 6vw;
+    --rule-y: calc(100px + var(--s) + 14vh);
+  }
+  .hero,
+  .next {
+    right: 6vw;
+  }
+  .covers button {
+    flex-basis: 88px;
+  }
+  .clock {
+    display: none;
+  }
+}
+@media (orientation: portrait) and (max-height: 959px) and (min-width: 760px) {
+  .next {
+    display: none;
+  }
+}
 @media (max-width: 759px) {
   .home {
-    --s: min(58vw, 34vh);
-    --sleeve-x: 20px;
-    --rule-y: calc(82px + var(--s) + min(150px, 18vh));
-  }
-  .band {
-    left: 50vw;
-    top: calc(82px + var(--s) / 2);
-  }
-  .sleeve {
-    top: 82px;
+    --s: min(100vw - 40px, 42vh);
+    --disc-x: calc((100vw - var(--s)) / 2);
+    --disc-y: 68px;
+    --hero-x: 20px;
+    --rule-y: calc(74px + var(--s) + min(120px, 15vh));
   }
   .hero {
-    left: 20px;
     right: 20px;
   }
+  .by {
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .cover {
+    width: 44px;
+    height: 44px;
+  }
   .row {
-    gap: 10px;
+    margin-top: 12px;
+    justify-content: space-between;
   }
   .who {
     font-size: 16px;
   }
   .next {
     left: 20px;
-    right: 0;
-    bottom: 76px;
+    right: 20px;
+    bottom: 74px;
   }
   .next h2,
   .clock {
     display: none;
   }
-  .covers {
-    gap: 12px;
-  }
   .covers button {
+    flex-basis: 60px;
     font-size: 0;
   }
+  .covers button > span {
+    margin: 0;
+  }
 }
+/* 矮一些的手机放不下「接着放」，列表里仍能看到 */
 @media (max-width: 759px) and (max-height: 699px) {
+  .home {
+    --s: min(100vw - 40px, 36vh);
+    --rule-y: calc(74px + var(--s) + 13vh);
+  }
+}
+@media (max-width: 759px) and (max-height: 799px) {
   .next {
     display: none;
   }

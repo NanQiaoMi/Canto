@@ -58,13 +58,13 @@ describe("HomeStage", () => {
     usePlayerStore.setState({ currentSong: songs[index], loopMode });
   };
 
-  it("shows the current song and the five songs that really come next", async () => {
+  it("shows the current song and the four songs that really come next", async () => {
     playing(1, "all");
     await render();
     expect(heading()).toBe("Track 1");
     expect(host.textContent).toContain("A、B");
     expect(row()?.getAttribute("aria-label")).toBe("接着放");
-    expect(upcoming()).toEqual(["Track 2", "Track 3", "Track 4", "Track 5", "Track 6"]);
+    expect(upcoming()).toEqual(["Track 2", "Track 3", "Track 4", "Track 5"]);
   });
 
   it("wraps around only when the list loops", async () => {

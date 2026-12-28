@@ -2,15 +2,14 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { EngravedDisc } from "@/components/paper/EngravedDisc";
 import { PaperProgress } from "@/components/paper/PaperProgress";
 import { Transport } from "@/components/paper/PlayBar";
-import { Sleeve } from "@/components/paper/Sleeve";
 import { fitTitle } from "@/components/paper/fitTitle";
 import { PaperIcon } from "@/components/paper/icons";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
 import { useDayNight } from "@/hooks/useDayNight";
 import { hasCover, useMissingCovers } from "@/hooks/useMissingCovers";
-import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import { useShownSong } from "@/hooks/useShownSong";
 import { useHydrationStatus } from "@/lib/hydrationStatus";
 import { useAudioStore } from "@/store/audioStore";
@@ -23,7 +22,7 @@ import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
 import type { Song } from "@/types/song";
 import styles from "./HomeStage.module.css";
 
-const NEXT_COUNT = 5;
+const NEXT_COUNT = 4;
 const PHONE_WIDTH = 760;
 
 /** 播放列表 → 曲库 → 最近播放，谁有歌用谁；缺的封面先从曲库和离线记录里借 */
@@ -92,9 +91,10 @@ function Title({ text }: { text: string }) {
     const fit = () => {
       const { innerWidth: width, innerHeight: height } = window;
       const isPhone = width < PHONE_WIDTH;
+      const isStacked = isPhone || height > width;
       fitTitle(el, {
         max: Math.min(width * (isPhone ? 0.16 : 0.105), 168),
-        room: isPhone ? Math.min(136, height * 0.18 - 14) : height * 0.45 - 100,
+        room: isStacked ? Math.min(136, height * 0.14 - 8) : height * 0.45 - 100,
       });
     };
     fit();
@@ -114,7 +114,7 @@ function Title({ text }: { text: string }) {
   );
 }
 
-/** 首页：与开屏同一套构图。徽标的位置是封面，字标的位置是歌名，粗横线是进度条。 */
+/** 首页：与开屏同一套构图。徽标的位置是这首歌的唱片，字标的位置是歌名，粗横线是进度条。 */
 export function HomeStage() {
   const songs = useHomeSongs();
   const isHydrated = useHydrationStatus() === "ready";
@@ -123,7 +123,6 @@ export function HomeStage() {
   const shownSong = useShownSong();
   const queueIndex = useQueueStore((state) => state.currentIndex);
   const hasQueue = useQueueStore((state) => state.queue.length > 0);
-  const isPlaying = usePlaybackClock((state) => state.isPlaying);
   const playQueue = useAudioStore((state) => state.playQueue);
   const setCurrentView = useUiShellStore((state) => state.setCurrentView);
   const showToast = useUIStore((state) => state.showToast);
@@ -200,7 +199,7 @@ export function HomeStage() {
     return (
       <div className={styles.home}>
         <div className={styles.band} aria-hidden="true" />
-        <div className={`${styles.sleeve} ${styles.emptySleeve}`} aria-hidden="true" />
+        <div className={`${styles.disc} ${styles.emptyDisc}`} aria-hidden="true" />
         <div className={styles.hero}>
           <Title text="曲库是空的" />
           <div className={styles.rule} />
@@ -225,14 +224,15 @@ export function HomeStage() {
   return (
     <div className={styles.home} onWheel={handleWheel}>
       <div className={styles.band} aria-hidden="true" />
-      <Sleeve
-        cover={cover}
-        title={song.title}
-        isPlaying={isPlaying && !isIdle}
+      <button
+        type="button"
         onClick={() => (isIdle ? play(0) : setCurrentView("player"))}
-        label={isIdle ? "播放" : "打开播放页"}
-        className={styles.sleeve}
-      />
+        aria-label={isIdle ? "播放" : "打开播放页"}
+        title={isIdle ? "播放" : "打开播放页"}
+        className={styles.disc}
+      >
+        <EngravedDisc id={song.id} cover={cover} stage className={styles.fill} />
+      </button>
 
       <div className={styles.hero}>
         <Title text={song.title} />
@@ -240,8 +240,19 @@ export function HomeStage() {
         <div data-canto-home-rule>
           <PaperProgress className={styles.progress} />
         </div>
-        <div className={styles.row}>
+        <div className={styles.by}>
+          <span className={styles.cover}>
+            <CoverImage
+              src={cover}
+              alt={song.title}
+              sizes="64px"
+              priority
+              className="object-cover"
+            />
+          </span>
           <p className={styles.who}>{(song.artist || "未知歌手").replace(/;/g, "、")}</p>
+        </div>
+        <div className={styles.row}>
           {isIdle ? (
             <button
               type="button"
@@ -277,9 +288,7 @@ export function HomeStage() {
                 title={`${item.title} - ${item.artist}`}
                 onClick={() => play(index)}
               >
-                <span>
-                  <CoverImage src={item.cover} alt="" sizes="128px" className="object-cover" />
-                </span>
+                <EngravedDisc id={item.id} cover={item.cover} />
                 {item.title}
               </button>
             ))}

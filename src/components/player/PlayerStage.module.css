@@ -1,6 +1,6 @@
 .player {
-  --s: clamp(150px, min(28vw, 100vh - 460px), 460px);
-  --top: 108px;
+  --s: clamp(150px, min(37vw, 100vh - 430px), 760px);
+  --top: 92px;
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -12,16 +12,28 @@
   background: rgb(var(--c-field));
   clip-path: polygon(0 0, 52vw 0, calc(52vw - 22vh) 100%, 0 100%);
 }
-.sleeve {
-  left: 6vw;
+.disc {
+  position: absolute;
+  left: 5vw;
   top: var(--top);
+  width: var(--s);
+  height: var(--s);
+}
+.cover {
+  position: absolute;
+  width: 72px;
+  height: 72px;
+}
+.cover + .names {
+  min-height: 72px;
+  padding-left: 88px;
 }
 /* 色块上的字不分昼夜都是墨色 */
 .meta {
   position: absolute;
-  left: 6vw;
-  top: calc(var(--top) + var(--s) + 24px);
-  width: max(var(--s), 300px);
+  left: 5vw;
+  top: calc(var(--top) + var(--s) + 20px);
+  width: clamp(300px, 35vw, 560px);
   color: #191715;
 }
 .names > * {
@@ -155,7 +167,7 @@
 }
 /* 横放的手机：没有放封面的高度 */
 @media (min-width: 760px) and (max-height: 559px) {
-  .sleeve {
+  .disc {
     display: none;
   }
   .meta {
@@ -170,11 +182,13 @@
   .field {
     clip-path: polygon(0 0, 100% 0, 100% 240px, 0 276px);
   }
-  .sleeve {
-    left: 20px;
-  }
-  .sleeve > :first-child {
+  /* 手机上位置只够放封面 */
+  .disc {
     display: none;
+  }
+  .cover {
+    width: 104px;
+    height: 104px;
   }
   .meta {
     left: 20px;
@@ -182,7 +196,7 @@
     top: var(--top);
     width: auto;
   }
-  .names {
+  .cover + .names {
     height: 104px;
     padding-left: 122px;
   }

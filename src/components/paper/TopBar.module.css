@@ -195,3 +195,8 @@
     transition: none;
   }
 }
+
+/* 首页的色带从搜索框底下穿过，提示字要够深 */
+.top[data-page="home"] .search {
+  color: rgb(var(--c-ink));
+}

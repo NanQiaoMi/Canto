@@ -1,0 +1,140 @@
+"use client";
+
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { usePlaybackProgress } from "@/components/paper/PaperProgress";
+import { gapFor } from "@/lib/disc/engrave";
+import {
+  engraveDisc,
+  listenForDisc,
+  peekDisc,
+  registerStageDisc,
+  type DiscSize,
+  type EngravedDisc as Engraved,
+} from "@/services/discEngraver";
+import styles from "./EngravedDisc.module.css";
+
+/** 再大的屏幕也只刻到这么细 */
+const MAX_PIXELS = 1600;
+/** 先让起播站稳，再去听这首歌的响度 */
+const LISTEN_AFTER_MS = 1200;
+
+export interface EngravedDiscProps {
+  id: string;
+  cover?: string;
+  title?: string;
+  /**
+   * stage：正在播的大唱片，用全站色块，颜色印到播放到的地方，线随声音抖动；
+   * 不传：小唱片，整张印满它自己封面的颜色。
+   */
+  stage?: boolean;
+  /** 大唱片整张印满，不表示进度（全屏歌词） */
+  full?: boolean;
+  className?: string;
+}
+
+/** 还没播到的部分是纸色。面积和线的长度成正比，所以半径按平方根缩 */
+function Unprinted() {
+  const { currentTime, duration } = usePlaybackProgress();
+  const played = duration > 0 ? Math.min(1, currentTime / duration) : 0;
+  return (
+    <span
+      className={styles.unprinted}
+      style={{ transform: `scale(${Math.sqrt(1 - played).toFixed(4)})` }}
+    />
+  );
+}
+
+/** 一首歌的唱片：一根线刻出它的封面（画法见 lib/disc/engrave.ts） */
+export function EngravedDisc({
+  id,
+  cover,
+  title,
+  stage = false,
+  full = false,
+  className = "",
+}: EngravedDiscProps) {
+  const rootRef = useRef<HTMLSpanElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [size, setSize] = useState<DiscSize | null>(null);
+  const [field, setField] = useState<string>();
+
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const measure = () => {
+      const width = root.clientWidth;
+      if (width === 0) return;
+      const pixels = Math.min(MAX_PIXELS, Math.round((width * window.devicePixelRatio) / 8) * 8);
+      const next = { size: pixels, gap: (gapFor(width) * pixels) / width };
+      setSize((old) => (old?.size === next.size ? old : next));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    // 拖动窗口时先拉伸旧图，停下来再重刻
+    let timer: ReturnType<typeof setTimeout>;
+    const observer = new ResizeObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(measure, 160);
+    });
+    observer.observe(root);
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (stage && size) return registerStageDisc(size);
+  }, [stage, size]);
+
+  // 刻好的在绘制前就画上，换歌的斜扫才拍得到新唱片
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !size) return;
+    let alive = true;
+    const song = { id, cover };
+    const show = (disc: Engraved | null) => {
+      if (!alive) return;
+      const context = disc && canvas.getContext("2d");
+      if (!disc || !context) {
+        // 刻不出来就留素面唱片，不能留着上一首的画
+        canvas.width = 0;
+        return;
+      }
+      canvas.width = disc.bitmap.width;
+      canvas.height = disc.bitmap.height;
+      context.drawImage(disc.bitmap, 0, 0);
+      setField(disc.field.join(" "));
+    };
+    const ready = peekDisc(song, size);
+    if (ready) show(ready);
+    else {
+      canvas.width = 0;
+      void engraveDisc(song, size).then(show);
+    }
+    if (!stage) {
+      return () => {
+        alive = false;
+      };
+    }
+    const timer = setTimeout(async () => {
+      if ((await listenForDisc(id)) && alive) show(await engraveDisc(song, size));
+    }, LISTEN_AFTER_MS);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [id, cover, size, stage]);
+
+  return (
+    <span
+      ref={rootRef}
+      className={`${styles.disc} ${className}`}
+      style={!stage && field ? ({ "--disc": field } as React.CSSProperties) : undefined}
+      {...(title ? { role: "img", "aria-label": title } : { "aria-hidden": true })}
+    >
+      {stage && !full && <Unprinted key={id} />}
+      <canvas ref={canvasRef} />
+    </span>
+  );
+}

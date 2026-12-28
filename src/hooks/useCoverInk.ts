@@ -4,12 +4,16 @@ import { useEffect } from "react";
 import { getShownSong, releaseShownSong, setShownSong } from "@/hooks/useShownSong";
 import { inkPalette, type InkPalette } from "@/lib/theme/coverInk";
 import { canWipe, wipeTo } from "@/lib/theme/songWipe";
+import { listenForDisc, warmStageDisc } from "@/services/discEngraver";
 import { usePlayerStore } from "@/store/playerStore";
+import { useQueueStore } from "@/store/queueStore";
 import { useThemeStore } from "@/store/themeStore";
 import { extractCoverInk } from "@/utils/colorExtractor";
 
 /** 取色慢时最多让画面等这么久，超过就先换歌、颜色随后跟上 */
 const INK_WAIT_MS = 300;
+/** 换歌后先让声音和画面站稳，再去准备下一首的唱片 */
+const NEXT_DISC_MS = 4000;
 
 /** 色块 / 专色的 CSS 变量只在这里写入；明暗两套专色由 globals.css 按 html class 选用 */
 export function applyInkPalette({ field, spotDay, spotNight }: InkPalette): void {
@@ -44,7 +48,10 @@ export function useCoverInk(): void {
       const timeout = new Promise<null>((resolve) => {
         timer = setTimeout(() => resolve(null), INK_WAIT_MS);
       });
-      void Promise.race([palette, timeout]).then((ready) => {
+      // 唱片也刻好再换；它没赶上就只等颜色
+      const both = Promise.all([palette, warmStageDisc(song)]).then(([ready]) => ready);
+      const late = timeout.then(() => Promise.race([palette, Promise.resolve(null)]));
+      void Promise.race([both, late]).then((ready) => {
         if (cancelled) return;
         const update = () => {
           setShownSong(song);
@@ -60,6 +67,16 @@ export function useCoverInk(): void {
       clearTimeout(timer);
     };
   }, [song, isDynamicTheme]);
+
+  const nextSong = useQueueStore((state) => state.queue[state.currentIndex + 1]);
+  useEffect(() => {
+    if (!song || !nextSong) return;
+    const timer = setTimeout(async () => {
+      await listenForDisc(nextSong.id);
+      await warmStageDisc(nextSong);
+    }, NEXT_DISC_MS);
+    return () => clearTimeout(timer);
+  }, [song, nextSong]);
 
   useEffect(() => releaseShownSong, []);
 }
