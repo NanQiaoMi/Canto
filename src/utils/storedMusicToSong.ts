@@ -1,4 +1,4 @@
-import type { StoredMusic } from "@/services/localMusicStorage";
+import type { StoredMusicInfo } from "@/services/localMusicStorage";
 import type { Song } from "@/types/song";
 import { createPlaceholderCover } from "@/utils/placeholderCover";
 
@@ -8,7 +8,7 @@ import { createPlaceholderCover } from "@/utils/placeholderCover";
  * - 封面：有内嵌封面用内嵌的，没有就用本地生成的占位图（不请求外网）；
  * - addedAt：用导入时写入的真实时间；极早期记录可能没有这个字段，宁可留空也不伪造。
  */
-export function storedMusicToSong(music: StoredMusic): Song {
+export function storedMusicToSong(music: StoredMusicInfo): Song {
   return {
     id: music.id,
     title: music.title,

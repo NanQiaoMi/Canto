@@ -18,6 +18,7 @@ import { isLocalSong } from "@/lib/search/onlineSearch";
 import type { SongsSubView } from "@/lib/library/hubTabs";
 import { SongEditForm } from "@/components/library/SongEditForm";
 import { usePlayerStore } from "@/store/playerStore";
+import { useGradualCount } from "@/hooks/useGradualCount";
 import { LxMusicSearchTab } from "./LxMusicSearchTab";
 import { RecordWall } from "./RecordWall";
 import { TextTabs } from "./TextTabs";
@@ -31,6 +32,88 @@ interface LibrarySongsTabProps {
 
 type SourceFilter = "all" | "local" | "online";
 type SongsLayout = "list" | "wall";
+
+interface SongRowProps {
+  song: Song;
+  index: number;
+  isCurrent: boolean;
+  onPlay: (index: number) => void;
+  onQueueNext: (song: Song) => void;
+  onEdit: (song: Song) => void;
+  onRemove: (song: Song) => void;
+}
+
+/** 单独记住每一行：后面的行一批批补上时，画过的不用重算 */
+const SongRow = React.memo(function SongRow({
+  song,
+  index,
+  isCurrent,
+  onPlay,
+  onQueueNext,
+  onEdit,
+  onRemove,
+}: SongRowProps) {
+  return (
+    <div
+      data-library-song-id={song.id}
+      aria-current={isCurrent ? "true" : undefined}
+      className={styles.row}
+    >
+      <div className="relative aspect-square w-full overflow-hidden bg-sheet">
+        <CoverImage src={song.cover} alt="" fill size="sm" sizes="52px" className="object-cover" />
+      </div>
+      <div className="min-w-0">
+        <button type="button" onClick={() => onPlay(index)} className={styles.name}>
+          {song.title}
+        </button>
+        <p className={styles.soft}>
+          {song.artist}
+          {!isLocalSong(song) && `（${getSearchSourceLabel(song.source)}）`}
+        </p>
+      </div>
+      <span className={`${styles.soft} ${styles.album}`}>{song.album}</span>
+      <span className={`${styles.soft} ${styles.time}`}>{formatSearchDuration(song.duration)}</span>
+      <div className="flex">
+        <button
+          type="button"
+          onClick={() => onPlay(index)}
+          className={styles.action}
+          aria-label={`播放 ${song.title}`}
+          title="播放"
+        >
+          <Play className="h-4 w-4 fill-current" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onQueueNext(song)}
+          className={styles.action}
+          aria-label={`下一首播放 ${song.title}`}
+          title="下一首"
+        >
+          <ListPlus className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onEdit(song)}
+          className={styles.action}
+          aria-label={`编辑 ${song.title}`}
+          title="编辑"
+        >
+          <Pencil className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onRemove(song)}
+          className={styles.action}
+          aria-label={`删除 ${song.title}`}
+          title="删除"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+});
 
 export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
   subView,
@@ -73,6 +156,8 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
       );
     });
   }, [songs, filterText, sourceFilter]);
+
+  const rowCount = useGradualCount(filteredSongs.length);
 
   const handlePlay = useCallback(
     (index: number) => {
@@ -193,75 +278,17 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
             <RecordWall songs={filteredSongs} currentSongId={currentSongId} onPlay={handlePlay} />
           ) : (
             <div>
-              {filteredSongs.map((song, idx) => (
-                <div
+              {filteredSongs.slice(0, rowCount).map((song, idx) => (
+                <SongRow
                   key={song.id}
-                  data-library-song-id={song.id}
-                  aria-current={song.id === currentSongId ? "true" : undefined}
-                  className={styles.row}
-                >
-                  <div className="relative aspect-square w-full overflow-hidden bg-sheet">
-                    <CoverImage
-                      src={song.cover}
-                      alt=""
-                      fill
-                      size="sm"
-                      sizes="52px"
-                      className="object-cover"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <button type="button" onClick={() => handlePlay(idx)} className={styles.name}>
-                      {song.title}
-                    </button>
-                    <p className={styles.soft}>
-                      {song.artist}
-                      {!isLocalSong(song) && `（${getSearchSourceLabel(song.source)}）`}
-                    </p>
-                  </div>
-                  <span className={`${styles.soft} ${styles.album}`}>{song.album}</span>
-                  <span className={`${styles.soft} ${styles.time}`}>
-                    {formatSearchDuration(song.duration)}
-                  </span>
-                  <div className="flex">
-                    <button
-                      type="button"
-                      onClick={() => handlePlay(idx)}
-                      className={styles.action}
-                      aria-label={`播放 ${song.title}`}
-                      title="播放"
-                    >
-                      <Play className="h-4 w-4 fill-current" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleQueueNext(song)}
-                      className={styles.action}
-                      aria-label={`下一首播放 ${song.title}`}
-                      title="下一首"
-                    >
-                      <ListPlus className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingSong(song)}
-                      className={styles.action}
-                      aria-label={`编辑 ${song.title}`}
-                      title="编辑"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleRemove(song)}
-                      className={styles.action}
-                      aria-label={`删除 ${song.title}`}
-                      title="删除"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
+                  song={song}
+                  index={idx}
+                  isCurrent={song.id === currentSongId}
+                  onPlay={handlePlay}
+                  onQueueNext={handleQueueNext}
+                  onEdit={setEditingSong}
+                  onRemove={handleRemove}
+                />
               ))}
             </div>
           )}

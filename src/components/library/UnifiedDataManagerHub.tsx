@@ -17,6 +17,7 @@ import {
   type SongsSubView,
   type StorageSubView,
 } from "@/lib/library/hubTabs";
+import { whenScreenSettled } from "@/lib/theme/screenChange";
 import { DataDashboardTab } from "./hub/DataDashboardTab";
 import { LibrarySongsTab } from "./hub/LibrarySongsTab";
 import { CloudAssetsTab } from "./hub/CloudAssetsTab";
@@ -156,7 +157,14 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
-    refreshAnalytics(songs);
+    // 算占用要读一遍曲库，等换页动画放完再读
+    let isStale = false;
+    void whenScreenSettled().then(() => {
+      if (!isStale) void refreshAnalytics(songs);
+    });
+    return () => {
+      isStale = true;
+    };
   }, [isOpen, songs, refreshAnalytics]);
 
   // Keyboard shortcut ESC to exit

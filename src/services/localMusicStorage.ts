@@ -84,6 +84,51 @@ export const getAllStoredMusic = async (): Promise<StoredMusic[]> => {
   });
 };
 
+/** 不含音频本体的记录：列清单、查重、算占用都够用 */
+export type StoredMusicInfo = Omit<StoredMusic, "fileData">;
+type OfflineAudioInfo = Omit<OfflineAudioRecord, "fileData">;
+
+/**
+ * 逐条读，读完一条就丢掉音频本体。
+ * 一次全读会把几百首歌的音频同时搬进内存，界面跟着停住几百毫秒。
+ */
+async function readWithoutAudio<T extends { fileData: ArrayBuffer; fileSize?: number }>(
+  storeName: string
+): Promise<Array<Omit<T, "fileData">>> {
+  const db = await openVibeMusicDb();
+  return new Promise((resolve, reject) => {
+    const infos: Array<Omit<T, "fileData">> = [];
+    const request = db.transaction([storeName], "readonly").objectStore(storeName).openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) {
+        resolve(infos);
+        return;
+      }
+      infos.push(withoutAudio(cursor.value as T));
+      cursor.continue();
+    };
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function withoutAudio<T extends { fileData: ArrayBuffer; fileSize?: number }>({
+  fileData,
+  ...info
+}: T): Omit<T, "fileData"> {
+  return { ...info, fileSize: fileData?.byteLength || info.fileSize || 0 };
+}
+
+export const getAllStoredMusicInfo = async (): Promise<StoredMusicInfo[]> =>
+  isIDBAvailable
+    ? readWithoutAudio<StoredMusic>(STORE_NAME)
+    : Array.from(inMemoryLocalMusic.values(), withoutAudio);
+
+const getAllOfflineAudioInfo = async (): Promise<OfflineAudioInfo[]> =>
+  isIDBAvailable
+    ? readWithoutAudio<OfflineAudioRecord>(OFFLINE_STORE)
+    : Array.from(inMemoryOfflineAudios.values(), withoutAudio);
+
 // Get a single music file
 export const getStoredMusic = async (id: string | number): Promise<StoredMusic | null> => {
   const strId = String(id);
@@ -283,12 +328,10 @@ export const getStorageDetails = async (): Promise<StorageDetailResult> => {
   let lyricsBytes = 0;
 
   try {
-    const localMusics = await getAllStoredMusic();
+    const localMusics = await getAllStoredMusicInfo();
     localMusicCount = localMusics.length;
     for (const m of localMusics) {
-      if (m.fileData) {
-        localMusicBytes += m.fileData.byteLength || 0;
-      }
+      localMusicBytes += m.fileSize ?? 0;
       if (m.coverData) {
         coversBytes += m.coverData.length * 2; // UTF-16 approximate size
       }
@@ -301,12 +344,10 @@ export const getStorageDetails = async (): Promise<StorageDetailResult> => {
   }
 
   try {
-    const offlineAudios = await getAllOfflineAudios();
+    const offlineAudios = await getAllOfflineAudioInfo();
     offlineAudioCount = offlineAudios.length;
     for (const o of offlineAudios) {
-      if (o.fileData) {
-        offlineAudioBytes += o.fileData.byteLength || o.fileSize || 0;
-      }
+      offlineAudioBytes += o.fileSize;
       if (o.cover) {
         coversBytes += o.cover.length * 2;
       }

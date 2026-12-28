@@ -9,7 +9,7 @@ type MockImageProps = ImgHTMLAttributes<HTMLImageElement> & {
 };
 
 const mocks = vi.hoisted(() => ({
-  getAllStoredMusic: vi.fn(),
+  getAllStoredMusicInfo: vi.fn(),
   saveMusicFile: vi.fn(),
   deleteStoredMusic: vi.fn(),
   clearAllStoredMusic: vi.fn(),
@@ -48,7 +48,7 @@ vi.mock("framer-motion", async () => {
 });
 
 vi.mock("@/services/localMusicStorage", () => ({
-  getAllStoredMusic: mocks.getAllStoredMusic,
+  getAllStoredMusicInfo: mocks.getAllStoredMusicInfo,
   saveMusicFile: mocks.saveMusicFile,
   deleteStoredMusic: mocks.deleteStoredMusic,
   clearAllStoredMusic: mocks.clearAllStoredMusic,
@@ -102,7 +102,7 @@ describe("LocalMusicManager", () => {
 
   beforeEach(() => {
     vi.useRealTimers();
-    mocks.getAllStoredMusic.mockReset().mockResolvedValue([]);
+    mocks.getAllStoredMusicInfo.mockReset().mockResolvedValue([]);
     mocks.saveMusicFile.mockReset().mockResolvedValue(undefined);
     mocks.deleteStoredMusic.mockReset().mockResolvedValue(undefined);
     mocks.clearAllStoredMusic.mockReset().mockResolvedValue(undefined);
@@ -202,7 +202,7 @@ describe("LocalMusicManager", () => {
 
   it("renders batch summary with successes, skipped duplicates, and failure reasons", async () => {
     const existingBytes = new Uint8Array([10, 20, 30, 40]);
-    mocks.getAllStoredMusic.mockResolvedValue([
+    mocks.getAllStoredMusicInfo.mockResolvedValue([
       {
         id: "existing-1",
         fileData: existingBytes.buffer,
@@ -395,7 +395,7 @@ describe("LocalMusicManager", () => {
     mocks.saveMusicFile.mockImplementation(async (music: unknown) => {
       saved.push(music);
     });
-    mocks.getAllStoredMusic.mockImplementation(async () => [...saved]);
+    mocks.getAllStoredMusicInfo.mockImplementation(async () => [...saved]);
     vi.stubGlobal("Audio", OkAudio);
 
     try {
@@ -407,8 +407,8 @@ describe("LocalMusicManager", () => {
       await act(async () => {
         root.render(<LocalMusicManager />);
       });
-      await vi.waitFor(() => expect(mocks.getAllStoredMusic).toHaveBeenCalled());
-      mocks.getAllStoredMusic.mockClear();
+      await vi.waitFor(() => expect(mocks.getAllStoredMusicInfo).toHaveBeenCalled());
+      mocks.getAllStoredMusicInfo.mockClear();
 
       let songListChanges = 0;
       const unsubscribe = currentPlaylistStore.subscribe((state, previous) => {
@@ -434,7 +434,7 @@ describe("LocalMusicManager", () => {
       expect(currentPlaylistStore.getState().songs).toHaveLength(12);
       expect(songListChanges).toBe(1);
       // 导入前查重一次，整批完成后刷新列表一次
-      expect(mocks.getAllStoredMusic).toHaveBeenCalledTimes(2);
+      expect(mocks.getAllStoredMusicInfo).toHaveBeenCalledTimes(2);
     } finally {
       vi.unstubAllGlobals();
     }

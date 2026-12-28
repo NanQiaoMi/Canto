@@ -12,11 +12,13 @@ import { Song } from "@/types/song";
 import { generateSongId } from "@/utils/songValidation";
 import {
   saveMusicFile,
-  getAllStoredMusic,
+  getAllStoredMusicInfo,
   deleteStoredMusic,
   clearAllStoredMusic,
-  StoredMusic,
+  type StoredMusic,
+  type StoredMusicInfo,
 } from "@/services/localMusicStorage";
+import { useGradualCount } from "@/hooks/useGradualCount";
 import { associateLyricsWithAudioFiles } from "@/services/lyricsService";
 import Image from "next/image";
 import { Trash2 } from "lucide-react";
@@ -60,6 +62,7 @@ export const LocalMusicManager: React.FC<LocalMusicManagerProps> = ({
   const importSongs = usePlaylistStore(selectImportSongs);
   const playlistSongs = usePlaylistStore(selectSongs);
   const [localSongs, setLocalSongs] = useState<Song[]>([]);
+  const rowCount = useGradualCount(localSongs.length);
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingFiles, setProcessingFiles] = useState<ProcessingFile[]>([]);
   const [showProcessModal, setShowProcessModal] = useState(false);
@@ -75,7 +78,7 @@ export const LocalMusicManager: React.FC<LocalMusicManagerProps> = ({
   const loadStoredMusic = useCallback(async () => {
     setIsLoading(true);
     try {
-      const stored = await getAllStoredMusic();
+      const stored = await getAllStoredMusicInfo();
       const songList: Song[] = stored.map(storedMusicToSong);
 
       setLocalSongs(songList);
@@ -238,9 +241,9 @@ export const LocalMusicManager: React.FC<LocalMusicManagerProps> = ({
     setShowProcessModal(true);
     setIsProcessing(true);
 
-    let existingRecords: StoredMusic[] = [];
+    let existingRecords: StoredMusicInfo[] = [];
     try {
-      existingRecords = await getAllStoredMusic();
+      existingRecords = await getAllStoredMusicInfo();
     } catch (error) {
       console.warn("[LocalMusicManager] 读取已有本地曲库失败，跳过历史查重", error);
     }
@@ -605,7 +608,7 @@ export const LocalMusicManager: React.FC<LocalMusicManagerProps> = ({
             <p>正在加载本地音乐...</p>
           </div>
         ) : (
-          localSongs.map((song) => (
+          localSongs.slice(0, rowCount).map((song) => (
             <div
               key={song.id}
               className="flex items-center gap-4 border-t border-line py-2 [contain-intrinsic-size:auto_61px] [content-visibility:auto] hover:bg-ink/[0.06]"
