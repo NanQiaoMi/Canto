@@ -1,0 +1,77 @@
+.box {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, #000 16%, #000 84%, transparent);
+}
+.box[data-short] {
+  mask-image: none;
+}
+.list {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.line {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  opacity: var(--rest, 0.55);
+  transition:
+    transform 0.35s ease-out,
+    opacity 0.35s ease-out;
+}
+.line:hover {
+  opacity: 0.85;
+}
+.line[data-active="true"] {
+  opacity: 1;
+}
+.line small {
+  margin-top: 0.2em;
+  font-size: 0.56em;
+  font-weight: 500;
+}
+.empty {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 18px;
+}
+.empty p {
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+.empty div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+}
+.empty button {
+  padding: 4px 0;
+  border-bottom: 2px solid;
+  font-size: 16px;
+  font-weight: 700;
+}
+.empty small {
+  font-size: 14px;
+}
+@media (max-width: 759px) {
+  .empty p {
+    font-size: 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .list,
+  .line {
+    transition: none;
+  }
+}

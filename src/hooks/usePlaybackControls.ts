@@ -1,6 +1,7 @@
 import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { useQueueStore } from "@/store/queueStore";
+import { describePlaybackError } from "@/lib/audio/describePlaybackError";
 import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 
 /** 首页、播放条、全屏歌词共用的播放按钮逻辑，保证同一个按钮在哪里按都一样。 */
@@ -49,7 +50,7 @@ export function usePlaybackControls() {
     queueLength: queue.length,
     isPlaying,
     isLoading: clockIsLoading || playerIsLoading,
-    errorMessage: error?.message ?? null,
+    errorMessage: error ? describePlaybackError(error) : null,
     isSkipDisabled: isQueued ? queue.length <= 1 : queue.length === 0,
     toggle: togglePlaybackIntent,
     skip,

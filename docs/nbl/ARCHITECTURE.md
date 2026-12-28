@@ -67,9 +67,9 @@ src/
 │   └── globals.css            # 全局样式（CSS 变量）
 │
 ├── components/
-│   ├── layout/                # 应用壳：Background, PanelOrchestrator, PlayerView, HomeView
-│   ├── paper/                 # 新界面共用件：TopBar, PlayBar, PaperProgress
-│   ├── player/                # 播放器UI：QueuePanel, SearchPanel, MusicCardStack, Player3D
+│   ├── layout/                # 应用壳：Background, PanelOrchestrator, PlayerView, HomeView, HomeStage
+│   ├── paper/                 # 新界面共用件：TopBar, PlayBar, PaperProgress, PaperLyrics, Sleeve
+│   ├── player/                # 播放器UI：QueuePanel, SearchPanel, PlayerStage
 │   ├── visualization/         # 当前挂载的 V7 可视化（14 effects）
 │   ├── emotion/               # 情感矩阵：EmotionMatrixView, EmotionVisualizer
 │   ├── lyrics/                # 歌词系统：FullscreenLyrics, LyricSettingsPanel, 搜索/导入/封面编辑

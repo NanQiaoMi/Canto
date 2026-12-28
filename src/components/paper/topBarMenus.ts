@@ -1,10 +1,8 @@
 import type { PanelName } from "@/store/panelStore";
-import type { ViewType } from "@/store/uiShellStore";
 
 /** 菜单项要做的事：打开面板、切换页面，或打开音源管理。 */
 export type MenuTarget =
   | { panel: PanelName }
-  | { view: ViewType }
   | { sources: true }
   | { run: "fullscreen" | "gesture" | "dayNight" };
 
@@ -24,9 +22,6 @@ export const DISCOVER_MENU: MenuEntry[] = [
   { label: "听歌记录", desc: "最近播放与排行", target: { panel: "listeningHistory" } },
   { label: "音源管理", desc: "解析通道与降级切换", target: { sources: true } },
   { label: "唱片架", desc: "3D 封面浏览", target: { panel: "shelf3D" } },
-  { label: "可视化", desc: "全屏音频可视化", target: { view: "visualization" } },
-  { label: "歌词设置", desc: "排版、逐字与偏移", target: { panel: "lyricSettings" } },
-  { label: "歌词海报", desc: "导出歌词图片", target: { panel: "share" } },
 ];
 
 export const TOOLS_MENU: MenuEntry[] = [

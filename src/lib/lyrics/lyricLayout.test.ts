@@ -1,22 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { computeFullscreenLyricLayout, lyricSpacing } from "./lyricLayout";
+import { computeFullscreenLyricSize, customLyricColor, lyricSpacing } from "./lyricLayout";
 
-describe("computeFullscreenLyricLayout", () => {
+describe("computeFullscreenLyricSize", () => {
   it("scales the current line with the window and the user's size", () => {
-    expect(computeFullscreenLyricLayout(390, 844, 16).fontSize).toBe(30);
-    expect(computeFullscreenLyricLayout(1920, 1080, 16).fontSize).toBe(56);
-    expect(computeFullscreenLyricLayout(1920, 1080, 24).fontSize).toBe(84);
+    expect(computeFullscreenLyricSize(390, 844, 16)).toBe(34);
+    expect(computeFullscreenLyricSize(1920, 1080, 16)).toBe(96);
+    expect(computeFullscreenLyricSize(1920, 1080, 24)).toBe(144);
   });
+});
 
-  it("always leaves room for lyrics between the buttons and the dock", () => {
-    for (const [width, height] of [
-      [320, 568],
-      [844, 390],
-      [1280, 720],
-    ]) {
-      const { top, bottom, fontSize } = computeFullscreenLyricLayout(width, height, 16);
-      expect(height - top - bottom).toBeGreaterThan(fontSize * 4);
+describe("customLyricColor", () => {
+  it("treats the old white defaults as unset and keeps real choices", () => {
+    for (const white of ["#fff", "#FFFFFF", "rgba(255,255,255,0.7)", "rgb(255, 255, 255)", ""]) {
+      expect(customLyricColor(white)).toBeUndefined();
     }
+    expect(customLyricColor("#ffd700")).toBe("#ffd700");
+    expect(customLyricColor("rgba(255,215,0,0.5)")).toBe("rgba(255,215,0,0.5)");
   });
 });
 

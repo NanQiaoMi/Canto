@@ -1,11 +1,11 @@
 ﻿"use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { X, Loader2, Brain, RotateCcw } from "lucide-react";
+import { X, RotateCcw } from "lucide-react";
 import { useKnowledgeStore } from "@/store/knowledgeStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { useLyricsCoverStore } from "@/store/lyricsCoverStore";
-import { WIDGET_BUTTON_CLASS, WidgetPopover } from "@/components/widgets/WidgetPopover";
+import { WidgetPopover } from "@/components/widgets/WidgetPopover";
 
 export const MusicBackstory: React.FC = () => {
   const currentSong = usePlayerStore((state) => state.currentSong);
@@ -72,23 +72,20 @@ export const MusicBackstory: React.FC = () => {
 
   const tabClass = (active: boolean) =>
     `rounded-control px-3 py-1.5 text-body transition-colors ${
-      active ? "bg-white/15 text-fg" : "text-fg-tertiary hover:text-fg"
+      active ? "bg-ink text-paper" : "text-fg-tertiary hover:text-fg"
     }`;
 
   return (
     <>
       <button
         type="button"
-        aria-label="歌曲故事"
-        title="歌曲故事"
         aria-expanded={isVisible}
         onClick={(e) => {
           const button = e.currentTarget;
           setAnchor((prev) => (prev ? null : button));
         }}
-        className={WIDGET_BUTTON_CLASS}
       >
-        {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Brain className="w-5 h-5" />}
+        歌曲故事
       </button>
 
       <WidgetPopover anchor={anchor} label="歌曲故事" width={340} height={380} onClose={close}>
@@ -115,7 +112,7 @@ export const MusicBackstory: React.FC = () => {
             title="重新生成"
             disabled={isLoading}
             onClick={() => handleFetch(true)}
-            className="ml-auto rounded-control p-2 text-fg-tertiary hover:text-fg hover:bg-white/[0.06] disabled:opacity-35"
+            className="ml-auto rounded-control p-2 text-fg-tertiary hover:text-fg hover:bg-ink/10 disabled:opacity-35"
           >
             <RotateCcw className="w-4 h-4" />
           </button>
@@ -124,7 +121,7 @@ export const MusicBackstory: React.FC = () => {
             aria-label="关闭"
             title="关闭"
             onClick={close}
-            className="rounded-control p-2 text-fg-tertiary hover:text-fg hover:bg-white/[0.06]"
+            className="rounded-control p-2 text-fg-tertiary hover:text-fg hover:bg-ink/10"
           >
             <X className="w-4 h-4" />
           </button>
@@ -164,7 +161,7 @@ export const MusicBackstory: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowDebug(!showDebug)}
-              className="mx-auto mt-3 rounded-control px-3 py-1.5 text-caption text-fg-secondary hover:text-fg hover:bg-white/[0.06]"
+              className="mx-auto mt-3 rounded-control px-3 py-1.5 text-caption text-fg-secondary hover:text-fg hover:bg-ink/10"
             >
               {showDebug ? "收起 AI 原始响应" : "查看 AI 原始响应"}
             </button>

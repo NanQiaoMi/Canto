@@ -155,7 +155,7 @@ describe("visual interaction stores", () => {
     store.applyPreset(lyricPresets[0]);
     expect(useLyricSettingsStore.getState().fontSize).toBe(16);
     store.resetSettings();
-    expect(useLyricSettingsStore.getState().alignment).toBe("center");
+    expect(useLyricSettingsStore.getState().alignment).toBe("left");
 
     const persisted = localStorage.getItem("lyric-settings-storage");
     expect(persisted).not.toBeNull();

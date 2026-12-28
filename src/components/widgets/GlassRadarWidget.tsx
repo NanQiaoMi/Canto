@@ -2,12 +2,11 @@
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { motion, useMotionValue } from "framer-motion";
-import { Radar } from "lucide-react";
 import { useEmotionStore } from "@/store/emotionStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { estimateSongEmotion } from "@/lib/emotion/localEmotionEstimator";
 import { toast } from "@/components/shared/GlassToast";
-import { WIDGET_BUTTON_CLASS, WidgetPopover } from "@/components/widgets/WidgetPopover";
+import { WidgetPopover } from "@/components/widgets/WidgetPopover";
 
 const DEBOUNCE_TIME = 500;
 const RADAR_SIZE = 200;
@@ -78,16 +77,13 @@ export const GlassRadarWidget: React.FC = () => {
     <>
       <button
         type="button"
-        aria-label="情绪标记"
-        title="情绪标记"
         aria-expanded={anchor !== null}
         onClick={(e) => {
           const button = e.currentTarget;
           setAnchor((prev) => (prev ? null : button));
         }}
-        className={WIDGET_BUTTON_CLASS}
       >
-        <Radar className="w-5 h-5" />
+        情绪标记
       </button>
 
       <WidgetPopover
@@ -106,12 +102,12 @@ export const GlassRadarWidget: React.FC = () => {
           )}
         </div>
         <div
-          className="relative overflow-hidden rounded-card border border-line bg-white/[0.04]"
+          className="relative overflow-hidden rounded-card border border-line"
           style={{ width: RADAR_SIZE, height: RADAR_SIZE }}
         >
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <div className="absolute w-px h-full bg-white/10" />
-            <div className="absolute h-px w-full bg-white/10" />
+            <div className="absolute w-px h-full bg-line" />
+            <div className="absolute h-px w-full bg-line" />
           </div>
           {/* 与 getQuadrant 一致：右上、左上、左下、右下 */}
           <div className="absolute inset-0 grid grid-cols-2 grid-rows-2 p-2 pointer-events-none text-caption text-fg-tertiary">

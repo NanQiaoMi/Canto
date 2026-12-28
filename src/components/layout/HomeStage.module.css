@@ -19,6 +19,10 @@
   background: rgb(var(--c-field));
   transform: translate(-50%, -50%) rotate(-42deg);
 }
+/* 夜里把色带压暗一些，歌名和顶栏的浅色字压在上面才看得清 */
+:global(:root:not(.light)) .band {
+  background: color-mix(in srgb, rgb(var(--c-field)) 58%, rgb(var(--c-paper)));
+}
 .sleeve {
   left: var(--sleeve-x);
   top: calc(var(--rule-y) - var(--s) / 2);

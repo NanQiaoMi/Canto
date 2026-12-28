@@ -7,6 +7,8 @@ import { usePanelStore } from "@/store/panelStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { useUiShellStore } from "@/store/uiShellStore";
 import { useFavoritesStore } from "@/store/favoritesStore";
+import { useLoopMode } from "@/hooks/useLoopMode";
+import { useABLoopStore } from "@/store/abLoopStore";
 import { usePlaybackControls } from "@/hooks/usePlaybackControls";
 import { FloatingSpeedControl } from "@/components/player/floating/FloatingSpeedControl";
 import { PaperIcon } from "./icons";
@@ -86,7 +88,7 @@ function Volume() {
 }
 
 /** 贴底播放条：最上面一条粗进度线，左歌曲、中控制、右音量与列表。 */
-export function PlayBar({ loop = null }: { loop?: { a: number | null; b: number | null } | null }) {
+export function PlayBar() {
   const { currentSong, queueLength, isLoading, errorMessage } = usePlaybackControls();
   const openPanel = usePanelStore((state) => state.openPanel);
   const setCurrentView = useUiShellStore((state) => state.setCurrentView);
@@ -94,6 +96,10 @@ export function PlayBar({ loop = null }: { loop?: { a: number | null; b: number 
     currentSong ? state.isFavorite(currentSong.id) : false
   );
   const toggleFavorite = useFavoritesStore((state) => state.toggleFavorite);
+  const loopMode = useLoopMode();
+  const isAbLoop = useABLoopStore((state) => state.isEnabled);
+  const pointA = useABLoopStore((state) => state.pointA);
+  const pointB = useABLoopStore((state) => state.pointB);
   const router = useRouter();
   const pathname = usePathname();
 
@@ -103,7 +109,7 @@ export function PlayBar({ loop = null }: { loop?: { a: number | null; b: number 
 
   return (
     <aside aria-label="播放控制" data-testid="play-bar" className={`paper ${styles.dock}`}>
-      <PaperProgress loop={loop} />
+      <PaperProgress loop={isAbLoop ? { a: pointA, b: pointB } : null} />
       <div className={styles.row}>
         <button
           type="button"
@@ -151,6 +157,15 @@ export function PlayBar({ loop = null }: { loop?: { a: number | null; b: number 
             className={`${styles.icon} ${isFavorite ? "text-spot" : "text-ink/40 hover:text-ink"}`}
           >
             <PaperIcon name="heart" />
+          </button>
+          <button
+            type="button"
+            aria-label={`播放顺序：${loopMode.label}`}
+            title={`${loopMode.label}，点击切换`}
+            onClick={loopMode.cycle}
+            className={styles.icon}
+          >
+            <PaperIcon name={loopMode.mode} />
           </button>
           <div className={styles.speed}>
             <FloatingSpeedControl />

@@ -24,7 +24,13 @@ function fixture(files) {
 
 const source = (...lines) => lines.join("\n") + "\n";
 const whitelist = (entries) => JSON.stringify({ version: 1, entries }, null, 2);
-const entry = (overrides = {}) => ({ file: "src/a.ts", line: 1, category: "other", reason: "test reason", ...overrides });
+const entry = (overrides = {}) => ({
+  file: "src/a.ts",
+  line: 1,
+  category: "other",
+  reason: "test reason",
+  ...overrides,
+});
 
 function run(args, options = {}) {
   return spawnSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8", ...options });
@@ -35,13 +41,17 @@ describe("check-raf-whitelist", () => {
     const result = run([]);
     expect(result.status, result.stdout + result.stderr).toBe(0);
     expect(result.stdout).toContain("PASS");
-    expect(result.stdout).toContain("usages=15");
-    expect(result.stdout).toContain("player3d-pending=4");
+    expect(result.stdout).toContain("usages=11");
+    expect(result.stdout).not.toContain("player3d-pending");
   });
 
   it("accepts a whitelisted call and ignores test files", () => {
     const dir = fixture({
-      "src/a.ts": source("export const go = (fn: FrameRequestCallback) => {", "  requestAnimationFrame(fn);", "};"),
+      "src/a.ts": source(
+        "export const go = (fn: FrameRequestCallback) => {",
+        "  requestAnimationFrame(fn);",
+        "};"
+      ),
       "src/a.test.ts": source("requestAnimationFrame(() => undefined);"),
       "perf/rAF-whitelist.json": whitelist([entry({ line: 2 })]),
     });
@@ -93,9 +103,16 @@ describe("check-raf-whitelist", () => {
 
   it("supports ownership entries validated by an explicit match string", () => {
     const dir = fixture({
-      "src/runtime/runtime.ts": source("export const pick = (env: Env) => env.scheduler ?? rafScheduler;"),
+      "src/runtime/runtime.ts": source(
+        "export const pick = (env: Env) => env.scheduler ?? rafScheduler;"
+      ),
       "perf/rAF-whitelist.json": whitelist([
-        entry({ file: "src/runtime/runtime.ts", line: 1, category: "visualRuntime", match: "rafScheduler" }),
+        entry({
+          file: "src/runtime/runtime.ts",
+          line: 1,
+          category: "visualRuntime",
+          match: "rafScheduler",
+        }),
       ]),
     });
     const result = run(["--root", dir]);
@@ -104,7 +121,9 @@ describe("check-raf-whitelist", () => {
   });
 
   it("exits 2 for a missing whitelist or unknown option", () => {
-    const noWhitelist = fixture({ "src/a.ts": source("const tick = () => requestAnimationFrame(tick);") });
+    const noWhitelist = fixture({
+      "src/a.ts": source("const tick = () => requestAnimationFrame(tick);"),
+    });
     expect(run(["--root", noWhitelist]).status).toBe(2);
     expect(run(["--nope"]).status).toBe(2);
     expect(run(["--root"]).status).toBe(2);

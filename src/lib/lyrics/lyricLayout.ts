@@ -2,7 +2,7 @@ import type { LyricAlignment, LyricFontFamily } from "@/store/lyricSettingsStore
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
-/** 设置里的默认值；按它换算，默认设置下的观感不变 */
+/** 设置里的默认值 */
 const BASE_FONT_SIZE = 16;
 const BASE_LINE_HEIGHT = 1.5;
 /** 非当前句相对当前句的大小 */
@@ -26,30 +26,22 @@ export function lyricSpacing(lineHeight: number, gap: number): { lineHeight: num
   return { lineHeight: Number((1.3 * ratio).toFixed(3)), gap: Math.round(gap * ratio) };
 }
 
-export interface FullscreenLyricLayout {
-  /** 手机宽度：底栏分两行 */
-  phone: boolean;
-  /** 当前句字号；其余句子整体缩小，不改字号，免得切句时重新折行 */
-  fontSize: number;
-  /** 顶部按钮占用的高度 */
-  top: number;
-  /** 底栏占用的高度 */
-  bottom: number;
+/**
+ * 歌词设置里的颜色。白色是旧深色界面的默认值，印在纸上看不见，
+ * 所以当作“没有指定”，跟随页面的墨色；其余颜色照用户选的来。
+ */
+export function customLyricColor(color: string | undefined): string | undefined {
+  if (!color) return undefined;
+  const value = color.replace(/\s/g, "").toLowerCase();
+  return /^#fff(fff)?$|^white$|^rgba?\(255,255,255[,)]/.test(value) ? undefined : color;
 }
 
-/** 字号跟着窗口走（手机约 30px，大屏约 56px），再乘上用户在设置里选的大小。 */
-export function computeFullscreenLyricLayout(
+/** 全屏歌词当前句的字号：跟着窗口走（手机约 34px，大屏约 96px），再乘上用户选的大小。 */
+export function computeFullscreenLyricSize(
   width: number,
   height: number,
   fontSize: number
-): FullscreenLyricLayout {
-  const phone = width < 640;
-  const short = height < 480;
-  const base = clamp(Math.min(width * 0.029, height * 0.075), 30, 56);
-  return {
-    phone,
-    fontSize: Math.round(base * (fontSize / BASE_FONT_SIZE)),
-    top: short ? 56 : 80,
-    bottom: phone ? 168 : 120,
-  };
+): number {
+  const base = clamp(Math.min(width * 0.055, height * 0.1), 34, 96);
+  return Math.round(base * (fontSize / BASE_FONT_SIZE));
 }

@@ -72,7 +72,6 @@
   "src/components/settings/ai/tabs/AIConnectionTab.tsx",
   "src/components/settings/ai/tabs/AIParametersTab.tsx",
   "src/components/settings/ai/tabs/AIPlaygroundTab.tsx",
-  "src/components/shared/AchievementToast.tsx",
   "src/components/shared/Glass/GlassCard.tsx",
   "src/components/shared/Glass/GlassDrawer.tsx",
   "src/components/shared/Glass/GlassInput.tsx",

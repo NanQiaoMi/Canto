@@ -53,17 +53,12 @@ describe("TopBar", () => {
     }
   });
 
-  it("opens source management and the visualizer from 发现", async () => {
+  it("opens source management from 发现", async () => {
     await render("library");
     await click("发现");
     await click("音源管理");
     expect(useSourceConfigStore.getState().isManagementModalOpen).toBe(true);
     expect(useSourceConfigStore.getState().activeManagementTab).toBe("matrix");
-
-    await click("发现");
-    await click("可视化");
-    expect(useUiShellStore.getState().currentView).toBe("visualization");
-    expect(mocks.push).toHaveBeenCalledWith("/");
   });
 
   it("switches between day and night from 设置", async () => {

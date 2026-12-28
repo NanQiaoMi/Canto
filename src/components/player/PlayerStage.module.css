@@ -1,0 +1,237 @@
+.player {
+  --s: clamp(150px, min(28vw, 100vh - 460px), 460px);
+  --top: 108px;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+}
+.field {
+  position: absolute;
+  inset: 0;
+  background: rgb(var(--c-field));
+  clip-path: polygon(0 0, 52vw 0, calc(52vw - 22vh) 100%, 0 100%);
+}
+.sleeve {
+  left: 6vw;
+  top: var(--top);
+}
+/* 色块上的字不分昼夜都是墨色 */
+.meta {
+  position: absolute;
+  left: 6vw;
+  top: calc(var(--top) + var(--s) + 24px);
+  width: max(var(--s), 300px);
+  color: #191715;
+}
+.names > * {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.names h1 {
+  display: -webkit-box;
+  margin-bottom: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+.names p {
+  font-size: 17px;
+}
+.names .album,
+.names .quality {
+  font-size: 14px;
+}
+.names .quality {
+  margin-top: 4px;
+}
+.quality:hover,
+.pick {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.pick {
+  font-size: 17px;
+  font-weight: 700;
+}
+.actions,
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.actions {
+  margin-top: 16px;
+}
+.more {
+  width: 100%;
+}
+.actions button {
+  padding: 3px 0;
+  border-bottom: 2px solid;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.actions button:hover,
+.actions button[aria-pressed="true"],
+.actions button[aria-expanded="true"] {
+  border-bottom-width: 5px;
+  padding-bottom: 0;
+}
+.meta button:focus-visible,
+.meta a:focus-visible {
+  outline-color: #191715;
+}
+.actions .phoneOnly {
+  display: none;
+}
+.lyricSettings {
+  position: absolute;
+  right: 6vw;
+  top: 92px;
+  z-index: 1;
+  color: rgb(var(--c-soft));
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.lyricSettings:hover {
+  color: rgb(var(--c-ink));
+}
+.lyrics {
+  position: absolute;
+  left: 54vw;
+  right: 6vw;
+  top: 124px;
+  bottom: 100px;
+  cursor: pointer;
+}
+.error {
+  position: absolute;
+  left: 6vw;
+  right: 6vw;
+  bottom: 96px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 12px 18px;
+  border-left: 5px solid rgb(var(--c-danger));
+  background: rgb(var(--c-sheet));
+  font-size: 15px;
+}
+.error p {
+  flex: 1;
+}
+.error button {
+  flex: none;
+  border-bottom: 2px solid;
+  font-weight: 700;
+}
+@media (max-height: 699px) {
+  .player {
+    --top: 88px;
+  }
+  .names .album,
+  .names .quality {
+    display: none;
+  }
+}
+@media (max-width: 1023px) {
+  .field {
+    clip-path: polygon(0 0, 52vw 0, calc(52vw - 8vh) 100%, 0 100%);
+  }
+  .meta {
+    width: 38vw;
+  }
+}
+/* 横放的手机：没有放封面的高度 */
+@media (min-width: 760px) and (max-height: 559px) {
+  .sleeve {
+    display: none;
+  }
+  .meta {
+    top: var(--top);
+  }
+}
+@media (max-width: 759px) {
+  .player {
+    --s: 104px;
+    --top: 76px;
+  }
+  .field {
+    clip-path: polygon(0 0, 100% 0, 100% 240px, 0 276px);
+  }
+  .sleeve {
+    left: 20px;
+  }
+  .sleeve > :first-child {
+    display: none;
+  }
+  .meta {
+    left: 20px;
+    right: 20px;
+    top: var(--top);
+    width: auto;
+  }
+  .names {
+    height: 104px;
+    padding-left: 122px;
+  }
+  .names h1 {
+    font-size: 20px;
+  }
+  .names p {
+    font-size: 15px;
+  }
+  .names .album {
+    display: none;
+  }
+  .actions {
+    gap: 8px 14px;
+    margin-top: 18px;
+  }
+  .actions button {
+    font-size: 14px;
+  }
+  /* 只有一行的位置：展开「更多」时换成另一组 */
+  .actions[data-more] {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+  }
+  .actions[data-more] > button:not([aria-expanded]) {
+    display: none;
+  }
+  .more {
+    width: auto;
+    flex-wrap: nowrap;
+    gap: 14px;
+  }
+  .actions .phoneOnly {
+    display: block;
+  }
+  .lyricSettings {
+    right: 20px;
+    top: 282px;
+  }
+  .lyrics {
+    left: 20px;
+    right: 20px;
+    top: 306px;
+    bottom: 138px;
+  }
+  .error {
+    left: 20px;
+    right: 20px;
+    bottom: 138px;
+  }
+}

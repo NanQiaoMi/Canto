@@ -2,6 +2,7 @@
 
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { X } from "lucide-react";
 import { useToastStore, type ToastMessage } from "@/store/toastStore";
 
 /**
@@ -17,35 +18,26 @@ const AchievementToastItem: React.FC<{ toast: ToastMessage }> = ({ toast }) => {
 
   return (
     <motion.div
-      initial={{ x: 100, opacity: 0 }}
-      animate={{ x: 0, opacity: 1 }}
-      exit={{ y: -50, opacity: 0 }}
-      transition={{ type: "spring", damping: 15, stiffness: 200 }}
-      className="relative flex items-center gap-4 px-6 py-4 bg-black/60 backdrop-blur-2xl rounded-2xl border border-white/20 shadow-2xl"
-      style={{
-        backdropFilter: "blur(20px)",
-        WebkitBackdropFilter: "blur(20px)",
-      }}
+      initial={{ opacity: 0, x: 40 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2, ease: "easeOut" }}
+      role="status"
+      className="paper flex max-w-[calc(100vw-40px)] items-center gap-4 border-l-4 border-spot bg-sheet py-4 pl-5 pr-3 text-ink shadow-float"
     >
-      <div className="flex-shrink-0 text-3xl">{achievement.icon}</div>
-
-      <div className="flex-1 min-w-0">
-        <div className="text-white font-semibold text-lg">{achievement.name}</div>
-        <div className="text-white/60 text-sm mt-0.5">{achievement.description}</div>
+      <div className="shrink-0 text-3xl">{achievement.icon}</div>
+      <div className="min-w-0 flex-1">
+        <div className="text-title font-bold">{achievement.name}</div>
+        <div className="mt-0.5 text-body text-soft">{achievement.description}</div>
       </div>
-
       <button
+        type="button"
         onClick={() => dismissToast(toast.id)}
-        className="flex-shrink-0 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/60 hover:text-white transition-colors"
+        aria-label="关闭提示"
+        title="关闭提示"
+        className="shrink-0 p-1 text-soft hover:text-ink"
       >
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M6 18L18 6M6 6l12 12"
-          />
-        </svg>
+        <X className="h-4 w-4" />
       </button>
     </motion.div>
   );
@@ -56,7 +48,7 @@ export const AchievementToastContainer: React.FC = () => {
   const achievements = toasts.filter((toast) => toast.variant === "achievement");
 
   return (
-    <div className="fixed top-8 right-8 z-[9999] space-y-3 pointer-events-none">
+    <div className="fixed right-5 top-[72px] sm:right-[6vw] sm:top-[88px] z-[9999] space-y-3 pointer-events-none">
       <AnimatePresence mode="popLayout">
         {achievements.map((toast) => (
           <div key={toast.id} className="pointer-events-auto">

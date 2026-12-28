@@ -4,10 +4,6 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 
-/** 播放页操作行里圆形按钮的统一样式 */
-export const WIDGET_BUTTON_CLASS =
-  "w-11 h-11 shrink-0 rounded-full flex items-center justify-center border border-line-strong bg-surface-float backdrop-blur-glass shadow-raise hover:shadow-float text-fg-secondary transition-all hover:text-fg hover:border-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60";
-
 const EDGE = 16;
 const GAP = 12;
 
@@ -78,7 +74,7 @@ const PopoverBody: React.FC<WidgetPopoverProps & { anchor: HTMLElement }> = ({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 8 }}
       transition={{ duration: 0.18, ease: "easeOut" }}
-      className="fixed z-[90] overflow-y-auto rounded-float border border-line-strong bg-surface-base/95 p-4 text-fg shadow-float"
+      className="paper fixed z-[90] overflow-y-auto border-t-4 border-spot bg-sheet p-4 text-ink shadow-float"
       style={{ ...position, maxHeight: `calc(100dvh - ${EDGE * 2}px)` }}
     >
       {children}

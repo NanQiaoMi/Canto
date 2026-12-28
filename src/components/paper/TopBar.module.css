@@ -9,6 +9,17 @@
 .top[data-menu-open] {
   background: rgb(var(--c-paper));
 }
+/* 播放页左半边是色块：那一侧的字不分昼夜用墨色 */
+.top[data-page="player"]:not([data-menu-open]) :is(.brand, .nav) {
+  color: #191715;
+}
+/* 徽标的陶土色压在色块上看不清，这里印成单色 */
+.top[data-page="player"]:not([data-menu-open]) .brand svg {
+  filter: brightness(0) opacity(0.9);
+}
+.top[data-page="player"]:not([data-menu-open]) .link::after {
+  background: currentColor;
+}
 .row {
   display: flex;
   align-items: center;
@@ -159,6 +170,16 @@
     align-content: start;
     padding: 24px 20px;
     box-shadow: none;
+  }
+}
+@media (max-width: 759px) {
+  /* 手机上色块横贯顶部，导航则在屏幕底部的纸上 */
+  .top[data-page="player"]:not([data-menu-open]) .right,
+  .top[data-page="player"]:not([data-menu-open]) .search svg {
+    color: #191715;
+  }
+  .top[data-page="player"]:not([data-menu-open]) .nav {
+    color: rgb(var(--c-ink));
   }
 }
 @media (max-width: 359px) {

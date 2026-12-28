@@ -112,7 +112,7 @@ describe("GlassRadarWidget", () => {
       root.render(<GlassRadarWidget />);
     });
 
-    const toggle = container.querySelector('button[aria-label="情绪标记"]');
+    const toggle = container.querySelector("button");
     expect(toggle).not.toBeNull();
 
     await act(async () => {

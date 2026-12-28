@@ -78,7 +78,7 @@ const defaultSettings = {
   fontFamily: "serif" as LyricFontFamily,
   fontWeight: 700,
   opacity: 1.0,
-  alignment: "center" as LyricAlignment,
+  alignment: "left" as LyricAlignment,
   animationType: "fade" as LyricAnimationType,
   animationSpeed: 1.0,
   animationIntensity: 1.0,

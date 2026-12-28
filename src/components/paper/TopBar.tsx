@@ -59,9 +59,9 @@ export function TopBar({ page }: TopBarProps) {
     };
   }, [menu]);
 
-  const goTo = (view: "home" | "visualization") => {
+  const goHome = () => {
     setMenu(null);
-    setCurrentView(view);
+    setCurrentView("home");
     if (page === "library") router.push("/");
   };
 
@@ -69,7 +69,6 @@ export function TopBar({ page }: TopBarProps) {
     setMenu(null);
     if ("panel" in target) openPanel(target.panel);
     else if ("sources" in target) openManagementModal("matrix");
-    else if ("view" in target) goTo(target.view as "visualization");
     else if (target.run === "fullscreen") void toggleFullscreen();
     else if (target.run === "gesture") toggleGesture();
     else toggleDayNight();
@@ -121,7 +120,7 @@ export function TopBar({ page }: TopBarProps) {
         <button
           type="button"
           data-canto-home-logo
-          onClick={() => goTo("home")}
+          onClick={() => goHome()}
           aria-label="回到首页"
           className={styles.brand}
         >
@@ -133,7 +132,7 @@ export function TopBar({ page }: TopBarProps) {
           <button
             type="button"
             aria-current={page === "home" ? "page" : undefined}
-            onClick={() => goTo("home")}
+            onClick={() => goHome()}
             className={styles.link}
           >
             首页
