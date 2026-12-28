@@ -115,7 +115,7 @@ describe("FullscreenLyrics", () => {
     expect(active()[0].style.color).toBe("");
     expect(active()[0].style.textShadow).toBe("");
     await act(async () => useLyricSettingsStore.getState().setCurrentLineColor("#a855f7"));
-    expect(active()[0].style.color).toBe("rgb(168, 85, 247)");
+    expect(active()[0].style.color).toContain("#a855f7");
     expect(active()[0].style.textShadow).not.toBe("");
   });
 

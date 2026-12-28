@@ -2,24 +2,24 @@ import type { RecommendationReason } from "@/utils/recommendationLogic";
 
 const REASON_COPY: Record<RecommendationReason["code"], { label: string; detail: string }> = {
   "artist-match": {
-    label: "Common artist",
-    detail: "Matches artists you already play often.",
+    label: "常听的歌手",
+    detail: "你最近常放这位歌手的歌。",
   },
   "genre-match": {
-    label: "Preferred style",
-    detail: "Fits one of your strongest recent genres.",
+    label: "常听的风格",
+    detail: "和你最近常听的曲风一样。",
   },
   "fresh-discovery": {
-    label: "Fresh discovery",
-    detail: "Adds variety without drifting too far from your library.",
+    label: "换换口味",
+    detail: "有点新鲜，又不会离你的曲库太远。",
   },
   "replay-friendly": {
-    label: "Replay friendly",
-    detail: "Has enough plays to be a reliable pick.",
+    label: "值得再听",
+    detail: "你喜欢过它，或者反复听过它。",
   },
   "skip-avoidance": {
-    label: "Low skip risk",
-    detail: "No recent skip signal is attached to this track.",
+    label: "最近没跳过",
+    detail: "近期没有切掉它的记录。",
   },
 };
 

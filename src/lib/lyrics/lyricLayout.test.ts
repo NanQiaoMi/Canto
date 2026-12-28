@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { computeFullscreenLyricSize, customLyricColor, lyricSpacing } from "./lyricLayout";
+import {
+  computeFullscreenLyricSize,
+  customLyricColor,
+  lyricSpacing,
+  printedLyricColor,
+} from "./lyricLayout";
 
 describe("computeFullscreenLyricSize", () => {
   it("scales the current line with the window and the user's size", () => {
@@ -16,6 +21,11 @@ describe("customLyricColor", () => {
     }
     expect(customLyricColor("#ffd700")).toBe("#ffd700");
     expect(customLyricColor("rgba(255,215,0,0.5)")).toBe("rgba(255,215,0,0.5)");
+  });
+
+  it("mixes ink into a chosen color so it stays readable on paper", () => {
+    expect(printedLyricColor("#ffffff")).toBeUndefined();
+    expect(printedLyricColor("#ffd700")).toMatch(/^color-mix\(.*#ffd700.*--c-ink/);
   });
 });
 

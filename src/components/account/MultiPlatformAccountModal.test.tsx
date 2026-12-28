@@ -97,14 +97,14 @@ describe("MultiPlatformAccountModal", () => {
       <MultiPlatformAccountModal isOpen={true} onClose={vi.fn()} />
     );
 
-    expect(html).toContain("多平台账号与云端资产");
-    expect(html).toContain("云端直连");
+    expect(html).toContain('aria-label="账号"');
+    expect(html).toContain("网易云（已登录）");
     expect(html).toContain("猫猫的小毛毛呀");
     expect(html).toContain("黑胶 SVIP");
-    expect(html).toContain("已同步云端歌单");
+    expect(html).toContain("我的歌单");
     expect(html).toContain("我喜欢的音乐");
     expect(html).toContain("剪辑用");
-    expect(html).toContain("安全提示：凭据仅保存在本地沙盒，绝不上报第三方");
+    expect(html).toContain("登录信息只存在这台电脑上");
     expect(html).toContain("关闭");
   });
 

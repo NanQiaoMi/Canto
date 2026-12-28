@@ -21,6 +21,18 @@
   border-left: 10px solid rgb(var(--c-field));
   box-shadow: -24px 0 60px rgb(0 0 0 / 0.28);
 }
+.full {
+  padding-inline: 60px;
+  background: rgb(var(--c-paper));
+  border-left: 0;
+  box-shadow: none;
+}
+.full .title {
+  font-size: 92px;
+}
+.full .tools {
+  background: rgb(var(--c-paper));
+}
 .sheet:focus {
   outline: none;
 }
@@ -344,7 +356,8 @@
   .head {
     flex-wrap: wrap;
   }
-  .title {
+  .title,
+  .full .title {
     margin-left: -2px;
     font-size: 46px;
   }

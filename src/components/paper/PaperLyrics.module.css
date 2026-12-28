@@ -18,6 +18,8 @@
   display: flex;
   flex-direction: column;
   max-width: 100%;
+  /* 全局给按钮指定了界面字体，这里要用歌词设置里选的 */
+  font-family: inherit;
   letter-spacing: -0.01em;
   text-wrap: balance;
   overflow-wrap: anywhere;

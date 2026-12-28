@@ -36,6 +36,15 @@ export function customLyricColor(color: string | undefined): string | undefined 
   return /^#fff(fff)?$|^white$|^rgba?\(255,255,255[,)]/.test(value) ? undefined : color;
 }
 
+/**
+ * 自选颜色印出来的样子：掺进墨色，亮黄、荧光绿印在白天的纸上也看得清。
+ * 底色本身就是颜色的地方（全屏歌词、预览）用 --lyric-keep 掺得更多。
+ */
+export function printedLyricColor(color: string | undefined): string | undefined {
+  const own = customLyricColor(color);
+  return own && `color-mix(in oklab, ${own} var(--lyric-keep, 45%), rgb(var(--c-ink)))`;
+}
+
 /** 全屏歌词当前句的字号：跟着窗口走（手机约 34px，大屏约 96px），再乘上用户选的大小。 */
 export function computeFullscreenLyricSize(
   width: number,

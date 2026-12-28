@@ -94,14 +94,13 @@ describe("DailyRecommendation", () => {
       <DailyRecommendation isOpen={true} onClose={() => undefined} />
     );
 
-    expect(html).toContain("Daily Recommendations");
-    expect(html).toContain("Why this");
-    expect(html).toContain('aria-keyshortcuts="?"');
-    expect(html).toContain("Common artist");
+    expect(html).toContain('aria-label="每日推荐"');
+    expect(html).toContain("为什么");
+    expect(html).toContain("常听的歌手");
     expect(html).toContain("+24");
   });
 
-  it("keeps the why-this region collapsed until the row is focused, hovered, or pinned", async () => {
+  it("keeps the why-this region collapsed until it is asked for", async () => {
     const { DailyRecommendation } = await import("./DailyRecommendation");
 
     const html = renderToStaticMarkup(
@@ -109,10 +108,7 @@ describe("DailyRecommendation", () => {
     );
 
     expect(html).toContain('aria-controls="recommendation-reasons-song-1"');
-    expect(html).toContain('id="recommendation-reasons-song-1"');
-    expect(html).toContain('aria-hidden="true"');
-    expect(html).toContain("max-h-0");
-    expect(html).toContain("group-hover:max-h-64");
+    expect(html).toContain('id="recommendation-reasons-song-1" hidden=""');
   });
 
   it("shows real batch composition instead of hard-coded calibration copy", async () => {
@@ -136,15 +132,15 @@ describe("DailyRecommendation", () => {
       <DailyRecommendation isOpen={true} onClose={() => undefined} />
     );
 
-    expect(html).toContain("和你最近常听的相近");
+    expect(html).toContain("今日首推");
     expect(html).not.toContain("协同好歌推荐");
     expect(html).toContain('data-testid="recommendation-reason-song-1"');
-    expect(html).toContain("常听歌手");
+    expect(html).toContain("常听的歌手");
     expect(html).toContain('data-testid="recommendation-reason-online-wy-2"');
     expect(html).toContain("同歌手补充 · M83");
     expect(html).toContain('data-testid="recommendation-source-online-wy-2"');
-    expect(html).toContain("在线 · 网易云");
-    expect(html).toContain('aria-label="在线补充候选"');
+    expect(html).toContain("，来自网易云");
+    expect(html).toContain('aria-label="联网补充"');
     expect(html).toContain('aria-checked="true"');
   });
 });

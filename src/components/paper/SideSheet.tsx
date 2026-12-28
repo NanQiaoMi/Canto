@@ -18,6 +18,8 @@ interface FrameProps {
   header?: React.ReactNode;
   footer?: React.ReactNode;
   testId?: string;
+  /** 铺满整个窗口的一页，不是侧边的一张 */
+  full?: boolean;
   children: React.ReactNode;
 }
 
@@ -26,7 +28,7 @@ interface SideSheetProps extends FrameProps {
   width?: number;
 }
 
-function Frame({ title, onClose, actions, header, footer, testId, children }: FrameProps) {
+function Frame({ title, onClose, actions, header, footer, testId, full, children }: FrameProps) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -71,7 +73,7 @@ function Frame({ title, onClose, actions, header, footer, testId, children }: Fr
       tabIndex={-1}
       data-testid={testId}
       onKeyDown={keepFocusInside}
-      className={`paper ${styles.sheet}`}
+      className={`paper ${styles.sheet} ${full ? styles.full : ""}`}
     >
       {header ?? (
         <div className={styles.head}>
@@ -106,7 +108,7 @@ export function SideSheet({ isOpen, width = 560, ...frame }: SideSheetProps) {
         {isOpen && (
           <motion.div
             className={styles.slot}
-            style={{ "--sheet-width": `${width}px` } as React.CSSProperties}
+            style={{ "--sheet-width": frame.full ? "100vw" : `${width}px` } as React.CSSProperties}
             initial={{ x: "105%" }}
             animate={{ x: 0 }}
             exit={{ x: "105%" }}

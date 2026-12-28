@@ -4,11 +4,11 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { useBilingualLyricParser } from "@/hooks/useBilingualLyricParser";
 import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import {
-  customLyricColor,
   INACTIVE_LINE_SCALE,
   lyricAlignClass,
   lyricFontClass,
   lyricSpacing,
+  printedLyricColor,
 } from "@/lib/lyrics/lyricLayout";
 import { useAudioStore } from "@/store/audioStore";
 import { useLyricSettingsStore } from "@/store/lyricSettingsStore";
@@ -41,9 +41,9 @@ export function PaperLyrics({ song, fontSize, emptyHint }: PaperLyricsProps) {
   const fontFamily = useLyricSettingsStore((state) => state.fontFamily);
   const fontWeight = useLyricSettingsStore((state) => state.fontWeight);
   const alignment = useLyricSettingsStore((state) => state.alignment);
-  const activeColor = customLyricColor(useLyricSettingsStore((state) => state.currentLineColor));
-  const restColor = customLyricColor(useLyricSettingsStore((state) => state.inactiveLineColor));
-  const subColor = customLyricColor(useLyricSettingsStore((state) => state.translationColor));
+  const activeColor = printedLyricColor(useLyricSettingsStore((state) => state.currentLineColor));
+  const restColor = printedLyricColor(useLyricSettingsStore((state) => state.inactiveLineColor));
+  const subColor = printedLyricColor(useLyricSettingsStore((state) => state.translationColor));
   const textShadow = useLyricSettingsStore((state) => state.textShadow);
   const shadowColor = useLyricSettingsStore((state) => state.textShadowColor);
   const shadowBlur = useLyricSettingsStore((state) => state.textShadowBlur);

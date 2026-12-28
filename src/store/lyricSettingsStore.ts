@@ -96,7 +96,7 @@ const defaultSettings = {
 export const lyricPresets: LyricPreset[] = [
   {
     name: "默认",
-    description: "经典白色歌词样式",
+    description: "跟随页面的墨色",
     settings: {
       currentLineColor: "#ffffff",
       inactiveLineColor: "rgba(255,255,255,0.7)",
