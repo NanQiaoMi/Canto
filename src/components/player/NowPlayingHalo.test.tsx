@@ -19,7 +19,7 @@ describe("NowPlayingHalo", () => {
       <NowPlayingHalo currentTime={12} isPlaying={true} level={0.7} size={72} />
     );
 
-    expect(html).toContain("Vinyl now playing halo");
+    expect(html).toContain("唱片 now playing halo");
     expect(html).toContain("data-halo-skin");
     expect(html).toContain("vinyl");
     expect(html).toContain("data-halo-render-mode");

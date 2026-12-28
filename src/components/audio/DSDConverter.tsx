@@ -16,23 +16,33 @@ import { resolveDSDSourceBlob } from "@/lib/audio/dsdSource";
 import { runTrackCuttingWorkerTask } from "@/lib/audio/trackCutting";
 import { AudioWorkerPool, createAudioWorkerPool } from "@/lib/audio/workerPool";
 import type { Song } from "@/types/song";
-import { motion, AnimatePresence } from "framer-motion";
-import { usePanelBusy } from "@/components/shared/panelLifecycle";
+import { TextTabs } from "@/components/library/hub/TextTabs";
 import {
-  Cpu,
-  Trash2,
-  CheckCircle,
-  XCircle,
-  Loader2,
-  Download,
-  FileAudio,
-  Upload,
-  Zap,
-} from "lucide-react";
+  SideSheet,
+  SwitchRow,
+  Word,
+  formatArtist,
+  sheetStyles,
+} from "@/components/paper/SideSheet";
+import { PickRow, SelectRow, TaskRow, saveBlob } from "./AudioTool";
+import { usePanelBusy } from "@/components/shared/panelLifecycle";
 
 /** Picked files by task `songId`. Tasks live in memory only, so a reload clears both together. */
 const sourceFiles = new Map<string, File>();
 let pickedFileCount = 0;
+
+const STATUS_LABELS: Record<DSDTask["status"], string> = {
+  pending: "等着转换",
+  converting: "正在转换",
+  completed: "转好了",
+  error: "没转成",
+};
+const SAMPLE_RATES = [
+  [88200, "88,200 Hz"],
+  [176400, "176,400 Hz，推荐"],
+  [352800, "352,800 Hz"],
+  [705600, "705,600 Hz"],
+] as const;
 
 interface DSDConverterProps {
   isOpen: boolean;
@@ -281,374 +291,155 @@ const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
   const downloadFile = useCallback((task: DSDTask) => {
     if (!task.outputBlob) return;
 
-    const url = URL.createObjectURL(task.outputBlob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${task.songTitle}_${task.sourceRate}.wav`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    // 文件较大，click() 返回时浏览器还在写盘
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    saveBlob(task.outputBlob, `${task.songTitle}_${task.sourceRate}.wav`);
   }, []);
 
-  const getStatusIcon = (status: DSDTask["status"]) => {
-    switch (status) {
-      case "pending":
-        return <div className="w-4 h-4 rounded-full border-2 border-gray-500" />;
-      case "converting":
-        return <Loader2 className="w-4 h-4 animate-spin text-blue-500" />;
-      case "completed":
-        return <CheckCircle className="w-4 h-4 text-green-500" />;
-      case "error":
-        return <XCircle className="w-4 h-4 text-red-500" />;
-    }
-  };
+  const waiting = tasks.filter((task) => task.status !== "completed").length;
+  const tabs = [
+    ["select", "选文件"],
+    ["queue", waiting > 0 ? `转换列表 ${waiting}` : "转换列表"],
+    ["settings", "音质"],
+  ] as const;
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/70 backdrop-blur-md z-50"
-            onClick={onClose}
-          />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            className="fixed inset-x-0 top-20 z-50 mx-auto w-full max-w-2xl"
-          >
-            <div className="bg-neutral-800/95 backdrop-blur-xl rounded-2xl border border-white/20 shadow-2xl mx-4 overflow-hidden">
-              <div className="flex items-center justify-between p-4 border-b border-white/10">
-                <div className="flex items-center gap-3">
-                  <Cpu className="w-6 h-6 text-cyan-400" />
-                  <h2 className="text-xl font-bold text-white">DSD 转换器</h2>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="text-xs text-gray-400">
-                    <span className="text-green-400">{totalProcessed}</span> 成功，
-                    <span className="text-red-400">{totalFailed}</span> 失败
-                  </div>
-                  <button
-                    onClick={onClose}
-                    className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/70 hover:text-white transition-colors"
-                  >
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M6 18L18 6M6 6l12 12"
-                      />
-                    </svg>
-                  </button>
-                </div>
-              </div>
+    <SideSheet isOpen={isOpen} onClose={onClose} title="DSD 转换" width={640}>
+      <p className={sheetStyles.sub}>
+        DSD 是一种很多播放器放不了的高音质格式，这里把它转成通用的 24 位 WAV。
+      </p>
+      <div className="mb-3 mt-4 shrink-0">
+        <TextTabs label="DSD 转换" value={activeTab} options={tabs} onChange={setActiveTab} />
+      </div>
 
-              <div className="p-4">
-                <div className="flex gap-2 mb-6 border-b border-white/10">
-                  <button
-                    onClick={() => setActiveTab("select")}
-                    className={`px-4 py-2 text-sm font-medium transition-colors ${
-                      activeTab === "select"
-                        ? "text-cyan-400 border-b-2 border-cyan-400"
-                        : "text-gray-400 hover:text-white"
-                    }`}
-                  >
-                    选择文件
-                  </button>
-                  <button
-                    onClick={() => setActiveTab("queue")}
-                    className={`px-4 py-2 text-sm font-medium transition-colors ${
-                      activeTab === "queue"
-                        ? "text-cyan-400 border-b-2 border-cyan-400"
-                        : "text-gray-400 hover:text-white"
-                    }`}
-                  >
-                    转换队列 ({tasks.filter((t) => t.status !== "completed").length})
-                  </button>
-                  <button
-                    onClick={() => setActiveTab("settings")}
-                    className={`px-4 py-2 text-sm font-medium transition-colors ${
-                      activeTab === "settings"
-                        ? "text-cyan-400 border-b-2 border-cyan-400"
-                        : "text-gray-400 hover:text-white"
-                    }`}
-                  >
-                    设置
-                  </button>
-                </div>
+      {feedback && (
+        <p role="alert" className={`${sheetStyles.notice} mb-3 break-words`}>
+          {feedback}
+        </p>
+      )}
 
-                {feedback && (
-                  <div
-                    role="alert"
-                    className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200 break-words"
-                  >
-                    {feedback}
-                  </div>
-                )}
-
-                {activeTab === "select" && (
-                  <div className="space-y-4">
-                    <div className="text-center py-8 border-2 border-dashed border-white/20 rounded-xl">
-                      <FileAudio className="w-12 h-12 mx-auto text-gray-600 mb-4" />
-                      <button
-                        onClick={() => fileInputRef.current?.click()}
-                        className="px-4 py-2 text-sm bg-cyan-500 hover:bg-cyan-600 rounded-lg transition-colors text-white font-medium inline-flex items-center gap-2"
-                      >
-                        <Upload className="w-4 h-4" />
-                        选择 DSD 文件
-                      </button>
-                      <p className="text-xs text-gray-500 mt-3 px-4">
-                        支持 DSF、DFF（DSD64/128/256/512），可多选，转换后导出 24 位 WAV
-                      </p>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        multiple
-                        accept={DSD_FILE_ACCEPT}
-                        onChange={handleFilesPicked}
-                        className="hidden"
-                      />
-                    </div>
-
-                    {dsdSongs.length > 0 && (
-                      <>
-                        <div className="flex justify-between items-center">
-                          <div className="text-sm text-gray-400">
-                            曲库中的 DSD 歌曲，已选择{" "}
-                            <span className="text-cyan-400 font-bold">{selectedSongs.size}</span> 首
-                          </div>
-                          <div className="flex gap-2">
-                            <button
-                              onClick={selectAll}
-                              className="px-3 py-1 text-xs bg-white/10 hover:bg-white/20 rounded-lg transition-colors text-white"
-                            >
-                              全选
-                            </button>
-                            <button
-                              onClick={clearSelection}
-                              className="px-3 py-1 text-xs bg-white/10 hover:bg-white/20 rounded-lg transition-colors text-white"
-                            >
-                              清除
-                            </button>
-                            <button
-                              onClick={addToQueue}
-                              disabled={selectedSongs.size === 0}
-                              className="px-4 py-1.5 text-xs bg-cyan-500 hover:bg-cyan-600 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg transition-colors text-white font-medium flex items-center gap-2"
-                            >
-                              <Zap className="w-3 h-3" />
-                              添加到队列
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="max-h-64 overflow-y-auto space-y-2 pr-2 custom-scrollbar min-h-0">
-                          {dsdSongs.map((song) => (
-                            <motion.div
-                              key={song.id}
-                              initial={{ opacity: 0, y: 10 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              className={`flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-all ${
-                                selectedSongs.has(song.id)
-                                  ? "bg-cyan-500/20 border border-cyan-500/50"
-                                  : "bg-white/5 hover:bg-white/10 border border-transparent"
-                              }`}
-                              onClick={() => toggleSongSelection(song.id)}
-                            >
-                              <div
-                                className={`w-5 h-5 rounded border-2 flex items-center justify-center ${
-                                  selectedSongs.has(song.id)
-                                    ? "bg-cyan-500 border-cyan-500"
-                                    : "border-gray-500"
-                                }`}
-                              >
-                                {selectedSongs.has(song.id) && (
-                                  <CheckCircle className="w-3 h-3 text-white" />
-                                )}
-                              </div>
-                              <FileAudio className="w-4 h-4 text-gray-400" />
-                              <div className="flex-1 min-w-0">
-                                <div className="text-sm font-medium text-white truncate">
-                                  {song.title}
-                                </div>
-                                <div className="text-xs text-gray-400 truncate">
-                                  {song.artist} • {song.format}
-                                </div>
-                              </div>
-                            </motion.div>
-                          ))}
-                        </div>
-                      </>
-                    )}
-                  </div>
-                )}
-
-                {activeTab === "queue" && (
-                  <div className="space-y-4">
-                    <div className="flex justify-between items-center mb-4">
-                      <div className="text-sm text-gray-400">
-                        总计：<span className="text-green-400">{totalProcessed}</span> 成功，
-                        <span className="text-red-400">{totalFailed}</span> 失败
-                      </div>
-                      <div className="flex gap-2">
-                        {(isRunning || tasks.some((t) => t.status === "pending")) && (
-                          <button
-                            onClick={startConversion}
-                            disabled={isRunning}
-                            className="px-4 py-1.5 text-xs bg-cyan-500 hover:bg-cyan-600 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg transition-colors text-white font-medium flex items-center gap-2"
-                          >
-                            {isRunning ? (
-                              <Loader2 className="w-3 h-3 animate-spin" />
-                            ) : (
-                              <Zap className="w-3 h-3" />
-                            )}
-                            {isRunning ? "转换中..." : "开始转换"}
-                          </button>
-                        )}
-                        <button
-                          onClick={clearCompletedTasks}
-                          disabled={tasks.every((t) => t.status !== "completed")}
-                          className="px-3 py-1.5 text-xs bg-white/10 hover:bg-white/20 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg transition-colors text-white flex items-center gap-2"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                          清空已完成
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="max-h-64 overflow-y-auto space-y-2 pr-2 custom-scrollbar min-h-0">
-                      <AnimatePresence>
-                        {tasks.map((task) => (
-                          <motion.div
-                            key={task.id}
-                            initial={{ opacity: 0, x: -20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            exit={{ opacity: 0, x: 20 }}
-                            className="bg-white/5 rounded-lg p-4 border border-white/10"
-                          >
-                            <div className="flex items-center gap-3 mb-2">
-                              {getStatusIcon(task.status)}
-                              <div className="flex-1 min-w-0">
-                                <div className="text-sm font-medium text-white truncate">
-                                  {task.songTitle}
-                                </div>
-                                <div className="text-xs text-gray-400">
-                                  {formatDSDRate(task.sourceRate)} → 24 位 WAV
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                {task.status === "completed" && task.outputBlob && (
-                                  <button
-                                    onClick={() => downloadFile(task)}
-                                    className="p-1.5 bg-green-500/20 hover:bg-green-500/30 rounded-lg transition-colors"
-                                    title="下载"
-                                  >
-                                    <Download className="w-4 h-4 text-green-400" />
-                                  </button>
-                                )}
-                                <button
-                                  onClick={() => discardTask(task)}
-                                  disabled={task.status === "converting"}
-                                  className="p-1.5 bg-red-500/20 hover:bg-red-500/30 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg transition-colors"
-                                  title="删除"
-                                >
-                                  <Trash2 className="w-4 h-4 text-red-400" />
-                                </button>
-                              </div>
-                            </div>
-                            {task.status === "converting" && (
-                              <div className="w-full bg-gray-700 rounded-full h-1.5 mt-2">
-                                <motion.div
-                                  className="bg-cyan-500 h-1.5 rounded-full"
-                                  initial={{ width: 0 }}
-                                  animate={{ width: `${task.progress}%` }}
-                                  transition={{ duration: 0.3 }}
-                                />
-                              </div>
-                            )}
-                            {task.status === "error" && task.error && (
-                              <div className="text-xs text-red-400 mt-2">{task.error}</div>
-                            )}
-                          </motion.div>
-                        ))}
-                      </AnimatePresence>
-                      {tasks.length === 0 && (
-                        <div className="text-center py-12">
-                          <Zap className="w-12 h-12 mx-auto text-gray-600 mb-4" />
-                          <p className="text-gray-400">暂无转换任务</p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {activeTab === "settings" && (
-                  <div className="space-y-6">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-300 mb-2">
-                        最高采样率 (Hz)
-                      </label>
-                      <select
-                        value={settings.targetSampleRate}
-                        onChange={(e) => setSettings({ targetSampleRate: Number(e.target.value) })}
-                        className="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
-                      >
-                        <option value="88200" className="bg-gray-800">
-                          88,200 Hz
-                        </option>
-                        <option value="176400" className="bg-gray-800">
-                          176,400 Hz (首选)
-                        </option>
-                        <option value="352800" className="bg-gray-800">
-                          352,800 Hz
-                        </option>
-                        <option value="705600" className="bg-gray-800">
-                          705,600 Hz (DSD128 及以上)
-                        </option>
-                      </select>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="checkbox"
-                        id="dithering"
-                        checked={settings.dithering}
-                        onChange={(e) => setSettings({ dithering: e.target.checked })}
-                        className="w-4 h-4 rounded border-gray-600 text-cyan-500 focus:ring-cyan-500 bg-white/10"
-                      />
-                      <label htmlFor="dithering" className="text-sm text-gray-300">
-                        启用抖动（Dithering）- 减少转成 24 位时的量化失真
-                      </label>
-                    </div>
-
-                    <div className="bg-cyan-500/10 border border-cyan-500/30 rounded-lg p-4 mt-6">
-                      <div className="flex items-start gap-3">
-                        <Cpu className="w-5 h-5 text-cyan-400 mt-0.5" />
-                        <div>
-                          <div className="text-sm font-medium text-cyan-300 mb-1">DSD 转换说明</div>
-                          <ul className="text-xs text-gray-400 space-y-1">
-                            <li>• DSD (Direct Stream Digital) 是一种超高采样率的数字音频格式</li>
-                            <li>• 支持 DSD64/DSD128/DSD256/DSD512 多种规格</li>
-                            <li>• 转成 24 位 WAV 后，大多数播放器都能直接播放</li>
-                            <li>• 采样率越高文件越大；立体声 176,400 Hz 每分钟约 64 MB</li>
-                            <li>• 转好的文件只暂存在内存里，请及时下载</li>
-                          </ul>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
+      {activeTab === "select" && (
+        <div className={`${sheetStyles.body} custom-scrollbar`}>
+          <div className={sheetStyles.now}>
+            <div className={sheetStyles.text}>
+              <b className={sheetStyles.big}>从电脑里选</b>
+              <p>DSF 或 DFF 文件，可以一次选几个</p>
             </div>
-          </motion.div>
+            <button
+              type="button"
+              className={sheetStyles.solid}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              选择文件
+            </button>
+          </div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept={DSD_FILE_ACCEPT}
+            onChange={handleFilesPicked}
+            className="hidden"
+          />
+          {dsdSongs.length > 0 && (
+            <>
+              <h3 className={sheetStyles.group}>曲库里的 DSD</h3>
+              <div className={`${sheetStyles.sub} mb-3 !mt-0`}>
+                <span>
+                  已选 {selectedSongs.size} 首，共 {dsdSongs.length} 首
+                </span>
+                <div className={sheetStyles.acts}>
+                  <Word onClick={selectAll}>全选</Word>
+                  <Word onClick={clearSelection} disabled={selectedSongs.size === 0}>
+                    不选了
+                  </Word>
+                  <Word onClick={addToQueue} disabled={selectedSongs.size === 0}>
+                    加入转换列表
+                  </Word>
+                </div>
+              </div>
+              {dsdSongs.map((song) => (
+                <PickRow
+                  key={song.id}
+                  title={song.title}
+                  note={formatArtist(song.artist)}
+                  meta={song.format}
+                  picked={selectedSongs.has(song.id)}
+                  onClick={() => toggleSongSelection(song.id)}
+                />
+              ))}
+            </>
+          )}
+        </div>
+      )}
+
+      {activeTab === "queue" && (
+        <>
+          <div className={`${sheetStyles.sub} mb-3`}>
+            <span>
+              转好 {totalProcessed} 个，{totalFailed} 个没转成
+            </span>
+            <Word
+              onClick={clearCompletedTasks}
+              disabled={tasks.every((t) => t.status !== "completed")}
+            >
+              清掉转好的
+            </Word>
+          </div>
+          <div className={`${sheetStyles.body} custom-scrollbar`}>
+            {tasks.length === 0 && (
+              <p className="py-4 text-soft">列表是空的，先到「选文件」里挑几个。</p>
+            )}
+            {tasks.map((task) => (
+              <TaskRow
+                key={task.id}
+                title={task.songTitle}
+                note={`${formatDSDRate(task.sourceRate)} 转成 24 位 WAV`}
+                status={STATUS_LABELS[task.status]}
+                percent={task.status === "converting" ? task.progress : undefined}
+                error={task.status === "error" ? task.error : undefined}
+                onDownload={
+                  task.status === "completed" && task.outputBlob
+                    ? () => downloadFile(task)
+                    : undefined
+                }
+                onRemove={() => discardTask(task)}
+                removeDisabled={task.status === "converting"}
+              />
+            ))}
+          </div>
+          <div className={sheetStyles.foot}>
+            <span className="text-soft">转好的文件关掉网页就没了，记得下载</span>
+            {(isRunning || tasks.some((t) => t.status === "pending")) && (
+              <button
+                type="button"
+                className={sheetStyles.solid}
+                disabled={isRunning}
+                onClick={startConversion}
+              >
+                {isRunning ? "正在转换" : "开始转换"}
+              </button>
+            )}
+          </div>
         </>
       )}
-    </AnimatePresence>
+
+      {activeTab === "settings" && (
+        <div className={`${sheetStyles.body} custom-scrollbar`}>
+          <SelectRow
+            label="最高采样率"
+            note="越高文件越大。立体声 176,400 Hz 每分钟约 64 MB"
+            value={settings.targetSampleRate}
+            options={SAMPLE_RATES}
+            onChange={(targetSampleRate) => setSettings({ targetSampleRate })}
+          />
+          <SwitchRow
+            label="加抖动"
+            note="减少转成 24 位时的失真，一般开着就好"
+            checked={settings.dithering}
+            onChange={(dithering) => setSettings({ dithering })}
+          />
+        </div>
+      )}
+    </SideSheet>
   );
 };
 

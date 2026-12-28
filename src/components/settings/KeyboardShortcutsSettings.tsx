@@ -2,8 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useKeyboardShortcutsStore } from "@/store/keyboardShortcutsStore";
-import { GlassPanel } from "@/components/shared/Glass";
-import { GlassButton } from "@/components/shared/GlassButton";
+import { Word, sheetStyles } from "@/components/paper/SideSheet";
 import { validateShortcutMap } from "@/hooks/useKeyboardShortcuts";
 
 const MODIFIER_KEYS = new Set(["Control", "Shift", "Alt", "Meta", "AltGraph"]);
@@ -19,20 +18,28 @@ function toShortcutSpec(e: KeyboardEvent): string | null {
   return parts.join("+");
 }
 
-interface KeyboardShortcutsSettingsProps {
-  isOpen: boolean;
-  onClose: () => void;
-}
+const KEY_NAMES: Record<string, string> = {
+  ArrowLeft: "←",
+  ArrowRight: "→",
+  ArrowUp: "↑",
+  ArrowDown: "↓",
+  Space: "空格",
+  Escape: "Esc",
+  Backspace: "退格",
+  Enter: "回车",
+};
+const showKeys = (spec: string) =>
+  spec.replace(
+    /Arrow(?:Left|Right|Up|Down)|Space|Escape|Backspace|Enter/g,
+    (key) => KEY_NAMES[key]
+  );
 
-export const KeyboardShortcutsSettings: React.FC<KeyboardShortcutsSettingsProps> = ({
-  isOpen,
-  onClose,
-}) => {
+/** 全部快捷键，按键本身可以点，点了就能改 */
+export const KeyboardShortcutsSettings: React.FC = () => {
   const defaults = useKeyboardShortcutsStore((state) => state.defaults);
   const overrides = useKeyboardShortcutsStore((state) => state.overrides);
   const setBinding = useKeyboardShortcutsStore((state) => state.setBinding);
   const resetBinding = useKeyboardShortcutsStore((state) => state.resetBinding);
-  const resetAll = useKeyboardShortcutsStore((state) => state.resetAll);
   const [recordingId, setRecordingId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [pendingSpec, setPendingSpec] = useState<string | null>(null);
@@ -60,7 +67,7 @@ export const KeyboardShortcutsSettings: React.FC<KeyboardShortcutsSettingsProps>
       }
       // "+" 是绑定串的分隔符，无法作为按键保存。
       if (e.key === "+") {
-        setMessage("不支持使用“+”键");
+        setMessage("「+」键不能用来做快捷键");
         return;
       }
       const spec = toShortcutSpec(e);
@@ -88,126 +95,91 @@ export const KeyboardShortcutsSettings: React.FC<KeyboardShortcutsSettingsProps>
     if (!recordingId || !pendingSpec) return;
     const result = setBinding(recordingId, [pendingSpec]);
     handleCancel();
-    if (!result.success) setMessage("与以下快捷键冲突：" + result.conflicts.join("、"));
+    if (!result.success) setMessage("和这些快捷键重了：" + result.conflicts.join("、"));
   };
 
   const isDefault = (id: string) => !overrides.some((o) => o.id === id);
 
-  const formatKeys = (keys: string[]) => keys.join(" / ") || "未设置";
+  const formatKeys = (keys: string[]) => keys.map(showKeys).join(" / ") || "没有设";
 
   return (
-    <GlassPanel
-      position="right"
-      size="md"
-      isOpen={isOpen}
-      onClose={onClose}
-      title="快捷键设置"
-      headerRight={
-        <button
-          onClick={resetAll}
-          className="text-white/60 hover:text-white text-[13px] px-3 py-1 rounded-full hover:bg-white/10 transition-colors"
-        >
-          重置全部
-        </button>
-      }
-    >
-      <div className="p-3 space-y-4">
+    <>
+      {(message || !valid) && (
+        <p role="alert" className={`${sheetStyles.notice} mt-4 text-danger`}>
+          {message ||
+            `快捷键重了：${conflicts.map((pair) => pair.map(labelOf).join("和")).join("；")}`}
+        </p>
+      )}
+      <div className={`${sheetStyles.body} custom-scrollbar pb-6`}>
         {categories.map((category) => (
-          <div key={category}>
-            <h3 className="text-white/50 text-xs font-medium uppercase tracking-wider px-2 mb-2">
-              {category}
-            </h3>
-            <div className="space-y-1">
-              {defaults
-                .filter((d) => d.category === category)
-                .map((binding) => {
-                  const currentKeys = currentShortcutMap[binding.id];
-                  const isRecording = recordingId === binding.id;
-                  return (
-                    <div
-                      key={binding.id}
-                      className="flex items-center justify-between py-2 px-3 bg-white/[0.03] rounded-xl"
-                    >
-                      <div className="flex-1 min-w-0">
-                        <span className="text-white/80 text-sm">{binding.label}</span>
-                        <p className="text-white/30 text-[11px]">{binding.description}</p>
-                      </div>
-                      <div className="flex items-center gap-2 ml-3">
-                        {isRecording ? (
-                          <div className="flex items-center gap-2">
-                            <kbd className="px-2.5 py-1 bg-white/20 rounded-lg text-white text-xs font-mono min-w-[60px] text-center">
-                              {pendingSpec ?? "请按键…"}
-                            </kbd>
-                            {pendingSpec && (
-                              <GlassButton
-                                size="sm"
-                                variant="primary"
-                                onClick={handleConfirm}
-                                disabled={!valid}
-                              >
-                                确认
-                              </GlassButton>
-                            )}
-                            <GlassButton size="sm" variant="ghost" onClick={handleCancel}>
-                              取消
-                            </GlassButton>
-                          </div>
-                        ) : (
-                          <>
-                            <kbd
-                              className={`
-                                px-2.5 py-1 rounded-lg text-xs font-mono cursor-pointer
-                                transition-colors
-                                ${
-                                  isDefault(binding.id)
-                                    ? "bg-white/10 text-white/70"
-                                    : "bg-white/20 text-white"
-                                }
-                                hover:bg-white/20
-                              `}
-                              onClick={() => handleStartRecord(binding.id)}
-                              title="点击修改快捷键"
-                            >
-                              {formatKeys(currentKeys)}
-                            </kbd>
-                            {!isDefault(binding.id) && (
-                              <button
-                                onClick={() => resetBinding(binding.id)}
-                                className="text-white/30 hover:text-white/60 text-[11px] transition-colors"
-                              >
-                                重置
-                              </button>
-                            )}
-                            <button
-                              onClick={() => setBinding(binding.id, [])}
-                              className="text-white/30 hover:text-white/60 text-[11px] transition-colors"
-                            >
-                              清除
-                            </button>
-                          </>
-                        )}
-                      </div>
+          <section key={category}>
+            <h3 className={sheetStyles.group}>{category}</h3>
+            {defaults
+              .filter((d) => d.category === category)
+              .map((binding) => {
+                const isRecording = recordingId === binding.id;
+                return (
+                  <div key={binding.id} className={`${sheetStyles.row} flex-wrap py-3`}>
+                    <div className={sheetStyles.text}>
+                      <b className={sheetStyles.name}>{binding.label}</b>
+                      {binding.description !== binding.label && (
+                        <span className={sheetStyles.note}>{binding.description}</span>
+                      )}
                     </div>
-                  );
-                })}
-            </div>
-          </div>
+                    <div className={`${sheetStyles.acts} items-center justify-end`}>
+                      {isRecording ? (
+                        <>
+                          <kbd className="bg-ink px-3 py-1 font-sans font-bold text-sheet">
+                            {pendingSpec ? showKeys(pendingSpec) : "按下新的键"}
+                          </kbd>
+                          {pendingSpec && (
+                            <Word onClick={handleConfirm} disabled={!valid}>
+                              就用它
+                            </Word>
+                          )}
+                          <Word onClick={handleCancel}>不改了</Word>
+                        </>
+                      ) : (
+                        <>
+                          {!isDefault(binding.id) && (
+                            <Word
+                              aria-label={`${binding.label}恢复默认`}
+                              onClick={() => resetBinding(binding.id)}
+                            >
+                              恢复默认
+                            </Word>
+                          )}
+                          {currentShortcutMap[binding.id].length > 0 && (
+                            <Word
+                              aria-label={`不要${binding.label}的快捷键`}
+                              onClick={() => setBinding(binding.id, [])}
+                            >
+                              不要
+                            </Word>
+                          )}
+                          <button
+                            type="button"
+                            title="点一下改成别的键"
+                            onClick={() => handleStartRecord(binding.id)}
+                            className="hover:text-spot"
+                          >
+                            <kbd
+                              className={`block border-2 border-current px-3 py-1 font-sans ${
+                                isDefault(binding.id) ? "" : "font-bold text-spot"
+                              }`}
+                            >
+                              {formatKeys(currentShortcutMap[binding.id])}
+                            </kbd>
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+          </section>
         ))}
-
-        {message && (
-          <div className="mx-3 px-3 py-2 bg-red-500/10 border border-red-500/20 rounded-xl">
-            <p className="text-red-400 text-xs">{message}</p>
-          </div>
-        )}
-        {!valid && (
-          <div className="mx-3 px-3 py-2 bg-amber-500/10 border border-amber-500/20 rounded-xl">
-            <p className="text-amber-300 text-xs">
-              快捷键冲突：
-              {conflicts.map((pair) => pair.map(labelOf).join(" / ")).join("、")}
-            </p>
-          </div>
-        )}
       </div>
-    </GlassPanel>
+    </>
   );
 };

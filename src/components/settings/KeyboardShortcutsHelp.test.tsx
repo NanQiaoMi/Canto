@@ -20,7 +20,6 @@ describe("KeyboardShortcutsHelp customization", () => {
     document.body.appendChild(container);
     root = createRoot(container);
     await act(async () => root.render(<KeyboardShortcutsHelp isOpen onClose={vi.fn()} />));
-    await act(async () => button("自定义快捷键")?.click());
   });
 
   afterEach(async () => {
@@ -39,16 +38,16 @@ describe("KeyboardShortcutsHelp customization", () => {
   it("records a combination as one binding and ignores bare modifiers", async () => {
     await startRecording("Ctrl+K");
     await press({ key: "Control", ctrlKey: true });
-    expect(button("确认")).toBeUndefined();
+    expect(button("就用它")).toBeUndefined();
     await press({ key: "f", ctrlKey: true, altKey: true });
-    await act(async () => button("确认")?.click());
+    await act(async () => button("就用它")?.click());
     expect(useKeyboardShortcutsStore.getState().getBinding("open-search")).toEqual(["Ctrl+Alt+F"]);
   });
 
   it("blocks conflicting shortcuts", async () => {
     await startRecording("Ctrl+K");
     await press({ key: "d", ctrlKey: true });
-    expect(button("确认")?.disabled).toBe(true);
-    expect(document.body.textContent).toContain("快捷键冲突");
+    expect(button("就用它")?.disabled).toBe(true);
+    expect(document.body.textContent).toContain("快捷键重了");
   });
 });

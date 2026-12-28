@@ -442,3 +442,35 @@
     transition: none;
   }
 }
+
+/* 挑选用的方框：空心是没选，实心打勾是选了 */
+.tick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: rgb(var(--c-on-spot));
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: inset 0 0 0 2px rgb(var(--c-ink));
+}
+[aria-checked="true"] > .tick {
+  background: rgb(var(--c-spot));
+  box-shadow: none;
+}
+.pick {
+  width: 100%;
+}
+.pick:disabled {
+  cursor: default;
+  pointer-events: none;
+}
+.select {
+  width: min(230px, 48%);
+  flex: none;
+}
+.select:disabled {
+  opacity: 0.45;
+}

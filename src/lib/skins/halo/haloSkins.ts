@@ -155,22 +155,22 @@ function paintPulse(ctx: HaloPaintContext, input: HaloPaintInput) {
 export const HALO_SKINS: HaloSkin[] = [
   {
     id: "aurora",
-    name: "Aurora",
-    description: "Soft cyan and magenta glow for spacious tracks.",
+    name: "极光",
+    description: "青色和品红的柔光，适合空旷的歌",
     accent: "rgb(45, 212, 191)",
     paint: paintAurora,
   },
   {
     id: "vinyl",
-    name: "Vinyl",
-    description: "A subtle record-ring treatment with warm spokes.",
+    name: "唱片",
+    description: "唱片一样的细环，带暖色的线",
     accent: "rgb(250, 204, 21)",
     paint: paintVinyl,
   },
   {
     id: "pulse",
-    name: "Pulse",
-    description: "Responsive blue and pink rings for energetic playback.",
+    name: "律动",
+    description: "蓝色和粉色的圈，跟着节奏动",
     accent: "rgb(96, 165, 250)",
     paint: paintPulse,
   },

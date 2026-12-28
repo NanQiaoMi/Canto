@@ -57,23 +57,25 @@ describe("GestureSettings", () => {
     const html = renderSettings();
 
     expect(html).toContain("隔空手势");
-    expect(html).toContain("隐私说明");
-    expect(html).toContain("不会录制、保存或上传任何画面");
-    expect(html).toContain("隔空手势总开关");
-    expect(html).toContain("实时状态");
-    expect(html).toContain("识别状态");
-    expect(html).toContain("模型");
-    expect(html).toContain("摄像头");
-    expect(html).toContain("灵敏度与步进");
-    expect(html).toContain("识别灵敏度");
-    expect(html).toContain("指针平滑");
-    expect(html).toContain("音量步进");
-    expect(html).toContain("命令手势绑定");
-    expect(html).toContain("显示与调试");
-    expect(html).toContain("悬浮 HUD");
-    expect(html).toContain("虚拟光标");
-    expect(html).toContain("HUD 诊断信息");
-    expect(html).toContain("恢复默认设置");
+    for (const text of [
+      "不会录制、保存或上传",
+      "打开隔空手势",
+      "现在的情况",
+      "识别状态",
+      "识别模型",
+      "用哪个摄像头",
+      "灵敏度",
+      "光标平稳",
+      "每次调音量",
+      "每个手势做什么",
+      "屏幕上显示什么",
+      "手势小窗",
+      "手指光标",
+      "识别详情",
+      "恢复默认",
+    ]) {
+      expect(html).toContain(text);
+    }
   });
 
   it("渲染 5 个命令手势与含「不绑定」的动作下拉", () => {
@@ -105,11 +107,10 @@ describe("GestureSettings", () => {
 
     expect(html).toContain("运行中");
     expect(html).toContain("已识别");
-    expect(html).toContain("已就绪");
-    expect(html).toContain("本地模型");
+    expect(html).toContain("已就绪，在本机");
     expect(html).toContain("食指指向");
     expect(html).toContain("指针");
-    expect(html).toContain("30 FPS");
+    expect(html).toContain("每秒 30 帧");
   });
 
   it("运行错误时展示中文错误与提示", () => {

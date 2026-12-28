@@ -163,7 +163,7 @@ describe("DSDConverter", () => {
     await pick(dsfFile("long.dsf"));
     await click("开始转换");
     expect(tasks()[0].status).toBe("converting");
-    expect(button("转换中")?.disabled).toBe(true);
+    expect(button("正在转换")?.disabled).toBe(true);
 
     await render(false);
     expect(tasks()[0]).toMatchObject({ status: "pending", progress: 0 });
@@ -180,7 +180,7 @@ describe("DSDConverter", () => {
     mocks.resolveDSDSourceBlob.mockResolvedValue({ blob, sourceLabel: "demo.dff" });
     await render(true);
     await click("全选");
-    await click("添加到队列");
+    await click("加入转换列表");
     await click("开始转换");
 
     expect(mocks.resolveDSDSourceBlob).toHaveBeenCalledWith(

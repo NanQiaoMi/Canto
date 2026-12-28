@@ -2,7 +2,6 @@
 // 测试桩（React/Store mock、部分状态对象）用宽松类型是刻意的，收紧只会引入与被测逻辑无关的噪音
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const originalGetContext = HTMLCanvasElement.prototype.getContext;
@@ -89,19 +88,6 @@ afterEach(() => {
 });
 
 describe("PlayerSkinsPanel", () => {
-  it("renders the halo skin selector with the built-in halo pack", async () => {
-    const { PlayerSkinsPanel } = await import("./PlayerSkinsPanel");
-
-    const html = renderToStaticMarkup(<PlayerSkinsPanel isOpen={true} onClose={() => undefined} />);
-
-    expect(html).toContain("Halo");
-    expect(html).toContain("Aurora");
-    expect(html).toContain("Vinyl");
-    expect(html).toContain("Pulse");
-    expect(html).toContain('aria-label="Aurora halo preview"');
-    expect(html).toContain("<canvas");
-  });
-
   it("stores the selected halo skin when a halo option is clicked", async () => {
     const { PlayerSkinsPanel } = await import("./PlayerSkinsPanel");
     const { usePlayerSkinStore } = await import("@/store/playerSkinStore");
@@ -113,8 +99,15 @@ describe("PlayerSkinsPanel", () => {
       root.render(<PlayerSkinsPanel isOpen={true} onClose={() => undefined} />);
     });
 
+    const haloTab = Array.from(container.querySelectorAll("button")).find(
+      (button) => button.textContent === "光圈"
+    );
+    await act(async () => haloTab?.click());
+    for (const name of ["极光", "唱片", "律动"]) expect(container.textContent).toContain(name);
+    expect(container.querySelector('canvas[aria-label="极光的样子"]')).not.toBeNull();
+
     const vinylButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("Vinyl")
+      button.textContent?.includes("唱片")
     );
 
     await act(async () => {

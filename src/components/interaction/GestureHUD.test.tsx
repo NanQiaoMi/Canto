@@ -2,6 +2,7 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { GestureHUD } from "./GestureHUD";
+import { usePanelStore } from "@/store/panelStore";
 import { useGestureStore } from "@/store/gestureStore";
 import { useGestureSettingsStore } from "@/store/gestureSettingsStore";
 import { createDefaultGestureSettings } from "@/lib/gesture/types";
@@ -36,6 +37,17 @@ function useLiveServerSnapshots(): void {
 }
 
 describe("GestureHUD", () => {
+  it("moves out of the way of an open side sheet", () => {
+    useGestureSettingsStore.setState({ ...createDefaultGestureSettings(), enabled: true });
+    useLiveServerSnapshots();
+    expect(renderHud()).toContain("right-4");
+    usePanelStore.getState().openPanel("gestureSettings");
+    const html = renderHud();
+    usePanelStore.getState().closePanel("gestureSettings");
+    expect(html).toContain("left-4 max-md:invisible");
+    expect(html).toContain("<video");
+  });
+
   beforeEach(() => {
     useGestureStore.getState().resetRuntime();
     useGestureSettingsStore.setState(createDefaultGestureSettings());
@@ -54,7 +66,7 @@ describe("GestureHUD", () => {
 
     // showHud=false 时不渲染任何可见 UI，但 video/canvas 必须继续挂载给 Controller 用
     expect(hiddenHud).not.toContain("隔空手势");
-    expect(hiddenHud).not.toContain("关闭手势");
+    expect(hiddenHud).not.toContain("关掉手势");
     expect(hiddenHud).toContain("<video");
     expect(hiddenHud).toContain("<canvas");
   });
@@ -75,9 +87,9 @@ describe("GestureHUD", () => {
     const html = renderHud();
 
     expect(html).toContain("隔空手势");
-    expect(html).toContain("运行中 · 已识别到手");
-    expect(html).toContain("关闭手势");
-    expect(html).toContain("ESC / G 关闭");
+    expect(html).toContain("运行中，已识别到手");
+    expect(html).toContain("关掉手势");
+    expect(html).toContain("Esc 或 G 关掉");
     expect(html).toContain("摄像头预览");
     expect(html).toContain("<video");
     expect(html).toContain("<canvas");
@@ -91,14 +103,14 @@ describe("GestureHUD", () => {
     useGestureSettingsStore.setState({ enabled: true, showHud: true });
     useGestureStore.setState({ status: "running", handPresent: false });
 
-    expect(renderHud()).toContain("运行中 · 未识别到手");
+    expect(renderHud()).toContain("运行中，未识别到手");
 
     useGestureSettingsStore.setState({ hudCollapsed: true });
     const collapsed = renderHud();
 
     expect(collapsed).toContain("隔空手势");
-    expect(collapsed).not.toContain("ESC / G 关闭");
-    expect(collapsed).not.toContain("关闭手势");
+    expect(collapsed).not.toContain("Esc 或 G 关掉");
+    expect(collapsed).not.toContain("关掉手势");
     // 折叠后 video/canvas 仍需挂载，否则 Controller 的 ref 会失效
     expect(collapsed).toContain("<video");
     expect(collapsed).toContain("<canvas");
@@ -118,7 +130,7 @@ describe("GestureHUD", () => {
 
     const html = renderHud();
 
-    expect(html).toContain("手势识别不可用");
+    expect(html).toContain("手势用不了");
     expect(html).toContain("摄像头权限被拒绝，无法启动手势识别。");
     expect(html).toContain("请在系统设置的隐私权限中允许摄像头访问后重试。");
     expect(html).toContain("重试");
@@ -144,10 +156,10 @@ describe("GestureHUD", () => {
 
     const html = renderHud();
 
-    expect(html).toContain("27 FPS");
+    expect(html).toContain("每秒 27 帧");
     expect(html).toContain("张开手掌");
     expect(html).toContain("手掌");
     expect(html).toContain("已就绪");
-    expect(html).toContain("本地模型");
+    expect(html).toContain("在本机");
   });
 });

@@ -28,11 +28,11 @@ describe("VisualSettingsPanel", () => {
       <VisualSettingsPanel isOpen={true} onClose={() => undefined} />
     );
 
-    expect(html).toContain("渲染引擎性能档位");
-    expect(html).toContain("电影画质");
-    expect(html).toContain("均衡体验");
-    expect(html).toContain("省电模式");
-    expect(html).toContain("目标渲染帧率");
-    expect(html).toContain("粒子计算预算");
+    expect(html).toContain("可视化的画质");
+    expect(html).toContain("最好看");
+    expect(html).toContain("均衡");
+    expect(html).toContain("省电");
+    expect(html).toMatch(/现在每秒最多 \d+ 帧/);
+    expect(html).toContain("粒子最多");
   });
 });

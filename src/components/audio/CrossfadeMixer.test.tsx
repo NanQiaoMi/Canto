@@ -39,8 +39,8 @@ const makeSongs = (count: number): Song[] =>
   }));
 
 const VIEWPORT_HEIGHT = 256;
-// Must match CROSSFADE_SONG_ROW_HEIGHT in CrossfadeMixer.tsx (64px row + 8px gap).
-const CROSSFADE_SONG_ROW_HEIGHT = 72;
+// 和 CrossfadeMixer.tsx 里的 SONG_ROW_HEIGHT 一致
+const CROSSFADE_SONG_ROW_HEIGHT = 70;
 
 const mocks = vi.hoisted(() => ({
   renderCrossfadePreview: vi.fn(),
@@ -75,6 +75,15 @@ function clickButton(button: Element | undefined) {
   if (!button) throw new Error("Missing button");
   button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 }
+
+const findButton = (container: HTMLElement, text: string) =>
+  Array.from(container.querySelectorAll("button")).find((item) =>
+    item.textContent?.startsWith(text)
+  );
+const solid = (container: HTMLElement, text: string) =>
+  Array.from(container.querySelectorAll("button"))
+    .filter((item) => item.textContent === text)
+    .at(-1);
 
 async function renderMixer() {
   const { default: CrossfadeMixer } = await import("./CrossfadeMixer");
@@ -128,15 +137,13 @@ describe("CrossfadeMixer", () => {
     const useCrossfadeStore = await seedPendingCrossfadeTask();
     const { container, root } = await renderMixer();
 
-    const buttons = Array.from(container.querySelectorAll("button"));
-    await act(async () => clickButton(buttons[2]));
-    const queueButtons = Array.from(container.querySelectorAll("button"));
-    await act(async () => clickButton(queueButtons[4]));
+    await act(async () => clickButton(findButton(container, "过渡片段")));
+    await act(async () => clickButton(findButton(container, "开始做")));
 
     const task = useCrossfadeStore.getState().queue[0];
     expect(task.status).toBe("preview-only");
     expect(task.outputBlob).toBeUndefined();
-    expect(task.error).toContain("Local crossfade rendering is not available");
+    expect(task.error).toContain("这个浏览器不支持");
     expect(mocks.resolveAudioSourceBlob).not.toHaveBeenCalled();
     expect(mocks.renderCrossfadePreview).not.toHaveBeenCalled();
     expect(useCrossfadeStore.getState().totalProcessed).toBe(1);
@@ -160,10 +167,8 @@ describe("CrossfadeMixer", () => {
     const useCrossfadeStore = await seedPendingCrossfadeTask();
     const { container, root } = await renderMixer();
 
-    const buttons = Array.from(container.querySelectorAll("button"));
-    await act(async () => clickButton(buttons[2]));
-    const queueButtons = Array.from(container.querySelectorAll("button"));
-    await act(async () => clickButton(queueButtons[4]));
+    await act(async () => clickButton(findButton(container, "过渡片段")));
+    await act(async () => clickButton(findButton(container, "开始做")));
 
     expect(mocks.resolveAudioSourceBlob).toHaveBeenCalledWith(songs[0]);
     expect(mocks.resolveAudioSourceBlob).toHaveBeenCalledWith(songs[1]);
@@ -189,7 +194,7 @@ describe("CrossfadeMixer", () => {
     const { container, root } = await renderMixer();
 
     const rows = container.querySelectorAll("[data-crossfade-index]");
-    // 256px / 72px = 4 viewport rows + 5 overscan; the other ~491 rows stay unmounted.
+    // 256px / 70px = 4 viewport rows + 5 overscan; the other ~491 rows stay unmounted.
     expect(rows).toHaveLength(9);
     expect(rows.length).toBeLessThan(100);
     expect(container.textContent).toContain("Track 0");
@@ -230,9 +235,9 @@ describe("CrossfadeMixer", () => {
       row?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
 
-    expect(container.textContent).toMatch(/已选择\s*1\s*首歌曲/);
+    expect(container.textContent).toMatch(/已选 1 首/);
     expect(
-      container.querySelector('[data-crossfade-index="7"]')?.getAttribute("data-selected")
+      container.querySelector('[data-crossfade-index="7"]')?.getAttribute("aria-checked")
     ).toBe("true");
 
     const selectAll = Array.from(container.querySelectorAll("button")).find(
@@ -242,7 +247,23 @@ describe("CrossfadeMixer", () => {
     await act(async () => {
       selectAll?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
-    expect(container.textContent).toMatch(/已选择\s*500\s*首歌曲/);
+    expect(container.textContent).toMatch(/已选 500 首/);
+
+    await act(async () => root.unmount());
+  });
+
+  it("moves the tempo tolerance the way the slider says", async () => {
+    const { useCrossfadeStore } = await import("@/store/crossfadeStore");
+    const { container, root } = await renderMixer();
+    await act(async () => clickButton(findButton(container, "怎么过渡")));
+
+    const slider = container.querySelector<HTMLInputElement>('input[aria-label="节拍可以差"]')!;
+    expect(slider.value).toBe("10");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(slider, "25");
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(useCrossfadeStore.getState().settings.minBPMDiff).toBe(25);
 
     await act(async () => root.unmount());
   });
@@ -258,11 +279,9 @@ describe("CrossfadeMixer", () => {
     const { container, root } = await renderMixer();
 
     expect(container.textContent).not.toContain("137");
-    expect(container.textContent).toContain("未检测");
-    expect(container.textContent).toContain("0 首已检测 BPM");
-    const analyze = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("分析 BPM")
-    );
+    expect(container.textContent).toContain("没测过");
+    expect(container.textContent).toContain("测过 0 首");
+    const analyze = solid(container, "测节拍");
     expect(analyze?.hasAttribute("disabled")).toBe(true);
 
     await act(async () => root.unmount());
@@ -286,9 +305,7 @@ describe("CrossfadeMixer", () => {
     );
     await act(async () => clickButton(selectAll));
 
-    const analyze = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("分析 BPM")
-    );
+    const analyze = solid(container, "测节拍");
     expect(analyze?.hasAttribute("disabled")).toBe(false);
 
     await act(async () => clickButton(analyze));
@@ -298,9 +315,9 @@ describe("CrossfadeMixer", () => {
     expect(mocks.detectBPMFromBlob).toHaveBeenCalledWith(blobB);
     expect(container.textContent).toContain("124.5");
     expect(container.textContent).toContain("92.0");
-    expect(container.textContent).toContain("低置信度");
-    expect(container.textContent).toContain("2 首已检测 BPM");
-    expect(container.textContent).toContain("已完成 2 首节拍检测，其中 1 首低置信度");
+    expect(container.textContent).toContain("可能不准");
+    expect(container.textContent).toContain("测过 2 首");
+    expect(container.textContent).toContain("测好了 2 首，其中 1 首可能不准");
 
     await act(async () => root.unmount());
   });
@@ -316,13 +333,11 @@ describe("CrossfadeMixer", () => {
       firstRow?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
 
-    const analyze = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("分析 BPM")
-    );
+    const analyze = solid(container, "测节拍");
     await act(async () => clickButton(analyze));
 
-    expect(container.textContent).toContain("检测失败（No audio source available）");
-    expect(container.textContent).toContain("0 首已检测 BPM");
+    expect(container.textContent).toContain("没测成（No audio source available）");
+    expect(container.textContent).toContain("测过 0 首");
 
     await act(async () => root.unmount());
   });

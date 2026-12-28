@@ -117,7 +117,7 @@ describe("TrackCutter", () => {
     });
 
     expect(window.alert).not.toHaveBeenCalled();
-    expect(container.textContent).toContain("CUE \u6587\u4ef6\u65e0\u6548");
+    expect(container.textContent).toContain("这份分割表用不了");
     expect(container.textContent).toContain("文件是空的");
 
     await act(async () => root.unmount());
@@ -146,10 +146,8 @@ describe("TrackCutter", () => {
       useTrackCuttingStore.getState().deselectAllTracks(taskId);
     });
 
-    expect(container.textContent).toContain("0 / 2 \u5df2\u9009\u62e9");
-    expect(container.textContent).toContain(
-      "\u8bf7\u9009\u62e9\u81f3\u5c11\u4e00\u4e2a\u8981\u5207\u5272\u7684\u97f3\u8f68"
-    );
+    expect(container.textContent).toContain("选了 0 / 2");
+    expect(container.textContent).toContain("至少选一首");
 
     await act(async () => root.unmount());
   });
@@ -162,7 +160,7 @@ describe("TrackCutter", () => {
       onTrackError(1, "音频可能不完整");
       onTrackCompleted(2, new Blob(["cut"], { type: "audio/flac" }));
     });
-    await act(async () => findButton(container, "开始切割 (2)")?.click());
+    await act(async () => findButton(container, "开始切")?.click());
 
     expect(cutting.run.mock.calls[0][0].request).toMatchObject({
       sourceFormat: "flac",
@@ -172,9 +170,9 @@ describe("TrackCutter", () => {
         { trackNumber: 2, startTime: 180, duration: 0 },
       ],
     });
-    expect(container.textContent).toContain("1 首切割失败");
+    expect(container.textContent).toContain("1 首没切成");
     expect(container.textContent).toContain("音频可能不完整");
-    expect(container.textContent).toContain("1 成功，1 失败");
+    expect(container.textContent).toContain("切好 1 首，1 首没切成");
 
     const names: string[] = [];
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
@@ -183,7 +181,7 @@ describe("TrackCutter", () => {
       names.push(this.download);
     });
     URL.createObjectURL = vi.fn(() => "blob:mock");
-    await act(async () => findButton(container, "全部下载 (1)")?.click());
+    await act(async () => findButton(container, "全部下载 1 首")?.click());
     expect(names).toEqual(["02 - Finale_Live.flac"]);
 
     await act(async () => root.unmount());
@@ -199,15 +197,15 @@ describe("TrackCutter", () => {
         cutting.terminateAll.mockImplementationOnce(() => reject(new Error("terminated")));
       });
     });
-    await act(async () => findButton(container, "开始切割")?.click());
-    await act(async () => findButton(container, "取消切割")?.click());
+    await act(async () => findButton(container, "开始切")?.click());
+    await act(async () => findButton(container, "停下")?.click());
 
     const { useTrackCuttingStore } = await import("@/store/trackCuttingStore");
     const { tasks, totalFailed } = useTrackCuttingStore.getState();
     expect(tasks[0].status).toBe("ready");
     expect(tasks[0].tracks.map((track) => track.status)).toEqual(["pending", "pending"]);
     expect(totalFailed).toBe(0);
-    expect(findButton(container, "开始切割 (2)")).toBeDefined();
+    expect(findButton(container, "开始切")).toBeDefined();
 
     await act(async () => root.unmount());
   });
