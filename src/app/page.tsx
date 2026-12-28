@@ -18,14 +18,7 @@ import { LibraryLoadErrorBanner } from "@/components/library/LibraryLoadErrorBan
 import { VisualTokens } from "@/components/layout/VisualTokens";
 import { PanelErrorBoundary } from "@/components/shared/PanelErrorBoundary";
 
-// Heavy Views & Dynamic Ambient (Lazy Loaded)
-const AmbientFluidMeshBackground = dynamic(
-  () =>
-    import("@/components/layout/AmbientFluidMeshBackground").then(
-      (m) => m.AmbientFluidMeshBackground
-    ),
-  { ssr: false }
-);
+// Heavy Views (Lazy Loaded)
 const PlayerView = dynamic(
   () => import("@/components/layout/PlayerView").then((m) => m.PlayerView),
   { ssr: false }
@@ -88,15 +81,10 @@ export default function Home() {
   });
 
   return (
-    <main className="relative w-full h-full overflow-hidden bg-black fixed inset-0">
+    <main className="relative w-full h-full overflow-hidden bg-paper fixed inset-0">
       {/* Design System Tokens：主题色变量已迁到 globals.css（首帧默认）+ useThemeVars
           （运行期唯一写入方），这里不再内联覆盖（S6-7）。 */}
       <VisualTokens />
-
-      {/* ─── Global Dynamic Adaptive Ambient Background ───────────── */}
-      <PanelErrorBoundary panelName="Ambient Background">
-        <AmbientFluidMeshBackground />
-      </PanelErrorBoundary>
 
       {/* ─── Primary View Content ─────────────────────────────────── */}
       <HomeView />

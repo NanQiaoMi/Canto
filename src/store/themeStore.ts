@@ -31,7 +31,7 @@ export interface ThemeState {
 }
 
 export const defaultThemeState = {
-  themeMode: "dark" as ThemeMode,
+  themeMode: "light" as ThemeMode,
   themeColors: defaultColors,
   isDynamicTheme: true,
 };
@@ -81,9 +81,9 @@ export const useThemeStore = create<ThemeState>()((set, get) => ({
   },
 }));
 
-/** "auto" 解析为具体明暗模式；SSR / 无 matchMedia 时按服务端默认 dark 处理。 */
+/** "auto" 解析为具体明暗模式；SSR / 无 matchMedia 时按服务端默认 light 处理。 */
 export function resolveThemeMode(mode: ThemeMode): "light" | "dark" {
   if (mode !== "auto") return mode;
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return "dark";
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return "light";
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }

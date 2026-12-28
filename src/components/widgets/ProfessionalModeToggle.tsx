@@ -107,7 +107,7 @@ export const ProfessionalModePanel: React.FC<ProfessionalModePanelProps> = ({
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.95, opacity: 0 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl max-h-[85vh] bg-white/10 backdrop-blur-3xl rounded-3xl border border-white/20 m-4 overflow-hidden flex flex-col"
+            className="w-full max-w-2xl max-h-[85vh] bg-neutral-800/95 backdrop-blur-3xl rounded-3xl border border-white/20 m-4 overflow-hidden flex flex-col"
           >
             <div className="flex flex-col">
               <div className="flex items-center justify-between p-6 border-b border-white/10">

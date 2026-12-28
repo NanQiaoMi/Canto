@@ -84,7 +84,7 @@ export const SongEditForm: React.FC<SongEditFormProps> = ({ song, onSave, onCanc
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 20 }}
-      className="bg-white/10 backdrop-blur-xl rounded-2xl p-6 border border-white/20"
+      className="bg-neutral-800/95 backdrop-blur-xl rounded-2xl p-6 border border-white/20"
     >
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-xl font-semibold text-white">{song ? "编辑歌曲" : "添加新歌曲"}</h2>

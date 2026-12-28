@@ -19,9 +19,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    // S6-7: 服务端默认 dark（globals.css :root），首帧前由 ThemeBootScript 按持久化的
-    // themeMode 切到 light/auto，避免刷新时先深后浅的闪烁。
-    <html lang="zh-CN" className="dark" suppressHydrationWarning>
+    // S6-7: 服务端默认白天，首帧前由 ThemeBootScript 按持久化的 themeMode
+    // 切到夜间/跟随系统，避免刷新时颜色闪一下。
+    <html lang="zh-CN" className="light" suppressHydrationWarning>
       <head>
         <ThemeBootScript />
         <CantoSplashBootScript />

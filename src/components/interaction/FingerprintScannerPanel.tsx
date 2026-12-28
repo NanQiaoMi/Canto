@@ -77,7 +77,7 @@ export const FingerprintScannerPanel: React.FC<FingerprintScannerPanelProps> = (
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-2xl mx-4 overflow-hidden"
+            className="w-full max-w-2xl bg-neutral-800/95 backdrop-blur-xl rounded-2xl border border-white/20 shadow-2xl mx-4 overflow-hidden"
           >
             <div className="flex items-center justify-between p-4 border-b border-white/10">
               <div className="flex items-center gap-3">

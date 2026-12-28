@@ -85,26 +85,22 @@ export const AppleDateTime: React.FC<AppleDateTimeProps> = ({ fontSize = 76 }) =
     >
       {/* 统一高奢极细数字时钟 */}
       <div className="flex items-baseline justify-center tracking-[-0.04em]" style={{ fontSize }}>
-        <span className="font-extralight text-white/90 drop-shadow-[0_4px_24px_rgba(255,255,255,0.15)]">
-          {time.hours}
-        </span>
+        <span className="font-extralight text-fg">{time.hours}</span>
 
-        <span className="animate-clock-colon text-[0.84em] font-thin text-white/40 mx-2 select-none">
+        <span className="animate-clock-colon text-[0.84em] font-thin text-fg-tertiary mx-2 select-none">
           :
         </span>
 
-        <span className="font-extralight text-white/90 drop-shadow-[0_4px_24px_rgba(255,255,255,0.15)]">
-          {time.minutes}
-        </span>
+        <span className="font-extralight text-fg">{time.minutes}</span>
       </div>
 
       {/* 精致日期与渐变微细线 */}
       <div className="mt-1 flex items-center gap-4">
-        <div className="h-[1px] w-8 bg-gradient-to-l from-white/20 to-transparent" />
-        <span className="text-[12px] font-medium tracking-[0.2em] text-white/50 uppercase whitespace-nowrap">
+        <div className="h-[1px] w-8 bg-gradient-to-l from-line-strong to-transparent" />
+        <span className="text-[12px] font-medium tracking-[0.2em] text-fg-secondary uppercase whitespace-nowrap">
           {dateStr}
         </span>
-        <div className="h-[1px] w-8 bg-gradient-to-r from-white/20 to-transparent" />
+        <div className="h-[1px] w-8 bg-gradient-to-r from-line-strong to-transparent" />
       </div>
     </motion.div>
   );

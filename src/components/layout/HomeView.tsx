@@ -37,7 +37,7 @@ export function HomeView() {
   // 这里原先也监听同一按键去切换同一面板，两个处理器互相抵消，已移除。
 
   return (
-    <>
+    <div className="paper contents">
       {/* 顶部时钟 */}
       <AnimatePresence>
         {currentView === "home" && stage.showClock && (
@@ -134,6 +134,6 @@ export function HomeView() {
           </motion.div>
         )}
       </motion.div>
-    </>
+    </div>
   );
 }

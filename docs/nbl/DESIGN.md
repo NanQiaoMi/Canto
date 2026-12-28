@@ -1,5 +1,10 @@
 # Design System: Canto
 
+> **2026-12-28 起换新中（计划：`docs/nbl/plans/2026-12-28-canto-paper-and-ink-redesign.md`，第 8 步完成后重写本文）。**
+> 已换新的页面在最外层加 `.paper`，同一套语义 token（`bg-surface-*` `text-fg*` `border-line*` `emphasis`）在里面自动变成纸面：
+> 方角、实色、不模糊。新增颜色：`paper` `sheet` `ink` `soft`，以及随封面变化的 `field`（色块，配 `field-on` 文字）和 `spot`（专色，配 `spot-on` 文字；只用于图形和大字）。
+> 没加 `.paper` 的面板仍按下文的深色规则。下文与计划冲突时以计划为准。
+
 > 2026-12-05 起生效（计划：`docs/nbl/plans/2026-12-05-canto-honesty-and-restraint-redesign.md` §3、§8）。
 > 方向：**保留暗色玻璃，只做减法**。色彩让给封面与可视化，界面本身安静、克制。
 > 旧版「Premium Glassmorphism / Aurora · Neon · Cyber 三色」已废止；现有组件在阶段 5 换皮前仍保持原样，新代码一律按本文。

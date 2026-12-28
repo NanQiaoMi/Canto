@@ -1,5 +1,21 @@
 import type { Config } from "tailwindcss";
 
+type ColorArgs = { opacityValue?: string };
+
+/**
+ * 颜色 token 的数值写在 globals.css：:root 是尚未换新的深色面板，.paper 是纸面。
+ * 带默认透明度的 token（如次要文字）用 --a-*；写了 /60 这类修饰时以修饰为准。
+ */
+function token(name: string, hasDefaultAlpha = false): string {
+  if (!hasDefaultAlpha) return `rgb(var(--c-${name}) / <alpha-value>)`;
+  const color = ({ opacityValue }: ColorArgs) =>
+    `rgb(var(--c-${name}) / ${
+      !opacityValue || opacityValue.startsWith("var(") ? `var(--a-${name})` : opacityValue
+    })`;
+  // Tailwind 3 支持函数颜色，但类型声明只写了 string
+  return color as unknown as string;
+}
+
 const config: Config = {
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
@@ -11,23 +27,15 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
+        // 界面字体：西文 Outfit（随包，OFL 授权），中文用系统黑体
         sans: [
-          "FZXiaoBiaoSong-B05S",
-          "FZXiaoBiaoSong-B05",
-          "FZXBSJW",
-          "Fangzheng Xiaobiaosong",
-          "方正小标宋简体",
-          "方正小标宋",
-          "Songti SC",
-          "Noto Serif SC",
-          "Source Han Serif SC",
-          "SimSun",
-          "STSong",
-          "-apple-system",
-          "BlinkMacSystemFont",
-          "SF Pro Display",
-          "SF Pro Text",
-          "serif",
+          "Outfit",
+          "PingFang SC",
+          "Noto Sans SC",
+          "Source Han Sans SC",
+          "Microsoft YaHei",
+          "Segoe UI",
+          "sans-serif",
         ],
         serif: [
           "FZXiaoBiaoSong-B05S",
@@ -60,39 +68,43 @@ const config: Config = {
         primary: "#a855f7",
         secondary: "#ec4899",
         accent: "#06b6d4",
-        // ── 暗色液态玻璃 + 工艺质感 token（docs/nbl/DESIGN.md）──────────────
-        // 三层表面：底层实色深邃；内容层半透明暗玻璃带内高光；浮层高透液态玻璃。
+        // ── 纸与墨（docs/nbl/DESIGN.md）：field / spot 随封面变化 ──────────────
+        paper: token("paper"),
+        sheet: token("sheet"),
+        ink: token("ink"),
+        soft: token("soft"),
+        field: { DEFAULT: token("field"), on: token("on-field") },
+        spot: { DEFAULT: token("spot"), on: token("on-spot") },
+        // ── 语义 token：同一个类名在 .paper 里是纸面，在外面仍是旧的深色面板 ──
         surface: {
-          base: "#0b0b0c",
-          content: "rgb(24 24 28 / 0.72)",
-          float: "rgb(18 19 24 / 0.74)",
+          base: token("surface-base"),
+          content: token("surface-content", true),
+          float: token("surface-float", true),
         },
-        // 文字只用三档不透明度：100 / 70 / 45。
         fg: {
-          DEFAULT: "rgb(255 255 255)",
-          secondary: "rgb(255 255 255 / 0.7)",
-          tertiary: "rgb(255 255 255 / 0.45)",
+          DEFAULT: token("fg"),
+          secondary: token("fg-secondary", true),
+          tertiary: token("fg-tertiary", true),
         },
-        // 主强调色：中性白，配合专辑动态取色与克制语义色建立层次。
         emphasis: {
-          DEFAULT: "rgb(255 255 255)",
-          contrast: "#0b0b0c",
+          DEFAULT: token("emphasis"),
+          contrast: token("emphasis-contrast"),
         },
         line: {
-          DEFAULT: "rgb(255 255 255 / 0.09)",
-          strong: "rgb(255 255 255 / 0.16)",
+          DEFAULT: token("line", true),
+          strong: token("line-strong", true),
         },
         // 语义状态色
-        danger: "#f87171",
-        warning: "#fbbf24",
-        success: "#34d399",
-        info: "#60a5fa",
+        danger: token("danger"),
+        warning: token("warning"),
+        success: token("success"),
+        info: token("info"),
       },
       boxShadow: {
-        float: "0 20px 60px rgb(0 0 0 / 0.62), inset 0 1px 0 rgb(255 255 255 / 0.12)",
-        raise: "0 8px 24px rgb(0 0 0 / 0.38), inset 0 1px 0 rgb(255 255 255 / 0.07)",
-        stage: "0 28px 80px rgb(0 0 0 / 0.78), inset 0 1px 0 rgb(255 255 255 / 0.10)",
-        glow: "0 0 24px rgb(255 255 255 / 0.22)",
+        float: "var(--shadow-float)",
+        raise: "var(--shadow-raise)",
+        stage: "var(--shadow-stage)",
+        glow: "var(--shadow-glow)",
       },
       fontSize: {
         caption: ["12px", { lineHeight: "16px" }],
@@ -102,13 +114,13 @@ const config: Config = {
         display: ["28px", { lineHeight: "34px" }],
       },
       borderRadius: {
-        control: "6px",
-        card: "12px",
-        float: "20px",
+        control: "var(--radius-control)",
+        card: "var(--radius-card)",
+        float: "var(--radius-float)",
       },
       backdropBlur: {
-        glass: "20px",
-        float: "36px",
+        glass: "var(--blur-glass)",
+        float: "var(--blur-float)",
       },
       animation: {
         "gradient-flow": "gradient-flow 15s ease infinite",

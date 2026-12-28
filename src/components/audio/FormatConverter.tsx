@@ -241,7 +241,7 @@ const FormatConverter: React.FC<FormatConverterProps> = ({ isOpen, onClose }) =>
             exit={{ opacity: 0, scale: 0.95 }}
             className="fixed inset-x-0 top-20 z-50 mx-auto w-full max-w-2xl"
           >
-            <div className="bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-2xl mx-4 overflow-hidden">
+            <div className="bg-neutral-800/95 backdrop-blur-xl rounded-2xl border border-white/20 shadow-2xl mx-4 overflow-hidden">
               <div className="flex items-center gap-3 p-4 border-b border-white/10">
                 <Disc3 className="w-6 h-6 text-purple-400" />
                 <h2 className="text-xl font-bold text-white flex-1">格式转换</h2>

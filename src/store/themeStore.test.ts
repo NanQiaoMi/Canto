@@ -24,14 +24,14 @@ const customColors = {
 describe("themeStore ownership (S6-7)", () => {
   beforeEach(() => {
     useThemeStore.setState(defaultThemeState);
-    useUIStore.setState({ themeMode: "dark", themeColors: defaultColors, isDynamicTheme: true });
+    useUIStore.setState({ themeMode: "light", themeColors: defaultColors, isDynamicTheme: true });
     localStorage.clear();
     vi.restoreAllMocks();
   });
 
-  it("starts from the pre-split defaults (dark / dynamic / default palette)", () => {
+  it("starts from the defaults (light / dynamic / default palette)", () => {
     expect(useThemeStore.getState()).toMatchObject({
-      themeMode: "dark",
+      themeMode: "light",
       themeColors: defaultColors,
       isDynamicTheme: true,
     });
@@ -40,10 +40,10 @@ describe("themeStore ownership (S6-7)", () => {
   it("is the only writer of theme changes and projects them once into ui-store-v2", () => {
     const setItem = vi.spyOn(Storage.prototype, "setItem");
 
-    useThemeStore.getState().setThemeMode("light");
+    useThemeStore.getState().setThemeMode("dark");
 
-    expect(useThemeStore.getState().themeMode).toBe("light");
-    expect(useUIStore.getState().themeMode).toBe("light");
+    expect(useThemeStore.getState().themeMode).toBe("dark");
+    expect(useUIStore.getState().themeMode).toBe("dark");
 
     const writes = uiStoreWrites(setItem);
     expect(writes).toHaveLength(1);
@@ -55,14 +55,14 @@ describe("themeStore ownership (S6-7)", () => {
       "themeColors",
       "themeMode",
     ]);
-    expect(saved.state.themeMode).toBe("light");
+    expect(saved.state.themeMode).toBe("dark");
   });
 
   it("does not rewrite unchanged facts (no duplicate persist writes)", () => {
     const setItem = vi.spyOn(Storage.prototype, "setItem");
 
-    useThemeStore.getState().setThemeMode("light");
-    useThemeStore.getState().setThemeMode("light");
+    useThemeStore.getState().setThemeMode("dark");
+    useThemeStore.getState().setThemeMode("dark");
     useThemeStore.getState().setThemeColors(useThemeStore.getState().themeColors);
     useThemeStore.getState().setIsDynamicTheme(true);
     useThemeStore.getState().setIsDynamicTheme(true);
@@ -92,7 +92,7 @@ describe("themeStore ownership (S6-7)", () => {
     localStorage.setItem(
       UI_STORE_KEY,
       JSON.stringify({
-        state: { themeMode: "light", themeColors: customColors, isDynamicTheme: false },
+        state: { themeMode: "dark", themeColors: customColors, isDynamicTheme: false },
         version: 2,
       })
     );
@@ -100,15 +100,15 @@ describe("themeStore ownership (S6-7)", () => {
     await useUIStore.persist.rehydrate();
 
     expect(useThemeStore.getState()).toMatchObject({
-      themeMode: "light",
+      themeMode: "dark",
       themeColors: customColors,
       isDynamicTheme: false,
     });
     // 旧 key 原样保留，不做删除（本版本只迁移读取）。
-    expect(localStorage.getItem(UI_STORE_KEY)).toContain('"themeMode":"light"');
+    expect(localStorage.getItem(UI_STORE_KEY)).toContain('"themeMode":"dark"');
   });
 
-  it("resolves auto against prefers-color-scheme and falls back to dark", () => {
+  it("resolves auto against prefers-color-scheme and falls back to the given mode", () => {
     expect(resolveThemeMode("light")).toBe("light");
     expect(resolveThemeMode("dark")).toBe("dark");
 

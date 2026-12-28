@@ -60,13 +60,13 @@ describe("useThemeVars (S6-7)", () => {
     await act(async () => root?.render(createElement(ThemeProbe)));
   }
 
-  it("applies the owner palette and dark class on first mount", async () => {
+  it("applies the default light class and palette on first mount", async () => {
     await mountProbe();
 
-    expect(document.documentElement.classList.contains("dark")).toBe(true);
-    expect(rootStyle().getPropertyValue("--theme-primary")).toBe(defaultColors.primary);
-    expect(rootStyle().getPropertyValue("--theme-background")).toBe(defaultColors.background);
-    expect(rootStyle().getPropertyValue("--theme-gradient")).toContain(defaultColors.accent);
+    expect(document.documentElement.classList.contains("light")).toBe(true);
+    expect(rootStyle().getPropertyValue("--theme-primary")).toBe(lightModeColors.primary);
+    expect(rootStyle().getPropertyValue("--theme-background")).toBe(lightModeColors.background);
+    expect(rootStyle().getPropertyValue("--theme-gradient")).toContain(lightModeColors.accent);
     expect(rootStyle().getPropertyValue("--theme-transition-duration")).toBe("1000ms");
   });
 
@@ -86,12 +86,12 @@ describe("useThemeVars (S6-7)", () => {
   it("switches class and default palette with the theme mode", async () => {
     await mountProbe();
 
-    await act(async () => useThemeStore.getState().setThemeMode("light"));
+    await act(async () => useThemeStore.getState().setThemeMode("dark"));
 
-    expect(useThemeStore.getState().themeMode).toBe("light");
-    expect(document.documentElement.classList.contains("light")).toBe(true);
-    expect(document.documentElement.classList.contains("dark")).toBe(false);
-    expect(rootStyle().getPropertyValue("--theme-background")).toBe(lightModeColors.background);
+    expect(useThemeStore.getState().themeMode).toBe("dark");
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(document.documentElement.classList.contains("light")).toBe(false);
+    expect(rootStyle().getPropertyValue("--theme-background")).toBe(defaultColors.background);
   });
 
   it("follows prefers-color-scheme in auto mode", async () => {

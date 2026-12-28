@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 // Apple-style design tokens
 const apple = {
   panel: {
-    bg: "bg-black/60",
+    bg: "bg-neutral-900/95",
     blur: "backdrop-blur-[40px]",
     saturate: "saturate-[180%]",
     border: "border border-white/[0.08]",

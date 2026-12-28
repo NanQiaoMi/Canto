@@ -9,18 +9,6 @@ import { useLinerNotesStore } from "@/store/linerNotesStore";
 import { usePanelStore } from "@/store/panelStore";
 import { useUiShellStore } from "@/store/uiShellStore";
 
-vi.mock("framer-motion", () => ({
-  motion: new Proxy(
-    {},
-    {
-      get: (_, prop: string) => {
-        return ({ children, ...props }: any) => React.createElement(prop, props, children);
-      },
-    }
-  ),
-  AnimatePresence: ({ children }: any) => <>{children}</>,
-}));
-
 describe("AILinerNotes Component", () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -49,7 +37,9 @@ describe("AILinerNotes Component", () => {
     expect(container.innerHTML).toBe("");
   });
 
-  it("renders AI情感洞察 card when currentSong exists", async () => {
+  it("shows the generated note only, never a placeholder sentence", async () => {
+    const getNotes = vi.fn().mockResolvedValue(null);
+    useLinerNotesStore.setState({ getNotes });
     useAudioStore.setState({
       currentSong: {
         id: "song-1",
@@ -63,14 +53,17 @@ describe("AILinerNotes Component", () => {
     await act(async () => {
       root.render(<AILinerNotes />);
     });
+    expect(container.innerHTML).toBe("");
 
-    expect(container.textContent).toContain("AI 情感洞察");
+    getNotes.mockResolvedValue("雨停以后的操场");
+    await act(async () => root.render(<AILinerNotes key="again" />));
+    expect(container.textContent).toContain("雨停以后的操场");
 
     // 面板打开或离开首页时让位
     await act(async () => usePanelStore.getState().openPanel("eq"));
     expect(container.innerHTML).toBe("");
     await act(async () => usePanelStore.getState().closePanel("eq"));
-    expect(container.textContent).toContain("AI 情感洞察");
+    expect(container.textContent).toContain("雨停以后的操场");
     await act(async () => useUiShellStore.setState({ currentView: "player" }));
     expect(container.innerHTML).toBe("");
     await act(async () => useUiShellStore.setState({ currentView: "home" }));

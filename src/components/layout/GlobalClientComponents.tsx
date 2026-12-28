@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { AchievementToastContainer } from "@/components/shared/AchievementToast";
 import { useAudioPlayer } from "@/hooks/useAudioPlayer";
 import { useMediaSession } from "@/hooks/useMediaSession";
+import { useCoverInk } from "@/hooks/useCoverInk";
 import { useElectron } from "@/hooks/useElectron";
 import { useStorageDegradedToast } from "@/hooks/useStorageDegradedToast";
 import { bootstrapApp } from "@/lib/bootstrap";
@@ -45,6 +46,7 @@ export function GlobalClientComponents() {
   useMediaSession();
   useElectron();
   useStorageDegradedToast();
+  useCoverInk();
   const pathname = usePathname();
   const currentView = useUiShellStore((state) => state.currentView);
   const isDataManagerRoute =

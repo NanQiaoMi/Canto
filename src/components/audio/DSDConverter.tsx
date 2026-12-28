@@ -322,7 +322,7 @@ const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
             exit={{ opacity: 0, scale: 0.95 }}
             className="fixed inset-x-0 top-20 z-50 mx-auto w-full max-w-2xl"
           >
-            <div className="bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-2xl mx-4 overflow-hidden">
+            <div className="bg-neutral-800/95 backdrop-blur-xl rounded-2xl border border-white/20 shadow-2xl mx-4 overflow-hidden">
               <div className="flex items-center justify-between p-4 border-b border-white/10">
                 <div className="flex items-center gap-3">
                   <Cpu className="w-6 h-6 text-cyan-400" />

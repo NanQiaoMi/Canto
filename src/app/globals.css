@@ -1,6 +1,19 @@
-/* S4-3b（2026-10-30）：不再从 Google Fonts 拉取 webfont。
-   标题/正文统一使用下方本地系统字体栈（方正小标宋/Songti/Source Han/Noto Serif SC/SimSun），
-   离线与受限网络下零外部请求；若本机安装了同名字体则自动生效。 */
+/* 离线优先：不从网上拉字体。西文 Outfit 随包（src/app/fonts，OFL 授权），中文用系统黑体。
+   unicode-range 只取西文，否则「“”…—」会被 Outfit 接管，中文标点变窄。 */
+@font-face {
+  font-family: Outfit;
+  src: url("./fonts/Outfit-Regular.ttf") format("truetype");
+  font-weight: 100 500;
+  font-display: swap;
+  unicode-range: U+0020-007E, U+00A1-00B6, U+00B8-024F;
+}
+@font-face {
+  font-family: Outfit;
+  src: url("./fonts/Outfit-Bold.ttf") format("truetype");
+  font-weight: 600 900;
+  font-display: swap;
+  unicode-range: U+0020-007E, U+00A1-00B6, U+00B8-024F;
+}
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -37,24 +50,114 @@ input,
 select,
 textarea {
   font-family:
-    "FZXiaoBiaoSong-B05S",
-    "FZXiaoBiaoSong-B05",
-    "FZXBSJW",
-    "Fangzheng Xiaobiaosong",
-    "方正小标宋简体",
-    "方正小标宋",
-    "Songti SC",
-    "Noto Serif SC",
-    "Source Han Serif SC",
-    "SimSun",
-    "STSong",
-    -apple-system,
-    BlinkMacSystemFont,
-    "SF Pro Display",
-    "SF Pro Text",
-    serif;
+    Outfit, "PingFang SC", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "Segoe UI",
+    sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* ─── 纸与墨（docs/nbl/DESIGN.md）─────────────────────────────────────
+   纸不变，墨换色：field（色块）与 spot（专色）由 useCoverInk 按封面写入 html，
+   这里给出没有封面时的陶土橙。数值是 RGB 通道，供 Tailwind 拼透明度。 */
+:root {
+  --c-paper: 245 241 232;
+  --c-sheet: 255 253 248;
+  --c-ink: 25 23 21;
+  --c-soft: 92 86 78;
+  --c-field: 217 119 87;
+  --c-on-field: 25 23 21;
+  --ink-spot-day: 182 62 1;
+  --ink-spot-night: 253 153 118;
+  --c-spot: var(--ink-spot-day);
+  --c-on-spot: 255 255 255;
+  --paper-danger: 176 28 28;
+  --paper-warning: 138 74 0;
+  --paper-success: 20 102 60;
+  --paper-info: 28 84 170;
+}
+:root.dark {
+  --c-paper: 43 39 35;
+  --c-sheet: 54 50 45;
+  --c-ink: 245 241 232;
+  --c-soft: 190 183 172;
+  --c-spot: var(--ink-spot-night);
+  --c-on-spot: 25 23 21;
+  --paper-danger: 255 150 140;
+  --paper-warning: 250 200 110;
+  --paper-success: 130 214 165;
+  --paper-info: 150 195 255;
+}
+
+/* 语义 token 的默认值：还没换新的面板（含挂到 body 的弹层）继续用原来的深色，
+   所以换到一半时不会出现浅底白字。透明度比原来高，免得浅色页面从后面透上来。 */
+:root {
+  --c-surface-base: 11 11 12;
+  --c-surface-content: 24 24 28;
+  --a-surface-content: 0.92;
+  --c-surface-float: 18 19 24;
+  --a-surface-float: 0.97;
+  --c-fg: 255 255 255;
+  --c-fg-secondary: 255 255 255;
+  --a-fg-secondary: 0.7;
+  --c-fg-tertiary: 255 255 255;
+  --a-fg-tertiary: 0.45;
+  --c-emphasis: 255 255 255;
+  --c-emphasis-contrast: 11 11 12;
+  --c-line: 255 255 255;
+  --a-line: 0.09;
+  --c-line-strong: 255 255 255;
+  --a-line-strong: 0.16;
+  --c-danger: 248 113 113;
+  --c-warning: 251 191 36;
+  --c-success: 52 211 153;
+  --c-info: 96 165 250;
+  --shadow-float: 0 20px 60px rgb(0 0 0 / 0.62), inset 0 1px 0 rgb(255 255 255 / 0.12);
+  --shadow-raise: 0 8px 24px rgb(0 0 0 / 0.38), inset 0 1px 0 rgb(255 255 255 / 0.07);
+  --shadow-stage: 0 28px 80px rgb(0 0 0 / 0.78), inset 0 1px 0 rgb(255 255 255 / 0.1);
+  --shadow-glow: 0 0 24px rgb(255 255 255 / 0.22);
+  --radius-control: 6px;
+  --radius-card: 12px;
+  --radius-float: 20px;
+  --blur-glass: 20px;
+  --blur-float: 36px;
+}
+
+/* 已换新的页面在最外层加 .paper：同样的类名在里面变成纸面——方角、实色、不模糊 */
+.paper {
+  --c-surface-base: var(--c-paper);
+  --c-surface-content: var(--c-sheet);
+  --a-surface-content: 1;
+  --c-surface-float: var(--c-sheet);
+  --a-surface-float: 1;
+  --c-fg: var(--c-ink);
+  --c-fg-secondary: var(--c-soft);
+  --a-fg-secondary: 1;
+  --c-fg-tertiary: var(--c-soft);
+  --a-fg-tertiary: 1;
+  --c-emphasis: var(--c-spot);
+  --c-emphasis-contrast: var(--c-on-spot);
+  --c-line: var(--c-ink);
+  --a-line: 0.16;
+  --c-line-strong: var(--c-ink);
+  --a-line-strong: 0.32;
+  --c-danger: var(--paper-danger);
+  --c-warning: var(--paper-warning);
+  --c-success: var(--paper-success);
+  --c-info: var(--paper-info);
+  --shadow-float: 0 30px 50px -30px rgb(0 0 0 / 0.4);
+  --shadow-raise: none;
+  --shadow-stage: 0 2px 0 rgb(0 0 0 / 0.2), 0 18px 34px -12px rgb(0 0 0 / 0.45);
+  --shadow-glow: none;
+  --radius-control: 0px;
+  --radius-card: 0px;
+  --radius-float: 0px;
+  --blur-glass: 0px;
+  --blur-float: 0px;
+  color: rgb(var(--c-ink));
+}
+
+body {
+  background: rgb(var(--c-paper));
 }
 
 /* Theme Variables - Dark Mode (Default) */
@@ -280,6 +383,23 @@ textarea {
     border: 2px solid rgba(255, 255, 255, 0.9);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
   }
+}
+
+/* 纸面上的滑块：方形墨块 */
+.paper input[type="range"]::-webkit-slider-thumb {
+  border: 0;
+  border-radius: 0;
+  background: rgb(var(--c-ink));
+  box-shadow: none;
+}
+.paper input[type="range"]::-moz-range-thumb {
+  border: 0;
+  border-radius: 0;
+  background: rgb(var(--c-ink));
+  box-shadow: none;
+}
+.paper .custom-scrollbar {
+  scrollbar-color: rgb(var(--c-ink) / 0.35) transparent;
 }
 
 /* Smooth spin animation */

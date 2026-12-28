@@ -5,7 +5,7 @@ export type ButtonSize = "sm" | "md";
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   /**
-   * - primary：主操作，一屏最多一个；中性白底、深色字；
+   * - primary：主操作，一屏最多一个；专色底（未换新的深色面板里仍是白底深字）；
    * - secondary：次要操作，细边框；
    * - ghost：工具栏 / 行内操作，无底无边；
    * - danger：删除等不可逆操作，只把文字染成语义红，不做红底。
@@ -22,10 +22,10 @@ const BASE =
   "disabled:cursor-not-allowed disabled:opacity-45";
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
-  primary: "bg-emphasis text-emphasis-contrast hover:bg-white/90",
-  secondary: "border border-white/15 text-fg hover:bg-white/[0.06]",
-  ghost: "text-fg-secondary hover:bg-white/[0.06] hover:text-fg",
-  danger: "text-danger hover:bg-white/[0.06]",
+  primary: "bg-emphasis text-emphasis-contrast hover:bg-emphasis/90",
+  secondary: "border border-line-strong text-fg hover:bg-fg/[0.06]",
+  ghost: "text-fg-secondary hover:bg-fg/[0.06] hover:text-fg",
+  danger: "text-danger hover:bg-fg/[0.06]",
 };
 
 const SIZE_CLASS: Record<ButtonSize, string> = {

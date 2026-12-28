@@ -183,7 +183,7 @@ export const BatchMetadataEditor: React.FC<BatchMetadataEditorProps> = ({ classN
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`rounded-3xl border border-white/20 bg-white/10 backdrop-blur-2xl ${className}`}
+      className={`rounded-3xl border border-white/20 bg-neutral-800/95 backdrop-blur-2xl ${className}`}
     >
       <div className="border-b border-white/10 p-6">
         <h2 className="flex items-center gap-3 text-xl font-bold text-white">

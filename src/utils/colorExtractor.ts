@@ -1,3 +1,5 @@
+import { readCoverInk, type CoverInk } from "@/lib/theme/coverInk";
+
 export interface ThemeColors {
   primary: string;
   secondary: string;
@@ -15,6 +17,15 @@ const colorCache = new Map<string, ThemeColors>();
 // 进行中的取色任务（同一封面共享一次解码+采样）
 const inflightColorCache = new Map<string, Promise<ThemeColors>>();
 const CACHE_SIZE_LIMIT = 50;
+// 封面的色相读数，与主题色出自同一次解码采样，随 colorCache 一起淘汰
+const inkCache = new Map<string, CoverInk>();
+
+/** 封面的色相读数；取色失败或没有封面时是 null（界面用品牌陶土橙） */
+export async function extractCoverInk(imageUrl: string | undefined): Promise<CoverInk | null> {
+  if (!imageUrl) return null;
+  await extractColorsFromImage(imageUrl);
+  return inkCache.get(imageUrl) ?? null;
+}
 
 // 默认颜色方案 - 极夜冷钛极简（Minimalist Pure Titanium & Slate Gray）
 export const defaultColors: ThemeColors = {
@@ -87,6 +98,7 @@ export function extractColorsFromImage(imageUrl: string): Promise<ThemeColors> {
         const firstKey = colorCache.keys().next().value;
         if (firstKey !== undefined) {
           colorCache.delete(firstKey);
+          inkCache.delete(firstKey);
         }
       }
       colorCache.set(imageUrl, colors);
@@ -100,8 +112,7 @@ export function extractColorsFromImage(imageUrl: string): Promise<ThemeColors> {
 
     img.onload = () => {
       try {
-        const colors = performColorExtraction(img);
-        finish(colors);
+        finish(performColorExtraction(img, (ink) => inkCache.set(imageUrl, ink)));
       } catch {
         finish(defaultColors);
       }
@@ -132,7 +143,10 @@ export function extractColorsFromImage(imageUrl: string): Promise<ThemeColors> {
 /**
  * 执行颜色提取的核心算法
  */
-function performColorExtraction(img: HTMLImageElement): ThemeColors {
+function performColorExtraction(
+  img: HTMLImageElement,
+  onInk: (ink: CoverInk) => void
+): ThemeColors {
   try {
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -153,6 +167,7 @@ function performColorExtraction(img: HTMLImageElement): ThemeColors {
 
     const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const pixels = imageData.data;
+    onInk(readCoverInk(pixels));
 
     // 采样像素（步长为4，提高性能）
     const samples: { r: number; g: number; b: number; count: number }[] = [];
@@ -414,6 +429,7 @@ function adjustForUI(
  */
 export function clearColorCache(): void {
   colorCache.clear();
+  inkCache.clear();
   inflightColorCache.clear();
 }
 

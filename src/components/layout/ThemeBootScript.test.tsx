@@ -1,8 +1,13 @@
-// S6-7：首帧主题引导。SSR 固定输出 dark（globals.css 深色默认），内联脚本在 hydration
-// 之前按 ui-store-v2 的 themeMode 切 class，避免刷新时先深后浅。
+// S6-7：首帧主题引导。SSR 固定输出 light，内联脚本在 hydration 之前按 ui-store-v2 的
+// themeMode 切 class，避免刷新时颜色闪一下。
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { THEME_BOOT_SCRIPT, THEME_BOOT_STORAGE_KEY, ThemeBootScript } from "./ThemeBootScript";
+import {
+  DAY_FIRST_KEY,
+  THEME_BOOT_SCRIPT,
+  THEME_BOOT_STORAGE_KEY,
+  ThemeBootScript,
+} from "./ThemeBootScript";
 
 /** 模拟浏览器在解析 <head> 时同步执行内联脚本（jsdom 不会执行 SSR 字符串）。 */
 function runBootScript() {
@@ -12,7 +17,7 @@ function runBootScript() {
 describe("ThemeBootScript (S6-7)", () => {
   beforeEach(() => {
     localStorage.clear();
-    document.documentElement.className = "dark"; // 服务端默认
+    document.documentElement.className = "light"; // 服务端默认
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === "(prefers-color-scheme: dark)",
       media: query,
@@ -35,23 +40,38 @@ describe("ThemeBootScript (S6-7)", () => {
     expect(html).not.toContain("--theme-primary");
   });
 
-  it("keeps the server default dark when nothing is persisted", () => {
+  const persist = (state: Record<string, unknown>) =>
+    localStorage.setItem(THEME_BOOT_STORAGE_KEY, JSON.stringify({ state, version: 2 }));
+  const isDark = () => document.documentElement.classList.contains("dark");
+
+  it("keeps the server default light when nothing is persisted", () => {
     runBootScript();
 
-    expect(document.documentElement.classList.contains("dark")).toBe(true);
-    expect(document.documentElement.classList.contains("light")).toBe(false);
+    expect(isDark()).toBe(false);
+    expect(document.documentElement.classList.contains("light")).toBe(true);
   });
 
-  it("switches to light before hydration from the unchanged ui-store-v2 payload", () => {
-    localStorage.setItem(
-      THEME_BOOT_STORAGE_KEY,
-      JSON.stringify({ state: { themeMode: "light" }, version: 2 })
-    );
+  it("switches the old default dark to light once, keeping the rest of the payload", () => {
+    persist({ themeMode: "dark", currentView: "player", isDynamicTheme: false });
 
     runBootScript();
 
-    expect(document.documentElement.classList.contains("light")).toBe(true);
-    expect(document.documentElement.classList.contains("dark")).toBe(false);
+    expect(isDark()).toBe(false);
+    expect(localStorage.getItem(DAY_FIRST_KEY)).toBe("1");
+    expect(JSON.parse(localStorage.getItem(THEME_BOOT_STORAGE_KEY)!)).toEqual({
+      state: { themeMode: "light", currentView: "player", isDynamicTheme: false },
+      version: 2,
+    });
+  });
+
+  it("respects dark once the user has chosen it in the new version", () => {
+    runBootScript();
+    persist({ themeMode: "dark" });
+
+    runBootScript();
+
+    expect(isDark()).toBe(true);
+    expect(localStorage.getItem(THEME_BOOT_STORAGE_KEY)).toContain('"themeMode":"dark"');
   });
 
   it("resolves auto with prefers-color-scheme", () => {
@@ -65,10 +85,10 @@ describe("ThemeBootScript (S6-7)", () => {
     expect(document.documentElement.classList.contains("dark")).toBe(true);
   });
 
-  it("falls back to dark on a corrupt payload instead of throwing", () => {
+  it("falls back to light on a corrupt payload instead of throwing", () => {
     localStorage.setItem(THEME_BOOT_STORAGE_KEY, "{not-json");
 
     expect(() => runBootScript()).not.toThrow();
-    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(isDark()).toBe(false);
   });
 });
