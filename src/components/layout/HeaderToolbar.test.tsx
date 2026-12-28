@@ -219,6 +219,18 @@ describe("HeaderToolbar", () => {
       vi.unstubAllGlobals();
     });
 
+    it("opens the library from the logo button", async () => {
+      container = document.createElement("div");
+      document.body.appendChild(container);
+      root = createRoot(container);
+      await act(async () => root.render(<HeaderToolbar />));
+
+      const entry = container.querySelector<HTMLButtonElement>("button[data-canto-home-logo]");
+      expect(entry?.textContent).toContain("音乐库");
+      await act(async () => entry?.click());
+      expect(mocks.push).toHaveBeenCalledWith("/data-manager");
+    });
+
     it("uses client navigation without allowing a document navigation", async () => {
       container = document.createElement("div");
       document.body.appendChild(container);

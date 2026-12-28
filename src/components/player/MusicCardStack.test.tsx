@@ -252,6 +252,10 @@ describe("MusicCardStack", () => {
     expect(disc?.querySelectorAll("svg circle").length).toBeGreaterThan(20);
     expect(sheen?.querySelectorAll("linearGradient")).toHaveLength(2);
     expect(rotor?.className).not.toContain("vinyl-rotating-active");
+    const playControl = () =>
+      container.querySelector('[data-testid="active-album-play-control"]')?.className.split(/\s+/);
+    // 暂停时播放键常驻，播放中淡出
+    expect(playControl()).toContain("opacity-100");
 
     await act(async () => {
       useAudioStore.setState({ currentSong: playableSong, isPlaying: true });
@@ -260,6 +264,8 @@ describe("MusicCardStack", () => {
     expect(container.querySelector('[data-testid="home-vinyl-rotor"]')?.className).toContain(
       "vinyl-rotating-active"
     );
+    expect(playControl()).toContain("opacity-0");
+    expect(playControl()).not.toContain("opacity-100");
   });
 
   it("keeps the album jacket unobstructed and places title, artist, and details action below it", async () => {

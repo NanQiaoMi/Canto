@@ -140,7 +140,7 @@ describe("AppleUnifiedNavIsland library navigation", () => {
       expect(menuButtons.length).toBeGreaterThan(0);
 
       for (const itemBtn of menuButtons) {
-        const titleSpan = itemBtn.querySelector("span.text-\\[12\\.5px\\]");
+        const titleSpan = itemBtn.querySelector("span.text-body");
         const itemLabel = titleSpan?.textContent?.trim() ?? "";
         expect(itemLabel.length).toBeGreaterThan(0);
         expect(itemLabel.length).toBeLessThanOrEqual(4);
@@ -198,8 +198,7 @@ describe("AppleUnifiedNavIsland library navigation", () => {
         hubBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))
       );
       const itemBtn = Array.from(container.querySelectorAll("div.z-\\[9999\\] button")).find(
-        (button) =>
-          button.querySelector("span.text-\\[12\\.5px\\]")?.textContent?.trim() === itemLabel
+        (button) => button.querySelector("span.text-body")?.textContent?.trim() === itemLabel
       );
       expect(itemBtn).toBeDefined();
       await act(async () =>
@@ -249,7 +248,7 @@ describe("AppleUnifiedNavIsland library navigation", () => {
     );
 
     const sourceBtn = Array.from(container.querySelectorAll("div.z-\\[9999\\] button")).find(
-      (button) => button.querySelector("span.text-\\[12\\.5px\\]")?.textContent?.trim() === "音源"
+      (button) => button.querySelector("span.text-body")?.textContent?.trim() === "音源"
     );
     expect(sourceBtn).toBeDefined();
     await act(async () =>

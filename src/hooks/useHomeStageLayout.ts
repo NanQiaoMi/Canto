@@ -5,6 +5,9 @@ import { useMemo, useSyncExternalStore } from "react";
 /** 封套的设计尺寸：唱片、邻卡间距等都按它的比例缩放 */
 export const BASE_SLEEVE_SIZE = 324;
 
+/** 大窗口里封套随宽度放大（1920 宽约 +20%），到这个尺寸为止 */
+const MAX_SLEEVE_SIZE = 460;
+
 /** 底部歌单架入口（高 36，距底 20）加留白 */
 const SHELF_RESERVE = 72;
 /** 封面下方到歌手名底部的高度（间距 36 + 歌名 28 + 歌手 26 + 余量 8） */
@@ -39,7 +42,8 @@ export function computeHomeStageLayout(width: number, height: number): HomeStage
   const fitHeight = (height - stageTop - SHELF_RESERVE - CAPTION_HEIGHT) / STAGE_ROW_RATIO;
   // 手机上给两侧邻卡和露出的唱片留位置
   const fitWidth = width * 0.66;
-  const sleeveSize = Math.floor(Math.max(96, Math.min(fitHeight, fitWidth, BASE_SLEEVE_SIZE)));
+  const preferred = clamp(BASE_SLEEVE_SIZE, width * 0.2025, MAX_SLEEVE_SIZE);
+  const sleeveSize = Math.floor(Math.max(96, Math.min(fitHeight, fitWidth, preferred)));
 
   return {
     showClock,

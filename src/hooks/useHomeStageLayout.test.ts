@@ -22,6 +22,12 @@ describe("computeHomeStageLayout", () => {
     expect(layout.sleeveSize * 1.08).toBeLessThan(width * 0.75);
   });
 
+  it("enlarges the cover on big windows only", () => {
+    expect(computeHomeStageLayout(1400, 900).sleeveSize).toBe(324);
+    expect(computeHomeStageLayout(1920, 1080).sleeveSize).toBe(388);
+    expect(computeHomeStageLayout(3840, 2160).sleeveSize).toBe(460);
+  });
+
   it("drops the clock when the window is too short for it", () => {
     const layout = computeHomeStageLayout(844, 390);
     expect(layout.showClock).toBe(false);

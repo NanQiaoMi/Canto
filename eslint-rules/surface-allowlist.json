@@ -27,8 +27,6 @@
   "src/components/interaction/GestureHUD.tsx",
   "src/components/interaction/SpeechSynthesisPanel.tsx",
   "src/components/interaction/VisionProcessingPanel.tsx",
-  "src/components/layout/AppleUnifiedNavIsland.tsx",
-  "src/components/layout/HeaderToolbar.tsx",
   "src/components/library/BackupRestorePanel.tsx",
   "src/components/library/BatchMetadataEditor.tsx",
   "src/components/library/LibraryHealthPanel.tsx",

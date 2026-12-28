@@ -63,7 +63,6 @@ export interface NavHubConfig {
   id: string;
   label: string;
   icon: React.ReactNode;
-  accentColor: string;
   items: NavHubSubItem[];
 }
 
@@ -90,8 +89,10 @@ function QuickActionMenuItem({
       type="button"
       data-panel-prefetch={panelPrefetch}
       onClick={onClick}
-      className={`w-full flex items-center gap-3 px-3 py-2.5 text-[13px] transition-colors ${
-        active ? "text-[#2997ff] bg-[#0071e3]/15" : "text-white/80 hover:bg-white/[0.08]"
+      className={`w-full flex items-center gap-3 px-3 py-2.5 text-body transition-colors ${
+        active
+          ? "bg-white/[0.12] font-semibold text-fg"
+          : "text-fg-secondary hover:bg-white/[0.08] hover:text-fg"
       }`}
       title={title}
     >
@@ -148,27 +149,26 @@ export function AppleUnifiedNavIsland({
     {
       id: "source-stage",
       label: "舞台",
-      accentColor: "rgba(0, 113, 227, 0.7)",
-      icon: <Radio className="w-4 h-4 text-[#2997ff]" />,
+      icon: <Radio className="w-4 h-4" />,
       items: [
         {
           id: "audioSourceManager",
           label: "音源",
-          icon: <Radio className="w-4 h-4 text-[#0071e3]" />,
+          icon: <Radio className="w-4 h-4" />,
           action: () => openManagementModal("matrix"),
           desc: "解析通道与降级切换",
         },
         {
           id: "shelf3D",
           label: "唱片架",
-          icon: <Disc3 className="w-4 h-4 text-cyan-400" />,
+          icon: <Disc3 className="w-4 h-4" />,
           action: () => openPanel("shelf3D"),
           desc: "3D 封面浏览",
         },
         {
           id: "v8Visualizer",
           label: "可视化",
-          icon: <Waves className="w-4 h-4 text-blue-400" />,
+          icon: <Waves className="w-4 h-4" />,
           action: () => setCurrentView("visualization"),
           desc: "全屏音频可视化",
         },
@@ -177,20 +177,19 @@ export function AppleUnifiedNavIsland({
     {
       id: "lyrics-typography",
       label: "歌词",
-      accentColor: "rgba(41, 151, 255, 0.7)",
-      icon: <Type className="w-4 h-4 text-[#2997ff]" />,
+      icon: <Type className="w-4 h-4" />,
       items: [
         {
           id: "lyricSettings",
           label: "歌词设置",
-          icon: <Type className="w-4 h-4 text-cyan-400" />,
+          icon: <Type className="w-4 h-4" />,
           action: () => openPanel("lyricSettings"),
           desc: "排版、逐字与偏移",
         },
         {
           id: "lyricsCardExport",
           label: "歌词海报",
-          icon: <FileText className="w-4 h-4 text-emerald-400" />,
+          icon: <FileText className="w-4 h-4" />,
           action: () => openPanel("share"),
           desc: "导出歌词图片",
         },
@@ -199,13 +198,12 @@ export function AppleUnifiedNavIsland({
     {
       id: "library-discovery",
       label: "发现",
-      accentColor: "rgba(52, 199, 89, 0.7)",
-      icon: <Database className="w-4 h-4 text-emerald-400" />,
+      icon: <Database className="w-4 h-4" />,
       items: [
         {
           id: "libraryManager",
           label: "曲库",
-          icon: <Database className="w-4 h-4 text-emerald-400" />,
+          icon: <Database className="w-4 h-4" />,
           action: () => {
             router.push("/data-manager");
           },
@@ -214,49 +212,49 @@ export function AppleUnifiedNavIsland({
         {
           id: "accountCenter",
           label: "云账号",
-          icon: <Heart className="w-4 h-4 text-rose-400" />,
+          icon: <Heart className="w-4 h-4" />,
           action: () => openPanel("accountCenter"),
           desc: "多平台个人歌单",
         },
         {
           id: "dailyRecommend",
           label: "每日推荐",
-          icon: <Sparkles className="w-4 h-4 text-amber-400" />,
+          icon: <Sparkles className="w-4 h-4" />,
           action: () => openPanel("dailyRecommendation"),
           desc: "按听歌记录推荐",
         },
         {
           id: "smartPlaylists",
           label: "智能歌单",
-          icon: <ListOrdered className="w-4 h-4 text-cyan-400" />,
+          icon: <ListOrdered className="w-4 h-4" />,
           action: () => openPanel("smartPlaylist"),
           desc: "按规则自动分组",
         },
         {
           id: "smartMix",
           label: "智能混音",
-          icon: <Shuffle className="w-4 h-4 text-fuchsia-400" />,
+          icon: <Shuffle className="w-4 h-4" />,
           action: () => openPanel("smartMixSession"),
           desc: "按种子或随机生成",
         },
         {
           id: "emotionMatrix",
           label: "情感矩阵",
-          icon: <Compass className="w-4 h-4 text-cyan-400" />,
+          icon: <Compass className="w-4 h-4" />,
           action: () => openPanel("emotionMatrix"),
           desc: "二维情绪分布",
         },
         {
           id: "musicTasteRadar",
           label: "听歌报告",
-          icon: <Dna className="w-4 h-4 text-purple-400" />,
+          icon: <Dna className="w-4 h-4" />,
           action: () => openPanel("dnaJournal"),
           desc: "听歌统计与口味",
         },
         {
           id: "listeningHistory",
           label: "听歌记录",
-          icon: <TrendingUp className="w-4 h-4 text-blue-400" />,
+          icon: <TrendingUp className="w-4 h-4" />,
           action: () => openPanel("listeningHistory"),
           desc: "最近播放与排行",
         },
@@ -265,62 +263,61 @@ export function AppleUnifiedNavIsland({
     {
       id: "pro-tools",
       label: "工具",
-      accentColor: "rgba(175, 82, 222, 0.7)",
-      icon: <Wrench className="w-4 h-4 text-purple-400" />,
+      icon: <Wrench className="w-4 h-4" />,
       items: [
         {
           id: "studioEQ",
           label: "均衡器",
-          icon: <Activity className="w-4 h-4 text-amber-400" />,
+          icon: <Activity className="w-4 h-4" />,
           action: () => openPanel("eq"),
           desc: "10 段频段调节",
         },
         {
           id: "crossfadeMixer",
           label: "交叉淡入",
-          icon: <SlidersHorizontal className="w-4 h-4 text-cyan-400" />,
+          icon: <SlidersHorizontal className="w-4 h-4" />,
           action: () => openPanel("crossfadeMixer"),
           desc: "切歌过渡与节拍",
         },
         {
           id: "sleepTimer",
           label: "睡眠定时",
-          icon: <Moon className="w-4 h-4 text-indigo-400" />,
+          icon: <Moon className="w-4 h-4" />,
           action: () => openPanel("sleepTimer"),
           desc: "定时停止播放",
         },
         {
           id: "formatConverter",
           label: "格式转换",
-          icon: <ArrowRightLeft className="w-4 h-4 text-purple-400" />,
+          icon: <ArrowRightLeft className="w-4 h-4" />,
           action: () => openPanel("formatConverter"),
           desc: "音频格式转码",
         },
         {
           id: "ringtoneCutter",
           label: "整轨切割",
-          icon: <Scissors className="w-4 h-4 text-rose-400" />,
+          icon: <Scissors className="w-4 h-4" />,
           action: () => openPanel("trackCutter"),
           desc: "按 CUE 拆分并导出",
         },
         {
           id: "offlineStorage",
           label: "离线缓存",
-          icon: <HardDrive className="w-4 h-4 text-blue-400" />,
+          icon: <HardDrive className="w-4 h-4" />,
           action: () => openPanel("offlineCache"),
           desc: "本地缓存管理",
         },
         {
           id: "backupRestore",
           label: "备份恢复",
-          icon: <Archive className="w-4 h-4 text-emerald-400" />,
+          icon: <Archive className="w-4 h-4" />,
           action: () => openPanel("backupRestore"),
           desc: "导出与恢复配置",
         },
         {
           id: "professionalTools",
           label: "专业工具",
-          icon: <Wrench className="w-4 h-4 text-white/80" />,
+          icon: <Wrench className="w-4 h-4" />,
           action: () => openPanel("professionalTools"),
           desc: "指纹、DSD 与曲库检查",
         },
@@ -477,13 +474,8 @@ export function AppleUnifiedNavIsland({
     >
       {/* 核心玻璃岛胶囊 (Mac Style Monolithic Capsule) */}
       <div
-        className={`relative h-[42px] ${isPhone ? "px-1 gap-0" : "px-2.5 gap-1"} rounded-full bg-[#16161a]/90 border border-white/[0.14] backdrop-blur-[40px] backdrop-saturate-[190%] flex items-center transition-all duration-300 ${
-          isSearchOpen
-            ? "shadow-[0_20px_50px_rgba(0,0,0,0.85),inset_0_1px_1px_rgba(255,255,255,0.25)]"
-            : "shadow-[0_12px_40px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.22)]"
-        }`}
+        className={`relative h-[42px] ${isPhone ? "px-1 gap-0" : "px-2.5 gap-1"} rounded-full border border-line-strong bg-surface-float shadow-float backdrop-blur-float backdrop-saturate-150 flex items-center`}
       >
-        <div className="mineradio-glass-specular-glint rounded-full" />
         {/* 1. 四大核心 Hub 导航 */}
         {hubs.map((hub, index) => {
           const isActive = activeHubId === hub.id;
@@ -496,10 +488,7 @@ export function AppleUnifiedNavIsland({
                 type="button"
                 onMouseEnter={() => handleMouseEnterHub(hub.id)}
                 onClick={() => setActiveHubId(isActive ? null : hub.id)}
-                className={`relative h-[32px] ${isPhone ? "px-1.5" : "px-3"} rounded-full flex items-center gap-1.5 text-[12.5px] font-medium tracking-tight whitespace-nowrap flex-shrink-0 transition-colors z-10`}
-                style={{
-                  color: isActive || isHovered ? "#ffffff" : "rgba(255, 255, 255, 0.75)",
-                }}
+                className={`relative h-[32px] ${isPhone ? "px-1.5" : "px-3"} rounded-full flex items-center gap-1.5 text-body font-medium tracking-tight whitespace-nowrap flex-shrink-0 transition-colors z-10 ${isActive || isHovered ? "text-fg" : "text-fg-secondary"}`}
               >
                 {/* 流动高光滑块 */}
                 {(isActive || isHovered) && (
@@ -511,7 +500,7 @@ export function AppleUnifiedNavIsland({
                       damping: 32,
                       mass: 0.8,
                     }}
-                    className="absolute inset-0 rounded-full bg-white/[0.14] border border-white/[0.12] shadow-sm -z-10"
+                    className="absolute inset-0 rounded-full bg-white/[0.12] border border-line -z-10"
                   />
                 )}
 
@@ -530,7 +519,7 @@ export function AppleUnifiedNavIsland({
                     transition={{ duration: 0.2 }}
                     className="w-3 h-3 flex items-center justify-center shrink-0"
                   >
-                    <ChevronDown className="w-3 h-3 text-white/80" />
+                    <ChevronDown className="w-3 h-3" />
                   </motion.div>
                 )}
               </button>
@@ -548,11 +537,10 @@ export function AppleUnifiedNavIsland({
                       damping: 28,
                       mass: 0.6,
                     }}
-                    className={`absolute top-full mt-2.5 w-[220px] bg-[#141416]/95 backdrop-blur-3xl rounded-[20px] border border-white/[0.16] shadow-[0_24px_64px_rgba(0,0,0,0.95),0_0_0_1px_rgba(255,255,255,0.1)] overflow-hidden z-[9999] ${
+                    className={`absolute top-full mt-2.5 w-[220px] rounded-float border border-line-strong bg-surface-base/95 shadow-float overflow-hidden z-[9999] ${
                       isPhone || index > 1 ? "right-0" : "left-0"
                     }`}
                   >
-                    <div className="mineradio-glass-specular-glint" />
                     <div className="p-1.5 space-y-0.5 max-h-[calc(100vh-80px)] overflow-y-auto">
                       {hub.items.map((item) => (
                         <motion.button
@@ -564,24 +552,24 @@ export function AppleUnifiedNavIsland({
                             item.action();
                             setActiveHubId(null);
                           }}
-                          className="w-full group flex items-start gap-2.5 p-2 rounded-xl transition-all text-left"
+                          className="w-full group flex items-start gap-2.5 p-2 rounded-card transition-colors text-left"
                         >
-                          <div className="mt-0.5 p-1 rounded-lg bg-white/[0.06] group-hover:bg-white/15 transition-all text-white/80 group-hover:text-white shrink-0">
+                          <div className="mt-0.5 p-1 rounded-control bg-white/[0.06] text-fg-secondary group-hover:text-fg transition-colors shrink-0">
                             {item.icon}
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between gap-1">
-                              <span className="text-[12.5px] font-medium text-white tracking-tight truncate group-hover:text-white transition-colors">
+                              <span className="text-body font-medium text-fg tracking-tight truncate">
                                 {item.label}
                               </span>
                               {item.badge && (
-                                <span className="px-1.5 py-0.2 rounded text-[8.5px] font-bold bg-white/10 text-white/70">
+                                <span className="px-1.5 rounded-control text-caption bg-white/10 text-fg-secondary">
                                   {item.badge}
                                 </span>
                               )}
                             </div>
                             {item.desc && (
-                              <p className="text-[10.5px] text-[#86868b] leading-tight mt-0.5 truncate group-hover:text-white/60 transition-colors">
+                              <p className="text-caption text-fg-tertiary mt-0.5 truncate">
                                 {item.desc}
                               </p>
                             )}
@@ -589,13 +577,6 @@ export function AppleUnifiedNavIsland({
                         </motion.button>
                       ))}
                     </div>
-
-                    <div
-                      className="h-[1px] w-full opacity-35"
-                      style={{
-                        background: `linear-gradient(90deg, transparent, ${hub.accentColor}, transparent)`,
-                      }}
-                    />
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -604,7 +585,7 @@ export function AppleUnifiedNavIsland({
         })}
 
         {/* 2. 微细半透明分割线 */}
-        <div className="w-[1px] h-3.5 bg-white/10 mx-1 shrink-0" />
+        <div className="w-[1px] h-3.5 bg-line-strong mx-1 shrink-0" />
 
         {/* 3. 快捷微按钮组 (搜索 / 全屏 / 手势 / 快捷键)
             宽屏内联；<1680 收进「更多」溢出菜单，只留搜索。
@@ -618,7 +599,7 @@ export function AppleUnifiedNavIsland({
             type="button"
             data-panel-prefetch="search"
             onClick={() => openPanel("search")}
-            className="w-7 h-7 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/[0.12] transition-all hover:scale-105 active:scale-95"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-fg-secondary hover:text-fg hover:bg-white/[0.12] transition-all active:scale-95"
             title={`全局搜索 (${searchShortcut})`}
           >
             <Search className="w-3.5 h-3.5" />
@@ -629,14 +610,14 @@ export function AppleUnifiedNavIsland({
               <button
                 type="button"
                 onClick={() => setMoreOpen((v) => !v)}
-                className="w-7 h-7 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/[0.12] transition-all hover:scale-105 active:scale-95"
+                className="w-7 h-7 rounded-full flex items-center justify-center text-fg-secondary hover:text-fg hover:bg-white/[0.12] transition-all active:scale-95"
                 title="更多快捷操作"
                 aria-expanded={moreOpen}
               >
                 <MoreHorizontal className="w-3.5 h-3.5" />
               </button>
               {moreOpen && (
-                <div className="absolute right-0 top-full mt-2 w-52 rounded-2xl bg-[#16161a]/95 backdrop-blur-xl border border-white/10 shadow-2xl overflow-hidden z-50 py-1">
+                <div className="absolute right-0 top-full mt-2 w-52 rounded-float border border-line-strong bg-surface-base/95 shadow-float overflow-hidden z-50 py-1">
                   {isCollapsed && (
                     <div className="pb-1 mb-1 border-b border-line">
                       {headerActions.map((action) => (
@@ -678,10 +659,10 @@ export function AppleUnifiedNavIsland({
                   type="button"
                   data-panel-prefetch={action.panelPrefetch}
                   onClick={action.onClick}
-                  className={`w-7 h-7 rounded-full flex items-center justify-center transition-all hover:scale-105 active:scale-95 ${
+                  className={`w-7 h-7 rounded-full flex items-center justify-center transition-all active:scale-95 ${
                     action.active
-                      ? "bg-[#0071e3]/30 text-[#2997ff] border border-[#0071e3]/40"
-                      : "text-white/60 hover:text-white hover:bg-white/[0.12]"
+                      ? "bg-white/[0.16] text-fg border border-line-strong"
+                      : "text-fg-secondary hover:text-fg hover:bg-white/[0.12]"
                   }`}
                   title={action.title}
                 >

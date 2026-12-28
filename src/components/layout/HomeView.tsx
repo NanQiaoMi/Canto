@@ -118,7 +118,7 @@ export function HomeView() {
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 rounded-full bg-gradient-to-b from-white/10 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200"
               />
-              <Disc3 className="relative z-10 w-3.5 h-3.5 text-info group-hover:text-fg transition-colors shrink-0" />
+              <Disc3 className="relative z-10 w-3.5 h-3.5 text-fg-secondary group-hover:text-fg transition-colors shrink-0" />
               <span className="relative z-10">3D 歌单架</span>
               <kbd className="relative z-10 hidden md:inline-block px-1.5 py-0.5 rounded bg-white/10 border border-line text-caption font-mono leading-none text-fg-tertiary group-hover:text-fg-secondary transition-colors">
                 {shelfShortcut}

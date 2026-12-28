@@ -503,9 +503,16 @@ export const MusicCardStack: React.FC<MusicCardStackProps> = ({
                     />
 
                     {isCenter ? (
-                      /* 仅悬停或聚焦时浮现居中播放/暂停控件，静置时保持封面 100% 完整可见 */
-                      <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 pointer-events-none z-20">
-                        <div className="w-14 h-14 rounded-full bg-surface-float backdrop-blur-glass border border-line-strong shadow-float flex items-center justify-center text-fg transform scale-95 group-hover:scale-100 transition-transform duration-200">
+                      /* 未播放时常驻显示播放键（触屏没有悬停，需要看得到入口）；播放中淡出，鼠标悬停再浮现暂停键 */
+                      <div
+                        data-testid="active-album-play-control"
+                        className={`absolute inset-0 flex items-center justify-center transition-opacity duration-200 pointer-events-none z-20 ${
+                          isPlayingThis
+                            ? "opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
+                            : "opacity-100"
+                        }`}
+                      >
+                        <div className="w-14 h-14 rounded-full bg-surface-base/75 border border-line-strong shadow-float flex items-center justify-center text-fg transform scale-95 group-hover:scale-100 transition-transform duration-200">
                           {isPlayingThis ? (
                             <Pause className="w-6 h-6 fill-current" />
                           ) : (
