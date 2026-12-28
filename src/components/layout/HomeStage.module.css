@@ -151,7 +151,7 @@
 .covers button > span {
   aspect-ratio: 1;
   margin-bottom: 8px;
-  transition: transform 0.18s;
+  transition: transform var(--touch);
 }
 .covers button:hover > span {
   transform: translateY(-6px);

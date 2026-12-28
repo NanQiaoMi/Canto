@@ -10,19 +10,36 @@ export interface TitleBox {
   room: number;
 }
 
-/** 歌名就是主视觉：从最大字号往下试，直到宽高都放得进去。返回最终字号。 */
+/**
+ * 歌名就是主视觉：取宽高都放得进去的最大字号，返回它。
+ * 每试一个字号浏览器都要重新排版，所以折半找，不一档一档往下试。
+ */
 export function fitTitle(el: HTMLElement, { max, room }: TitleBox): number {
   const width = el.clientWidth;
   // 量的时候不许拆单词：长单词靠缩小字号放下，缩到最小还不行才拆
   el.style.overflowWrap = "normal";
-  let size = Math.max(MIN_SIZE, Math.floor(max));
-  for (; size > MIN_SIZE; size -= 2) {
+  const fits = (size: number, lines: number) => {
     el.style.fontSize = `${size}px`;
-    const lines = size > ONE_LINE_MIN ? 1 : 3;
     const height = Math.min(room, size * LINE_HEIGHT * lines + 4);
-    if (el.scrollWidth <= width && el.offsetHeight <= height) return size;
-  }
-  el.style.fontSize = `${size}px`;
-  el.style.overflowWrap = "anywhere";
-  return size;
+    return el.scrollWidth <= width && el.offsetHeight <= height;
+  };
+  /** 从 top 起每档小 2px，在大于 floor 的档位里找最大的一档 */
+  const largest = (top: number, floor: number, lines: number): number | null => {
+    let low = 0;
+    let high = Math.max(0, Math.ceil((top - floor) / 2));
+    const none = high;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (fits(top - middle * 2, lines)) high = middle;
+      else low = middle + 1;
+    }
+    return low < none ? top - low * 2 : null;
+  };
+
+  const top = Math.max(MIN_SIZE, Math.floor(max));
+  const small = top > ONE_LINE_MIN ? ONE_LINE_MIN - (top % 2) : top;
+  const size = largest(top, ONE_LINE_MIN, 1) ?? largest(small, MIN_SIZE, 3);
+  el.style.fontSize = `${size ?? MIN_SIZE}px`;
+  if (size === null) el.style.overflowWrap = "anywhere";
+  return size ?? MIN_SIZE;
 }

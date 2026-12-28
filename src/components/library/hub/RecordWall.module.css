@@ -19,7 +19,7 @@
 .disc {
   width: 100%;
   aspect-ratio: 1;
-  transition: transform 0.18s;
+  transition: transform var(--touch);
 }
 .record:hover .disc {
   transform: scale(1.04);

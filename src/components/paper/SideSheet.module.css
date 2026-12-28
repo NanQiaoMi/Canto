@@ -205,7 +205,7 @@
 .track div {
   height: 100%;
   background: rgb(var(--c-spot));
-  transition: width 0.2s;
+  transition: width var(--touch);
 }
 
 /* 每张纸最多一块色块，铺到纸边 */
@@ -379,7 +379,7 @@
   width: 16px;
   height: 16px;
   background: rgb(var(--c-ink));
-  transition: transform 0.16s ease-out;
+  transition: transform var(--touch) ease-out;
 }
 .switch[aria-checked="true"] {
   background: rgb(var(--c-spot));

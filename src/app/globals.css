@@ -34,6 +34,13 @@
   box-sizing: border-box;
 }
 
+/* 界面动作只有三种时长（docs/nbl/DESIGN.md）：应手、搬家、斜扫 */
+:root {
+  --touch: 0.18s;
+  --move: 0.45s;
+  --sweep: 0.62s;
+}
+
 html,
 body {
   overflow: hidden;
@@ -293,7 +300,7 @@ body {
   mix-blend-mode: normal;
 }
 ::view-transition-new(root) {
-  animation: song-wipe 0.62s cubic-bezier(0.7, 0, 0.2, 1);
+  animation: song-wipe var(--sweep) cubic-bezier(0.7, 0, 0.2, 1);
   mix-blend-mode: normal;
 }
 @keyframes song-wipe {
