@@ -17,6 +17,8 @@ export interface ShelfLayout {
   panelWidth: number;
   /** 相机离原点的距离：由选中那张该占多少像素反推，窗口再小也不会撑满 */
   distance: number;
+  /** 选中那张的边长（像素） */
+  frontSize: number;
   /** 画面整体左移 / 上移的像素，让选中那张落在剩余空间正中 */
   offsetX: number;
   offsetY: number;
@@ -40,8 +42,8 @@ export function computeShelfLayout(
   const freeHeight = Math.max(80, height - headerHeight - footerHeight);
   const freeWidth = width - reserved;
   const pixelsPerUnit = Math.min(
-    (freeHeight * 0.86) / card.height,
-    (freeWidth * (phone ? 0.64 : 0.4)) / card.width,
+    (freeHeight * 0.8) / card.height,
+    (freeWidth * (phone ? 0.78 : 0.46)) / card.width,
     MAX_FRONT_SIZE / card.height
   );
   const halfTan = Math.tan((SHELF_FOV * Math.PI) / 360);
@@ -54,6 +56,7 @@ export function computeShelfLayout(
     sidePanel,
     panelWidth,
     distance: height / (2 * halfTan * pixelsPerUnit) + SHELF_FRONT_Z,
+    frontSize: card.height * pixelsPerUnit,
     offsetX: reserved / 2,
     offsetY: (footerHeight - headerHeight) / 2,
   };

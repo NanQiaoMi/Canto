@@ -36,6 +36,13 @@ import {
   type ShelfItem,
 } from "./shelf3dItems";
 import { computeShelfLayout, SHELF_FOV } from "./shelf3dLayout";
+import {
+  createReflectionFade,
+  createSleeveStore,
+  createVinyl,
+  createVinylSheenTexture,
+  sampleCoverColor,
+} from "./shelf3dSleeves";
 import Shelf3DStaticFallback from "./Shelf3DStaticFallback";
 import { Shelf3DToolbar } from "./Shelf3DToolbar";
 import { Shelf3DTrackPanel } from "./Shelf3DTrackPanel";
@@ -61,8 +68,20 @@ interface Shelf3DViewProps {
 const SHELF_MAX_RENDER = 11;
 const HALF_WINDOW = Math.floor(SHELF_MAX_RENDER / 2); // 5
 
-/** 选中那张在场景里的实际大小（含放大） */
-const FRONT_CARD = { width: 2.43, height: 3.05 };
+/** 封套边长 2，黑胶半径和滑出的距离 */
+const SLEEVE = 2;
+const VINYL_RADIUS = 0.95;
+const VINYL_REACH = 0.9;
+const FRONT_SCALE = 1.24;
+/** 选中那张连同滑出的黑胶在场景里的大小（含放大） */
+const FRONT_CARD = {
+  width: (SLEEVE / 2 + VINYL_REACH + VINYL_RADIUS) * FRONT_SCALE,
+  height: SLEEVE * FRONT_SCALE,
+};
+/** 地面高度：选中那张的中心正好在原点 */
+const FLOOR_Y = -FRONT_SCALE - 0.03;
+/** 播放时黑胶的转速（弧度 / 秒） */
+const VINYL_SPIN = 1.2;
 
 /** 拖到头时允许拉过去一点，松手弹回 */
 const DRAG_OVERSCROLL = 0.35;
@@ -78,333 +97,6 @@ async function fetchCloudTracks(cloudId: string): Promise<Song[]> {
   const data = res.ok ? await res.json() : null;
   if (!Array.isArray(data?.songs)) throw new Error("云端歌单读取失败");
   return data.songs;
-}
-
-// Only successfully loaded covers enter this shared, bounded image cache.
-const MAX_COVER_IMAGES = 18;
-const MAX_PENDING_COVER_IMAGES = 24;
-const PENDING_COVER_TIMEOUT_MS = 15_000;
-const FAILED_COVER_RETRY_MS = 60_000;
-const coverImageCache = new Map<string, HTMLImageElement>();
-interface PendingCoverImageRequest {
-  image: HTMLImageElement;
-  callbacks: Set<() => void>;
-  timeoutId: ReturnType<typeof setTimeout> | null;
-}
-const pendingCoverImages = new Map<string, PendingCoverImageRequest>();
-const failedCoverImages = new Map<string, number>();
-const MAX_FAILED_COVER_IMAGES = 32;
-const MAX_SCENE_TEXTURES = 16;
-
-function rememberCoverImage(url: string, image: HTMLImageElement) {
-  coverImageCache.delete(url);
-  coverImageCache.set(url, image);
-  while (coverImageCache.size > MAX_COVER_IMAGES) {
-    const oldestUrl = coverImageCache.keys().next().value;
-    if (oldestUrl === undefined) break;
-    coverImageCache.delete(oldestUrl);
-  }
-}
-
-function rememberFailedCoverImage(url: string) {
-  failedCoverImages.delete(url);
-  failedCoverImages.set(url, Date.now());
-  while (failedCoverImages.size > MAX_FAILED_COVER_IMAGES) {
-    const oldestUrl = failedCoverImages.keys().next().value;
-    if (oldestUrl === undefined) break;
-    failedCoverImages.delete(oldestUrl);
-  }
-}
-
-function getOrLoadCoverImage(
-  url: string | undefined,
-  onLoaded: () => void
-): HTMLImageElement | null {
-  if (!url) return null;
-  const cachedImage = coverImageCache.get(url);
-  if (cachedImage) {
-    if (cachedImage.complete && cachedImage.naturalWidth > 0) {
-      coverImageCache.delete(url);
-      coverImageCache.set(url, cachedImage);
-      return cachedImage;
-    }
-    coverImageCache.delete(url);
-  }
-
-  const failedAt = failedCoverImages.get(url);
-  if (failedAt !== undefined) {
-    if (Date.now() - failedAt < FAILED_COVER_RETRY_MS) return null;
-    failedCoverImages.delete(url);
-  }
-
-  const pending = pendingCoverImages.get(url);
-  if (pending) {
-    pending.callbacks.add(onLoaded);
-    return null;
-  }
-  if (pendingCoverImages.size >= MAX_PENDING_COVER_IMAGES) return null;
-
-  const image = new Image();
-  const request: PendingCoverImageRequest = {
-    image,
-    callbacks: new Set([onLoaded]),
-    timeoutId: null,
-  };
-  pendingCoverImages.set(url, request);
-  const releasePendingRequest = () => {
-    if (pendingCoverImages.get(url) !== request) return false;
-    pendingCoverImages.delete(url);
-    if (request.timeoutId !== null) {
-      clearTimeout(request.timeoutId);
-      request.timeoutId = null;
-    }
-    image.onload = null;
-    image.onerror = null;
-    return true;
-  };
-  request.timeoutId = setTimeout(() => {
-    if (!releasePendingRequest()) return;
-    request.callbacks.clear();
-  }, PENDING_COVER_TIMEOUT_MS);
-  image.crossOrigin = "anonymous";
-  image.onload = () => {
-    if (!releasePendingRequest()) return;
-    if (image.naturalWidth > 0 && image.naturalHeight > 0) {
-      failedCoverImages.delete(url);
-      rememberCoverImage(url, image);
-      request.callbacks.forEach((callback) => callback());
-      request.callbacks.clear();
-      return;
-    }
-    rememberFailedCoverImage(url);
-    request.callbacks.clear();
-  };
-  image.onerror = () => {
-    if (!releasePendingRequest()) return;
-    rememberFailedCoverImage(url);
-    request.callbacks.clear();
-  };
-  image.src = url;
-  return null;
-}
-
-// 获取或创建持久化卡片 CanvasTexture 纹理 (暗色剧场卡片)
-function getOrCreateCardTexture(
-  item: ShelfItem,
-  isActive: boolean,
-  textureCache: Map<string, THREE.CanvasTexture>
-): THREE.CanvasTexture {
-  const cover = item.covers[0] ?? "";
-  const cacheKey = `${item.id}_${cover}_${isActive ? "1" : "0"}`;
-  const cachedTexture = textureCache.get(cacheKey);
-  if (cachedTexture) {
-    textureCache.delete(cacheKey);
-    textureCache.set(cacheKey, cachedTexture);
-    return cachedTexture;
-  }
-
-  const w = 640;
-  const h = 800;
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.generateMipmaps = false;
-  texture.minFilter = THREE.LinearFilter;
-  texture.magFilter = THREE.LinearFilter;
-
-  if (!ctx) {
-    textureCache.set(cacheKey, texture);
-    return texture;
-  }
-
-  // 1. 卡片主体背景 - 极度通透的深黑灰液态玻璃底板
-  drawRoundedRect(ctx, 14, 14, w - 28, h - 28, 36);
-  const bgGrad = ctx.createLinearGradient(0, 0, w, h);
-  if (isActive) {
-    bgGrad.addColorStop(0, "rgba(34, 34, 42, 0.90)");
-    bgGrad.addColorStop(0.35, "rgba(18, 18, 24, 0.94)");
-    bgGrad.addColorStop(1, "rgba(6, 6, 8, 0.98)");
-  } else {
-    bgGrad.addColorStop(0, "rgba(20, 20, 26, 0.68)");
-    bgGrad.addColorStop(0.5, "rgba(10, 10, 14, 0.78)");
-    bgGrad.addColorStop(1, "rgba(3, 3, 5, 0.90)");
-  }
-  ctx.fillStyle = bgGrad;
-  ctx.fill();
-
-  // 2. 暖中性细边，保持封面成为卡片最强色源
-  ctx.save();
-  drawRoundedRect(ctx, 14, 14, w - 28, h - 28, 36);
-  if (isActive) {
-    ctx.strokeStyle = "rgba(238, 226, 208, 0.22)";
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-  } else {
-    ctx.strokeStyle = "rgba(220, 210, 194, 0.10)";
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-  }
-  ctx.restore();
-
-  // 5. 封面绘制 (Squircle 圆角图片与倒角高光)
-  const coverSize = 400;
-  const coverX = (w - coverSize) / 2;
-  const coverY = 92;
-
-  const img = getOrLoadCoverImage(cover, () => {
-    if (textureCache.get(cacheKey) !== texture) return;
-    const loadedImg = coverImageCache.get(cover);
-    if (!loadedImg || loadedImg.naturalWidth <= 0) return;
-    ctx.save();
-    drawRoundedRect(ctx, coverX, coverY, coverSize, coverSize, 28);
-    ctx.clip();
-    ctx.drawImage(loadedImg, coverX, coverY, coverSize, coverSize);
-    const glassSheen = ctx.createLinearGradient(
-      coverX,
-      coverY,
-      coverX + coverSize,
-      coverY + coverSize
-    );
-    glassSheen.addColorStop(0, "rgba(255, 255, 255, 0.05)");
-    glassSheen.addColorStop(0.3, "rgba(255, 255, 255, 0.015)");
-    glassSheen.addColorStop(0.6, "transparent");
-    glassSheen.addColorStop(1, "rgba(0, 0, 0, 0.18)");
-    ctx.fillStyle = glassSheen;
-    ctx.fillRect(coverX, coverY, coverSize, coverSize);
-    ctx.restore();
-    texture.needsUpdate = true;
-  });
-
-  ctx.save();
-  drawRoundedRect(ctx, coverX, coverY, coverSize, coverSize, 28);
-  ctx.clip();
-
-  if (img) {
-    ctx.drawImage(img, coverX, coverY, coverSize, coverSize);
-  } else {
-    const vinylGrad = ctx.createRadialGradient(
-      w / 2,
-      coverY + coverSize / 2,
-      12,
-      w / 2,
-      coverY + coverSize / 2,
-      coverSize / 2
-    );
-    vinylGrad.addColorStop(0, "#222228");
-    vinylGrad.addColorStop(0.3, "#141418");
-    vinylGrad.addColorStop(0.7, "#0c0c10");
-    vinylGrad.addColorStop(1, "#040406");
-    ctx.fillStyle = vinylGrad;
-    ctx.fillRect(coverX, coverY, coverSize, coverSize);
-
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
-    ctx.lineWidth = 2;
-    for (let r = 35; r < coverSize / 2; r += 18) {
-      ctx.beginPath();
-      ctx.arc(w / 2, coverY + coverSize / 2, r, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-
-    ctx.fillStyle = isActive ? "rgba(255, 255, 255, 0.85)" : "rgba(255, 255, 255, 0.35)";
-    ctx.beginPath();
-    ctx.arc(w / 2, coverY + coverSize / 2, 36, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // 封面斜向镜面折射光
-  const glassSheen = ctx.createLinearGradient(
-    coverX,
-    coverY,
-    coverX + coverSize,
-    coverY + coverSize
-  );
-  glassSheen.addColorStop(0, "rgba(255, 255, 255, 0.08)");
-  glassSheen.addColorStop(0.3, "rgba(255, 255, 255, 0.02)");
-  glassSheen.addColorStop(0.6, "transparent");
-  glassSheen.addColorStop(1, "rgba(0, 0, 0, 0.25)");
-  ctx.fillStyle = glassSheen;
-  ctx.fillRect(coverX, coverY, coverSize, coverSize);
-  ctx.restore();
-
-  // 6. 卡片大标题 (智能字号自适应，优先 Apple/苹方 高清字体栈)
-  ctx.fillStyle = isActive ? "#FFFFFF" : "rgba(255, 255, 255, 0.88)";
-  if (item.title.length > 24) {
-    ctx.font =
-      "bold 24px -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif";
-  } else if (item.title.length > 16) {
-    ctx.font =
-      "bold 28px -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif";
-  } else {
-    ctx.font =
-      "bold 32px -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif";
-  }
-  ctx.textAlign = "center";
-  ctx.textBaseline = "alphabetic";
-
-  const titleText = item.title.length > 28 ? item.title.slice(0, 27) + "…" : item.title;
-  ctx.fillText(titleText, w / 2, 545);
-
-  // 7. 副标题与曲目计数
-  ctx.fillStyle = isActive ? "rgba(255, 255, 255, 0.72)" : "rgba(255, 255, 255, 0.45)";
-  ctx.font =
-    "500 18px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif";
-  const subtitleText = item.subtitle.length > 28 ? item.subtitle.slice(0, 27) + "…" : item.subtitle;
-  ctx.fillText(subtitleText, w / 2, 586);
-
-  // 8. 底部操作按键 (透明液态玻璃胶囊)
-  ctx.save();
-  const btnY = 648;
-  const btnW = 290;
-  const btnH = 58;
-  const btnX = (w - btnW) / 2;
-
-  drawRoundedRect(ctx, btnX, btnY, btnW, btnH, 29);
-  if (isActive) {
-    ctx.fillStyle = "rgba(255, 255, 255, 0.20)";
-  } else {
-    ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
-  }
-  ctx.fill();
-  ctx.strokeStyle = "rgba(238, 226, 208, 0.16)";
-  ctx.lineWidth = 1.4;
-  ctx.stroke();
-
-  ctx.fillStyle = "#FFFFFF";
-  ctx.font =
-    "600 19px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  const btnText = item.type === "playlist" ? "播放歌单 · 查看详情" : "播放";
-  ctx.fillText(btnText, w / 2, btnY + btnH / 2);
-  ctx.restore();
-
-  texture.needsUpdate = true;
-  textureCache.set(cacheKey, texture);
-  return texture;
-}
-
-// 辅助绘制圆角矩形
-function drawRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number
-) {
-  ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.lineTo(x + width - radius, y);
-  ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
-  ctx.lineTo(x + width, y + height - radius);
-  ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
-  ctx.lineTo(x + radius, y + height);
-  ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
-  ctx.lineTo(x, y + radius);
-  ctx.quadraticCurveTo(x, y, x + radius, y);
-  ctx.closePath();
 }
 
 function shuffleSongs(songs: Song[]): Song[] {
@@ -431,7 +123,7 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
   const recentPlayedSongs = usePlaylistStore((state) => state.recentPlayed);
   const currentPlayingSong = usePlayerStore((state) => state.currentSong);
   const isAudioPlaying = usePlaybackClock((state) => state.isPlaying);
-  const togglePlay = useAudioStore((state) => (state as any).togglePlay || (state as any).toggle);
+  const togglePlay = useAudioStore((state) => state.togglePlaybackIntent);
   const setQueue = useQueueStore((state) => state.setQueue);
   const addToQueue = useQueueStore((state) => state.addToQueue);
   const playlistGroups = usePlaylistGroupStore((state) => state.groups);
@@ -528,6 +220,14 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
   const shelfItemsRef = useRef<ShelfItem[]>(activeShelfItems);
   const currentItem: ShelfItem | undefined = activeShelfItems[activeIndex];
 
+  const spinningRef = useRef(false);
+  useEffect(() => {
+    const cloudSongs = currentItem?.cloudId ? cloudTracks[currentItem.cloudId] : undefined;
+    const songs = Array.isArray(cloudSongs) ? cloudSongs : (currentItem?.songs ?? []);
+    spinningRef.current =
+      isAudioPlaying && songs.some((song) => song.id === currentPlayingSong?.id);
+  }, [currentItem, cloudTracks, isAudioPlaying, currentPlayingSong]);
+
   const viewport = useViewportSize();
   const layout = useMemo(
     () => computeShelfLayout(viewport.width, viewport.height, showDetailPanel, FRONT_CARD),
@@ -563,7 +263,7 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const cardsGroupRef = useRef<THREE.Group | null>(null);
-  const contactShadowMeshRef = useRef<THREE.Mesh | null>(null);
+  const glowRef = useRef<HTMLDivElement>(null);
   const animFrameRef = useRef<number | null>(null);
   const [webglStatus, setWebglStatus] = useState<"ready" | "unavailable" | "lost">("ready");
   const [rendererGeneration, setRendererGeneration] = useState(0);
@@ -571,9 +271,11 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
   // Virtualized Card Meshes
   interface CardSlot {
     mesh: THREE.Mesh;
-    currentItemId: string | null;
-    isActive: boolean;
-    edgeMaterial: THREE.MeshBasicMaterial;
+    reflection: THREE.Mesh;
+    front: THREE.MeshBasicMaterial;
+    edge: THREE.MeshBasicMaterial;
+    mirror: THREE.MeshBasicMaterial;
+    item: ShelfItem | null;
   }
   const cardSlotsRef = useRef<CardSlot[]>([]);
 
@@ -619,30 +321,17 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
     let scene: THREE.Scene | null = null;
     let camera: THREE.PerspectiveCamera | null = null;
     let renderer: THREE.WebGLRenderer | null = null;
-    let floorGeo: THREE.PlaneGeometry | null = null;
-    let floorMat: THREE.MeshStandardMaterial | null = null;
-    let floorSeamGeo: THREE.PlaneGeometry | null = null;
-    let floorSeamMat: THREE.MeshBasicMaterial | null = null;
-    let shadowTexture: THREE.Texture | null = null;
-    let contactShadowGeo: THREE.PlaneGeometry | null = null;
-    let contactShadowMat: THREE.MeshBasicMaterial | null = null;
-    let particleGeo: THREE.BufferGeometry | null = null;
-    let particleMat: THREE.PointsMaterial | null = null;
-    let cardGeo: THREE.PlaneGeometry | null = null;
-    let edgeGeo: THREE.ShapeGeometry | null = null;
+    const disposables: { dispose(): void }[] = [];
     let slots: CardSlot[] = [];
-    const sceneTextureCache = new Map<string, THREE.CanvasTexture>();
     let frameRequestId: number | null = null;
     let animationRunning = false;
     let effectActive = true;
     let contextLost = false;
     let lastFrameTime: number | null = null;
     let lowEnvelope = 0;
-    let highEnvelope = 0;
     let audioWasValid = false;
     let qualityTier = 0;
     let pixelRatio = 0;
-    let adaptiveQualityActive = false;
     let slowFpsDurationMs = 0;
     let fastFpsDurationMs = 0;
     let nextQualityCheckAt = 0;
@@ -674,24 +363,7 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
         clearTimeout(reactUpdateTimerRef.current);
         reactUpdateTimerRef.current = null;
       }
-      slots.forEach(({ mesh, edgeMaterial }) => {
-        scene?.remove(mesh);
-        (mesh.material as THREE.Material).dispose();
-        edgeMaterial.dispose();
-      });
-      sceneTextureCache.forEach((texture) => texture.dispose());
-      sceneTextureCache.clear();
-      cardGeo?.dispose();
-      edgeGeo?.dispose();
-      particleGeo?.dispose();
-      particleMat?.dispose();
-      floorGeo?.dispose();
-      floorMat?.dispose();
-      floorSeamGeo?.dispose();
-      floorSeamMat?.dispose();
-      contactShadowGeo?.dispose();
-      contactShadowMat?.dispose();
-      shadowTexture?.dispose();
+      disposables.forEach((resource) => resource.dispose());
       renderer?.dispose();
       if (sceneRef.current === scene) sceneRef.current = null;
       if (cameraRef.current === camera) cameraRef.current = null;
@@ -699,16 +371,12 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
       if (cardsGroupRef.current && scene?.children.includes(cardsGroupRef.current)) {
         cardsGroupRef.current = null;
       }
-      contactShadowMeshRef.current = null;
       cardSlotsRef.current = [];
     };
 
-    const qualityForWidth = (width: number) => (width < 768 ? 2 : width < 1280 ? 1 : 0);
     const pixelRatioCaps = [1.75, 1.35, 1.0];
-    const particleCounts = [42, 22, 8];
     const applyQuality = (nextTier: number) => {
       qualityTier = Math.max(0, Math.min(2, nextTier));
-      if (particleGeo) particleGeo.setDrawRange(0, particleCounts[qualityTier]);
       const desiredPixelRatio = Math.min(window.devicePixelRatio || 1, pixelRatioCaps[qualityTier]);
       if (renderer && Math.abs(desiredPixelRatio - pixelRatio) > 0.01) {
         renderer.setPixelRatio(desiredPixelRatio);
@@ -723,32 +391,18 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
       }
     };
 
-    const trimSceneTextureCache = () => {
-      if (sceneTextureCache.size <= MAX_SCENE_TEXTURES) return;
-      const activeTextures = new Set(
-        slots
-          .map((slot) => (slot.mesh.material as THREE.MeshStandardMaterial).map)
-          .filter((texture): texture is THREE.Texture => texture !== null)
-      );
-      for (const [key, texture] of sceneTextureCache) {
-        if (sceneTextureCache.size <= MAX_SCENE_TEXTURES) break;
-        if (activeTextures.has(texture)) continue;
-        sceneTextureCache.delete(key);
-        texture.dispose();
-      }
-    };
-
     const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     reducedMotionRef.current = reducedMotionQuery.matches;
 
     try {
       const width = Math.max(1, container.clientWidth || window.innerWidth);
       const height = Math.max(1, container.clientHeight || window.innerHeight);
-      qualityTier = qualityForWidth(width);
+
+      // 尺寸只在窗口变化时量一次，每帧去读会逼浏览器重新排版
+      const viewSize = { width, height };
 
       const sceneInstance = new THREE.Scene();
       scene = sceneInstance;
-      sceneInstance.fog = new THREE.FogExp2(0x080706, 0.022);
       sceneRef.current = sceneInstance;
 
       const cameraInstance = new THREE.PerspectiveCamera(SHELF_FOV, width / height, 0.1, 100);
@@ -767,150 +421,83 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
         powerPreference: "high-performance",
       });
       renderer = rendererInstance;
-      rendererInstance.toneMapping = THREE.ACESFilmicToneMapping;
-      rendererInstance.toneMappingExposure = 1.0;
       rendererRef.current = rendererInstance;
-
-      const ambientLight = new THREE.AmbientLight(0xe8e2d8, 0.72);
-      sceneInstance.add(ambientLight);
-      const mainLight = new THREE.PointLight(0xf3e7d5, 2.5, 24);
-      mainLight.position.set(0, 3.6, 4.8);
-      sceneInstance.add(mainLight);
-      const fillLight = new THREE.PointLight(0xd8d5cf, 0.95, 20);
-      fillLight.position.set(-4.5, -0.4, 3.5);
-      sceneInstance.add(fillLight);
-      const rimLight = new THREE.DirectionalLight(0xe4ddd2, 0.8);
-      rimLight.position.set(6, 6, -2);
-      sceneInstance.add(rimLight);
 
       const cardsGroup = new THREE.Group();
       cardsGroupRef.current = cardsGroup;
       sceneInstance.add(cardsGroup);
 
-      floorGeo = new THREE.PlaneGeometry(60, 60, 24, 24);
-      floorMat = new THREE.MeshStandardMaterial({
-        color: 0x11100e,
-        roughness: 0.9,
-        metalness: 0.04,
-      });
-      const floor = new THREE.Mesh(floorGeo, floorMat);
-      floor.rotation.x = -Math.PI / 2;
-      floor.position.y = -2.0;
-      sceneInstance.add(floor);
+      // 倒影是整组唱片沿地面翻过来的一份，位置和姿态跟本体完全一致
+      const mirrorGroup = new THREE.Group();
+      mirrorGroup.scale.y = -1;
+      mirrorGroup.position.y = FLOOR_Y * 2;
+      sceneInstance.add(mirrorGroup);
 
-      floorSeamGeo = new THREE.PlaneGeometry(60, 0.012);
-      floorSeamMat = new THREE.MeshBasicMaterial({
-        color: 0x62584b,
-        transparent: true,
-        opacity: 0.09,
-        depthWrite: false,
-      });
-      [-3.8, -6.2].forEach((z) => {
-        const seam = new THREE.Mesh(floorSeamGeo!, floorSeamMat!);
-        seam.rotation.x = -Math.PI / 2;
-        seam.position.set(0, -1.988, z);
-        sceneInstance.add(seam);
-      });
+      const track = <T extends { dispose(): void }>(resource: T): T => {
+        disposables.push(resource);
+        return resource;
+      };
+      const anisotropy = Math.min(8, rendererInstance.capabilities.getMaxAnisotropy());
+      let paintedItem: ShelfItem | null = null;
+      const sleeves = track(
+        createSleeveStore(anisotropy, (item) => {
+          // 当前这张的封面刚到：黑胶片心和背景色跟着重取
+          if (paintedItem?.id === item.id) paintedItem = null;
+        })
+      );
+      const sleeveGeo = track(new THREE.BoxGeometry(SLEEVE, SLEEVE, 0.04));
+      const mirrorGeo = track(new THREE.PlaneGeometry(SLEEVE, SLEEVE));
+      mirrorGeo.translate(0, 0, 0.02);
+      const fadeTexture = track(createReflectionFade(0.34));
 
-      const shadowCanvas = document.createElement("canvas");
-      shadowCanvas.width = 512;
-      shadowCanvas.height = 512;
-      const shadowContext = shadowCanvas.getContext("2d");
-      if (shadowContext) {
-        const gradient = shadowContext.createRadialGradient(256, 256, 10, 256, 256, 240);
-        gradient.addColorStop(0, "rgba(224, 208, 183, 0.24)");
-        gradient.addColorStop(0.32, "rgba(204, 185, 156, 0.12)");
-        gradient.addColorStop(0.68, "rgba(166, 148, 122, 0.035)");
-        gradient.addColorStop(1, "rgba(0, 0, 0, 0)");
-        shadowContext.fillStyle = gradient;
-        shadowContext.fillRect(0, 0, 512, 512);
-        shadowTexture = new THREE.CanvasTexture(shadowCanvas);
-      } else {
-        shadowTexture = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, THREE.RGBAFormat);
-        shadowTexture.needsUpdate = true;
-      }
-      contactShadowGeo = new THREE.PlaneGeometry(5.2, 3.2);
-      const contactShadowMaterial = new THREE.MeshBasicMaterial({
-        map: shadowTexture,
-        transparent: true,
-        opacity: 0.22,
-        depthWrite: false,
-      });
-      contactShadowMat = contactShadowMaterial;
-      const contactShadowMesh = new THREE.Mesh(contactShadowGeo, contactShadowMaterial);
-      contactShadowMesh.rotation.x = -Math.PI / 2;
-      contactShadowMesh.position.set(0, -1.985, 0.9);
-      contactShadowMeshRef.current = contactShadowMesh;
-      sceneInstance.add(contactShadowMesh);
-
-      const particleCount = particleCounts[qualityTier];
-      particleGeo = new THREE.BufferGeometry();
-      const particlePositions = new Float32Array(42 * 3);
-      for (let p = 0; p < 42; p += 1) {
-        const offset = p * 3;
-        particlePositions[offset] = (Math.random() - 0.5) * 26;
-        particlePositions[offset + 1] = Math.random() * 5 + 2.0;
-        particlePositions[offset + 2] = -Math.random() * 13 - 1.5;
-      }
-      particleGeo.setAttribute("position", new THREE.BufferAttribute(particlePositions, 3));
-      particleGeo.setDrawRange(0, particleCount);
-      particleMat = new THREE.PointsMaterial({
-        size: 0.055,
-        color: 0xa99c89,
-        transparent: true,
-        opacity: 0.14,
-        blending: THREE.NormalBlending,
-        depthWrite: false,
-      });
-      const particles = new THREE.Points(particleGeo, particleMat);
-      particles.visible = !reducedMotionRef.current;
-      sceneInstance.add(particles);
-
-      cardGeo = new THREE.PlaneGeometry(1.95, 2.45);
-      const edgeShape = new THREE.Shape();
-      edgeShape.moveTo(-0.955, -1.205);
-      edgeShape.lineTo(0.955, -1.205);
-      edgeShape.lineTo(0.955, 1.205);
-      edgeShape.lineTo(-0.955, 1.205);
-      edgeShape.closePath();
-      const edgeHole = new THREE.Path();
-      edgeHole.moveTo(-0.935, -1.185);
-      edgeHole.lineTo(-0.935, 1.185);
-      edgeHole.lineTo(0.935, 1.185);
-      edgeHole.lineTo(0.935, -1.185);
-      edgeHole.closePath();
-      edgeShape.holes.push(edgeHole);
-      edgeGeo = new THREE.ShapeGeometry(edgeShape);
       slots = [];
       for (let i = 0; i < SHELF_MAX_RENDER; i += 1) {
-        const cardMat = new THREE.MeshStandardMaterial({
-          roughness: 0.56,
-          metalness: 0.08,
-          transparent: true,
-          side: THREE.DoubleSide,
-        });
-        const mesh = new THREE.Mesh(cardGeo, cardMat);
+        const front = track(new THREE.MeshBasicMaterial());
+        const edge = track(new THREE.MeshBasicMaterial());
+        // 写深度：前面那张的倒影要挡住后面的，不能互相透出来
+        const mirror = track(
+          new THREE.MeshBasicMaterial({ transparent: true, alphaMap: fadeTexture })
+        );
+        const mesh = new THREE.Mesh(sleeveGeo, [edge, edge, edge, edge, front, edge]);
         mesh.userData = { slotIndex: i };
-        const edgeMaterial = new THREE.MeshBasicMaterial({
-          color: 0xe8d4b8,
-          transparent: true,
-          opacity: 0,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        });
-        const edgeLight = new THREE.Mesh(edgeGeo, edgeMaterial);
-        edgeLight.position.z = 0.012;
-        edgeLight.renderOrder = 2;
-        mesh.add(edgeLight);
+        const reflection = new THREE.Mesh(mirrorGeo, mirror);
         cardsGroup.add(mesh);
-        slots.push({ mesh, currentItemId: null, isActive: false, edgeMaterial });
+        mirrorGroup.add(reflection);
+        slots.push({ mesh, reflection, front, edge, mirror, item: null });
       }
+
+      const vinyl = createVinyl(anisotropy);
+      track(vinyl.texture);
+      const vinylGeo = track(new THREE.CircleGeometry(VINYL_RADIUS, 96));
+      const vinylMat = track(new THREE.MeshBasicMaterial({ map: vinyl.texture }));
+      const vinylMesh = new THREE.Mesh(vinylGeo, vinylMat);
+      const sheenMat = track(
+        new THREE.MeshBasicMaterial({
+          map: track(createVinylSheenTexture()),
+          transparent: true,
+          depthWrite: false,
+        })
+      );
+      const sheenMesh = new THREE.Mesh(vinylGeo, sheenMat);
+      sheenMesh.position.z = 0.002;
+      vinylMesh.add(sheenMesh);
+      const vinylMirror = new THREE.Mesh(
+        vinylGeo,
+        track(
+          new THREE.MeshBasicMaterial({
+            map: vinyl.texture,
+            transparent: true,
+            alphaMap: fadeTexture,
+          })
+        )
+      );
+      let vinylOut = 0;
+      let spinSpeed = 0;
       cardSlotsRef.current = slots;
       targetModeBlendRef.current = displayModeRef.current === "side" ? 1 : 0;
       applyQuality(qualityTier);
 
       lastDetentStepRef.current = Math.round(currentScrollRef.current);
-      let afterglowPhase = 0;
       let revealRendererStatus = true;
       const onAnimationFrame = (time: number, runtimeDeltaMs?: number) => {
         frameRequestId = null;
@@ -956,11 +543,9 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
               fastFpsDurationMs = 0;
             }
             if (slowFpsDurationMs >= 3000 && qualityTier < 2) {
-              adaptiveQualityActive = true;
               slowFpsDurationMs = 0;
               applyQuality(qualityTier + 1);
             } else if (fastFpsDurationMs >= 10_000 && qualityTier > 0) {
-              adaptiveQualityActive = true;
               fastFpsDurationMs = 0;
               applyQuality(qualityTier - 1);
             }
@@ -998,7 +583,7 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
         modeBlendVelocityRef.current = modeState.velocity;
         const modeBlend = modeState.position;
         const scrollVelocity = scrollState.velocity;
-        const dynamicBankRoll = Math.max(-0.15, Math.min(0.15, scrollVelocity * 0.012));
+        const dynamicBankRoll = Math.max(-0.05, Math.min(0.05, scrollVelocity * 0.005));
         const dynamicYawLead = Math.max(-0.12, Math.min(0.12, scrollVelocity * 0.01));
 
         if (centerVirtualIndex !== lastDetentStepRef.current) {
@@ -1038,27 +623,17 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
         });
         cameraInstance.position.z = viewSprings[0].position - dollyZ;
         cameraInstance.lookAt(0, 0, 0);
-        const viewWidth = Math.max(1, container.clientWidth);
-        const viewHeight = Math.max(1, container.clientHeight);
         cameraInstance.setViewOffset(
-          viewWidth,
-          viewHeight,
+          viewSize.width,
+          viewSize.height,
           viewSprings[1].position,
           viewSprings[2].position,
-          viewWidth,
-          viewHeight
-        );
-
-        const shadowX = THREE.MathUtils.lerp(0, -0.32, modeBlend);
-        contactShadowMeshRef.current?.position.set(
-          shadowX,
-          -1.985,
-          THREE.MathUtils.lerp(0.9, 0.8, modeBlend)
+          viewSize.width,
+          viewSize.height
         );
 
         let audioIsValid = false;
         let lowTarget = 0;
-        let highTarget = 0;
         if (
           !reducedMotionRef.current &&
           isAudioPlayingRef.current &&
@@ -1076,13 +651,6 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
                 35,
                 180
               );
-              highTarget = readBandEnergy(
-                frequencyData,
-                audioContext.sampleRate,
-                analyserHub.fftSize,
-                3200,
-                12000
-              );
               audioIsValid = true;
             }
           } catch {
@@ -1091,22 +659,20 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
         }
         if (!audioIsValid) {
           lowTarget = 0;
-          highTarget = 0;
           lowEnvelope = approachEnvelope(lowEnvelope, 0, dtMs, 80, 300);
-          highEnvelope = approachEnvelope(highEnvelope, 0, dtMs, 80, 300);
           audioWasValid = false;
         } else {
           const attackMs = audioWasValid ? 80 : 400;
           lowEnvelope = approachEnvelope(lowEnvelope, lowTarget, dtMs, attackMs, 300);
-          highEnvelope = approachEnvelope(highEnvelope, highTarget, dtMs, attackMs, 300);
           audioWasValid = true;
         }
 
-        afterglowPhase += dt;
-        const slowAfterglow = reducedMotionRef.current
-          ? 0
-          : 0.012 * (0.5 + 0.5 * Math.sin(afterglowPhase * 0.28));
-        contactShadowMaterial.opacity = 0.22 + slowAfterglow + lowEnvelope * 0.12;
+        // 停稳后黑胶才滑出来，快速翻动时不会一路进进出出
+        const settled = Math.abs(scrollPos - centerVirtualIndex) < 0.12;
+        vinylOut += ((settled ? 1 : 0) - vinylOut) * (1 - Math.exp(-dt * 7));
+        const spinTarget = spinningRef.current && !reducedMotionRef.current ? VINYL_SPIN : 0;
+        spinSpeed += (spinTarget - spinSpeed) * (1 - Math.exp(-dt * 2.5));
+        vinyl.texture.rotation -= spinSpeed * dt;
 
         const currentItems = shelfItemsRef.current;
         const totalItems = currentItems.length;
@@ -1122,51 +688,64 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
             // 到头就停：两端之外不再拿别的歌单循环填充
             if (!item) {
               slot.mesh.visible = false;
+              slot.reflection.visible = false;
               continue;
             }
-            const isSlotActive = absOffset < 0.5;
-            const stableItemKey = `${item.id}_${item.covers[0] ?? ""}`;
-            if (slot.currentItemId !== stableItemKey || slot.isActive !== isSlotActive) {
-              const targetTexture = getOrCreateCardTexture(item, isSlotActive, sceneTextureCache);
-              const material = slot.mesh.material as THREE.MeshStandardMaterial;
-              if (material.map !== targetTexture) {
-                material.map = targetTexture;
-                material.needsUpdate = true;
+            const isSlotActive = slotRelOffset === 0;
+            if (slot.item !== item) {
+              const texture = sleeves.get(item);
+              if (slot.front.map !== texture) {
+                // 只有第一次挂贴图要重编材质，之后换图不用
+                if (!slot.front.map) {
+                  slot.front.needsUpdate = true;
+                  slot.mirror.needsUpdate = true;
+                }
+                slot.front.map = texture;
+                slot.mirror.map = texture;
               }
-              slot.currentItemId = stableItemKey;
-              slot.isActive = isSlotActive;
+              slot.item = item;
               textureCacheNeedsTrim = true;
+            }
+            // 片心和背景色停稳再取，连续翻动时不做无用功
+            if (isSlotActive && settled && paintedItem !== item && slot.front.map) {
+              paintedItem = item;
+              const sleeve = slot.front.map as THREE.CanvasTexture;
+              vinyl.paint(sleeve);
+              const color = sampleCoverColor(item);
+              if (color && glowRef.current) glowRef.current.style.backgroundColor = color;
             }
 
             const sign = Math.sign(fractionalOffset);
             const nearOffset = Math.min(absOffset, 1.0);
             const farOffset = Math.max(0, absOffset - 1.0);
-            const stageX = sign * (nearOffset * 1.9 + farOffset * 1.22);
-            const stageY = -nearOffset * 0.015 - farOffset * 0.025;
+            const stageX = sign * (nearOffset * 2.55 + farOffset * 1.15);
             const stageZ = 1.15 - nearOffset * 0.85 - farOffset * 0.65;
             const stageRotY = -Math.atan2(stageX, 4.0 - stageZ) * 1.25 + dynamicYawLead;
             const stageRotX = parallax.y * 0.08;
             const stageRotZ = -parallax.x * 0.02 + dynamicBankRoll;
             const centerOvershoot = Math.max(0, 1.0 - absOffset * 2.0);
             const stageScale =
-              1.22 - nearOffset * 0.26 - farOffset * 0.05 + centerOvershoot * 0.025;
+              FRONT_SCALE -
+              nearOffset * 0.28 -
+              farOffset * 0.05 +
+              centerOvershoot * lowEnvelope * 0.02;
 
-            const sideCenterX = -0.32;
             const sideStepX =
-              sign < 0 ? nearOffset * 1.45 + farOffset * 0.6 : nearOffset * 1.65 + farOffset * 0.72;
-            const sideX = sideCenterX + sign * sideStepX;
-            const sideY = -nearOffset * 0.015 - farOffset * 0.025;
+              sign < 0 ? nearOffset * 2.05 + farOffset * 0.6 : nearOffset * 2.35 + farOffset * 0.72;
+            const sideX = sign * sideStepX;
             const sideZ = 1.2 - nearOffset * 0.55 - farOffset * 0.4;
             const flipProgress = Math.max(-1.0, Math.min(1.0, fractionalOffset / 0.85));
             const smoothFlip = Math.sign(flipProgress) * Math.pow(Math.abs(flipProgress), 0.75);
             const sideRotY = -smoothFlip * THREE.MathUtils.degToRad(55) + dynamicYawLead * 0.6;
             const sideRotX = 0.03 + parallax.y * 0.07;
             const sideRotZ = -parallax.x * 0.015 + dynamicBankRoll * 0.6;
-            const sideScale = 1.2 - nearOffset * 0.24 - farOffset * 0.05 + centerOvershoot * 0.02;
 
+            const reach = isSlotActive ? vinylOut * (1 - Math.min(1, absOffset * 2)) : 0;
+            // 黑胶滑出后整体往左让半步，封套加唱片仍然居中
+            const recenter = (-(VINYL_REACH + VINYL_RADIUS - SLEEVE / 2) / 2) * stageScale * reach;
             slot.mesh.position.set(
-              THREE.MathUtils.lerp(stageX, sideX, modeBlend),
-              THREE.MathUtils.lerp(stageY, sideY, modeBlend),
+              THREE.MathUtils.lerp(stageX, sideX, modeBlend) + recenter,
+              FLOOR_Y + 0.03 + (stageScale * SLEEVE) / 2,
               THREE.MathUtils.lerp(stageZ, sideZ, modeBlend)
             );
             slot.mesh.rotation.set(
@@ -1174,19 +753,36 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
               THREE.MathUtils.lerp(stageRotY, sideRotY, modeBlend),
               THREE.MathUtils.lerp(stageRotZ, sideRotZ, modeBlend)
             );
-            const scale = THREE.MathUtils.lerp(stageScale, sideScale, modeBlend);
-            slot.mesh.scale.set(scale, scale, scale);
+            slot.mesh.scale.setScalar(stageScale);
+            slot.reflection.position.copy(slot.mesh.position);
+            slot.reflection.rotation.copy(slot.mesh.rotation);
+            slot.reflection.scale.copy(slot.mesh.scale);
+            // 近的先画，远处的倒影被它挡住
+            slot.reflection.renderOrder = absOffset;
 
-            const farFade = THREE.MathUtils.smoothstep(absOffset, 2, 5.5);
-            const material = slot.mesh.material as THREE.MeshStandardMaterial;
-            material.opacity = 1 - farFade * 0.7;
-            slot.edgeMaterial.opacity = isSlotActive ? highEnvelope * 0.65 : 0;
-            slot.mesh.visible = material.opacity > 0.01;
+            // 封套不透明，靠明暗拉开远近；选中那张保持原色
+            const shade = Math.max(0.05, 1 - nearOffset * 0.42 - farOffset * 0.13);
+            const linearShade = Math.pow(shade, 2.2);
+            slot.front.color.setScalar(linearShade);
+            slot.mirror.color.setScalar(linearShade);
+            slot.edge.color.setScalar(linearShade * 0.09);
+            slot.mesh.visible = true;
+            slot.reflection.visible = true;
+
+            if (isSlotActive) {
+              if (vinylMesh.parent !== slot.mesh) {
+                slot.mesh.add(vinylMesh);
+                slot.reflection.add(vinylMirror);
+              }
+              vinylMesh.position.x = VINYL_REACH * reach;
+              vinylMirror.position.x = VINYL_REACH * reach;
+            }
           }
-          if (textureCacheNeedsTrim) trimSceneTextureCache();
+          if (textureCacheNeedsTrim) sleeves.trim(new Set(slots.map((slot) => slot.front.map)));
         } else {
           slots.forEach((slot) => {
             slot.mesh.visible = false;
+            slot.reflection.visible = false;
           });
         }
 
@@ -1235,10 +831,8 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
         reducedMotionRef.current = event.matches;
         if (event.matches) {
           lowEnvelope = 0;
-          highEnvelope = 0;
           audioWasValid = false;
         }
-        if (particleGeo) particles.visible = !event.matches;
       };
       const onContextLost = (event: Event) => {
         event.preventDefault();
@@ -1269,12 +863,13 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
       const resizeRenderer = () => {
         const nextWidth = Math.max(1, container.clientWidth);
         const nextHeight = Math.max(1, container.clientHeight);
+        viewSize.width = nextWidth;
+        viewSize.height = nextHeight;
         releasePointerOnResize();
         cameraInstance.aspect = nextWidth / nextHeight;
         cameraInstance.updateProjectionMatrix();
         rendererInstance.setSize(nextWidth, nextHeight, false);
-        if (!adaptiveQualityActive) applyQuality(qualityForWidth(nextWidth));
-        else applyQuality(qualityTier);
+        applyQuality(qualityTier);
       };
 
       const resizeObserver =
@@ -1389,7 +984,7 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
       playCardSelectTick();
 
       if (cur.song) {
-        if (currentPlayingSong?.id === cur.song.id) togglePlay?.();
+        if (currentPlayingSong?.id === cur.song.id) togglePlay();
         else
           playFrom(
             activeShelfItems.flatMap((item) => item.songs),
@@ -1549,15 +1144,13 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
       );
       const fractionalOffset = slotRelOffset - (scrollPos - centerVirtualIndex);
       if (Math.abs(fractionalOffset) < 0.5) {
-        const uv = intersects[0].uv;
-        if (uv && uv.y < 0.24) void handlePlayCurrent();
-        else handleOpenDetail();
+        handleOpenDetail();
       } else {
         scrollTo(centerVirtualIndex + slotRelOffset);
         playCardSelectTick();
       }
     },
-    [handlePlayCurrent, handleOpenDetail, scrollTo]
+    [handleOpenDetail, scrollTo]
   );
 
   const handlePointerUp = useCallback(
@@ -1587,17 +1180,6 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
 
   const handleFallbackPointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     if (!event.isPrimary || event.button !== 0) return;
-    const target = event.target as HTMLElement;
-    const button = target.closest("button");
-    const buttonLabel = button?.getAttribute("aria-label") || "";
-    if (
-      target.closest(".shelf-hud-interactive") ||
-      buttonLabel === "上一首" ||
-      buttonLabel === "下一首" ||
-      button?.textContent?.includes("播放当前曲目")
-    )
-      return;
-
     fallbackSwipeRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
@@ -1788,6 +1370,17 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
       }}
       onWheel={handleWheel}
     >
+      {!transparentBg && (
+        <div
+          ref={glowRef}
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 transition-[background-color,opacity] duration-700 ${currentItem ? "opacity-45" : "opacity-0"}`}
+          style={{
+            maskImage: "radial-gradient(ellipse 60% 62% at 50% 44%, #000, transparent)",
+            WebkitMaskImage: "radial-gradient(ellipse 60% 62% at 50% 44%, #000, transparent)",
+          }}
+        />
+      )}
       {/* 3D WebGL Canvas */}
       <canvas
         ref={canvasRef}
@@ -1800,32 +1393,26 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
 
       {webglStatus !== "ready" && currentItem && (
         <div
-          className="absolute inset-0 z-10 flex items-center justify-center overflow-y-auto px-2 pt-16 pb-20 sm:px-6"
+          className="absolute inset-x-0 z-10"
           onPointerDown={handleFallbackPointerDown}
           onPointerMove={handleFallbackPointerMove}
           onPointerUp={handleFallbackPointerUp}
           onPointerCancel={handleFallbackPointerCancel}
           onClickCapture={handleFallbackClickCapture}
-          style={{ touchAction: "pan-y" }}
+          style={{
+            touchAction: "pan-y",
+            top: layout.headerHeight,
+            bottom: layout.footerHeight,
+            right: layout.offsetX * 2,
+          }}
         >
-          <div className="w-full max-w-6xl">
-            <Shelf3DStaticFallback
-              items={activeShelfItems.map(({ id, title, subtitle, covers }) => ({
-                id,
-                title,
-                subtitle,
-                cover: covers[0] ?? "",
-              }))}
-              activeIndex={activeIndex}
-              onSelect={selectFallbackIndex}
-              onPlay={(index) => {
-                selectFallbackIndex(index);
-                void handlePlayShelfItem(index);
-              }}
-              onPrevious={() => step(-1)}
-              onNext={() => step(1)}
-            />
-          </div>
+          <Shelf3DStaticFallback
+            items={activeShelfItems}
+            activeIndex={activeIndex}
+            size={layout.frontSize}
+            onSelect={selectFallbackIndex}
+            onOpen={handleOpenDetail}
+          />
         </div>
       )}
 

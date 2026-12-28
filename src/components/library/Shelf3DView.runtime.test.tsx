@@ -8,6 +8,7 @@ vi.mock("three", async (importOriginal) => {
   const actual = await importOriginal<typeof import("three")>();
   class FakeWebGLRenderer {
     domElement: HTMLCanvasElement | null = null;
+    capabilities = { getMaxAnisotropy: () => 1 };
     toneMapping = 0;
     toneMappingExposure = 1;
     setPixelRatio = () => undefined;
@@ -47,6 +48,7 @@ Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
       canvas: this,
       createLinearGradient: () => gradient,
       createRadialGradient: () => gradient,
+      createConicGradient: () => gradient,
     };
     return new Proxy(target, {
       get(obj, prop) {

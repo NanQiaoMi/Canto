@@ -33,8 +33,6 @@
   "src/components/library/ListeningHistory.tsx",
   "src/components/library/LocalMusicManager.tsx",
   "src/components/library/OfflineCachePanel.tsx",
-  "src/components/library/Shelf3DStaticFallback.tsx",
-  "src/components/library/Shelf3DView.tsx",
   "src/components/library/SmartPlaylistPanel.tsx",
   "src/components/library/SongEditForm.tsx",
   "src/components/library/hub/CloudAssetsTab.tsx",
