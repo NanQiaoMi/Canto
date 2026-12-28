@@ -3,14 +3,17 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo } from "react";
 import * as THREE from "three";
+import { ChevronLeft, ChevronRight, ListMusic, Pause, Play } from "lucide-react";
+import { Button } from "@/components/ui/base";
 import { getAudioContext } from "@/hooks/useAudioPlayer";
+import { useViewportSize } from "@/hooks/useHomeStageLayout";
 import { analyserHub } from "@/lib/audio/AnalyserHub";
 import { usePlaylistStore, Song } from "@/store/playlistStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { useAudioStore } from "@/store/audioStore";
 import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import { useQueueStore } from "@/store/queueStore";
-import { usePlaylistGroupStore, PlaylistGroup } from "@/store/playlistGroupStore";
+import { usePlaylistGroupStore } from "@/store/playlistGroupStore";
 import { useFavoritesStore } from "@/store/favoritesStore";
 import { useUserAccountStore } from "@/store/userAccountStore";
 import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
@@ -18,37 +21,32 @@ import { useIntegratedAudioPipeline } from "@/lib/audio/useIntegratedAudioPipeli
 import { cancelRaf, requestRaf } from "@/lib/perf/rafScheduler";
 import { featureFlags } from "@/lib/perf/featureFlags";
 import { visualRuntime, type VisualFrameHandle } from "@/runtime/visualRuntime";
+import { toast } from "@/store/actions/uiActions";
 import { usePanelStore } from "@/store/panelStore";
 import { approachEnvelope, readBandEnergy, stepCriticalSpring } from "./shelf3dMotion";
+import {
+  BROWSE_OPTIONS,
+  buildPlaylistItems,
+  buildTrackItems,
+  filterShelfItems,
+  getBrowseSongs,
+  getShelfEmptyText,
+  readCustomPlaylists,
+  type ShelfBrowseType,
+  type ShelfItem,
+} from "./shelf3dItems";
+import { computeShelfLayout, SHELF_FOV } from "./shelf3dLayout";
 import Shelf3DStaticFallback from "./Shelf3DStaticFallback";
+import { Shelf3DToolbar } from "./Shelf3DToolbar";
+import { Shelf3DTrackPanel } from "./Shelf3DTrackPanel";
 import {
   playTactileTick,
   playMechanicalGearTick,
   playCardSelectTick,
   playModeSwitchTick,
 } from "@/lib/audio/tactileSound";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Play,
-  Pause,
-  Layers,
-  ListMusic,
-  Disc3,
-  Shuffle,
-  Plus,
-  Search,
-  X,
-  Heart,
-  Music2,
-  FolderHeart,
-  Clock,
-  Sparkles,
-  Download,
-} from "lucide-react";
 
 export type ShelfDisplayMode = "side" | "stage";
-export type ShelfBrowseType = "playlists" | "tracks" | "favorites" | "recent" | "daily" | "offline";
 
 interface Shelf3DViewProps {
   isOpen?: boolean;
@@ -59,27 +57,27 @@ interface Shelf3DViewProps {
   onClose?: () => void;
 }
 
-// 统一的 3D 卡片数据项模型 (支持歌单与单曲)
-export interface ShelfItem {
-  id: string;
-  type: "playlist" | "song";
-  title: string;
-  subtitle: string;
-  cover: string;
-  tag: string;
-  trackCount: number;
-  playCount?: number;
-  songs: Song[];
-  song?: Song;
-}
-
 // 虚拟化渲染卡片窗口大小
 const SHELF_MAX_RENDER = 11;
 const HALF_WINDOW = Math.floor(SHELF_MAX_RENDER / 2); // 5
 
-function getClampedShelfIndex(index: number, count: number): number {
-  if (count <= 0 || !Number.isFinite(index)) return 0;
-  return Math.max(0, Math.min(count - 1, Math.trunc(index)));
+/** 选中那张在场景里的实际大小（含放大） */
+const FRONT_CARD = { width: 2.43, height: 3.05 };
+
+/** 拖到头时允许拉过去一点，松手弹回 */
+const DRAG_OVERSCROLL = 0.35;
+/** 触控板连续滚动攒够这么多才走一张；鼠标滚一格约 100 */
+const WHEEL_STEP = 60;
+
+function clampIndex(index: number, count: number): number {
+  return Math.max(0, Math.min(count - 1, index));
+}
+
+async function fetchCloudTracks(cloudId: string): Promise<Song[]> {
+  const res = await fetch(`/api/playlist/tracks?id=${encodeURIComponent(cloudId)}&limit=500`);
+  const data = res.ok ? await res.json() : null;
+  if (!Array.isArray(data?.songs)) throw new Error("云端歌单读取失败");
+  return data.songs;
 }
 
 // Only successfully loaded covers enter this shared, bounded image cache.
@@ -194,10 +192,10 @@ function getOrLoadCoverImage(
 function getOrCreateCardTexture(
   item: ShelfItem,
   isActive: boolean,
-  indexLabel: number,
   textureCache: Map<string, THREE.CanvasTexture>
 ): THREE.CanvasTexture {
-  const cacheKey = `${item.id}_${item.cover || "none"}_${isActive ? "1" : "0"}_${indexLabel}`;
+  const cover = item.covers[0] ?? "";
+  const cacheKey = `${item.id}_${cover}_${isActive ? "1" : "0"}`;
   const cachedTexture = textureCache.get(cacheKey);
   if (cachedTexture) {
     textureCache.delete(cacheKey);
@@ -250,38 +248,14 @@ function getOrCreateCardTexture(
   }
   ctx.restore();
 
-  // 3. 顶部序号徽标胶囊
-  ctx.fillStyle = isActive ? "rgba(255, 255, 255, 0.18)" : "rgba(255, 255, 255, 0.06)";
-  drawRoundedRect(ctx, 36, 36, 120, 36, 18);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.20)";
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-  ctx.fillStyle = isActive ? "#FFFFFF" : "rgba(255, 255, 255, 0.65)";
-  ctx.font = "bold 14px -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(`#${String(indexLabel + 1).padStart(2, "0")} · ${item.tag}`, 96, 54);
-
-  // 4. 右上角模式徽章 (PLAYLIST / LOSSLESS)
-  ctx.fillStyle = isActive ? "rgba(255, 255, 255, 0.16)" : "rgba(255, 255, 255, 0.05)";
-  drawRoundedRect(ctx, w - 156, 36, 120, 36, 18);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-  ctx.fillStyle = isActive ? "#FFFFFF" : "rgba(255, 255, 255, 0.50)";
-  ctx.font = "bold 13px -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif";
-  ctx.fillText(item.type === "playlist" ? "PLAYLIST" : "LOSSLESS", w - 96, 54);
-
   // 5. 封面绘制 (Squircle 圆角图片与倒角高光)
   const coverSize = 400;
   const coverX = (w - coverSize) / 2;
   const coverY = 92;
 
-  const img = getOrLoadCoverImage(item.cover, () => {
+  const img = getOrLoadCoverImage(cover, () => {
     if (textureCache.get(cacheKey) !== texture) return;
-    const loadedImg = coverImageCache.get(item.cover);
+    const loadedImg = coverImageCache.get(cover);
     if (!loadedImg || loadedImg.naturalWidth <= 0) return;
     ctx.save();
     drawRoundedRect(ctx, coverX, coverY, coverSize, coverSize, 28);
@@ -433,6 +407,15 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+function shuffleSongs(songs: Song[]): Song[] {
+  const next = [...songs];
+  for (let i = next.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [next[i], next[j]] = [next[j], next[i]];
+  }
+  return next;
+}
+
 export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
   isOpen = true,
   className = "",
@@ -448,7 +431,6 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
   const recentPlayedSongs = usePlaylistStore((state) => state.recentPlayed);
   const currentPlayingSong = usePlayerStore((state) => state.currentSong);
   const isAudioPlaying = usePlaybackClock((state) => state.isPlaying);
-  const playSong = useAudioStore((state) => state.playSong);
   const togglePlay = useAudioStore((state) => (state as any).togglePlay || (state as any).toggle);
   const setQueue = useQueueStore((state) => state.setQueue);
   const addToQueue = useQueueStore((state) => state.addToQueue);
@@ -475,8 +457,8 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
       id: r.songId,
       title: r.title || "离线曲目",
       artist: r.artist || "未知歌手",
-      album: r.album || "离线母带",
-      duration: r.duration || 240,
+      album: r.album || "",
+      duration: r.duration || 0,
       cover: r.cover || "/default-cover.svg",
       lyrics: r.lyrics,
       translationLyrics: r.translationLyrics,
@@ -491,8 +473,9 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
   const [browseType, setBrowseType] = useState<ShelfBrowseType>("playlists");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [showDetailPanel, setShowDetailPanel] = useState<boolean>(false);
-  const [selectedShelfItem, setSelectedShelfItem] = useState<ShelfItem | null>(null);
-  const [trackSearchQuery, setTrackSearchQuery] = useState<string>("");
+  const [cloudTracks, setCloudTracks] = useState<Record<string, Song[] | "error">>({});
+  // 面板常驻不卸载：关闭唱片架时一并收起列表，下次打开从唱片开始
+  if (!isOpen && showDetailPanel) setShowDetailPanel(false);
   const isAudioPlayingRef = useRef(isAudioPlaying);
   const currentPlayingSongRef = useRef(currentPlayingSong);
   const displayModeRef = useRef(displayMode);
@@ -507,316 +490,53 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
     displayModeRef.current = displayMode;
   }, [displayMode]);
 
-  // 构建歌单列表 (Playlists Mode，智能补全并确保不展示空 0 首)
-  const playlistItems = useMemo<ShelfItem[]>(() => {
-    const defaultCover = "/default-cover.svg";
-    const items: ShelfItem[] = [];
+  const shelfSources = useMemo(
+    () => ({
+      songs: rawSongs,
+      offlineSongs,
+      favorites,
+      recent: recentPlayedSongs,
+      groups: playlistGroups,
+      cloudPlaylists: userPlaylists,
+      // isOpen 变化时重读：自建歌单直接写在 localStorage，没有订阅
+      customPlaylists: isOpen ? readCustomPlaylists() : [],
+    }),
+    [rawSongs, offlineSongs, favorites, recentPlayedSongs, playlistGroups, userPlaylists, isOpen]
+  );
+  const activeShelfItems = useMemo<ShelfItem[]>(
+    () =>
+      filterShelfItems(
+        browseType === "playlists"
+          ? buildPlaylistItems(shelfSources)
+          : buildTrackItems(getBrowseSongs(browseType, shelfSources)),
+        searchQuery
+      ),
+    [shelfSources, browseType, searchQuery]
+  );
 
-    // 基础有效曲库 (采用真实全网多源热门高音质曲目)
-    const validSongs =
-      rawSongs.length > 0
-        ? rawSongs
-        : ([
-            {
-              id: "186016",
-              title: "晴天",
-              artist: "周杰伦",
-              album: "叶惠美",
-              cover:
-                "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=600&h=600&fit=crop",
-              duration: 269,
-              source: "netease",
-            },
-            {
-              id: "185706",
-              title: "七里香",
-              artist: "周杰伦",
-              album: "七里香",
-              cover:
-                "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=600&h=600&fit=crop",
-              duration: 299,
-              source: "netease",
-            },
-            {
-              id: "1330348068",
-              title: "起风了",
-              artist: "买辣椒也用券",
-              album: "起风了",
-              cover:
-                "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=600&h=600&fit=crop",
-              duration: 325,
-              source: "netease",
-            },
-            {
-              id: "186015",
-              title: "三年二班",
-              artist: "周杰伦",
-              album: "叶惠美",
-              cover:
-                "https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=600&h=600&fit=crop",
-              duration: 280,
-              source: "netease",
-            },
-            {
-              id: "185827",
-              title: "稻香",
-              artist: "周杰伦",
-              album: "魔杰座",
-              cover:
-                "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?w=600&h=600&fit=crop",
-              duration: 223,
-              source: "netease",
-            },
-          ] as Song[]);
-
-    // 1. 全部歌曲库
-    items.push({
-      id: "pl-all",
-      type: "playlist",
-      title: "全部歌曲库 (All Songs)",
-      subtitle: `${validSongs.length} 首曲目 · 完整音乐曲库`,
-      cover:
-        validSongs[0]?.cover && validSongs[0]?.cover !== defaultCover
-          ? validSongs[0].cover
-          : "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=800&h=800&fit=crop",
-      tag: "曲库总览",
-      trackCount: validSongs.length,
-      songs: validSongs,
-    });
-
-    // 2. 离线下载专属 3D 唱片架 (当有离线曲目时自动呈现专属离线唱片卡)
-    if (offlineSongs.length > 0) {
-      items.push({
-        id: "pl-offline-vault",
-        type: "playlist",
-        title: "离线下载曲库 (Offline Vault)",
-        subtitle: `${offlineSongs.length} 首母带 · 本地沙盒 0 流量秒播`,
-        cover:
-          offlineSongs[0]?.cover && offlineSongs[0]?.cover !== defaultCover
-            ? offlineSongs[0].cover
-            : "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&h=800&fit=crop",
-        tag: "离线母带",
-        trackCount: offlineSongs.length,
-        songs: offlineSongs,
-      });
-    }
-
-    // 2.5 我喜欢的音乐 (专属红心浪漫光晕艺术封面)
-    const effectiveFavs =
-      favorites.length > 0 ? favorites : validSongs.slice(0, Math.min(12, validSongs.length));
-    items.push({
-      id: "pl-favorites",
-      type: "playlist",
-      title: "我喜欢的音乐 (Favorites)",
-      subtitle: `${effectiveFavs.length} 首曲目 · 专属红心收藏`,
-      cover:
-        favorites[0]?.cover && favorites[0]?.cover !== defaultCover
-          ? favorites[0].cover
-          : "https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=800&h=800&fit=crop",
-      tag: "红心收藏",
-      trackCount: effectiveFavs.length,
-      songs: effectiveFavs,
-    });
-
-    // 3. 最近播放记录 (时光唱片金色光影封面)
-    const effectiveRecent =
-      recentPlayedSongs.length > 0
-        ? recentPlayedSongs
-        : validSongs.slice(0, Math.min(8, validSongs.length));
-    items.push({
-      id: "pl-recent",
-      type: "playlist",
-      title: "最近播放记录 (Recent)",
-      subtitle: `${effectiveRecent.length} 首曲目 · 时光印记`,
-      cover:
-        recentPlayedSongs[0]?.cover && recentPlayedSongs[0]?.cover !== defaultCover
-          ? recentPlayedSongs[0].cover
-          : "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=800&h=800&fit=crop",
-      tag: "历史记录",
-      trackCount: effectiveRecent.length,
-      songs: effectiveRecent,
-    });
-
-    // 3.5 多平台个人云歌单 (网易云/QQ/酷狗等)
-    userPlaylists.forEach((up) => {
-      const platformName =
-        up.source === "netease"
-          ? "网易云"
-          : up.source === "qq"
-            ? "QQ音乐"
-            : up.source === "kugou"
-              ? "酷狗"
-              : "汽水音乐";
-      items.push({
-        id: `cloud-pl-${up.id}`,
-        type: "playlist",
-        title: up.name,
-        subtitle: `${up.trackCount || 0} 首曲目 · ${platformName}云端`,
-        cover:
-          up.coverImgUrl ||
-          "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=800&h=800&fit=crop",
-        tag: platformName,
-        trackCount: up.trackCount || 0,
-        songs: [],
-      });
-    });
-
-    // 3.8 本地创建与下载的离线歌单
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem("vibe_custom_playlists_v1");
-        if (saved) {
-          const customLists = JSON.parse(saved);
-          if (Array.isArray(customLists)) {
-            customLists.forEach((cp: any) => {
-              if (cp.id !== "default-favorites" && cp.songs && cp.songs.length > 0) {
-                items.push({
-                  id: cp.id,
-                  type: "playlist",
-                  title: cp.title,
-                  subtitle: `${cp.songs.length} 首曲目 · 本地自建`,
-                  cover: cp.cover || cp.songs[0]?.cover || defaultCover,
-                  tag: cp.title.startsWith("[离线]") ? "离线歌单" : "本地歌单",
-                  trackCount: cp.songs.length,
-                  songs: cp.songs,
-                });
-              }
-            });
-          }
-        }
-      } catch {
-        /* 忽略：失败时保持当前状态 */
-      }
-    }
-
-    // 4. 自定义与系统歌单组 (每日推荐与精选)
-    playlistGroups.forEach((group: PlaylistGroup, idx) => {
-      const gSongs = (
-        group.songs && group.songs.length > 0
-          ? group.songs
-          : validSongs.slice(idx * 3, idx * 3 + 10)
-      ) as Song[];
-      const defaultGroupCover =
-        group.type === "daily"
-          ? "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?w=800&h=800&fit=crop"
-          : "https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=800&h=800&fit=crop";
-      items.push({
-        id: `pl-group-${group.id}`,
-        type: "playlist",
-        title: group.name,
-        subtitle: `${gSongs.length} 首曲目 · ${group.type === "daily" ? "AI 每日推荐" : "精选歌单"}`,
-        cover: group.cover || defaultGroupCover,
-        tag: group.type === "daily" ? "每日推荐" : "精选歌单",
-        trackCount: gSongs.length,
-        songs: gSongs.length > 0 ? gSongs : validSongs,
-      });
-    });
-
-    return items;
-  }, [rawSongs, favorites, recentPlayedSongs, playlistGroups, userPlaylists, offlineSongs]);
-
-  // 构建单曲列表 (Tracks Mode)
-  const trackItems = useMemo<ShelfItem[]>(() => {
-    let sourceSongs: Song[] = rawSongs;
-    if (browseType === "favorites") {
-      sourceSongs = favorites.length > 0 ? favorites : rawSongs;
-    } else if (browseType === "offline") {
-      sourceSongs = offlineSongs.length > 0 ? offlineSongs : rawSongs;
-    } else if (browseType === "recent") {
-      sourceSongs = recentPlayedSongs.length > 0 ? recentPlayedSongs : rawSongs;
-    } else if (browseType === "daily") {
-      const dailyGroup = playlistGroups.find((g) => g.type === "daily");
-      sourceSongs = (dailyGroup?.songs as Song[]) || rawSongs;
-    }
-
-    if (sourceSongs.length === 0) {
-      sourceSongs = [
-        {
-          id: "186016",
-          title: "晴天",
-          artist: "周杰伦",
-          album: "叶惠美",
-          cover:
-            "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=600&h=600&fit=crop",
-          duration: 269,
-          source: "netease",
-        },
-        {
-          id: "185706",
-          title: "七里香",
-          artist: "周杰伦",
-          album: "七里香",
-          cover:
-            "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=600&h=600&fit=crop",
-          duration: 299,
-          source: "netease",
-        },
-        {
-          id: "1330348068",
-          title: "起风了",
-          artist: "买辣椒也用券",
-          album: "起风了",
-          cover:
-            "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=600&h=600&fit=crop",
-          duration: 325,
-          source: "netease",
-        },
-        {
-          id: "186015",
-          title: "三年二班",
-          artist: "周杰伦",
-          album: "叶惠美",
-          cover:
-            "https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=600&h=600&fit=crop",
-          duration: 280,
-          source: "netease",
-        },
-        {
-          id: "185827",
-          title: "稻香",
-          artist: "周杰伦",
-          album: "魔杰座",
-          cover:
-            "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?w=600&h=600&fit=crop",
-          duration: 223,
-          source: "netease",
-        },
-      ];
-    }
-
-    return sourceSongs.map((song, idx) => ({
-      id: `song-${song.id || idx}`,
-      type: "song",
-      title: song.title,
-      subtitle: `${song.artist} · ${song.album || "Spatial Audio"}`,
-      cover: song.cover || "/default-cover.svg",
-      tag: `单曲 #${idx + 1}`,
-      trackCount: 1,
-      songs: [song],
-      song,
-    }));
-  }, [rawSongs, favorites, recentPlayedSongs, playlistGroups, browseType, offlineSongs]);
-
-  // 当前活跃的 3D 卡片数据源
-  const activeShelfItems = useMemo<ShelfItem[]>(() => {
-    let list = browseType === "playlists" ? playlistItems : trackItems;
-
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      list = list.filter(
-        (item) =>
-          item.title.toLowerCase().includes(q) ||
-          item.subtitle.toLowerCase().includes(q) ||
-          item.tag.toLowerCase().includes(q)
-      );
-    }
-
-    return list.length > 0 ? list : playlistItems;
-  }, [browseType, playlistItems, trackItems, searchQuery]);
-
-  const [activeIndex, setActiveIndex] = useState<number>(0);
+  // 记住选中的是哪一张而不是第几张：播放后列表顺序会变，不能跳到别的唱片上
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const activeIndex = useMemo(
+    () =>
+      Math.max(
+        0,
+        activeShelfItems.findIndex((item) => item.id === activeId)
+      ),
+    [activeShelfItems, activeId]
+  );
   const activeIndexRef = useRef<number>(0);
   const shelfItemsRef = useRef<ShelfItem[]>(activeShelfItems);
+  const currentItem: ShelfItem | undefined = activeShelfItems[activeIndex];
+
+  const viewport = useViewportSize();
+  const layout = useMemo(
+    () => computeShelfLayout(viewport.width, viewport.height, showDetailPanel, FRONT_CARD),
+    [viewport, showDetailPanel]
+  );
+  const layoutRef = useRef(layout);
+  useLayoutEffect(() => {
+    layoutRef.current = layout;
+  }, [layout]);
 
   // Interaction & Physics refs
   const isDraggingRef = useRef(false);
@@ -860,11 +580,10 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
   useLayoutEffect(() => {
     if (shelfItemsRef.current === activeShelfItems) return;
     shelfItemsRef.current = activeShelfItems;
-    const nextIndex = getClampedShelfIndex(activeIndex, activeShelfItems.length);
-    activeIndexRef.current = nextIndex;
-    targetScrollRef.current = nextIndex;
-    currentScrollRef.current = nextIndex;
-    lastDetentStepRef.current = nextIndex;
+    activeIndexRef.current = activeIndex;
+    targetScrollRef.current = activeIndex;
+    currentScrollRef.current = activeIndex;
+    lastDetentStepRef.current = activeIndex;
     scrollVelocityRef.current = 0;
   }, [activeShelfItems, activeIndex]);
 
@@ -878,16 +597,15 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
     });
   }, []);
 
+  // 换分类或改搜索词后从第一张开始
   const handleBrowseTypeChange = useCallback((nextBrowseType: ShelfBrowseType) => {
     playTactileTick({ type: "snap" });
     setBrowseType(nextBrowseType);
-    setActiveIndex(0);
-    activeIndexRef.current = 0;
-    targetScrollRef.current = 0;
-    currentScrollRef.current = 0;
-    lastDetentStepRef.current = 0;
-    scrollVelocityRef.current = 0;
-    dragVelocityRef.current = 0;
+    setActiveId(null);
+  }, []);
+  const handleQueryChange = useCallback((nextQuery: string) => {
+    setSearchQuery(nextQuery);
+    setActiveId(null);
   }, []);
 
   // The renderer lifetime follows panel/renderer lifecycle only. Playback and mode state
@@ -1033,9 +751,13 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
       sceneInstance.fog = new THREE.FogExp2(0x080706, 0.022);
       sceneRef.current = sceneInstance;
 
-      const cameraInstance = new THREE.PerspectiveCamera(48, width / height, 0.1, 100);
+      const cameraInstance = new THREE.PerspectiveCamera(SHELF_FOV, width / height, 0.1, 100);
       camera = cameraInstance;
-      cameraInstance.position.set(0, 0.35, 6.6);
+      cameraInstance.position.set(0, 0.35, layoutRef.current.distance);
+      // 机位跟着窗口大小和曲目列表走：distance / offsetX / offsetY 各一根弹簧
+      const viewSprings = [layoutRef.current.distance, 0, layoutRef.current.offsetY].map(
+        (position) => ({ position, velocity: 0 })
+      );
       cameraRef.current = cameraInstance;
 
       const rendererInstance = new THREE.WebGLRenderer({
@@ -1259,7 +981,10 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
         currentScrollRef.current = scrollState.position;
         scrollVelocityRef.current = scrollState.velocity;
         const scrollPos = scrollState.position;
-        const centerVirtualIndex = Math.round(scrollPos);
+        const centerVirtualIndex = clampIndex(
+          Math.round(scrollPos),
+          Math.max(1, shelfItemsRef.current.length)
+        );
 
         const modeState = reducedMotionRef.current
           ? { position: targetModeBlendRef.current, velocity: 0 }
@@ -1282,14 +1007,11 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
           lastDetentStepRef.current = centerVirtualIndex;
           const currentItems = shelfItemsRef.current;
           if (currentItems.length > 0) {
-            const normalizedIndex =
-              ((centerVirtualIndex % currentItems.length) + currentItems.length) %
-              currentItems.length;
-            activeIndexRef.current = normalizedIndex;
+            activeIndexRef.current = centerVirtualIndex;
             if (!reactUpdateTimerRef.current) {
               reactUpdateTimerRef.current = setTimeout(() => {
                 reactUpdateTimerRef.current = null;
-                setActiveIndex(activeIndexRef.current);
+                setActiveId(shelfItemsRef.current[activeIndexRef.current]?.id ?? null);
               }, 40);
             }
           }
@@ -1302,8 +1024,30 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
         const dollyZ = Math.sin(modeBlend * Math.PI) * 0.28;
         cameraInstance.position.x = parallax.x * 0.65;
         cameraInstance.position.y = 0.35 + parallax.y * 0.4;
-        cameraInstance.position.z = 6.6 - dollyZ;
+        const viewTargets = [
+          layoutRef.current.distance,
+          layoutRef.current.offsetX,
+          layoutRef.current.offsetY,
+        ];
+        viewSprings.forEach((spring, i) => {
+          const next = reducedMotionRef.current
+            ? { position: viewTargets[i], velocity: 0 }
+            : stepCriticalSpring(spring, viewTargets[i], dt, 12);
+          spring.position = next.position;
+          spring.velocity = next.velocity;
+        });
+        cameraInstance.position.z = viewSprings[0].position - dollyZ;
         cameraInstance.lookAt(0, 0, 0);
+        const viewWidth = Math.max(1, container.clientWidth);
+        const viewHeight = Math.max(1, container.clientHeight);
+        cameraInstance.setViewOffset(
+          viewWidth,
+          viewHeight,
+          viewSprings[1].position,
+          viewSprings[2].position,
+          viewWidth,
+          viewHeight
+        );
 
         const shadowX = THREE.MathUtils.lerp(0, -0.32, modeBlend);
         contactShadowMeshRef.current?.position.set(
@@ -1374,18 +1118,16 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
             const slotRelOffset = k - HALF_WINDOW;
             const fractionalOffset = slotRelOffset - (scrollPos - centerVirtualIndex);
             const absOffset = Math.abs(fractionalOffset);
-            const itemIndex =
-              (((centerVirtualIndex + slotRelOffset) % totalItems) + totalItems) % totalItems;
-            const item = currentItems[itemIndex];
+            const item = currentItems[centerVirtualIndex + slotRelOffset];
+            // 到头就停：两端之外不再拿别的歌单循环填充
+            if (!item) {
+              slot.mesh.visible = false;
+              continue;
+            }
             const isSlotActive = absOffset < 0.5;
-            const stableItemKey = `${item.id}_${item.cover}`;
+            const stableItemKey = `${item.id}_${item.covers[0] ?? ""}`;
             if (slot.currentItemId !== stableItemKey || slot.isActive !== isSlotActive) {
-              const targetTexture = getOrCreateCardTexture(
-                item,
-                isSlotActive,
-                itemIndex,
-                sceneTextureCache
-              );
+              const targetTexture = getOrCreateCardTexture(item, isSlotActive, sceneTextureCache);
               const material = slot.mesh.material as THREE.MeshStandardMaterial;
               if (material.map !== targetTexture) {
                 material.map = targetTexture;
@@ -1502,7 +1244,7 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
         event.preventDefault();
         contextLost = true;
         stopAnimation();
-        setActiveIndex(activeIndexRef.current);
+        setActiveId(shelfItemsRef.current[activeIndexRef.current]?.id ?? null);
         setWebglStatus("lost");
       };
       const onContextRestored = () => {
@@ -1592,9 +1334,51 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
     }
   }, [isOpen, rendererGeneration]);
 
-  // 相对刻度滚动 (带音效)
-  const scrollToRelative = useCallback((delta: number) => {
-    targetScrollRef.current += delta;
+  // 滚到指定的一张，超出两端时停在头尾
+  const scrollTo = useCallback((index: number) => {
+    targetScrollRef.current = clampIndex(
+      Math.round(index),
+      Math.max(1, shelfItemsRef.current.length)
+    );
+  }, []);
+
+  const selectFallbackIndex = useCallback((index: number) => {
+    const count = shelfItemsRef.current.length;
+    if (count <= 0) return;
+    const nextIndex = clampIndex(Math.trunc(index), count);
+    activeIndexRef.current = nextIndex;
+    setActiveId(shelfItemsRef.current[nextIndex].id);
+    targetScrollRef.current = nextIndex;
+    currentScrollRef.current = nextIndex;
+    scrollVelocityRef.current = 0;
+  }, []);
+
+  const step = useCallback(
+    (delta: number) => {
+      if (webglStatus === "ready") scrollTo(targetScrollRef.current + delta);
+      else selectFallbackIndex(activeIndexRef.current + delta);
+    },
+    [webglStatus, scrollTo, selectFallbackIndex]
+  );
+
+  const playFrom = useCallback(
+    (songs: Song[], start: Song | undefined) => {
+      if (!start) return;
+      setQueue(songs);
+      void playTrackWithPipeline(start);
+    },
+    [setQueue, playTrackWithPipeline]
+  );
+
+  const loadCloudTracks = useCallback(async (cloudId: string): Promise<Song[] | null> => {
+    try {
+      const songs = await fetchCloudTracks(cloudId);
+      setCloudTracks((prev) => ({ ...prev, [cloudId]: songs }));
+      return songs;
+    } catch {
+      setCloudTracks((prev) => ({ ...prev, [cloudId]: "error" }));
+      return null;
+    }
   }, []);
 
   // 播放指定卡片 (歌单模式下整单播放，单曲模式下单曲播放)
@@ -1604,101 +1388,57 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
       if (!cur) return;
       playCardSelectTick();
 
-      if (cur.type === "playlist") {
-        if (cur.id.startsWith("cloud-pl-")) {
-          const realId = cur.id.replace("cloud-pl-", "");
-          try {
-            const res = await fetch(
-              `/api/playlist/tracks?id=${encodeURIComponent(realId)}&limit=500`
-            );
-            if (res.ok) {
-              const data = await res.json();
-              if (Array.isArray(data.songs) && data.songs.length > 0) {
-                setQueue(data.songs);
-                playTrackWithPipeline(data.songs[0]);
-                return;
-              }
-            }
-          } catch {
-            /* 忽略：失败时保持当前状态 */
-          }
-        }
-
-        if (cur.songs && cur.songs.length > 0) {
-          setQueue(cur.songs);
-          playTrackWithPipeline(cur.songs[0]);
-        }
-      } else if (cur.song) {
-        if (currentPlayingSong?.id === cur.song.id) {
-          if (togglePlay) togglePlay();
-        } else {
-          setQueue(activeShelfItems.map((item) => item.song || item.songs[0]).filter(Boolean));
-          playTrackWithPipeline(cur.song);
-        }
+      if (cur.song) {
+        if (currentPlayingSong?.id === cur.song.id) togglePlay?.();
+        else
+          playFrom(
+            activeShelfItems.flatMap((item) => item.songs),
+            cur.song
+          );
+        return;
       }
+      if (!cur.cloudId) {
+        playFrom(cur.songs, cur.songs[0]);
+        return;
+      }
+      const cached = cloudTracks[cur.cloudId];
+      const songs = Array.isArray(cached) ? cached : await loadCloudTracks(cur.cloudId);
+      if (songs?.length) playFrom(songs, songs[0]);
+      else toast.error(songs ? "这个歌单里没有歌曲" : "歌单没有读取出来，请稍后重试");
     },
-    [activeShelfItems, currentPlayingSong, playTrackWithPipeline, togglePlay, setQueue]
+    [activeShelfItems, cloudTracks, currentPlayingSong, loadCloudTracks, playFrom, togglePlay]
   );
 
-  const handlePlayCurrent = useCallback(() => {
-    const currentIndex = activeIndexRef.current ?? activeIndex;
-    return handlePlayShelfItem(currentIndex);
-  }, [activeIndex, handlePlayShelfItem]);
+  const handlePlayCurrent = useCallback(
+    () => handlePlayShelfItem(activeIndexRef.current),
+    [handlePlayShelfItem]
+  );
 
-  // 打开曲目二级详情瀑布流面板
   const handleOpenDetail = useCallback(() => {
     playCardSelectTick();
-    const curIdx = activeIndexRef.current ?? activeIndex;
-    const cur = activeShelfItems[curIdx] || activeShelfItems[activeIndex];
-    if (cur) {
-      setSelectedShelfItem(cur);
-      setShowDetailPanel(true);
-      setTrackSearchQuery("");
-
-      if (cur.id.startsWith("cloud-pl-")) {
-        const realId = cur.id.replace("cloud-pl-", "");
-        fetch(`/api/playlist/tracks?id=${encodeURIComponent(realId)}&limit=500`)
-          .then((r) => r.json())
-          .then((data) => {
-            if (Array.isArray(data.songs) && data.songs.length > 0) {
-              setSelectedShelfItem((prev) =>
-                prev && prev.id === cur.id
-                  ? { ...prev, songs: data.songs, trackCount: data.songs.length }
-                  : prev
-              );
-            }
-          })
-          .catch(() => {});
-      }
-    }
-  }, [activeShelfItems, activeIndex]);
-
-  const selectFallbackIndex = useCallback((index: number) => {
-    const count = shelfItemsRef.current.length;
-    if (count <= 0) return;
-    const normalizedIndex = ((Math.trunc(index) % count) + count) % count;
-    activeIndexRef.current = normalizedIndex;
-    setActiveIndex(normalizedIndex);
-    targetScrollRef.current = normalizedIndex;
-    currentScrollRef.current = normalizedIndex;
-    scrollVelocityRef.current = 0;
+    setShowDetailPanel(true);
+  }, []);
+  const handleCloseDetail = useCallback(() => {
+    playTactileTick({ type: "snap" });
+    setShowDetailPanel(false);
   }, []);
 
-  const handleFallbackPrevious = useCallback(() => {
-    selectFallbackIndex(activeIndexRef.current - 1);
-  }, [selectFallbackIndex]);
+  const handleClose = useCallback(() => {
+    playTactileTick({ type: "snap" });
+    if (onClose) onClose();
+    else closePanel("shelf3D");
+  }, [onClose, closePanel]);
 
-  const handleFallbackNext = useCallback(() => {
-    selectFallbackIndex(activeIndexRef.current + 1);
-  }, [selectFallbackIndex]);
-
-  const handleFallbackPlay = useCallback(
-    (index: number) => {
-      selectFallbackIndex(index);
-      void handlePlayShelfItem(index);
-    },
-    [handlePlayShelfItem, selectFallbackIndex]
-  );
+  // 列表开着时翻到云端歌单，停稳后再取曲目
+  const pendingCloudId =
+    showDetailPanel && currentItem?.cloudId && !cloudTracks[currentItem.cloudId]
+      ? currentItem.cloudId
+      : null;
+  useEffect(() => {
+    if (!pendingCloudId) return;
+    const timer = setTimeout(() => void loadCloudTracks(pendingCloudId), 250);
+    return () => clearTimeout(timer);
+  }, [pendingCloudId, loadCloudTracks]);
 
   // WebGL Pointer Events: capture keeps drags coherent outside the canvas; HUD is a sibling
   // above the canvas and is also explicitly excluded if event routing changes in the future.
@@ -1742,7 +1482,13 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
       dragVelocityRef.current = dragVelocityRef.current * 0.6 + instantVelocity * 0.4;
       lastDragTimeRef.current = now;
       prevMouseXRef.current = event.clientX;
-      targetScrollRef.current += deltaScroll;
+      targetScrollRef.current = Math.max(
+        -DRAG_OVERSCROLL,
+        Math.min(
+          shelfItemsRef.current.length - 1 + DRAG_OVERSCROLL,
+          targetScrollRef.current + deltaScroll
+        )
+      );
       if (hasDraggedRef.current && event.pointerType === "touch") event.preventDefault();
     }
 
@@ -1771,12 +1517,8 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
       }
 
       if (wasDragged) {
-        if (cancelled) {
-          targetScrollRef.current = Math.round(targetScrollRef.current);
-        } else {
-          const fling = Math.max(-2.5, Math.min(2.5, dragVelocityRef.current * 0.12));
-          targetScrollRef.current = Math.round(targetScrollRef.current + fling);
-        }
+        const fling = cancelled ? 0 : Math.max(-2.5, Math.min(2.5, dragVelocityRef.current * 0.12));
+        scrollTo(targetScrollRef.current + fling);
         dragVelocityRef.current = 0;
         hasDraggedRef.current = false;
         return;
@@ -1790,7 +1532,10 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
       const raycaster = new THREE.Raycaster();
       raycaster.setFromCamera(new THREE.Vector2(mx, my), cameraRef.current);
       const meshes = cardSlotsRef.current.map((slot) => slot.mesh);
-      const intersects = raycaster.intersectObjects(meshes, false);
+      const intersects = raycaster.intersectObjects(
+        meshes.filter((mesh) => mesh.visible),
+        false
+      );
       if (intersects.length === 0) return;
 
       const hitMesh = intersects[0].object as THREE.Mesh;
@@ -1798,18 +1543,21 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
       if (slotIndex == null) return;
       const slotRelOffset = slotIndex - HALF_WINDOW;
       const scrollPos = currentScrollRef.current;
-      const centerVirtualIndex = Math.round(scrollPos);
+      const centerVirtualIndex = clampIndex(
+        Math.round(scrollPos),
+        Math.max(1, shelfItemsRef.current.length)
+      );
       const fractionalOffset = slotRelOffset - (scrollPos - centerVirtualIndex);
       if (Math.abs(fractionalOffset) < 0.5) {
         const uv = intersects[0].uv;
         if (uv && uv.y < 0.24) void handlePlayCurrent();
         else handleOpenDetail();
       } else {
-        targetScrollRef.current += Math.round(fractionalOffset);
+        scrollTo(centerVirtualIndex + slotRelOffset);
         playCardSelectTick();
       }
     },
-    [handlePlayCurrent, handleOpenDetail]
+    [handlePlayCurrent, handleOpenDetail, scrollTo]
   );
 
   const handlePointerUp = useCallback(
@@ -1931,19 +1679,20 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
     }
   }, []);
 
+  const wheelRef = useRef({ total: 0, time: 0 });
   const handleWheel = useCallback(
     (event: React.WheelEvent) => {
       const target = event.target as HTMLElement;
       if (target.closest(".shelf-hud-interactive, .custom-scrollbar")) return;
-      event.preventDefault();
-      const direction = Math.sign(event.deltaY || event.deltaX);
-      if (webglStatus === "ready") {
-        targetScrollRef.current += direction * 0.85;
-      } else if (direction !== 0) {
-        selectFallbackIndex(activeIndexRef.current + (direction > 0 ? 1 : -1));
-      }
+      const wheel = wheelRef.current;
+      if (event.timeStamp - wheel.time > 200) wheel.total = 0;
+      wheel.time = event.timeStamp;
+      wheel.total += event.deltaY || event.deltaX;
+      if (Math.abs(wheel.total) < WHEEL_STEP) return;
+      step(Math.sign(wheel.total));
+      wheel.total = 0;
     },
-    [webglStatus, selectFallbackIndex]
+    [step]
   );
 
   useEffect(
@@ -1956,23 +1705,18 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
     []
   );
 
-  // 详情面板内整单入队
-  const handleEnqueueAll = useCallback(() => {
-    playCardSelectTick();
-    if (selectedShelfItem?.songs) {
-      selectedShelfItem.songs.forEach((s) => addToQueue(s));
-    }
-  }, [selectedShelfItem, addToQueue]);
-
-  // 详情面板内随机播放
-  const handleShufflePlay = useCallback(() => {
-    playCardSelectTick();
-    if (selectedShelfItem?.songs && selectedShelfItem.songs.length > 0) {
-      const shuffled = [...selectedShelfItem.songs].sort(() => Math.random() - 0.5);
-      setQueue(shuffled);
-      playTrackWithPipeline(shuffled[0]);
-    }
-  }, [selectedShelfItem, playTrackWithPipeline, setQueue]);
+  // 列表开着时 Esc 只收列表。右侧把手也在监听 Esc 关闭整个唱片架，所以要在捕获阶段先拦下
+  useEffect(() => {
+    if (!isOpen || !showDetailPanel) return;
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      handleCloseDetail();
+    };
+    window.addEventListener("keydown", handleEscape, true);
+    return () => window.removeEventListener("keydown", handleEscape, true);
+  }, [isOpen, showDetailPanel, handleCloseDetail]);
 
   // 键盘快捷键监听
   useEffect(() => {
@@ -1980,87 +1724,67 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target instanceof HTMLElement ? e.target : null;
-      if (
-        target?.isContentEditable ||
-        target?.closest(
-          "input, textarea, select, button, a, [role='button'], [role='combobox'], [tabindex]:not([tabindex='-1'])"
-        )
-      )
-        return;
+      if (target?.isContentEditable || target?.closest("input, textarea, select")) return;
+      // 焦点在按钮上时，空格和回车留给按钮自己
+      const onControl = Boolean(target?.closest("button, a, [role='button'], [role='combobox']"));
 
       if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
         e.preventDefault();
-        if (webglStatus === "ready") scrollToRelative(-1);
-        else handleFallbackPrevious();
+        step(-1);
       } else if (e.key === "ArrowRight" || e.key === "ArrowDown") {
         e.preventDefault();
-        if (webglStatus === "ready") scrollToRelative(1);
-        else handleFallbackNext();
-      } else if (e.code === "Space") {
+        step(1);
+      } else if (e.code === "Space" && !onControl) {
         e.preventDefault();
-        handlePlayCurrent();
+        void handlePlayCurrent();
       } else if (e.key.toLowerCase() === "m") {
         e.preventDefault();
         toggleDisplayMode();
-      } else if (e.key.toLowerCase() === "d" || e.key === "Enter") {
+      } else if (e.key.toLowerCase() === "d" || (e.key === "Enter" && !onControl)) {
         e.preventDefault();
         handleOpenDetail();
       } else if (e.key === "Escape") {
         e.preventDefault();
-        if (showDetailPanel) {
-          setShowDetailPanel(false);
-        } else if (onClose) {
-          onClose();
-        } else {
-          closePanel("shelf3D");
-        }
+        handleClose();
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [
-    isOpen,
-    webglStatus,
-    scrollToRelative,
-    handleFallbackPrevious,
-    handleFallbackNext,
-    handlePlayCurrent,
-    toggleDisplayMode,
-    handleOpenDetail,
-    showDetailPanel,
-    onClose,
-    closePanel,
-  ]);
+  }, [isOpen, step, handlePlayCurrent, toggleDisplayMode, handleOpenDetail, handleClose]);
 
   if (!isOpen) return null;
 
-  const displayedActiveIndex = getClampedShelfIndex(activeIndex, activeShelfItems.length);
-  const currentActiveItem = activeShelfItems[displayedActiveIndex];
-
-  // 详情面板过滤后的曲目列表
-  const filteredDetailSongs =
-    selectedShelfItem?.songs?.filter((song) => {
-      if (!trackSearchQuery.trim()) return true;
-      const q = trackSearchQuery.toLowerCase();
-      return song.title.toLowerCase().includes(q) || song.artist.toLowerCase().includes(q);
-    }) || [];
+  // 单曲分类下，列表就是这一类的全部歌曲
+  const browseName = BROWSE_OPTIONS.find((option) => option.type === browseType)?.name ?? "";
+  const isPlaylistView = browseType === "playlists";
+  const cloudState = currentItem?.cloudId ? cloudTracks[currentItem.cloudId] : undefined;
+  const panelSongs = !isPlaylistView
+    ? activeShelfItems.flatMap((item) => item.songs)
+    : Array.isArray(cloudState)
+      ? cloudState
+      : (currentItem?.songs ?? []);
+  const panelStatus = !currentItem?.cloudId
+    ? "ready"
+    : cloudState === "error"
+      ? "error"
+      : cloudState
+        ? "ready"
+        : "loading";
+  const isCurrentPlaying =
+    isAudioPlaying &&
+    Boolean(currentItem?.song) &&
+    currentPlayingSong?.id === currentItem?.song?.id;
 
   return (
     <div
       ref={containerRef}
-      className={`fixed inset-0 z-50 h-[100dvh] min-h-0 w-full ${transparentBg ? "bg-transparent pointer-events-none" : "bg-[#050505]"} flex flex-col justify-between gap-2 overflow-hidden px-2 py-2 select-none sm:gap-3 sm:px-4 ${className}`}
+      className={`fixed inset-0 z-50 flex h-[100dvh] min-h-0 w-full select-none flex-col justify-between overflow-hidden ${transparentBg ? "pointer-events-none bg-transparent" : "bg-surface-base"} ${className}`}
       style={{
         paddingTop: "max(env(safe-area-inset-top), 8px)",
         paddingRight: "max(env(safe-area-inset-right), 8px)",
         paddingBottom: "max(env(safe-area-inset-bottom), 8px)",
         paddingLeft: "max(env(safe-area-inset-left), 8px)",
-        ...(transparentBg
-          ? {}
-          : {
-              background:
-                "radial-gradient(ellipse 74% 65% at 50% 42%, #181511 0%, #0c0b09 58%, #050505 100%)",
-            }),
       }}
       onWheel={handleWheel}
     >
@@ -2074,7 +1798,7 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
         onPointerCancel={handlePointerCancel}
       />
 
-      {webglStatus !== "ready" && (
+      {webglStatus !== "ready" && currentItem && (
         <div
           className="absolute inset-0 z-10 flex items-center justify-center overflow-y-auto px-2 pt-16 pb-20 sm:px-6"
           onPointerDown={handleFallbackPointerDown}
@@ -2086,455 +1810,138 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
         >
           <div className="w-full max-w-6xl">
             <Shelf3DStaticFallback
-              items={activeShelfItems.map(({ id, title, subtitle, cover }) => ({
+              items={activeShelfItems.map(({ id, title, subtitle, covers }) => ({
                 id,
                 title,
                 subtitle,
-                cover,
+                cover: covers[0] ?? "",
               }))}
-              activeIndex={displayedActiveIndex}
+              activeIndex={activeIndex}
               onSelect={selectFallbackIndex}
-              onPlay={handleFallbackPlay}
-              onPrevious={handleFallbackPrevious}
-              onNext={handleFallbackNext}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* ── 顶部暗色剧场控制栏 ── */}
-      <div className="relative z-30 mx-auto flex max-h-[32dvh] w-full max-w-7xl flex-wrap items-center justify-between gap-2 overflow-y-auto rounded-3xl border border-white/[0.11] bg-black/50 px-2 py-2 shadow-[0_16px_42px_rgba(0,0,0,0.55),inset_0_1px_1px_rgba(255,255,255,0.08)] backdrop-blur-2xl shelf-hud-interactive select-none sm:gap-3 sm:px-4 xl:flex-nowrap">
-        {/* 左侧标题与模式 */}
-        <div className="flex max-w-full shrink-0 items-center gap-2.5 sm:gap-3">
-          <div className="flex items-center gap-2 text-white shrink-0">
-            <div className="w-8 h-8 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shadow-[inset_0_1px_1px_rgba(255,255,255,0.4)] shrink-0">
-              <Disc3 className="w-4 h-4 text-white animate-spin-slow" />
-            </div>
-            <div className="shrink-0">
-              <h2 className="text-[13px] font-bold tracking-tight flex items-center gap-1.5 text-white whitespace-nowrap">
-                Mineradio 3D 空间唱片架
-                <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-white/15 text-white/90 border border-white/20 font-semibold font-mono">
-                  v0.2 SPATIAL
-                </span>
-              </h2>
-              <p className="text-[11px] text-white/45 tracking-tight whitespace-nowrap hidden 2xl:block">
-                透明液态玻璃 · 歌单/单曲双模 · PSP 机械齿轮触感
-              </p>
-            </div>
-          </div>
-
-          {/* 模式切换按钮 */}
-          <button
-            type="button"
-            onClick={toggleDisplayMode}
-            className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-2xl border border-white/15 bg-white/10 hover:bg-white/20 text-white transition-all active:scale-95 shadow-[inset_0_1px_1px_rgba(255,255,255,0.25)] shrink-0 whitespace-nowrap cursor-pointer"
-            title="按 M 键快速切换展示模式"
-          >
-            <Layers className="w-3.5 h-3.5 text-white/90 shrink-0" />
-            <span>{displayMode === "stage" ? "舞台展开" : "侧栏透视"}</span>
-            <span className="text-[10px] text-white/40 font-mono hidden xl:inline">
-              ({displayMode === "stage" ? "Stage" : "Side"})
-            </span>
-          </button>
-        </div>
-
-        {/* 中间主分类与歌单切换器 (Playlists vs Tracks vs Favorites vs Recent vs Daily) */}
-        <div className="order-3 flex w-full min-w-0 shrink-0 items-center gap-0.5 overflow-x-auto rounded-2xl border border-white/10 bg-black/40 p-1 sm:gap-1 xl:order-none xl:w-auto">
-          <button
-            type="button"
-            onClick={() => handleBrowseTypeChange("playlists")}
-            className={`flex items-center gap-1.5 text-xs px-2.5 sm:px-3 py-1.5 rounded-xl transition-all shrink-0 whitespace-nowrap cursor-pointer ${
-              browseType === "playlists"
-                ? "bg-white/25 text-white font-bold shadow-[0_2px_12px_rgba(255,255,255,0.15),inset_0_1px_1.5px_rgba(255,255,255,0.45)] border border-white/20"
-                : "text-white/60 hover:text-white"
-            }`}
-          >
-            <FolderHeart className="w-3.5 h-3.5 shrink-0" />
-            <span>全部歌单</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleBrowseTypeChange("tracks")}
-            className={`flex items-center gap-1.5 text-xs px-2.5 sm:px-3 py-1.5 rounded-xl transition-all shrink-0 whitespace-nowrap cursor-pointer ${
-              browseType === "tracks"
-                ? "bg-white/25 text-white font-bold shadow-[0_2px_12px_rgba(255,255,255,0.15),inset_0_1px_1.5px_rgba(255,255,255,0.45)] border border-white/20"
-                : "text-white/60 hover:text-white"
-            }`}
-          >
-            <Music2 className="w-3.5 h-3.5 shrink-0" />
-            <span>全部单曲</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleBrowseTypeChange("favorites")}
-            className={`flex items-center gap-1.5 text-xs px-2.5 sm:px-3 py-1.5 rounded-xl transition-all shrink-0 whitespace-nowrap cursor-pointer ${
-              browseType === "favorites"
-                ? "bg-white/25 text-white font-bold shadow-[0_2px_12px_rgba(255,255,255,0.15),inset_0_1px_1.5px_rgba(255,255,255,0.45)] border border-white/20"
-                : "text-white/60 hover:text-white"
-            }`}
-          >
-            <Heart className="w-3.5 h-3.5 shrink-0" />
-            <span>我的收藏</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleBrowseTypeChange("recent")}
-            className={`flex items-center gap-1.5 text-xs px-2.5 sm:px-3 py-1.5 rounded-xl transition-all shrink-0 whitespace-nowrap cursor-pointer ${
-              browseType === "recent"
-                ? "bg-white/25 text-white font-bold shadow-[0_2px_12px_rgba(255,255,255,0.15),inset_0_1px_1.5px_rgba(255,255,255,0.45)] border border-white/20"
-                : "text-white/60 hover:text-white"
-            }`}
-          >
-            <Clock className="w-3.5 h-3.5 shrink-0" />
-            <span>最近播放</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleBrowseTypeChange("offline")}
-            className={`flex items-center gap-1.5 text-xs px-2.5 sm:px-3 py-1.5 rounded-xl transition-all shrink-0 whitespace-nowrap cursor-pointer ${
-              browseType === "offline"
-                ? "bg-white/25 text-white font-bold shadow-[0_2px_12px_rgba(255,255,255,0.15),inset_0_1px_1.5px_rgba(255,255,255,0.45)] border border-white/20"
-                : "text-white/60 hover:text-white"
-            }`}
-          >
-            <Download className="w-3.5 h-3.5 shrink-0 text-white/65" />
-            <span>离线曲库 {offlineSongs.length > 0 ? `(${offlineSongs.length})` : ""}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleBrowseTypeChange("daily")}
-            className={`flex items-center gap-1.5 text-xs px-2.5 sm:px-3 py-1.5 rounded-xl transition-all shrink-0 whitespace-nowrap cursor-pointer ${
-              browseType === "daily"
-                ? "bg-white/25 text-white font-bold shadow-[0_2px_12px_rgba(255,255,255,0.15),inset_0_1px_1.5px_rgba(255,255,255,0.45)] border border-white/20"
-                : "text-white/60 hover:text-white"
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5 shrink-0" />
-            <span>每日推荐</span>
-          </button>
-        </div>
-
-        {/* 右侧搜索与退出 */}
-        <div className="order-2 flex w-full shrink-0 items-center justify-end gap-2 sm:w-auto xl:order-none">
-          <div className="relative flex items-center shrink-0">
-            <Search className="w-3.5 h-3.5 text-white/40 absolute left-2.5 shrink-0 pointer-events-none" />
-            <input
-              type="text"
-              placeholder="搜索歌单或曲目..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-28 sm:w-36 md:w-44 focus:w-52 transition-all bg-white/10 border border-white/15 rounded-2xl pl-7 pr-7 py-1.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-white/40 shrink-0 shadow-[inset_0_1px_1px_rgba(0,0,0,0.3)]"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2 text-white/40 hover:text-white"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              playTactileTick({ type: "snap" });
-              if (onClose) {
-                onClose();
-              } else {
-                closePanel("shelf3D");
-              }
-            }}
-            className="flex items-center gap-1 text-xs font-semibold text-white/90 hover:text-white bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-2xl border border-white/20 backdrop-blur-md transition-all active:scale-95 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)] shrink-0 whitespace-nowrap cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5 shrink-0" />
-            <span>退出</span>
-          </button>
-        </div>
-      </div>
-
-      {/* ── 3D 二级曲目详情瀑布流面板 (Mineradio 3D Tracklist Billboard) ── */}
-      {showDetailPanel && selectedShelfItem && (
-        <div className="relative z-40 my-auto max-h-[78dvh] w-full max-w-3xl overflow-y-auto rounded-[28px] border border-white/[0.22] bg-black/75 p-4 shadow-[0_32px_90px_rgba(0,0,0,0.95),inset_0_1.5px_2px_rgba(255,255,255,0.35)] backdrop-blur-[64px] backdrop-saturate-[190%] animate-in fade-in zoom-in-95 duration-200 shelf-hud-interactive sm:rounded-[36px] sm:p-6">
-          {/* 面板头部 */}
-          <div className="flex items-start justify-between border-b border-white/10 pb-5 mb-4">
-            <div className="flex items-center gap-5">
-              <div className="relative w-20 h-20 rounded-2xl overflow-hidden bg-white/5 border border-white/20 shadow-xl flex-shrink-0">
-                <img
-                  src={selectedShelfItem.cover || "/default-cover.svg"}
-                  alt={selectedShelfItem.title}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-white/15 text-white/90 border border-white/20 font-semibold uppercase">
-                    {selectedShelfItem.tag}
-                  </span>
-                  <span className="text-[10px] text-white/40">
-                    共 {selectedShelfItem.songs?.length || 0} 首曲目
-                  </span>
-                </div>
-                <h3 className="text-xl font-bold text-white leading-tight mt-1">
-                  {selectedShelfItem.title}
-                </h3>
-                <p className="text-xs text-white/50 mt-1">{selectedShelfItem.subtitle}</p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                playTactileTick({ type: "snap" });
-                setShowDetailPanel(false);
+              onPlay={(index) => {
+                selectFallbackIndex(index);
+                void handlePlayShelfItem(index);
               }}
-              className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white/70 hover:text-white transition-all active:scale-90 border border-white/10"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* 快捷操作条与曲目搜索 */}
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={async () => {
-                  if (selectedShelfItem.id.startsWith("cloud-pl-")) {
-                    const realId = selectedShelfItem.id.replace("cloud-pl-", "");
-                    try {
-                      const res = await fetch(
-                        `/api/playlist/tracks?id=${encodeURIComponent(realId)}&limit=500`
-                      );
-                      if (res.ok) {
-                        const data = await res.json();
-                        if (Array.isArray(data.songs) && data.songs.length > 0) {
-                          setQueue(data.songs);
-                          playSong(data.songs[0]);
-                          return;
-                        }
-                      }
-                    } catch {
-                      /* 忽略：失败时保持当前状态 */
-                    }
-                  }
-
-                  if (selectedShelfItem.songs && selectedShelfItem.songs.length > 0) {
-                    setQueue(selectedShelfItem.songs);
-                    playSong(selectedShelfItem.songs[0]);
-                  }
-                }}
-                className="flex items-center gap-2 bg-white text-black hover:bg-white/90 font-bold text-xs px-4 py-2 rounded-xl shadow-[0_0_20px_rgba(255,255,255,0.35)] transition-all active:scale-95 cursor-pointer"
-              >
-                <Play className="w-3.5 h-3.5 fill-black" />
-                <span>播放整单</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleEnqueueAll}
-                className="flex items-center gap-1.5 bg-white/10 hover:bg-white/15 text-white/90 font-medium text-xs px-3.5 py-2 rounded-xl border border-white/15 transition-all active:scale-95 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)]"
-              >
-                <Plus className="w-3.5 h-3.5 text-white" />
-                <span>整单入队</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleShufflePlay}
-                className="flex items-center gap-1.5 bg-white/10 hover:bg-white/15 text-white/90 font-medium text-xs px-3.5 py-2 rounded-xl border border-white/15 transition-all active:scale-95 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)]"
-              >
-                <Shuffle className="w-3.5 h-3.5 text-white/80" />
-                <span>随机播放</span>
-              </button>
-            </div>
-
-            <div className="relative flex items-center">
-              <Search className="w-3 h-3 text-white/40 absolute left-2.5" />
-              <input
-                type="text"
-                placeholder="搜索歌单内歌曲..."
-                value={trackSearchQuery}
-                onChange={(e) => setTrackSearchQuery(e.target.value)}
-                className="w-44 focus:w-56 transition-all bg-white/10 border border-white/15 rounded-xl pl-7 pr-3 py-1.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-white/40 shadow-[inset_0_1px_1px_rgba(0,0,0,0.3)]"
-              />
-            </div>
-          </div>
-
-          {/* 曲目瀑布流列表 */}
-          <div className="max-h-72 overflow-y-auto space-y-1.5 pr-2 custom-scrollbar">
-            {filteredDetailSongs.length > 0 ? (
-              filteredDetailSongs.map((song, idx) => {
-                const isCurrent = currentPlayingSong?.id === song.id;
-                const isFav = isFavorite(song.id);
-
-                return (
-                  <div
-                    key={song.id || idx}
-                    onClick={() => {
-                      playCardSelectTick();
-                      if (selectedShelfItem.songs) {
-                        setQueue(selectedShelfItem.songs);
-                      }
-                      playTrackWithPipeline(song);
-                    }}
-                    className={`flex items-center justify-between px-3.5 py-2 rounded-2xl border transition-all cursor-pointer ${
-                      isCurrent
-                        ? "bg-white/20 border-white/40 text-white shadow-[0_0_18px_rgba(255,255,255,0.2),inset_0_1px_1px_rgba(255,255,255,0.35)]"
-                        : "bg-white/[0.04] border-white/10 hover:bg-white/[0.08] text-white/80 hover:text-white"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <span className="text-xs font-mono opacity-40 w-5 text-right flex-shrink-0">
-                        {String(idx + 1).padStart(2, "0")}
-                      </span>
-                      <div className="w-9 h-9 rounded-lg overflow-hidden bg-white/5 flex-shrink-0 border border-white/10">
-                        <img
-                          src={song.cover || "/default-cover.svg"}
-                          alt={song.title}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold leading-tight truncate">{song.title}</p>
-                        <p className="text-[11px] opacity-50 truncate">
-                          {song.artist} · {song.album || "Spatial"}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3 flex-shrink-0">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleFavorite(song);
-                        }}
-                        className={`p-1.5 rounded-lg transition-colors ${
-                          isFav ? "text-white" : "text-white/40 hover:text-white"
-                        }`}
-                      >
-                        <Heart className={`w-3.5 h-3.5 ${isFav ? "fill-white" : ""}`} />
-                      </button>
-
-                      {isCurrent && isAudioPlaying ? (
-                        <span className="text-[10px] text-white animate-pulse font-bold tracking-wider">
-                          PLAYING
-                        </span>
-                      ) : null}
-
-                      <button
-                        type="button"
-                        className="p-1.5 rounded-lg bg-white/10 hover:bg-white hover:text-black transition-colors"
-                      >
-                        <Play className="w-3 h-3 fill-current" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })
-            ) : (
-              <div className="py-12 text-center text-white/40 text-xs">暂未找到匹配曲目</div>
-            )}
+              onPrevious={() => step(-1)}
+              onNext={() => step(1)}
+            />
           </div>
         </div>
       )}
 
-      {/* ── 底部暗色剧场控制器 ── */}
-      <div className="relative z-30 mx-auto flex w-full max-w-4xl flex-wrap items-center justify-between gap-1.5 rounded-3xl border border-white/[0.12] bg-black/55 px-2 py-2 shadow-[0_20px_48px_rgba(0,0,0,0.62),inset_0_1px_1px_rgba(255,255,255,0.08)] backdrop-blur-2xl shelf-hud-interactive sm:gap-3 sm:rounded-full sm:px-4 sm:py-2.5">
-        {/* 左侧上一首按钮 */}
-        <button
-          type="button"
-          onClick={() => {
-            if (webglStatus === "ready") scrollToRelative(-1);
-            else handleFallbackPrevious();
-          }}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/80 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)] transition-all hover:bg-white/20 hover:text-white active:scale-90"
-          title="上一张 (Left / Up)"
+      <Shelf3DToolbar
+        displayMode={displayMode}
+        browseType={browseType}
+        query={searchQuery}
+        onToggleMode={toggleDisplayMode}
+        onBrowseTypeChange={handleBrowseTypeChange}
+        onQueryChange={handleQueryChange}
+        onClose={handleClose}
+      />
+
+      {!currentItem && (
+        <p
+          role="status"
+          className="pointer-events-none absolute inset-x-4 top-1/2 z-20 -translate-y-1/2 text-center text-subhead text-fg-tertiary"
         >
-          <ChevronLeft className="w-5 h-5" />
-        </button>
+          {getShelfEmptyText(browseType, searchQuery)}
+        </p>
+      )}
 
-        {/* 中间信息与播放控制 (包含微缩封面、标题与声波) */}
-        <div className="order-2 flex min-w-0 flex-1 flex-wrap items-center justify-center gap-2 sm:gap-3 md:gap-5">
-          {/* 微缩封面与状态 */}
-          <div className="relative hidden h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-white/20 bg-white/10 shadow-md sm:block">
-            <img
-              src={currentActiveItem?.cover || "/default-cover.svg"}
-              alt={currentActiveItem?.title || "Cover"}
-              className="w-full h-full object-cover"
-            />
-          </div>
-
-          <div className="min-w-0 max-w-[132px] text-left sm:max-w-[200px] md:max-w-[280px]">
-            <div className="flex items-center gap-1.5 whitespace-nowrap">
-              <span className="text-[10px] uppercase font-bold tracking-wider text-white/60 whitespace-nowrap">
-                {displayMode === "stage" ? "STAGE FOCUS" : "SIDE FOCUS"}
-              </span>
-              <span className="text-[10px] text-white/35">·</span>
-              <span className="text-[10px] text-white/50 truncate whitespace-nowrap">
-                {currentActiveItem?.tag}
-              </span>
-            </div>
-            <h4 className="text-sm font-bold text-white leading-tight truncate whitespace-nowrap">
-              {currentActiveItem?.title || "未知项目"}
-            </h4>
-            <p className="text-[11px] text-white/45 truncate whitespace-nowrap">
-              {currentActiveItem?.subtitle || "Mineradio Spatial Audio"}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={handlePlayCurrent}
-            className="flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-white px-3 py-2.5 text-xs font-bold text-black shadow-[0_0_25px_rgba(255,255,255,0.35)] transition-all hover:bg-white/90 active:scale-95 sm:px-4 md:px-5"
-          >
-            {currentActiveItem?.type === "song" &&
-            currentPlayingSong?.id === currentActiveItem.song?.id &&
-            isAudioPlaying ? (
-              <>
-                <Pause className="w-3.5 h-3.5 fill-black shrink-0" />
-                <span className="whitespace-nowrap">暂停播放</span>
-              </>
-            ) : (
-              <>
-                <Play className="w-3.5 h-3.5 fill-black shrink-0" />
-                <span className="whitespace-nowrap">
-                  {currentActiveItem?.type === "playlist" ? "播放歌单" : "立即播放"}
-                </span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleOpenDetail}
-            className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 text-xs font-semibold text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)] transition-all hover:bg-white/20 active:scale-95 sm:px-3.5 md:px-4"
-          >
-            <ListMusic className="w-4 h-4 text-white/80 shrink-0" />
-            <span className="whitespace-nowrap">曲目列表</span>
-          </button>
-        </div>
-
-        {/* 右侧下一首按钮 */}
-        <button
-          type="button"
-          onClick={() => {
-            if (webglStatus === "ready") scrollToRelative(1);
-            else handleFallbackNext();
+      {showDetailPanel && (
+        <Shelf3DTrackPanel
+          key={isPlaylistView ? currentItem?.id : browseType}
+          title={isPlaylistView ? (currentItem?.title ?? browseName) : browseName}
+          songs={panelSongs}
+          status={panelStatus}
+          currentSongId={currentPlayingSong?.id}
+          isPlaying={isAudioPlaying}
+          sidePanel={layout.sidePanel}
+          width={layout.panelWidth}
+          top={layout.headerHeight}
+          isFavorite={isFavorite}
+          onToggleFavorite={toggleFavorite}
+          onPlay={(songs, start) => {
+            playCardSelectTick();
+            playFrom(songs, start);
           }}
-          className="order-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/80 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)] transition-all hover:bg-white/20 hover:text-white active:scale-90"
-          title="下一张 (Right / Down)"
+          onShuffle={(songs) => {
+            playCardSelectTick();
+            const shuffled = shuffleSongs(songs);
+            playFrom(shuffled, shuffled[0]);
+          }}
+          onEnqueue={(songs) => {
+            playCardSelectTick();
+            songs.forEach((song) => addToQueue(song));
+            toast.success(`已加入队列：${songs.length} 首`);
+          }}
+          onRetry={() => {
+            if (currentItem?.cloudId) void loadCloudTracks(currentItem.cloudId);
+          }}
+          onClose={handleCloseDetail}
+        />
+      )}
+
+      {currentItem && (
+        <footer
+          className={`shelf-hud-interactive relative z-20 flex w-full items-center justify-center self-start transition-[padding] duration-300 ${
+            layout.compact ? "gap-4" : "flex-col gap-3 pb-2"
+          }`}
+          style={{ paddingRight: layout.offsetX * 2 }}
         >
-          <ChevronRight className="w-5 h-5" />
-        </button>
-      </div>
+          <div
+            className={`min-w-0 ${layout.compact ? "max-w-[45%]" : "w-full max-w-xl px-4 text-center"}`}
+            aria-live="polite"
+          >
+            <h3 className="truncate text-title font-semibold text-fg">{currentItem.title}</h3>
+            <p className="truncate text-body text-fg-tertiary">{currentItem.subtitle}</p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              variant="ghost"
+              className="h-11 w-11"
+              aria-label="上一张"
+              title="上一张（←）"
+              disabled={activeIndex === 0}
+              onClick={() => step(-1)}
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </Button>
+            <Button
+              variant="primary"
+              className="h-11 px-5"
+              icon={
+                isCurrentPlaying ? (
+                  <Pause className="h-4 w-4 fill-current" />
+                ) : (
+                  <Play className="h-4 w-4 fill-current" />
+                )
+              }
+              onClick={() => void handlePlayCurrent()}
+            >
+              {isCurrentPlaying ? "暂停" : "播放"}
+            </Button>
+            <Button
+              className="h-11 px-4"
+              aria-pressed={showDetailPanel}
+              icon={<ListMusic className="h-4 w-4" />}
+              onClick={showDetailPanel ? handleCloseDetail : handleOpenDetail}
+            >
+              曲目
+            </Button>
+            <Button
+              variant="ghost"
+              className="h-11 w-11"
+              aria-label="下一张"
+              title="下一张（→）"
+              disabled={activeIndex >= activeShelfItems.length - 1}
+              onClick={() => step(1)}
+            >
+              <ChevronRight className="h-5 w-5" />
+            </Button>
+          </div>
+        </footer>
+      )}
     </div>
   );
 };
