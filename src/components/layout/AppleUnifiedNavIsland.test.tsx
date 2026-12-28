@@ -171,7 +171,7 @@ describe("AppleUnifiedNavIsland library navigation", () => {
       "交叉淡入",
       "睡眠定时",
       "格式转换",
-      "音频剪辑",
+      "整轨切割",
       "离线缓存",
       "备份恢复",
       "专业工具",

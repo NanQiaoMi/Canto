@@ -286,10 +286,10 @@ export function AppleUnifiedNavIsland({
         },
         {
           id: "ringtoneCutter",
-          label: "音频剪辑",
+          label: "整轨切割",
           icon: <Scissors className="w-4 h-4 text-rose-400" />,
           action: () => openPanel("trackCutter"),
-          desc: "片段截取与导出",
+          desc: "按 CUE 拆分并导出",
         },
         {
           id: "offlineStorage",

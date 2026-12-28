@@ -239,7 +239,7 @@ const FormatConverter: React.FC<FormatConverterProps> = ({ isOpen, onClose }) =>
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
-            className="fixed left-1/2 top-20 -translate-x-1/2 z-50 w-full max-w-2xl"
+            className="fixed inset-x-0 top-20 z-50 mx-auto w-full max-w-2xl"
           >
             <div className="bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-2xl mx-4 overflow-hidden">
               <div className="flex items-center gap-3 p-4 border-b border-white/10">
