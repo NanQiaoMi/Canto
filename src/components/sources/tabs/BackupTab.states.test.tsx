@@ -36,7 +36,7 @@ describe("BackupTab 状态", () => {
     const html = renderToStaticMarkup(<BackupTab />);
     expect(html).not.toContain("data-skeleton");
     expect(html).not.toContain("预设方案拉取失败");
-    expect(html).toContain("开箱即用预设方案");
-    expect(html).toContain("配置备份与导入导出");
+    expect(html).toContain("现成的方案");
+    expect(html).toContain("备份音源设置");
   });
 });

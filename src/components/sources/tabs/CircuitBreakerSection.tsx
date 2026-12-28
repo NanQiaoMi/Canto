@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { RotateCcw, ShieldAlert } from "lucide-react";
 import {
   getCircuitCoolingEntries,
   resetAllCircuitEntries,
@@ -21,27 +20,23 @@ export function CircuitBreakerSection() {
   const handleResetOne = useCallback((entry: CircuitCoolingEntry) => {
     resetCircuitEntry(entry.id);
     setEntries(getCircuitCoolingEntries());
-    setFeedback(`已解除 ${entry.host} 的熔断冷却`);
+    setFeedback(`已恢复 ${entry.host}`);
   }, []);
 
   const handleResetAll = useCallback(() => {
     resetAllCircuitEntries();
     setEntries(getCircuitCoolingEntries());
-    setFeedback("已重置全部熔断冷却记录");
+    setFeedback("已经全部恢复");
   }, []);
 
   return (
-    <section
-      data-testid="circuit-breaker-section"
-      className="space-y-3 rounded-card border border-line bg-surface-content p-4"
-    >
+    <section data-testid="circuit-breaker-section" className="space-y-3 border-t border-line pt-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <ShieldAlert className="h-4 w-4 shrink-0 text-fg-secondary" />
           <div>
-            <h4 className="text-body font-medium text-fg">熔断冷却状态</h4>
-            <p className="text-caption text-fg-tertiary">
-              查看当前触发熔断冷却的音源端点，可按端点解除或全部重置
+            <h4 className="text-title font-bold text-fg">暂时停用的音源</h4>
+            <p className="text-body text-fg-tertiary">
+              连着失败几次会先歇一会儿，也可以现在就放它回来
             </p>
           </div>
         </div>
@@ -49,53 +44,50 @@ export function CircuitBreakerSection() {
           <button
             type="button"
             onClick={handleRefresh}
-            className="rounded-control border border-line px-2.5 py-1 text-caption text-fg-secondary transition-colors hover:bg-white/[0.06] hover:text-fg"
+            className="rounded-control border border-line px-2.5 py-1 text-body text-fg-secondary transition-colors hover:bg-fg/[0.06] hover:text-fg"
           >
-            刷新状态
+            刷新
           </button>
           <button
             type="button"
             onClick={handleResetAll}
             disabled={entries.length === 0}
-            className="inline-flex items-center gap-1 rounded-control border border-line px-2.5 py-1 text-caption text-fg transition-colors hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex items-center gap-1 rounded-control border border-line px-2.5 py-1 text-body text-fg transition-colors hover:bg-fg/[0.06] disabled:cursor-not-allowed disabled:opacity-45"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>全部重置</span>
+            <span>全部恢复</span>
           </button>
         </div>
       </div>
 
       {feedback && (
-        <p role="status" className="text-caption text-fg-secondary">
+        <p role="status" className="text-body text-fg-secondary">
           {feedback}
         </p>
       )}
 
       {entries.length === 0 ? (
-        <p className="text-caption text-fg-tertiary">当前没有处于熔断冷却的音源端点</p>
+        <p className="text-body text-fg-tertiary">现在没有停用的音源。</p>
       ) : (
-        <div className="divide-y divide-line rounded-control border border-line">
+        <div className="divide-y divide-line border-y border-line">
           {entries.map((entry) => (
             <div
               key={entry.id}
-              className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"
+              className="flex flex-wrap items-center justify-between gap-2 py-2.5"
             >
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="truncate font-mono text-caption text-fg">{entry.host}</span>
+                  <span className="truncate font-mono text-body text-fg">{entry.host}</span>
                   <span
                     className={
-                      entry.state === "open"
-                        ? "text-caption text-danger"
-                        : "text-caption text-warning"
+                      entry.state === "open" ? "text-body text-danger" : "text-body text-warning"
                     }
                   >
                     {entry.state === "open"
-                      ? `熔断冷却中 · ${entry.remainingSeconds}s`
-                      : "半开探测"}
+                      ? `停用中，还剩 ${entry.remainingSeconds} 秒`
+                      : "正在试着恢复"}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 text-caption text-fg-tertiary">
+                <div className="flex flex-wrap items-center gap-2 text-body text-fg-tertiary">
                   <span>连续失败 {entry.failures} 次</span>
                   {entry.lastErrorReason && <span>原因：{entry.lastErrorReason}</span>}
                 </div>
@@ -103,9 +95,9 @@ export function CircuitBreakerSection() {
               <button
                 type="button"
                 onClick={() => handleResetOne(entry)}
-                className="shrink-0 rounded-control border border-line px-2.5 py-1 text-caption text-fg transition-colors hover:bg-white/[0.06]"
+                className="shrink-0 rounded-control border border-line px-2.5 py-1 text-body text-fg transition-colors hover:bg-fg/[0.06]"
               >
-                解除熔断
+                恢复
               </button>
             </div>
           ))}

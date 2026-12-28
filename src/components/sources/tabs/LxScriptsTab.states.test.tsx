@@ -14,7 +14,7 @@ describe("LxScriptsTab 状态", () => {
     const { LxScriptsTab } = await import("./LxScriptsTab");
     const html = renderToStaticMarkup(<LxScriptsTab />);
     expect(html).toContain("还没有");
-    expect(html).toContain("添加扩展源");
+    expect(html).toContain("添加脚本");
   });
 
   it("加载中渲染骨架而非空白", async () => {
@@ -38,7 +38,7 @@ describe("LxScriptsTab 状态", () => {
     const html = renderToStaticMarkup(<LxScriptsTab />);
     expect(html).not.toContain("data-skeleton");
     expect(html).not.toContain("重试");
-    expect(html).toContain("洛雪 / 自定义 JS 脚本扩展引擎");
+    expect(html).toContain("已装");
   });
 
   it("新建脚本表单在窄屏堆叠前两项并保留键盘焦点样式", async () => {
@@ -51,14 +51,12 @@ describe("LxScriptsTab 状态", () => {
       await act(async () => root.render(<LxScriptsTab />));
 
       const addButton = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find(
-        (button) => button.textContent?.includes("添加扩展源")
+        (button) => button.textContent?.includes("添加脚本")
       );
       expect(addButton).toBeDefined();
       await act(async () => addButton?.click());
 
-      const nameInput = container.querySelector<HTMLInputElement>(
-        'input[placeholder="例如: 六音无损源 v2"]'
-      );
+      const nameInput = container.querySelector<HTMLInputElement>('input[placeholder="例如 六音"]');
       const formGrid = nameInput?.parentElement?.parentElement;
       expect(formGrid?.className).toContain("grid-cols-1");
       expect(formGrid?.className).toContain("sm:grid-cols-2");

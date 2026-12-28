@@ -233,8 +233,8 @@ export function generateHealthReport(songs: Song[]): HealthReport {
           "missing_file",
           "critical",
           ["rescan", "remove"],
-          "Audio source is missing",
-          "Rescan the library or remove the broken song."
+          "找不到音乐文件",
+          "重新扫描文件夹，或者删掉它"
         )
       );
     }
@@ -247,8 +247,8 @@ export function generateHealthReport(songs: Song[]): HealthReport {
           "missing_metadata",
           "warning",
           ["edit", "ignore"],
-          "Song title or artist is missing",
-          "Edit the metadata before building playlists from this track."
+          "缺歌名或歌手",
+          "在曲库里点「编辑」补上"
         )
       );
     }
@@ -260,8 +260,8 @@ export function generateHealthReport(songs: Song[]): HealthReport {
           "low_quality",
           "warning",
           ["edit", "rescan", "ignore"],
-          "Song duration is invalid",
-          "Rescan the file or correct the metadata duration."
+          "时长不对",
+          "重新扫描，或者在曲库里改时长"
         )
       );
     }
@@ -274,8 +274,8 @@ export function generateHealthReport(songs: Song[]): HealthReport {
           "missing_cover",
           "info",
           ["edit", "ignore"],
-          "Cover image is missing",
-          "Add a cover to make library browsing easier."
+          "没有封面",
+          "在曲库里点「编辑」加一张"
         )
       );
     } else if (song.cover?.startsWith("data:image/") && song.cover.length > 1_000_000) {
@@ -285,8 +285,8 @@ export function generateHealthReport(songs: Song[]): HealthReport {
           "oversized_cover",
           "warning",
           ["edit", "ignore"],
-          "Embedded cover is oversized",
-          "Replace the cover with a smaller image to reduce local storage usage."
+          "封面太大",
+          "换一张小一点的，省地方"
         )
       );
     }
@@ -299,8 +299,8 @@ export function generateHealthReport(songs: Song[]): HealthReport {
           "missing_lyrics",
           "info",
           ["edit", "ignore"],
-          "Lyrics are missing",
-          "Import LRC lyrics for better playback and visualization."
+          "没有歌词",
+          "到「找歌词」里配一份"
         )
       );
     }
@@ -323,8 +323,8 @@ export function generateHealthReport(songs: Song[]): HealthReport {
           "duplicate",
           "warning",
           ["remove", "ignore"],
-          "Duplicate title and artist detected",
-          "Review duplicate songs and remove extra copies."
+          "歌名和歌手都一样",
+          "留一首就够，多的可以删"
         )
       );
     });

@@ -16,10 +16,10 @@ export function LoadingSkeleton({
   const items = Array.from({ length: count }, (_, i) => i);
 
   const variantStyles = {
-    card: "h-24 rounded-2xl",
-    line: "h-4 rounded-full",
+    card: "h-20 rounded-card",
+    line: "h-4 rounded-control",
     circle: "h-10 w-10 rounded-full",
-    "text-block": "h-20 rounded-xl",
+    "text-block": "h-20 rounded-card",
   };
 
   return (
@@ -27,13 +27,8 @@ export function LoadingSkeleton({
       {items.map((i) => (
         <div
           key={i}
-          className={`
-            bg-white/[0.06] relative overflow-hidden
-            ${variantStyles[variant]}
-          `}
-        >
-          <div className="absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-white/[0.06] to-transparent" />
-        </div>
+          className={`animate-pulse bg-fg/[0.08] motion-reduce:animate-none ${variantStyles[variant]}`}
+        />
       ))}
     </div>
   );

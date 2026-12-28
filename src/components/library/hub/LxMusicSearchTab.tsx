@@ -27,6 +27,7 @@ import { useQueueStore } from "@/store/queueStore";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectAddSong, selectImportSongs } from "@/store/selectors/playlistSelectors";
 import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
+import { usePanelStore } from "@/store/panelStore";
 import { useUserAccountStore, PlatformType } from "@/store/userAccountStore";
 import { multiSourceResolver } from "@/services/MultiSourceResolver";
 import { LXRunner } from "@/lib/sources/lxRunner";
@@ -227,7 +228,7 @@ export const LxMusicSearchTab: React.FC = () => {
   const qishuiCookie = useUserAccountStore((state) => state.qishuiCookie);
   const getPlatformCookie = useUserAccountStore((state) => state.getPlatformCookie);
   const setActivePlatform = useUserAccountStore((state) => state.setActivePlatform);
-  const setIsAccountModalOpen = useUserAccountStore((state) => state.setIsAccountModalOpen);
+  const openPanel = usePanelStore((state) => state.openPanel);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -441,7 +442,7 @@ export const LxMusicSearchTab: React.FC = () => {
       if (activeTab !== "all" && activeTab !== "lx_custom") {
         setActivePlatform(activeTab as PlatformType);
       }
-      setIsAccountModalOpen(true);
+      openPanel("accountCenter");
       return;
     }
     handleSearch();
@@ -452,7 +453,7 @@ export const LxMusicSearchTab: React.FC = () => {
     handleSearch,
     invalidatePendingSearch,
     setActivePlatform,
-    setIsAccountModalOpen,
+    openPanel,
   ]);
 
   // 初始加载：仅在有已登录平台或可用脚本时才触发默认搜索
@@ -709,7 +710,7 @@ export const LxMusicSearchTab: React.FC = () => {
             if (!isAllSources) {
               setActivePlatform(activeTab as PlatformType);
             }
-            setIsAccountModalOpen(true);
+            openPanel("accountCenter");
           }}
           className="px-6 py-2.5 bg-ink text-paper hover:bg-ink/85 text-caption font-semibold tracking-tight flex items-center gap-2 cursor-pointer transition-all"
         >

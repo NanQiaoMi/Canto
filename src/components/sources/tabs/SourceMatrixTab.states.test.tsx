@@ -94,7 +94,7 @@ describe("SourceMatrixTab 状态", () => {
     expect(html).not.toContain("data-skeleton");
     expect(html).not.toContain("上游配置拉取失败");
     expect(html).toContain("网易云音乐");
-    expect(html).toContain("核心播放链路模式");
+    expect(html).toContain("播放时去哪里找歌");
   });
 
   it("展开音源设置时窄屏字段使用单列布局", async () => {

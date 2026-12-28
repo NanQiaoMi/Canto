@@ -17,14 +17,14 @@ export interface ErrorBannerProps {
  */
 export function ErrorBanner({ message, onRetry, children }: ErrorBannerProps) {
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/25 bg-rose-500/[0.06] px-4 py-2.5">
-      <span className="text-[12.5px] text-rose-200">{message}</span>
-      <div className="flex gap-2 shrink-0">
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-l-4 border-danger py-2 pl-4">
+      <span className="text-body text-danger">{message}</span>
+      <div className="flex shrink-0 items-center gap-3">
         {onRetry && (
           <button
             type="button"
             onClick={onRetry}
-            className="h-7 px-3 rounded-full bg-white/10 hover:bg-white/20 text-[12px] text-white transition-colors"
+            className="h-7 rounded-control border border-line-strong px-3 text-caption font-bold text-fg transition-colors hover:bg-fg/[0.06]"
           >
             重试
           </button>

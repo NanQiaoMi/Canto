@@ -64,7 +64,7 @@ async function renderPanel() {
 }
 
 function tab(label: string) {
-  const found = Array.from(container!.querySelectorAll('[role="tab"]')).find((el) =>
+  const found = Array.from(container!.querySelectorAll("button[aria-pressed]")).find((el) =>
     el.textContent?.includes(label)
   );
   if (!found) throw new Error(`tab ${label} not found`);
@@ -76,7 +76,7 @@ describe("ListeningHistory (merged 听歌记录 panel)", () => {
     const view = await renderPanel();
 
     expect(view.textContent).toContain("听歌记录");
-    expect(tab("最近播放").getAttribute("aria-selected")).toBe("true");
+    expect(tab("最近播放").getAttribute("aria-pressed")).toBe("true");
     expect(view.textContent).toContain("Recently Played Song");
   });
 
@@ -84,7 +84,7 @@ describe("ListeningHistory (merged 听歌记录 panel)", () => {
     const view = await renderPanel();
 
     await act(async () => tab("排行").click());
-    expect(tab("排行").getAttribute("aria-selected")).toBe("true");
+    expect(tab("排行").getAttribute("aria-pressed")).toBe("true");
     expect(view.textContent).toContain("还没有听歌记录");
     expect(view.textContent).not.toContain("Recently Played Song");
 

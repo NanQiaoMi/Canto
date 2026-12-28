@@ -51,7 +51,7 @@ export function SettingRow({
 
       <span className="flex-1 min-w-0">
         <span className="flex items-center gap-2">
-          <span className="text-[13.5px] font-medium text-fg truncate" title={description ?? title}>
+          <span className="text-subhead font-bold text-fg truncate" title={description ?? title}>
             {title}
           </span>
           {badge && (
@@ -61,7 +61,7 @@ export function SettingRow({
           )}
         </span>
         {subtitle && (
-          <span className="block mt-0.5 text-[12px] text-fg-tertiary truncate">{subtitle}</span>
+          <span className="block mt-0.5 text-body text-fg-tertiary truncate">{subtitle}</span>
         )}
       </span>
 
@@ -81,7 +81,7 @@ export function SettingRow({
   return (
     <div className="border-b border-line last:border-b-0">
       <div
-        className={`flex items-center py-3 pr-4 ${
+        className={`flex items-center gap-4 py-3 ${
           interactive ? "transition-colors hover:bg-fg/[0.04]" : ""
         }`}
       >
@@ -90,12 +90,12 @@ export function SettingRow({
             type="button"
             onClick={onToggle}
             aria-expanded={expandable ? Boolean(expanded) : undefined}
-            className="flex-1 min-w-0 flex items-center gap-3 pl-4 text-left"
+            className="flex-1 min-w-0 flex items-center gap-3 text-left"
           >
             {body}
           </button>
         ) : (
-          <div className="flex-1 min-w-0 flex items-center gap-3 pl-4">{body}</div>
+          <div className="flex-1 min-w-0 flex items-center gap-3">{body}</div>
         )}
 
         {/* 控件自身通常就是 button：留在整行 button 里会触发 React 的嵌套告警，
@@ -103,7 +103,7 @@ export function SettingRow({
         {control && <div className="shrink-0">{control}</div>}
       </div>
 
-      {expandable && expanded && <div className="px-4 pb-4 -mt-1">{children}</div>}
+      {expandable && expanded && <div className="pb-4">{children}</div>}
     </div>
   );
 }

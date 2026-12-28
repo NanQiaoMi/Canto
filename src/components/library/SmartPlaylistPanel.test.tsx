@@ -48,12 +48,6 @@ type EmotionStoreSnapshot = {
   emotionMap: Record<string, { x: number; y: number }>;
 };
 
-vi.mock("framer-motion", () => ({
-  motion: {
-    div: "div",
-  },
-}));
-
 vi.mock("@/store/playlistStore", () => ({
   usePlaylistStore: (selector: (state: { songs: typeof songs }) => unknown) => selector({ songs }),
 }));
@@ -122,8 +116,10 @@ describe("SmartPlaylistPanel", () => {
     const root = createRoot(container);
     await act(async () => root.render(<SmartPlaylistPanel isOpen onClose={() => undefined} />));
 
-    expect(container.querySelectorAll("section h4")).toHaveLength(8);
-    for (const tab of ["系统歌单", "自定义规则", "导入导出"]) {
+    for (const name of ["最近添加", "常听的歌", "从未播放", "平静舒服"]) {
+      expect(container.textContent).toContain(name);
+    }
+    for (const tab of ["现成的", "自己定规则", "导入导出"]) {
       const button = [...container.querySelectorAll("button")].find(
         (item) => item.textContent?.trim() === tab
       );
@@ -134,7 +130,7 @@ describe("SmartPlaylistPanel", () => {
     await act(async () => root.unmount());
   });
 
-  it("shows operator chips and a live draft preview count in the rule editor", async () => {
+  it("shows the ways to compare and a live draft preview count in the rule editor", async () => {
     const { SmartPlaylistPanel } = await import("./SmartPlaylistPanel");
     const container = document.createElement("div");
     document.body.appendChild(container);
@@ -145,18 +141,16 @@ describe("SmartPlaylistPanel", () => {
     });
 
     const rulesTab = Array.from(container.querySelectorAll("button")).find(
-      (button) => button.textContent?.trim() === "自定义规则"
+      (button) => button.textContent?.trim() === "自己定规则"
     );
 
     await act(async () => {
       rulesTab?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
 
-    expect(container.textContent).toContain("匹配方式");
     expect(container.textContent).toContain("包含");
     expect(container.textContent).toContain("等于");
-    expect(container.textContent).toContain("规则预览");
-    expect(container.textContent).toContain("匹配 2 首歌曲");
+    expect(container.textContent).toContain("单看这条，曲库里有 2 首符合");
     // 已有规则也显示中文字段与匹配方式，而不是内部键名
     expect(container.textContent).toContain("歌手 包含 M83");
 

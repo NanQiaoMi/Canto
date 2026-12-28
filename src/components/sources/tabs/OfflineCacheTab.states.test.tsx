@@ -57,7 +57,7 @@ describe("OfflineCacheTab 状态", () => {
 
     await mount();
 
-    expect(container.innerHTML).toContain("正在读取本地 IndexedDB 缓存数据库");
+    expect(container.innerHTML).toContain("正在读取缓存");
 
     await act(async () => {
       release([]);
@@ -79,6 +79,6 @@ describe("OfflineCacheTab 状态", () => {
     const { OfflineCacheTab } = await import("./OfflineCacheTab");
     const html = renderToStaticMarkup(<OfflineCacheTab />);
     expect(html).not.toContain("IndexedDB 打不开");
-    expect(html).toContain("已缓存歌曲总数");
+    expect(html).toContain("已存");
   });
 });

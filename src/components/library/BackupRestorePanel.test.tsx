@@ -6,23 +6,6 @@ import { useBackupRestoreStore } from "@/store/backupRestoreStore";
 import backupV5 from "@/store/__fixtures__/backup-v5.json";
 import { BackupRestorePanel } from "./BackupRestorePanel";
 
-vi.mock("framer-motion", () => ({
-  motion: new Proxy(
-    {},
-    {
-      get: (_target, tag: string) => {
-        const Component = ({
-          children,
-          ...props
-        }: React.HTMLAttributes<HTMLElement> & { children?: React.ReactNode }) =>
-          React.createElement(tag, props, children);
-        Component.displayName = "motion." + tag;
-        return Component;
-      },
-    }
-  ),
-}));
-
 const LEGACY_BODY = {
   version: "4.0.0",
   createdAt: 1700000000000,
@@ -119,26 +102,26 @@ describe("BackupRestorePanel (S1-2b)", () => {
     registerBackup("legacy", "旧版本备份", "4.0.0", LEGACY_BODY);
     const element = await renderPanel();
 
-    await clickButton("恢复数据");
+    await clickButton("恢复");
     await clickButton("旧版本备份");
 
-    expect(element.textContent).toContain("旧版本槽位不会恢复");
-    expect(element.textContent).toContain("sleep-timer-store");
-    expect(element.textContent).toContain("playlist-store");
+    expect(element.textContent).toContain("这些旧版本的内容不会恢复");
+    expect(element.textContent).toContain("旧版睡眠定时");
+    expect(element.textContent).toContain("旧版歌单");
   });
 
   it("does not render dead keys for a v5 backup preview", async () => {
     registerBackup("modern", "新备份", "5.0.0", backupV5);
     const element = await renderPanel();
 
-    await clickButton("恢复数据");
+    await clickButton("恢复");
     await clickButton("新备份");
 
-    expect(element.textContent).toContain("audio-store-v4");
-    expect(element.textContent).toContain("queue-store-v5");
-    expect(element.textContent).not.toContain("gesture-store");
-    expect(element.textContent).not.toContain("sleep-timer-store");
-    expect(element.textContent).not.toContain("playlist-store");
+    expect(element.textContent).toContain("播放设置");
+    expect(element.textContent).toContain("接着放和听歌记录");
+    expect(element.textContent).not.toContain("旧版手势设置");
+    expect(element.textContent).not.toContain("旧版睡眠定时");
+    expect(element.textContent).not.toContain("旧版歌单");
   });
 
   it("shows the restore report and reload action after a restore", async () => {
@@ -153,11 +136,11 @@ describe("BackupRestorePanel (S1-2b)", () => {
     });
 
     const element = await renderPanel();
-    await clickButton("恢复数据");
+    await clickButton("恢复");
 
     expect(element.textContent).toContain("已恢复 2 项");
     expect(element.textContent).toContain("1 项未恢复");
-    expect(element.textContent).toContain("sleep-timer-store");
+    expect(element.textContent).toContain("旧版睡眠定时");
     expect(element.textContent).toContain("立即刷新");
 
     await clickButton("立即刷新");

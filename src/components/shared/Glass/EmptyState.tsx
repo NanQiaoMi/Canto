@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import { motion } from "framer-motion";
 
 interface EmptyStateProps {
   icon?: React.ReactNode;
@@ -27,22 +26,18 @@ export function EmptyState({
   className = "",
 }: EmptyStateProps) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      className={`flex flex-col items-center justify-center py-16 px-6 text-center ${className}`}
-    >
-      {icon && <div className="text-white/20 mb-4">{icon}</div>}
-      <h3 className="text-white/60 text-base font-medium mb-1">{title}</h3>
-      {description && <p className="text-white/30 text-sm max-w-xs">{description}</p>}
+    <div className={`flex flex-col items-start py-6 ${className}`}>
+      {icon && <div className="mb-4 text-fg-tertiary">{icon}</div>}
+      <h3 className="text-title font-bold text-fg">{title}</h3>
+      {description && <p className="mt-1 max-w-md text-body text-fg-secondary">{description}</p>}
       {(action || actionLabel || secondaryActionLabel) && (
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+        <div className="mt-5 flex flex-wrap items-center gap-4">
           {action}
           {actionLabel && (
             <button
               type="button"
               onClick={onAction}
-              className="rounded-xl bg-white px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-white/90"
+              className="rounded-control bg-emphasis px-4 py-2 text-body font-bold text-emphasis-contrast transition-colors hover:bg-emphasis/90"
             >
               {actionLabel}
             </button>
@@ -51,13 +46,13 @@ export function EmptyState({
             <button
               type="button"
               onClick={onSecondaryAction}
-              className="rounded-xl bg-white/10 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-white/20"
+              className="rounded-control border border-line-strong px-4 py-2 text-body font-bold text-fg transition-colors hover:bg-fg/[0.06]"
             >
               {secondaryActionLabel}
             </button>
           )}
         </div>
       )}
-    </motion.div>
+    </div>
   );
 }

@@ -12,7 +12,7 @@ export const hasCover = (cover: string | undefined): cover is string =>
   Boolean(cover) && !cover!.includes("default-cover");
 
 /** 存下来的播放列表不带封面：先从曲库和离线记录里借 */
-export function useKnownCovers(list: Song[]): Song[] {
+export function useKnownCovers<T extends { id: string; cover?: string }>(list: T[]): T[] {
   const songs = usePlaylistStore((state) => state.songs);
   const offlineRecords = useOfflineDownloadStore((state) => state.offlineRecords);
 

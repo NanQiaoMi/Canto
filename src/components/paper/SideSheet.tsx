@@ -196,6 +196,10 @@ interface SongRowProps extends React.HTMLAttributes<HTMLDivElement> {
   title: string;
   note: React.ReactNode;
   cover?: string;
+  /** 没有封面的一行（歌词、备份、规则） */
+  noCover?: boolean;
+  /** 正在用的那一行 */
+  current?: boolean;
   number?: number;
   /** 平时右边的字，一般是时长 */
   meta?: React.ReactNode;
@@ -204,23 +208,45 @@ interface SongRowProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 /** 一首歌一行。整行可点；键盘走到歌名上按回车是一样的 */
-export function SongRow({ title, note, cover, number, meta, tools, ...rest }: SongRowProps) {
+export function SongRow({
+  title,
+  note,
+  cover,
+  noCover,
+  current,
+  number,
+  meta,
+  tools,
+  ...rest
+}: SongRowProps) {
   return (
-    <div {...rest} className={`${styles.row} ${styles.song}`}>
+    <div
+      {...rest}
+      aria-current={current || undefined}
+      className={`${styles.row} ${styles.song} ${rest.onClick ? "" : styles.still}`}
+    >
       {number !== undefined && <span className={styles.number}>{number}</span>}
-      <span className={styles.cover}>
-        <CoverImage
-          src={cover?.trim()}
-          alt={title}
-          size="sm"
-          sizes="50px"
-          className="object-cover"
-        />
-      </span>
+      {!noCover && (
+        <span className={styles.cover}>
+          <CoverImage
+            src={cover?.trim()}
+            alt={title}
+            size="sm"
+            sizes="50px"
+            className="object-cover"
+          />
+        </span>
+      )}
       <div className={styles.text}>
-        <button type="button" className={styles.name} title={title}>
-          {title}
-        </button>
+        {rest.onClick ? (
+          <button type="button" className={styles.name} title={title}>
+            {title}
+          </button>
+        ) : (
+          <b className={styles.name} title={title}>
+            {title}
+          </b>
+        )}
         <span className={styles.note}>{note}</span>
       </div>
       {meta && <span className={styles.meta}>{meta}</span>}
@@ -229,6 +255,27 @@ export function SongRow({ title, note, cover, number, meta, tools, ...rest }: So
           {tools}
         </div>
       )}
+    </div>
+  );
+}
+
+/** 一段正在进行的事：说明、百分比和一条横线 */
+export function ProgressLine({ label, percent }: { label: string; percent: number }) {
+  const value = Math.round(Math.max(0, Math.min(100, percent)));
+  return (
+    <div className={styles.progress}>
+      <span>{label}</span>
+      <span>{value}%</span>
+      <div
+        role="progressbar"
+        aria-label={label}
+        aria-valuenow={value}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        className={styles.track}
+      >
+        <div style={{ width: `${value}%` }} />
+      </div>
     </div>
   );
 }

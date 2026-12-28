@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { LxMusicSearchTab } from "./LxMusicSearchTab";
 import { useDataManagerStore } from "@/store/useDataManagerStore";
+import { usePanelStore } from "@/store/panelStore";
 import { useUserAccountStore } from "@/store/userAccountStore";
 
 const searchOnlineMusicSegmentedMock = vi.hoisted(() =>
@@ -291,7 +292,7 @@ describe("LxMusicSearchTab", () => {
       loginButton?.click();
     });
 
-    expect(useUserAccountStore.getState().isAccountModalOpen).toBe(true);
+    expect(usePanelStore.getState().panels.accountCenter).toBe(true);
   });
 
   it("ignores an older resolve after a newer keyword and source-tab search succeeds", async () => {

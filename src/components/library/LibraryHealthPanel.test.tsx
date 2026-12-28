@@ -84,10 +84,9 @@ describe("LibraryHealthPanel", () => {
       <LibraryHealthPanel isOpen={true} onClose={() => undefined} />
     );
 
-    expect(html).toContain("Health status");
-    expect(html).toContain("Empty library");
-    expect(html).toContain("Import songs before cleanup checks");
-    expect(html).toContain("Scan folder");
+    expect(html).toContain("曲库还是空的");
+    expect(html).toContain("先导入音乐");
+    expect(html).not.toContain("开始检查");
   });
 
   it("renders an immediate healthy status after a clean scan", async () => {
@@ -100,10 +99,9 @@ describe("LibraryHealthPanel", () => {
       <LibraryHealthPanel isOpen={true} onClose={() => undefined} />
     );
 
-    expect(html).toContain("Health status");
-    expect(html).toContain("Healthy library");
-    expect(html).toContain("No active issues in the latest scan");
-    expect(html).toContain("Run weekly check");
+    expect(html).toContain("没有问题");
+    expect(html).toContain("1 首歌里，1 首没问题");
+    expect(html).toContain("再查一次");
   });
 
   it("renders an immediate attention-needed status when issues are present", async () => {
@@ -116,9 +114,8 @@ describe("LibraryHealthPanel", () => {
       <LibraryHealthPanel isOpen={true} onClose={() => undefined} />
     );
 
-    expect(html).toContain("Health status");
-    expect(html).toContain("Needs attention");
-    expect(html).toContain("Review and resolve active library issues");
-    expect(html).toContain("Resolve 1 broken path");
+    expect(html).toContain("有些歌要处理");
+    expect(html).toContain("找不到文件，1 首");
+    expect(html).toContain("1 首歌放不出来");
   });
 });

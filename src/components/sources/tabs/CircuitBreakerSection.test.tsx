@@ -36,10 +36,10 @@ describe("CircuitBreakerSection", () => {
 
     const section = container.querySelector('[data-testid="circuit-breaker-section"]');
     expect(section).not.toBeNull();
-    expect(section?.textContent).toContain("当前没有处于熔断冷却的音源端点");
+    expect(section?.textContent).toContain("现在没有停用的音源");
 
     const resetAllBtn = Array.from(section?.querySelectorAll("button") ?? []).find((b) =>
-      b.textContent?.includes("全部重置")
+      b.textContent?.includes("全部恢复")
     ) as HTMLButtonElement | undefined;
     expect(resetAllBtn?.disabled).toBe(true);
   });
@@ -55,21 +55,21 @@ describe("CircuitBreakerSection", () => {
 
     expect(container.textContent).toContain("http://localhost:3000/api/qq");
     expect(container.textContent).toContain("music.163.com");
-    expect(container.textContent).toContain("熔断冷却中");
+    expect(container.textContent).toContain("停用中");
 
-    const singleResetButtons = Array.from(container.querySelectorAll("button")).filter((b) =>
-      b.textContent?.includes("解除熔断")
+    const singleResetButtons = Array.from(container.querySelectorAll("button")).filter(
+      (b) => b.textContent === "恢复"
     );
     expect(singleResetButtons).toHaveLength(2);
 
     await act(async () => {
       singleResetButtons[0].dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
-    expect(container.querySelector('[role="status"]')?.textContent).toContain("已解除");
+    expect(container.querySelector('[role="status"]')?.textContent).toContain("已恢复");
 
     endpointCircuitBreaker.recordFailure("y.qq.com", "timeout");
     const refreshBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.includes("刷新状态")
+      b.textContent?.includes("刷新")
     );
     await act(async () => {
       refreshBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -77,14 +77,12 @@ describe("CircuitBreakerSection", () => {
     expect(container.textContent).toContain("y.qq.com");
 
     const resetAllBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.includes("全部重置")
+      b.textContent?.includes("全部恢复")
     );
     await act(async () => {
       resetAllBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
-    expect(container.querySelector('[role="status"]')?.textContent).toContain(
-      "已重置全部熔断冷却记录"
-    );
-    expect(container.textContent).toContain("当前没有处于熔断冷却的音源端点");
+    expect(container.querySelector('[role="status"]')?.textContent).toContain("已经全部恢复");
+    expect(container.textContent).toContain("现在没有停用的音源");
   });
 });

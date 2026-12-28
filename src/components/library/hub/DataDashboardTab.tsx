@@ -145,7 +145,7 @@ export const DataDashboardTab: React.FC<DataDashboardTabProps> = ({
       <section className="mb-7" aria-labelledby="storage-quota-heading">
         <div className="flex min-w-0 items-end justify-between gap-3 px-1 mb-2">
           <div className="min-w-0">
-            <h3 id="storage-quota-heading" className="text-subhead font-bold text-fg">
+            <h3 id="storage-quota-heading" className="text-title font-bold text-fg">
               存储与配额
             </h3>
             <p className="mt-1 text-caption leading-relaxed text-fg-tertiary">

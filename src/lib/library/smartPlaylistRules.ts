@@ -28,7 +28,7 @@ export const SMART_PLAYLIST_OPERATOR_OPTIONS: SmartPlaylistRuleOption<SmartPlayl
     { value: "notEquals", label: "不等于" },
     { value: "greaterThan", label: "大于" },
     { value: "lessThan", label: "小于" },
-    { value: "inQuadrant", label: "属于象限" },
+    { value: "inQuadrant", label: "是" },
   ];
 
 export const DEFAULT_SMART_PLAYLIST_RULE_DRAFT: SmartPlaylistRuleDraft = {

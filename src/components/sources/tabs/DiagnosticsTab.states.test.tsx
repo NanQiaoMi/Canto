@@ -65,7 +65,7 @@ describe("DiagnosticsTab 状态", () => {
       />
     );
     expect(html).not.toContain("data-skeleton");
-    expect(html).toContain("多音源全链路健康体检仪");
+    expect(html).toContain("每个音源连得上吗");
     expect(html).toContain('aria-valuenow="42"');
     expect(html).toContain("网易云音乐");
   });

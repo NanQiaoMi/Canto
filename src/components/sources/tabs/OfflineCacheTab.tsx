@@ -1,13 +1,12 @@
 "use client";
 
 import React, { useState, useCallback, useMemo } from "react";
-import { RefreshCw, Trash2, Play } from "lucide-react";
 import { useNetworkAudioCache } from "@/hooks/useNetworkAudioCache";
 import { getAllCachedAudioMeta, CachedNetworkAudioMeta } from "@/services/networkAudioCache";
 import { useAudioStore } from "@/store/audioStore";
 import { ErrorBanner } from "@/components/ui/settings";
 import { EmptyState } from "@/components/shared/Glass";
-import { Surface, Button } from "@/components/ui/base";
+import { Button } from "@/components/ui/base";
 
 /**
  * 离线缓存页不接外壳的 loading/error：那是「音源配置同步」的状态，
@@ -31,7 +30,7 @@ export function OfflineCacheTab() {
     } catch (e) {
       // 以前这里静默吞掉异常并置空列表，读失败看起来就像「缓存被清空了」。
       // 现在保留上一次已知的列表，只把失败原因挂到横幅上交给用户决定是否重试。
-      setLoadError(e instanceof Error ? e.message : "读取本地缓存数据库失败");
+      setLoadError(e instanceof Error ? e.message : "没能读出缓存");
     } finally {
       setIsLoading(false);
     }
@@ -59,7 +58,7 @@ export function OfflineCacheTab() {
   };
 
   const handleClearAll = async () => {
-    if (window.confirm("确定要清空所有本地离线音频缓存吗？清空后再次播放将重新联网下载。")) {
+    if (window.confirm("清空所有缓存的歌？下次播放会重新下载。")) {
       await clearAllCache();
       await loadSongs();
     }
@@ -70,7 +69,7 @@ export function OfflineCacheTab() {
     playSong({
       id: item.songId,
       title: item.title || "未知歌曲",
-      artist: item.artist || "未知艺术家",
+      artist: item.artist || "未知歌手",
       album: item.album,
       duration: item.duration || 0,
       cover: item.cover,
@@ -87,28 +86,10 @@ export function OfflineCacheTab() {
   return (
     <>
       <div className="space-y-4">
-        {/* Overview Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <Surface level="content" className="p-4 border border-line">
-            <div className="text-caption text-fg-tertiary">已缓存歌曲总数</div>
-            <div className="text-title font-semibold text-fg mt-1 tabular-nums">
-              {stats.count} <span className="text-caption font-normal text-fg-tertiary">首</span>
-            </div>
-          </Surface>
-
-          <Surface level="content" className="p-4 border border-line">
-            <div className="text-caption text-fg-tertiary">占用本地磁盘</div>
-            <div className="text-title font-semibold text-fg mt-1 tabular-nums">
-              {stats.totalSizeMB}{" "}
-              <span className="text-caption font-normal text-fg-tertiary">MB / 4000 MB</span>
-            </div>
-          </Surface>
-
-          <Surface level="content" className="p-4 border border-line">
-            <div className="text-caption text-fg-tertiary">离线播放特性</div>
-            <div className="text-subhead font-semibold text-fg mt-1">本地直读 · 自动 LRU</div>
-          </Surface>
-        </div>
+        <p className="text-subhead text-fg-secondary">
+          网上的歌放过一次就会存在这台电脑上，下次直接放。已存 {stats.count} 首，占{" "}
+          {stats.totalSizeMB} MB，最多用 4000 MB，满了先清掉最久没听的。
+        </p>
 
         {/* Action Header & Search */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
@@ -118,30 +99,22 @@ export function OfflineCacheTab() {
               placeholder="搜索已缓存的歌名或歌手..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full sm:max-w-xs bg-surface-content border border-line rounded-control px-3 py-1.5 text-caption text-fg placeholder:text-fg-tertiary focus:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 focus-visible:border-emphasis/50"
+              className="w-full sm:max-w-xs bg-surface-content border border-line rounded-control px-3 py-1.5 text-body text-fg placeholder:text-fg-tertiary focus:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 focus-visible:border-emphasis/50"
             />
             <Button
               variant="secondary"
-              size="sm"
               onClick={() => {
                 refreshStats();
                 loadSongs();
               }}
-              aria-label="刷新列表"
-              title="刷新列表"
-              icon={<RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />}
-            />
+            >
+              刷新
+            </Button>
           </div>
 
           {stats.count > 0 && (
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={handleClearAll}
-              icon={<Trash2 className="w-3.5 h-3.5" />}
-              className="self-end sm:self-auto"
-            >
-              清空全部离线缓存
+            <Button variant="danger" onClick={handleClearAll} className="self-end sm:self-auto">
+              全部清空
             </Button>
           )}
         </div>
@@ -150,28 +123,20 @@ export function OfflineCacheTab() {
             顶部统计卡保留在上方，仅替换列表区。
             错误不再阻断：横幅挂在列表容器之上，不遮挡本地已缓存数据。 */}
         {errorBanner}
-        <Surface level="content" className="border border-line overflow-hidden">
+        <div className="border-t border-line">
           {isLoading ? (
-            <div className="py-12 flex flex-col items-center justify-center text-fg-tertiary text-caption gap-2">
-              <RefreshCw className="w-5 h-5 animate-spin" />
-              <span>正在读取本地 IndexedDB 缓存数据库...</span>
-            </div>
+            <p className="py-6 text-subhead text-fg-tertiary">正在读取缓存</p>
           ) : cachedSongs.length === 0 && loadError ? (
             // 读失败时不再冒充「还没有缓存」——那是把故障说成了空库。
-            <div className="py-12 text-center text-fg-tertiary text-caption">
-              本地缓存数据库读取失败，请点上方「重试」重新载入
+            <div className="py-6 text-subhead text-fg-tertiary">
+              没能读出缓存，点上面的「重试」再来一次
             </div>
           ) : cachedSongs.length === 0 ? (
-            <EmptyState
-              title="还没有缓存的歌曲"
-              description="播放网络歌曲后，系统会自动在后台完成二进制无损缓存"
-            />
+            <EmptyState title="还没有缓存的歌曲" description="放一首网上的歌，放完就会存在这里" />
           ) : filteredSongs.length === 0 ? (
-            <div className="py-12 text-center text-fg-tertiary text-caption">
-              没有匹配的缓存歌曲
-            </div>
+            <div className="py-6 text-subhead text-fg-tertiary">没有匹配的缓存歌曲</div>
           ) : (
-            <div className="divide-y divide-white/[0.06] max-h-[320px] overflow-y-auto custom-scrollbar">
+            <div className="divide-y divide-line">
               {filteredSongs.map((item) => {
                 const sizeMB = item.fileSize ? (item.fileSize / 1024 / 1024).toFixed(1) : "0.0";
                 const cachedTimeStr = item.cachedAt
@@ -183,37 +148,26 @@ export function OfflineCacheTab() {
                 return (
                   <div
                     key={item.cacheKey || `${item.source || "cache"}:${item.songId}`}
-                    className="px-4 py-3 flex items-center justify-between hover:bg-white/[0.03] transition-colors"
+                    className="flex items-center justify-between gap-4 py-3"
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
                       <Button
                         variant="secondary"
-                        size="sm"
                         onClick={() => handlePlaySong(item)}
-                        aria-label="立即离线播放"
-                        title="立即离线播放"
-                        icon={<Play className="w-3.5 h-3.5 fill-current ml-0.5" />}
-                        className="w-8 h-8 p-0 shrink-0"
-                      />
+                        className="shrink-0"
+                      >
+                        播放
+                      </Button>
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <span className="text-body font-medium text-fg truncate">
+                          <span className="text-subhead font-medium text-fg truncate">
                             {item.title || "未知曲目"}
                           </span>
-                          <span className="text-caption px-1.5 py-0.5 rounded-control bg-surface-base border border-line text-fg-secondary font-mono">
-                            {displaySource}
-                          </span>
-                          <span className="text-caption px-1.5 py-0.5 rounded-control bg-surface-base border border-line text-fg-secondary font-mono">
-                            {displayFormat}
-                          </span>
                         </div>
-                        <div className="text-caption text-fg-tertiary truncate flex items-center gap-2 mt-0.5">
-                          <span>{item.artist || "未知艺术家"}</span>
-                          <span>·</span>
-                          <span>{sizeMB} MB</span>
-                          <span>·</span>
-                          <span>缓存于 {cachedTimeStr}</span>
+                        <div className="text-body text-fg-tertiary truncate mt-0.5">
+                          {item.artist || "未知歌手"}，{displayFormat}，{sizeMB} MB，来自
+                          {displaySource}，{cachedTimeStr} 存下
                         </div>
                       </div>
                     </div>
@@ -221,20 +175,17 @@ export function OfflineCacheTab() {
                     <div className="flex items-center gap-2 shrink-0">
                       <Button
                         variant="danger"
-                        size="sm"
                         onClick={() => handleDelete(item.songId, item.source || "")}
-                        aria-label="删除此歌曲缓存"
-                        title="删除此歌曲缓存"
-                        icon={<Trash2 className="w-3.5 h-3.5" />}
-                        className="w-7 h-7 p-0"
-                      />
+                      >
+                        删除
+                      </Button>
                     </div>
                   </div>
                 );
               })}
             </div>
           )}
-        </Surface>
+        </div>
       </div>
     </>
   );

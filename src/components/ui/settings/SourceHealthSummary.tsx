@@ -29,28 +29,28 @@ export function SourceHealthSummary({
   const probed = ok + warn + err;
 
   return (
-    <div className="rounded-2xl bg-white/[0.04] border border-white/[0.07] px-4 py-3">
+    <div className="border-y border-line py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
-          <span className="text-white/45">音源健康</span>
-          {probed === 0 && !isDiagnosing && <span className="text-white/35">尚未测速</span>}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-subhead">
+          <span className="font-bold text-fg">能不能连上</span>
+          {probed === 0 && !isDiagnosing && <span className="text-fg-tertiary">尚未测速</span>}
           {isDiagnosing && (
-            <span className="inline-flex items-center gap-1.5 text-amber-300">
+            <span className="inline-flex items-center gap-1.5 text-fg-secondary">
               <Loader2 className="w-3 h-3 animate-spin" />
               测速中
             </span>
           )}
-          {ok > 0 && <span className="text-emerald-300">{ok} 在线</span>}
-          {warn > 0 && <span className="text-amber-300">{warn} 需处理</span>}
-          {err > 0 && <span className="text-rose-300">{err} 异常</span>}
-          {idle > 0 && <span className="text-white/35">{idle} 未测</span>}
+          {ok > 0 && <span className="text-success">{ok} 在线</span>}
+          {warn > 0 && <span className="text-warning">{warn} 需处理</span>}
+          {err > 0 && <span className="text-danger">{err} 异常</span>}
+          {idle > 0 && <span className="text-fg-tertiary">{idle} 未测</span>}
         </div>
 
         <button
           type="button"
           onClick={onRunDiagnose}
           disabled={isDiagnosing}
-          className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-[12px] text-white/80 disabled:opacity-50 transition-colors"
+          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-control border border-line-strong text-body font-bold text-fg transition-colors hover:bg-fg/[0.06] disabled:opacity-50"
         >
           <Activity className="w-3.5 h-3.5" />
           {isDiagnosing ? "测速中…" : "快速测速"}
@@ -58,9 +58,12 @@ export function SourceHealthSummary({
       </div>
 
       {probed > 0 && (
-        <div className="mt-2.5 pt-2.5 border-t border-white/[0.06] flex flex-wrap gap-x-5 gap-y-1.5">
+        <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1.5">
           {sources.map((s) => (
-            <span key={s.id} className="inline-flex items-center gap-1.5 text-[11px] text-white/55">
+            <span
+              key={s.id}
+              className="inline-flex items-center gap-1.5 text-body text-fg-secondary"
+            >
               <span className="truncate max-w-[120px]">{s.name}</span>
               <StatusDot status={s.status} latencyMs={s.latencyMs ?? undefined} showLabel />
             </span>
