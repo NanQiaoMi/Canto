@@ -1,6 +1,6 @@
 # 唱片架第二轮：书脊连成一幅画
 
-状态：样张已做，等确认后再改应用代码。样张在本机 `scratch/design-paper/shelf2.html`（不提交）。
+状态：第 1 步已做完（2026-12-29），第 2、3 步等确认。样张在本机 `scratch/design-paper/shelf2.html`（不提交）。
 
 ## 要解决的
 

@@ -112,6 +112,31 @@ describe("唱片架", () => {
     expect(songMenu.get()?.song.id).toBe("3");
   });
 
+  it("换排法后书脊重新排，下次打开还是这个；单曲没有厚薄可排", async () => {
+    localStorage.setItem(
+      "vibe_custom_playlists_v1",
+      JSON.stringify([
+        { id: "mine", title: "下雨天", songs: [library[1]] },
+        { id: "a", title: "阿门阿前", songs: [library[0]] },
+      ])
+    );
+    await open();
+    const own = () =>
+      [...document.querySelectorAll<HTMLElement>("[data-record]")].map(
+        ({ dataset }) => dataset.record
+      );
+    expect(own()).toEqual(["pl-all", "mine", "a", "artist-周杰伦"]);
+    click(word("按名字"));
+    expect(own()).toEqual(["a", "pl-all", "mine", "artist-周杰伦"]);
+    expect(localStorage.getItem("canto-shelf-order-v1")).toBe("name");
+    act(() => root.unmount());
+    root = createRoot(host);
+    await open();
+    expect(word("按名字").getAttribute("aria-pressed")).toBe("true");
+    click(word("单曲"));
+    expect(word("按厚薄")).toBeUndefined();
+  });
+
   it("搜索时对不上的变淡，都对不上就直说", async () => {
     await open();
     type($('input[aria-label="在唱片架中搜索"]'), "下雨");

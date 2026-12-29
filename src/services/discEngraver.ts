@@ -1,7 +1,7 @@
 import { relayedCover } from "@/lib/media/coverRelay";
 import { createAudioWorker } from "@/lib/audio/workerCapabilities";
 import { COVER_SAMPLES, loudnessOf } from "@/lib/disc/engrave";
-import type { EngraveRequest, EngraveResponse } from "@/lib/disc/engrave.worker";
+import type { EngraveRequest, EngraveResponse, SpineArtRequest } from "@/lib/disc/engrave.worker";
 import { discName } from "@/lib/disc/pattern";
 import { inkPalette, readCoverInk, type Rgb } from "@/lib/theme/coverInk";
 import { getOfflineAudio, getStoredMusic } from "@/services/localMusicStorage";
@@ -96,7 +96,7 @@ function remember(key: string, disc: EngravedDisc): void {
 
 let worker: Worker | null | undefined;
 let nextId = 1;
-const waiting = new Map<number, (bitmap: ImageBitmap | null) => void>();
+const waiting = new Map<number, (reply: EngraveResponse | null) => void>();
 
 function getWorker(): Worker | null {
   if (worker !== undefined) return worker;
@@ -105,7 +105,7 @@ function getWorker(): Worker | null {
   );
   if (worker) {
     worker.onmessage = ({ data }: MessageEvent<EngraveResponse>) => {
-      waiting.get(data.id)?.("bitmap" in data ? data.bitmap : null);
+      waiting.get(data.id)?.("error" in data ? null : data);
       waiting.delete(data.id);
     };
     worker.onerror = () => {
@@ -148,7 +148,7 @@ function samplePixels(
 }
 
 /** 封面居中裁成正方形取样；图床不允许读像素时，改走本站的图片中转 */
-async function readCover(cover: string | undefined): Promise<Uint8ClampedArray | null> {
+export async function readCover(cover: string | undefined): Promise<Uint8ClampedArray | null> {
   if (!isRealCover(cover)) return null;
   const relay = relayedCover(cover);
   const image = (await loadImage(cover)) ?? (relay ? await loadImage(relay) : null);
@@ -156,18 +156,32 @@ async function readCover(cover: string | undefined): Promise<Uint8ClampedArray |
   return samplePixels(image, image.naturalWidth, image.naturalHeight);
 }
 
-function cut(
+function ask(target: Worker, request: Omit<EngraveRequest, "id"> | Omit<SpineArtRequest, "id">) {
+  return new Promise<EngraveResponse | null>((resolve) => {
+    const id = nextId++;
+    waiting.set(id, resolve);
+    target.postMessage({ id, ...request });
+  });
+}
+
+/** 把一张读好的封面刻成一层书脊的画，深线和浅线各一份 */
+export async function cutSpineArt(
+  request: Omit<SpineArtRequest, "id" | "side">
+): Promise<{ dark: Blob; light: Blob } | null> {
+  const target = getWorker();
+  const reply = target && (await ask(target, { ...request, side: COVER_SAMPLES }));
+  return reply && "dark" in reply ? reply : null;
+}
+
+async function cut(
   target: Worker,
   size: DiscSize,
   pixels: Uint8ClampedArray | null,
   name: string,
   sound: Uint8Array | null
 ): Promise<ImageBitmap | null> {
-  return new Promise((resolve) => {
-    const id = nextId++;
-    waiting.set(id, resolve);
-    target.postMessage({ id, ...size, pixels, name, loudness: sound } satisfies EngraveRequest);
-  });
+  const reply = await ask(target, { ...size, pixels, name, loudness: sound });
+  return reply && "bitmap" in reply ? reply.bitmap : null;
 }
 
 /** 照着一块画好的画布刻（唱片架的封套），不进缓存 */

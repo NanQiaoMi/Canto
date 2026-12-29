@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import { coverDarkness, engrave } from "./engrave";
 import { patternDarkness } from "./pattern";
+import { cropForSpines, engraveSpines } from "./spineArt";
 
 export interface EngraveRequest {
   id: number;
@@ -13,24 +14,53 @@ export interface EngraveRequest {
   loudness: Uint8Array | null;
 }
 
-export type EngraveResponse = { id: number; bitmap: ImageBitmap } | { id: number; error: string };
+/** 一层书脊合起来的一幅画 */
+export interface SpineArtRequest {
+  id: number;
+  /** 正方形封面的 RGBA 和边长 */
+  pixels: Uint8ClampedArray;
+  side: number;
+  width: number;
+  height: number;
+  gap: number;
+}
+
+export type EngraveResponse =
+  | { id: number; bitmap: ImageBitmap }
+  | { id: number; dark: Blob; light: Blob }
+  | { id: number; error: string };
 
 /** 唱片上的墨色不分昼夜（#191715） */
 const INK = [25, 23, 21];
 
-self.onmessage = async ({ data }: MessageEvent<EngraveRequest>) => {
-  const { id, size, gap, pixels, name, loudness } = data;
+/** 印在深色书脊上的纸色 */
+const PAPER = [245, 241, 232];
+
+const paint = (ink: Uint8ClampedArray, [r, g, b]: number[], width: number) => {
+  const image = new ImageData(width, ink.length / width);
+  for (let i = 0; i < ink.length; i++) image.data.set([r, g, b, ink[i]], i * 4);
+  return image;
+};
+
+async function cutSpines({ id, pixels, side, width, height, gap }: SpineArtRequest) {
+  const lines = engraveSpines(width, height, gap, cropForSpines(pixels, side, width / height));
+  const toFile = (ink: Uint8ClampedArray, color: number[]) => {
+    const canvas = new OffscreenCanvas(width, height);
+    canvas.getContext("2d")!.putImageData(paint(ink, color, width), 0, 0);
+    return canvas.convertToBlob();
+  };
+  const [dark, light] = await Promise.all([toFile(lines.dark, INK), toFile(lines.light, PAPER)]);
+  self.postMessage({ id, dark, light } satisfies EngraveResponse);
+}
+
+self.onmessage = async ({ data }: MessageEvent<EngraveRequest | SpineArtRequest>) => {
+  const { id } = data;
   try {
+    if ("side" in data) return await cutSpines(data);
+    const { size, gap, pixels, name, loudness } = data;
     const darkness = pixels ? coverDarkness(pixels) : name ? patternDarkness(name) : null;
     const ink = engrave({ size, gap, darkness, loudness });
-    const image = new ImageData(size, size);
-    for (let i = 0; i < ink.length; i++) {
-      image.data[i * 4] = INK[0];
-      image.data[i * 4 + 1] = INK[1];
-      image.data[i * 4 + 2] = INK[2];
-      image.data[i * 4 + 3] = ink[i];
-    }
-    const bitmap = await createImageBitmap(image);
+    const bitmap = await createImageBitmap(paint(ink, INK, size));
     self.postMessage({ id, bitmap } satisfies EngraveResponse, [bitmap]);
   } catch (error) {
     self.postMessage({

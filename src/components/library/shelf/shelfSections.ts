@@ -1,11 +1,13 @@
+import { isKnownName } from "@/lib/stats/listeningHistory";
 import { PLAYLIST_PLATFORM_NAMES } from "@/lib/playlists/platforms";
 import { readSavedPlaylists } from "@/lib/library/savedPlaylists";
-import type { Playlist } from "@/types/song";
+import type { Playlist, Song } from "@/types/song";
 import {
   BROWSE_OPTIONS,
   buildPlaylistItems,
   buildTrackItems,
   getBrowseSongs,
+  pickShelfCovers,
   type ShelfBrowseType,
   type ShelfItem,
   type ShelfSources,
@@ -33,6 +35,9 @@ export interface ShelfPiece extends ShelfSection {
 
 const OWN = "我自己的";
 const DAILY = "每天换";
+const ARTISTS = "按歌手";
+/** 有这么多首才单独成一张 */
+const ARTIST_FROM = 2;
 /** 书脊之间的缝、最后一张斜靠时多占的地方、两段之间的空 */
 const GAP = 3;
 const LEAN_SPACE = 22;
@@ -50,8 +55,41 @@ export const readShelfPlaylists = (): Playlist[] =>
     (item) => item?.id && item.id !== "default-favorites" && Array.isArray(item.songs)
   );
 
+/** 合唱的歌每位都算。逗号和 & 不拆：有的名字里本来就有 */
+const singersOf = (artist: string) =>
+  artist
+    .split(/[/;、|]|\s(?:feat|ft)\b\.?/i)
+    .map((name) => name.trim())
+    .filter(isKnownName);
+
+/** 曲库里每位歌手一张，歌多的在前 */
+function buildArtistRecords(songs: Song[]): ShelfRecordItem[] {
+  const singers = new Map<string, { name: string; songs: Map<string, Song> }>();
+  for (const song of songs) {
+    for (const name of singersOf(song.artist ?? "")) {
+      const key = name.toLowerCase();
+      const singer = singers.get(key) ?? { name, songs: new Map() };
+      singer.songs.set(String(song.id), song);
+      singers.set(key, singer);
+    }
+  }
+  return [...singers]
+    .filter(([, singer]) => singer.songs.size >= ARTIST_FROM)
+    .sort(([, a], [, b]) => b.songs.size - a.songs.size)
+    .map(([key, { name, songs: own }]) => ({
+      id: `artist-${key}`,
+      type: "playlist",
+      title: name,
+      subtitle: `${own.size} 首歌`,
+      covers: pickShelfCovers([...own.values()]),
+      songs: [...own.values()],
+      count: own.size,
+      from: ARTISTS,
+    }));
+}
+
 /**
- * 分好段的唱片。外层每一组从新的一层开始：自己的一组，各平台的一组。
+ * 分好段的唱片。外层每一组从新的一层开始：自己的一组，各平台的一组，按歌手的一组。
  * 已经导入过的平台歌单只出现一次，用存在本地的那份。
  */
 export function buildShelfGroups(
@@ -91,9 +129,12 @@ export function buildShelfGroups(
   }
   const filled = [...sections].flatMap(([name, items]) => (items.length ? [{ name, items }] : []));
   const isOwn = ({ name }: ShelfSection) => name === OWN || name === DAILY;
-  return [filled.filter(isOwn), filled.filter((section) => !isOwn(section))].filter(
-    (group) => group.length > 0
-  );
+  const artists = buildArtistRecords(sources.songs);
+  return [
+    filled.filter(isOwn),
+    filled.filter((section) => !isOwn(section)),
+    artists.length > 0 ? [{ name: ARTISTS, items: artists }] : [],
+  ].filter((group) => group.length > 0);
 }
 
 export const filterSections = (groups: ShelfSection[][], query: string): ShelfSection[][] =>
@@ -163,6 +204,19 @@ export function packShelves(groups: ShelfSection[][], capacity: number): ShelfPi
     }
     return rows;
   });
+}
+
+/** 每条书脊露出画的哪一段：一条接一条，段与段之间的空不算 */
+export function spineOffsets(pieces: Pick<ShelfPiece, "items">[]) {
+  const at = new Map<string, number>();
+  let width = 0;
+  for (const { items } of pieces) {
+    for (const item of items) {
+      at.set(item.id, width);
+      width += spineWidth(item) + GAP;
+    }
+  }
+  return { at, width: Math.max(0, width - GAP) };
 }
 
 export type SpineLook = "field" | "spot" | "ink" | "sheet";

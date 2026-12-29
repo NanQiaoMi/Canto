@@ -1,7 +1,6 @@
 /* 唱片架：封套多高书脊就多高。样张见 docs/nbl/DESIGN.md「唱片架」 */
 .shelf {
-  /* 两层正好占满一屏 */
-  --h: clamp(230px, calc((100dvh - 304px) / 2), 400px);
+  /* 书脊高度 --h 由 RecordShelf.tsx 按窗口算好 */
   --peek: calc(var(--h) * 0.52);
   --info: 400px;
   --side: 44px;
@@ -41,6 +40,14 @@
 }
 .search {
   width: 220px;
+}
+.order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 20px;
+  padding-inline: var(--side);
+  color: rgb(var(--c-soft));
 }
 .found {
   padding-inline: var(--side);
@@ -110,7 +117,9 @@
   width: calc(var(--h) + var(--peek) + var(--info) + 52px);
 }
 .spine {
-  --band: transparent;
+  --spine: rgb(var(--cover-field));
+  --band: var(--spine);
+  --art: var(--art-dark);
   position: absolute;
   inset: 0 auto 0 0;
   display: flex;
@@ -118,9 +127,8 @@
   align-items: center;
   justify-content: space-between;
   width: var(--t);
-  padding: 14px 0 9px;
   overflow: hidden;
-  background: rgb(var(--cover-field));
+  background: var(--spine);
   color: #191715;
   transform-origin: 0 50%;
   transition:
@@ -128,59 +136,84 @@
     opacity 0.1s,
     background-color var(--touch);
 }
-/* 底下那条色带，数字印在上面 */
-.spine::after {
-  content: "";
+/* 整层那幅画里属于这条书脊的一段；从 30% 的高度开始，名字盖在上面 */
+.spine u {
   position: absolute;
-  inset: auto 0 0;
-  height: 36px;
-  background: var(--band);
+  inset: 30% 0 0;
+  background: var(--art, none) var(--art-at) 0 / var(--art-width) 100% no-repeat;
 }
 .record[data-look="spot"] .spine {
-  background: rgb(var(--cover-day));
+  --spine: rgb(var(--cover-day));
+  --art: var(--art-light);
   color: #fff;
 }
 :global(.dark) .record[data-look="spot"] .spine {
-  background: rgb(var(--cover-night));
+  --spine: rgb(var(--cover-night));
+  --art: var(--art-dark);
   color: #191715;
 }
 .record[data-look="ink"] .spine {
+  --spine: rgb(var(--c-ink));
   --band: rgb(var(--cover-field));
-  background: rgb(var(--c-ink));
+  --art: var(--art-light);
   color: rgb(var(--c-paper));
 }
+:global(.dark) .record[data-look="ink"] .spine {
+  --art: var(--art-dark);
+}
 .record[data-look="sheet"] .spine {
+  --spine: rgb(var(--c-sheet));
   --band: rgb(var(--cover-field));
-  background: rgb(var(--c-sheet));
   color: rgb(var(--c-ink));
-  box-shadow: inset 0 0 0 1px rgb(var(--c-ink) / 0.3);
+}
+:global(.dark) .record[data-look="sheet"] .spine {
+  --art: var(--art-light);
+}
+/* 白书脊的边线压在画和名字上面 */
+.record[data-look="sheet"] .spine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgb(var(--c-ink) / 0.3);
 }
 .spine b {
-  max-height: calc(100% - 40px);
+  position: relative;
+  max-height: calc(100% - 36px);
+  padding: 14px 0 12px;
   overflow: hidden;
+  background: var(--spine);
   font-size: var(--letter);
-  line-height: 1.15;
+  /* 竖排时行高就是宽度：底色铺满整条书脊 */
+  line-height: var(--t);
   letter-spacing: 0.02em;
   text-overflow: ellipsis;
   white-space: nowrap;
   writing-mode: vertical-rl;
 }
+/* 底下那条色带，数字印在上面 */
 .spine i {
   position: relative;
-  z-index: 1;
+  align-self: stretch;
+  height: 36px;
+  background: var(--band);
   font-size: 12px;
+  line-height: 36px;
   font-style: normal;
   font-variant-numeric: tabular-nums;
 }
 .record:is([data-look="ink"], [data-look="sheet"]) .spine i {
   color: #191715;
 }
+/* 选中框要压在名字和画上面，所以不用 outline；两道线，深浅底上都看得见 */
 .spine:focus-visible {
-  outline: 3px solid rgb(var(--c-ink));
-  outline-offset: -6px;
+  outline: none;
 }
-.record[data-look="ink"] .spine:focus-visible {
-  outline-color: rgb(var(--c-paper));
+.record .spine:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid rgb(var(--c-ink));
+  box-shadow: inset 0 0 0 2px rgb(var(--c-paper));
 }
 .record[data-state="raised"] .spine,
 .spine:focus-visible {
@@ -402,7 +435,6 @@
 
 /* 窄屏：一行书脊左右划，抽出来的那张放在下面 */
 .shelf[data-narrow] {
-  --h: clamp(170px, 27dvh, 230px);
   --side: 20px;
 }
 .shelf[data-narrow] .head {
@@ -421,6 +453,13 @@
 .shelf[data-narrow] .search {
   order: 4;
   flex-basis: 100%;
+}
+.shelf[data-narrow] .order {
+  padding-top: 12px;
+}
+/* 窄屏省下「排法」两个字的位置，四种排法一行放得下 */
+.shelf[data-narrow] .order > :first-child {
+  display: none;
 }
 .desk {
   display: flex;

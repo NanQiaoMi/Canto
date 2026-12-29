@@ -6,6 +6,7 @@ import {
   matchesRecord,
   packShelves,
   spineLook,
+  spineOffsets,
   spineWidth,
 } from "./shelfSections";
 
@@ -31,7 +32,7 @@ describe("唱片架分段", () => {
   it("自己的和平台的各起一层；导入过的平台歌单只出现一次", () => {
     const groups = buildShelfGroups("playlists", {
       ...none,
-      songs: songs(3),
+      songs: [song("1")],
       customPlaylists: [
         { id: "a", title: "自己建的", songs: songs(2) },
         {
@@ -99,5 +100,36 @@ describe("唱片架分段", () => {
     expect(matchesRecord(items[0], "晴天")).toBe(true);
     expect(matchesRecord(items[0], "下雨")).toBe(true);
     expect(matchesRecord(items[0], "没有的")).toBe(false);
+  });
+
+  it("曲库里有两首以上的歌手各一张，合唱的每位都算，不认识的不算", () => {
+    const by = (id: string, artist: string) => ({ ...song(id), artist });
+    const groups = buildShelfGroups("playlists", {
+      ...none,
+      songs: [
+        by("1", "陈绮贞"),
+        by("2", "周杰伦"),
+        by("3", "周杰伦/温岚"),
+        by("4", "周杰伦、陈绮贞"),
+        by("5", "未知歌手"),
+        by("6", "未知歌手"),
+        by("7", "Tyler, The Creator"),
+        by("8", "tyler, the creator"),
+      ],
+    });
+    const [section] = groups.at(-1)!;
+    expect(section.name).toBe("按歌手");
+    expect(section.items.map(({ title, count }) => [title, count])).toEqual([
+      ["周杰伦", 3],
+      ["陈绮贞", 2],
+      ["Tyler, The Creator", 2],
+    ]);
+  });
+
+  it("一层里的书脊一条接一条露出同一幅画", () => {
+    const [row] = packShelves(buildShelfGroups("tracks", { ...none, songs: songs(3) }), 1000);
+    const { at, width } = spineOffsets(row);
+    expect([...at.values()]).toEqual([0, 37, 74]);
+    expect(width).toBe(108);
   });
 });

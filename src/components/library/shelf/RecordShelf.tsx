@@ -15,17 +15,23 @@ import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
 import { useUserAccountStore } from "@/store/userAccountStore";
 import type { Song } from "@/types/song";
 import { BROWSE_OPTIONS, getShelfEmptyText, type ShelfBrowseType } from "../shelf3dItems";
+import {
+  readShelfOrder,
+  saveShelfOrder,
+  SHELF_ORDERS,
+  sortShelf,
+  useMissingInks,
+  type ShelfOrder,
+} from "./shelfOrder";
 import { ShelfRecord, Sleeve } from "./ShelfRecord";
+import { ShelfRow } from "./ShelfRow";
 import { ShelfTracks } from "./ShelfTracks";
 import {
   buildShelfGroups,
   filterSections,
-  isLeaning,
   matchesRecord,
   packShelves,
   readShelfPlaylists,
-  type ShelfPiece,
-  type ShelfRecordItem,
 } from "./shelfSections";
 import { useShelfPlayback } from "./useShelfPlayback";
 import styles from "./RecordShelf.module.css";
@@ -63,44 +69,6 @@ function useOfflineSongs(isOpen: boolean): Song[] {
         audioUrl: `offline://${record.songId}`,
       })) as Song[],
     [records]
-  );
-}
-
-/** 架子的一段。离得远的只占位置不画，几千张也不卡 */
-function Piece({
-  piece,
-  isPinned,
-  render,
-}: {
-  piece: ShelfPiece;
-  /** 抽出来的那张在这一段，不能收掉 */
-  isPinned: boolean;
-  render: (item: ShelfRecordItem, isLeaning: boolean) => React.ReactNode;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [isNear, setIsNear] = useState(typeof IntersectionObserver === "undefined");
-  useEffect(() => {
-    if (!ref.current || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      (entries) => setIsNear(entries.at(-1)!.isIntersecting),
-      { rootMargin: "500px" }
-    );
-    observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, []);
-  const isShown = isNear || isPinned;
-  const { items, name, start, total, width } = piece;
-  return (
-    <div ref={ref} className={styles.piece} style={isShown ? undefined : { width }}>
-      <div className={styles.records}>
-        {isShown && items.map((item, index) => render(item, isLeaning(piece, index)))}
-      </div>
-      <div className={styles.board} />
-      <p className={styles.tag}>
-        {start === 0 && <b>{name}</b>}
-        {start === 0 ? `${total} 张` : `第 ${start + 1} 到 ${start + items.length} 张`}
-      </p>
-    </div>
   );
 }
 
@@ -146,16 +114,18 @@ function Shelf({ onClose }: { onClose: () => void }) {
   const favorites = useFavoritesStore((state) => state.favorites);
   const cloudPlaylists = useUserAccountStore((state) => state.userPlaylists);
   const currentSongId = usePlayerStore((state) => state.currentSong?.id);
+  const currentCover = usePlayerStore((state) => state.currentSong?.cover);
   const offlineSongs = useOfflineSongs(true);
   // 自建歌单直接写在 localStorage，没有订阅；每次打开重读
   const [customPlaylists] = useState(readShelfPlaylists);
 
   const [browseType, setBrowseType] = useState<ShelfBrowseType>("playlists");
   const [query, setQuery] = useState("");
+  const [order, setOrder] = useState<ShelfOrder>(readShelfOrder);
   /** undefined 是还没挑过，打开时自动抽一张；null 是都放回去了 */
   const [openId, setOpenId] = useState<string | null | undefined>(undefined);
 
-  const all = useMemo(
+  const unsorted = useMemo(
     () =>
       buildShelfGroups(browseType, {
         songs: library,
@@ -168,6 +138,18 @@ function Shelf({ onClose }: { onClose: () => void }) {
       }),
     [browseType, library, offlineSongs, favorites, recent, groups, cloudPlaylists, customPlaylists]
   );
+  // 单曲一样厚，没有厚薄可排
+  const orders =
+    browseType === "playlists" ? SHELF_ORDERS : SHELF_ORDERS.filter(([id]) => id !== "size");
+  const shownOrder = orders.some(([id]) => id === order) ? order : "own";
+  const everything = useMemo(() => unsorted.flat().flatMap((section) => section.items), [unsorted]);
+  // 颜色读全了再排，不会一边读一边跳
+  const missingInks = useMissingInks(everything, shownOrder === "color");
+  const isSortable = missingInks === 0;
+  const all = useMemo(
+    () => sortShelf(unsorted, isSortable ? shownOrder : "own"),
+    [unsorted, shownOrder, isSortable]
+  );
   const items = useMemo(() => all.flat().flatMap((section) => section.items), [all]);
   // 歌单不多，搜的时候留在原位、对不上的变淡；单曲可能几千张，只留对得上的
   const isDimming = browseType === "playlists";
@@ -179,6 +161,12 @@ function Shelf({ onClose }: { onClose: () => void }) {
   const { width, height } = useViewportSize();
   // 窄屏和矮屏：内容放到架子下面
   const isNarrow = width < 900 || height < 600;
+  // 书脊高度：宽屏两层正好占满一屏
+  const spineHeight = Math.round(
+    isNarrow
+      ? Math.min(230, Math.max(170, height * 0.27))
+      : Math.min(400, Math.max(230, (height - 348) / 2))
+  );
   const shelves = useMemo(() => {
     const shown = isDimming ? all : filterSections(all, query);
     if (!isNarrow) return packShelves(shown, width - SIDE * 2);
@@ -304,6 +292,7 @@ function Shelf({ onClose }: { onClose: () => void }) {
       onKeyDown={handleKeyDown}
       className={`paper ${styles.shelf}`}
       data-narrow={isNarrow || undefined}
+      style={{ "--h": `${spineHeight}px` } as React.CSSProperties}
     >
       <header className={styles.head}>
         <h2>唱片架</h2>
@@ -333,6 +322,22 @@ function Shelf({ onClose }: { onClose: () => void }) {
           关闭
         </Word>
       </header>
+      {items.length > 1 && (
+        <div className={styles.order}>
+          <span>排法</span>
+          <TextTabs
+            label="排法"
+            value={shownOrder}
+            options={orders}
+            onChange={(next) => {
+              playTactileTick({ type: "snap" });
+              setOrder(next);
+              saveShelfOrder(next);
+            }}
+          />
+          <span role="status">{missingInks > 0 && `正在看封面的颜色，还差 ${missingInks} 张`}</span>
+        </div>
+      )}
 
       {q && matched.length > 0 && (
         <p role="status" className={styles.found}>
@@ -350,38 +355,34 @@ function Shelf({ onClose }: { onClose: () => void }) {
       )}
       {(matched.length > 0 || isDimming) &&
         shelves.map((pieces, row) => (
-          <div key={`${browseType}-${row}`} data-shelf className={styles.row}>
-            {pieces.map((piece) => (
-              <Piece
-                key={piece.key}
-                piece={piece}
-                isPinned={piece.items.some(({ id }) => id === openItem?.id)}
-                render={(item, leaning) => {
-                  const isOut = item.id === openItem?.id;
-                  return (
-                    <ShelfRecord
-                      key={item.id}
-                      item={item}
-                      state={!isOut ? "in" : isNarrow ? "raised" : "open"}
-                      isLeaning={leaning}
-                      isDimmed={Boolean(matchedIds && !matchedIds.has(item.id))}
-                      isSpinning={isOut && playback.isSpinning}
-                      onToggle={() => {
-                        playCardSelectTick();
-                        setOpenId(isOut ? null : item.id);
-                      }}
-                    >
-                      {isOut && tracks}
-                    </ShelfRecord>
-                  );
-                }}
-              />
-            ))}
-            <div className={styles.rest} aria-hidden="true">
-              <div className={styles.records} />
-              <div className={styles.board} />
-            </div>
-          </div>
+          <ShelfRow
+            key={`${browseType}-${row}`}
+            pieces={pieces}
+            isNarrow={isNarrow}
+            openId={openItem?.id}
+            height={spineHeight}
+            firstCover={row === 0 ? currentCover : undefined}
+            render={(item, leaning, artAt) => {
+              const isOut = item.id === openItem?.id;
+              return (
+                <ShelfRecord
+                  key={item.id}
+                  item={item}
+                  state={!isOut ? "in" : isNarrow ? "raised" : "open"}
+                  isLeaning={leaning}
+                  artAt={artAt}
+                  isDimmed={Boolean(matchedIds && !matchedIds.has(item.id))}
+                  isSpinning={isOut && playback.isSpinning}
+                  onToggle={() => {
+                    playCardSelectTick();
+                    setOpenId(isOut ? null : item.id);
+                  }}
+                >
+                  {isOut && tracks}
+                </ShelfRecord>
+              );
+            }}
+          />
         ))}
       {isNarrow && openItem && (
         <section key={openItem.id} className={styles.desk} aria-label={openItem.title}>

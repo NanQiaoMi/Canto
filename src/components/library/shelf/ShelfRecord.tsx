@@ -1,33 +1,33 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { EngravedDisc } from "@/components/paper/EngravedDisc";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
 import { songMenuProps } from "@/lib/songMenu/songMenu";
 import { inkPalette, type InkPalette } from "@/lib/theme/coverInk";
-import { extractCoverInk } from "@/utils/colorExtractor";
-import { hueOf, spineLook, spineWidth, type ShelfRecordItem } from "./shelfSections";
+import { isInkKnown, readSpineInk, spineInkOf } from "./spineInk";
+import { spineLook, spineWidth, type ShelfRecordItem } from "./shelfSections";
 import styles from "./RecordShelf.module.css";
 
-/** 书脊的颜色取自第一张封面；没有封面或读不到就按名字算 */
-function useSpineInk({ covers: [cover], title }: ShelfRecordItem): InkPalette {
-  const named = useMemo(() => ({ vivid: 1, hue: hueOf(title) }), [title]);
-  const [read, setRead] = useState<{ cover: string; palette: InkPalette } | null>(null);
+/** 书脊的颜色；第一次见到的封面等停下来再读 */
+function useSpineInk(item: ShelfRecordItem): InkPalette {
+  const [cover] = item.covers;
+  const [, setReadCover] = useState<string | null>(null);
   useEffect(() => {
-    if (!cover) return;
+    if (!cover || isInkKnown(cover)) return;
     let isAlive = true;
     // 飞快滑过去的不取
     const timer = setTimeout(() => {
-      void extractCoverInk(cover).then((ink) => {
-        if (isAlive) setRead({ cover, palette: inkPalette(ink ?? named) });
+      void readSpineInk(cover).then(() => {
+        if (isAlive) setReadCover(cover);
       });
     }, 120);
     return () => {
       isAlive = false;
       clearTimeout(timer);
     };
-  }, [cover, named]);
-  return read && read.cover === cover ? read.palette : inkPalette(named);
+  }, [cover]);
+  return inkPalette(spineInkOf(item));
 }
 
 /** 封套和滑出来的半张唱片 */
@@ -62,6 +62,8 @@ interface ShelfRecordProps {
   /** 抽出来：在原地展开（宽屏），或只是冒个头、内容放在架子下面（窄屏） */
   state: "in" | "open" | "raised";
   isLeaning: boolean;
+  /** 书脊露出整层那幅画的哪一段 */
+  artAt: number;
   isDimmed: boolean;
   isSpinning: boolean;
   onToggle: () => void;
@@ -75,6 +77,7 @@ export function ShelfRecord({
   item,
   state,
   isLeaning,
+  artAt,
   isDimmed,
   isSpinning,
   onToggle,
@@ -128,6 +131,7 @@ export function ShelfRecord({
       style={
         {
           "--t": `${width}px`,
+          "--art-at": `${-artAt}px`,
           "--letter": `${width > 48 ? 24 : width > 36 ? 19 : 16}px`,
           "--cover-field": field.join(" "),
           "--cover-day": spotDay.join(" "),
@@ -145,6 +149,7 @@ export function ShelfRecord({
         tabIndex={isOpen ? -1 : undefined}
         onClick={onToggle}
       >
+        <u />
         <b>{item.title}</b>
         <i>{item.song ? "" : item.count}</i>
       </button>
