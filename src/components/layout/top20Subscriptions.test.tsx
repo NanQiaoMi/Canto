@@ -179,9 +179,23 @@ const subscriptionCases: SubscriptionCase[] = [
   },
   {
     name: "EmotionVisualizer",
-    make: () => <EmotionVisualizer />,
+    make: () => (
+      <EmotionVisualizer
+        tool="look"
+        picked={[]}
+        isNumbered={false}
+        trail={null}
+        placingId={null}
+        onPick={() => undefined}
+        onMenu={() => undefined}
+        onArea={() => undefined}
+        onEmpty={() => undefined}
+        onDraw={() => undefined}
+        onPlace={() => undefined}
+      />
+    ),
     unrelated: () => {
-      useEmotionStore.setState({ viewMode: "heatmap" });
+      useEmotionStore.setState({ brushRadius: 99, taggingStatus: null });
       useAudioStore.setState({ currentTime: 12 });
     },
     related: () => useEmotionStore.setState({ points: [point] }),

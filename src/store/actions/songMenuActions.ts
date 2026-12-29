@@ -65,6 +65,11 @@ export function addToPlaylist(playlistId: string, song: Song): void {
 }
 
 export function createPlaylistWith(title: string, song: Song): void {
+  createPlaylistOf(title, [song], `新建了「${title}」，放进了这首歌`);
+}
+
+/** 把一组歌按现在的顺序存成新歌单；没存进去返回 false */
+export function createPlaylistOf(title: string, songs: Song[], message: string): boolean {
   const saved = readPlaylists();
   const now = Date.now();
   const library = usePlaylistStore.getState().songs;
@@ -82,10 +87,12 @@ export function createPlaylistWith(title: string, song: Song): void {
           },
         ];
   const id = `pl-${now}`;
-  const stored = sanitizeSongForStorage(song);
-  const made = { id, title, cover: stored.cover, songs: [stored], createdAt: now };
-  if (!save([...lists, made])) return;
-  showUndo(`新建了「${title}」，放进了这首歌`, () => {
+  const stored = songs.map(sanitizeSongForStorage);
+  const cover = stored.find((song) => song.cover)?.cover;
+  const made = { id, title, cover, songs: stored, createdAt: now };
+  if (!save([...lists, made])) return false;
+  showUndo(message, () => {
     save(readPlaylists().filter((item) => item.id !== id));
   });
+  return true;
 }

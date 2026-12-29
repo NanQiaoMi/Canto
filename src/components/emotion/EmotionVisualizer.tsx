@@ -1,18 +1,29 @@
-import React, { useEffect, useRef, useState } from "react";
-import { useEmotionStore } from "@/store/emotionStore";
-import { getEmotionSnapshot } from "@/store/actions/emotionActions";
-import { useAudioStore } from "@/store/audioStore";
-import { usePlayerStore } from "@/store/playerStore";
-import { usePlaylistStore } from "@/store/playlistStore";
-import { selectSongs } from "@/store/selectors/playlistSelectors";
-import { CoverImage } from "@/components/shared/ui/CoverImage";
-import { formatArtist } from "@/components/paper/SideSheet";
-import type { EmotionPoint } from "@/types/emotion";
-import { getEmotionSourceLabel } from "@/lib/emotion/localEmotionEstimator";
-import { cancelRaf, requestRaf } from "@/lib/perf/rafScheduler";
+"use client";
 
-/** 四周留白，窄屏上少留一点 */
-const getPadding = (width: number) => Math.min(80, width * 0.1);
+import React, { useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from "react";
+import { formatArtist } from "@/components/paper/SideSheet";
+import { useAreaNames } from "@/lib/emotion/areaNames";
+import {
+  areaCentre,
+  keepInside,
+  MOOD_AREAS,
+  neighbour,
+  panBy,
+  placeCovers,
+  seedOf,
+  toScreen,
+  toWorld,
+  WHOLE_MAP,
+  zoomAt,
+  type MapView,
+  type Spot,
+} from "@/lib/emotion/moodMap";
+import { cancelRaf, requestRaf } from "@/lib/perf/rafScheduler";
+import { inkPalette } from "@/lib/theme/coverInk";
+import { useEmotionStore } from "@/store/emotionStore";
+import type { EmotionPoint } from "@/types/emotion";
+import { createCoverThumbs } from "./coverThumbs";
+import styles from "./EmotionMatrix.module.css";
 
 /** 网点的间距；密的地方点大，疏的地方点小 */
 const DOT_GAP = 16;
@@ -50,387 +61,572 @@ function measureDensity(spots: { x: number; y: number }[], columns: number, rows
   return peak > 0 ? grid.map((value) => value / peak) : grid;
 }
 
-const EmotionVisualizer: React.FC = () => {
+export type MapTool = "look" | "circle" | "line";
+
+export interface MapHandle {
+  zoomBy: (factor: number) => void;
+  showAll: () => void;
+}
+
+interface EmotionVisualizerProps {
+  handleRef?: React.Ref<MapHandle>;
+  tool: MapTool;
+  /** 挑出来的歌，按顺序；空的就是没挑 */
+  picked: string[];
+  /** 挑出来的歌要不要标上第几首 */
+  isNumbered: boolean;
+  /** 画过的圈或线，留在图上 */
+  trail: { spots: Spot[]; isClosed: boolean } | null;
+  playingId?: string;
+  /** 正在给这首歌挪位置 */
+  placingId: string | null;
+  onPick: (point: EmotionPoint) => void;
+  onMenu: (event: React.MouseEvent, point: EmotionPoint) => void;
+  onArea: (areaId: string) => void;
+  onEmpty: () => void;
+  onDraw: (spots: Spot[]) => void;
+  onPlace: (id: string, spot: Spot) => void;
+}
+
+/** 走这么远才算拖动，和全站的手势一样 */
+const DRAG_PX = 8;
+/** 露出这么多张封面，大字就看不清了 */
+const TAGS_FROM = 12;
+const WAYS: Record<string, Spot> = {
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+  ArrowUp: { x: 0, y: 1 },
+  ArrowDown: { x: 0, y: -1 },
+};
+
+type Colors = (name: string, alpha?: number) => string;
+interface Placed extends Spot {
+  point: EmotionPoint;
+}
+interface NameBox extends Spot {
+  id: string;
+  width: number;
+  height: number;
+  /** 压在封面上的名牌，比封面先被点到 */
+  isTag: boolean;
+}
+interface Drag {
+  start: Spot;
+  last: Spot;
+  isMoved: boolean;
+  /** 两指张合：两根手指的距离 */
+  pinch: number | null;
+}
+
+/** 没有封面的歌：按歌名定颜色的一张方片，印第一个字 */
+function drawTile(
+  ctx: CanvasRenderingContext2D,
+  point: EmotionPoint,
+  x: number,
+  y: number,
+  side: number
+) {
+  const { field } = inkPalette({ vivid: 1, hue: seedOf(point.title) % 360 });
+  ctx.fillStyle = `rgb(${field.join(" ")})`;
+  ctx.fillRect(x, y, side, side);
+  ctx.fillStyle = "#191715";
+  ctx.font = `900 ${side * 0.5}px ${getComputedStyle(ctx.canvas).fontFamily}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(Array.from(point.title.trim())[0] ?? "", x + side / 2, y + side / 2 + side * 0.03);
+}
+
+/** 情感地图：每首歌一张小封面，叠住的先画成点，放大就露出来 */
+const EmotionVisualizer: React.FC<EmotionVisualizerProps> = (props) => {
+  const { handleRef, tool, picked, isNumbered, trail, playingId, placingId } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const isDraggingRef = useRef(false);
-  const startPosRef = useRef({ x: 0, y: 0 });
-  const [hoveredPoint, setHoveredPoint] = useState<EmotionPoint | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
-  const [canvasMetrics, setCanvasMetrics] = useState({ width: 0, height: 0, clientWidth: 0 });
-
-  const audioPlaySong = useAudioStore((state) => state.playSong);
-  const audioCurrentSong = usePlayerStore((state) => state.currentSong);
-  const songs = usePlaylistStore(selectSongs);
   const points = useEmotionStore((state) => state.points);
-  const selectedIds = useEmotionStore((state) => state.selectedIds);
-  const setHoveredPointId = useEmotionStore((state) => state.setHoveredPointId);
+  const viewMode = useEmotionStore((state) => state.viewMode);
+  const searchResults = useEmotionStore((state) => state.searchResults);
+  const nameOf = useAreaNames();
 
-  const getPixelPos = (p: { x: number; y: number }, w: number, h: number) => {
-    const innerW = w - getPadding(w) * 2;
-    const innerH = h - getPadding(w) * 2;
-    return {
-      x: getPadding(w) + (p.x * 0.5 + 0.5) * innerW,
-      y: getPadding(w) + (-p.y * 0.5 + 0.5) * innerH,
-    };
-  };
+  const viewRef = useRef<MapView>(WHOLE_MAP);
+  const redrawRef = useRef<() => void>(() => undefined);
+  /** 这一帧画在哪里，点击时照着找 */
+  const shownRef = useRef<{ covers: Placed[]; dots: Placed[]; side: number }>({
+    covers: [],
+    dots: [],
+    side: 44,
+  });
+  const namesRef = useRef<NameBox[]>([]);
+  const fingersRef = useRef(new Map<number, Spot>());
+  const dragRef = useRef<Drag | null>(null);
+  const pathRef = useRef<Spot[]>([]);
+  const ghostRef = useRef<Spot | null>(null);
 
-  const canvasToWorld = (cx: number, cy: number, w: number, h: number) => {
-    const innerW = w - getPadding(w) * 2;
-    const innerH = h - getPadding(w) * 2;
-    const wx = ((cx - getPadding(w)) / innerW - 0.5) * 2;
-    const wy = -(((cy - getPadding(w)) / innerH - 0.5) * 2);
-    return { x: wx, y: wy };
-  };
+  const [hovered, setHovered] = useState<Placed | null>(null);
+  const [cursor, setCursor] = useState<EmotionPoint | null>(null);
+  const [isGrabbing, setIsGrabbing] = useState(false);
 
-  const setDraggingState = (dragging: boolean) => {
-    isDraggingRef.current = dragging;
-    setIsDragging(dragging);
-  };
+  const sizeOf = (canvas: HTMLCanvasElement) => ({
+    width: canvas.clientWidth,
+    height: canvas.clientHeight,
+  });
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d", { alpha: true });
-    if (!ctx) return;
+  const paint = useEffectEvent(
+    (canvas: HTMLCanvasElement, thumbs: ReturnType<typeof createCoverThumbs>) => {
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      const size = sizeOf(canvas);
+      const { width, height } = size;
+      const view = viewRef.current;
+      const ratio = window.devicePixelRatio || 1;
+      const css = getComputedStyle(canvas);
+      const color: Colors = (name, alpha = 1) =>
+        `rgb(${css.getPropertyValue(name).trim()} / ${alpha})`;
+      const at = (spot: Spot) => toScreen(spot, view, size);
+      const isHeat = viewMode === "heatmap";
 
-    let frame = 0;
-    // 画面是静止的：只有数据、选择、尺寸或昼夜变了才重画一次
-    const schedule = () => {
-      if (!frame) frame = requestRaf(draw);
-    };
-
-    const handleResize = () => {
-      const parent = canvas.parentElement;
-      if (!parent) return;
-      const width = parent.clientWidth;
-      const height = parent.clientHeight;
-      canvas.width = width * window.devicePixelRatio;
-      canvas.height = height * window.devicePixelRatio;
-      setCanvasMetrics({ width, height, clientWidth: width });
-      schedule();
-    };
-
-    const draw = () => {
-      frame = 0;
-      const { points, viewMode, selectionMode, lassoPath, marqueeRect, ...state } =
-        getEmotionSnapshot();
-      const width = canvas.width / window.devicePixelRatio;
-      const height = canvas.height / window.devicePixelRatio;
-      const style = getComputedStyle(canvas);
-      const color = (name: string, alpha = 1) =>
-        `rgb(${style.getPropertyValue(name).trim()} / ${alpha})`;
-      const dot = (x: number, y: number, radius: number) => {
-        ctx.beginPath();
-        ctx.arc(x, y, radius, 0, Math.PI * 2);
-      };
-
-      ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, width, height);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
 
-      // 中间一横一竖
-      ctx.strokeStyle = color("--c-ink", 0.3);
+      // 分成九片的细线和大字的名字
+      const topLeft = at({ x: -1, y: 1 });
+      const bottomRight = at({ x: 1, y: -1 });
+      ctx.strokeStyle = color("--c-ink", 0.16);
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(width / 2, 32);
-      ctx.lineTo(width / 2, height - 32);
-      ctx.moveTo(getPadding(width) * 0.75, height / 2);
-      ctx.lineTo(width - getPadding(width) * 0.75, height / 2);
+      for (const line of [-1 / 3, 1 / 3]) {
+        const { x, y } = at({ x: line, y: line });
+        ctx.moveTo(x, topLeft.y);
+        ctx.lineTo(x, bottomRight.y);
+        ctx.moveTo(topLeft.x, y);
+        ctx.lineTo(bottomRight.x, y);
+      }
       ctx.stroke();
 
-      if (viewMode === "heatmap") {
+      if (isHeat) {
         const columns = Math.ceil(width / DOT_GAP);
         const rows = Math.ceil(height / DOT_GAP);
-        const density = measureDensity(
-          points.filter((p) => p.isTagged).map((p) => getPixelPos(p, width, height)),
-          columns,
-          rows
-        );
         ctx.fillStyle = color("--c-spot");
-        density.forEach((value, index) => {
+        measureDensity(points.map(at), columns, rows).forEach((value, index) => {
           if (value < 0.02) return;
-          const x = ((index % columns) + 0.5) * DOT_GAP;
-          const y = (Math.floor(index / columns) + 0.5) * DOT_GAP;
-          dot(x, y, Math.sqrt(value) * DOT_GAP * 0.62);
+          ctx.beginPath();
+          ctx.arc(
+            ((index % columns) + 0.5) * DOT_GAP,
+            (Math.floor(index / columns) + 0.5) * DOT_GAP,
+            Math.sqrt(value) * DOT_GAP * 0.62,
+            0,
+            Math.PI * 2
+          );
           ctx.fill();
         });
       }
 
-      // 选中的几首离得近就连起来
-      const selected = points.filter((p) => state.selectedIds.includes(p.id));
-      ctx.strokeStyle = color("--c-ink", 0.3);
-      ctx.beginPath();
-      selected.forEach((a, index) => {
-        const from = getPixelPos(a, width, height);
-        for (const b of selected.slice(index + 1)) {
-          const to = getPixelPos(b, width, height);
-          if (Math.hypot(from.x - to.x, from.y - to.y) >= 200) continue;
-          ctx.moveTo(from.x, from.y);
-          ctx.lineTo(to.x, to.y);
-        }
+      const cell = (bottomRight.x - topLeft.x) / 3;
+      const letter = Math.min(120, Math.max(24, cell * 0.24));
+      ctx.font = `900 ${letter}px ${css.fontFamily}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = color("--c-ink", isHeat ? 1 : 0.13);
+      namesRef.current = MOOD_AREAS.map((area) => {
+        const { x, y } = at(areaCentre(area));
+        const name = nameOf(area);
+        ctx.fillText(name, x, y, cell * 0.94);
+        const wide = Math.min(cell * 0.94, ctx.measureText(name).width);
+        return {
+          id: area.id,
+          x: x - wide / 2,
+          y: y - letter / 2,
+          width: wide,
+          height: letter,
+          isTag: false,
+        };
       });
-      ctx.stroke();
 
-      for (const p of points) {
-        const raw = getPixelPos(p, width, height);
-        // 同一个位置的歌错开一点点，免得叠成一个；按编号算，每次都一样
-        const seed = p.id.split("").reduce((sum, char) => sum + char.charCodeAt(0), 0);
-        const x = raw.x + Math.sin(seed * 1.23) * 3;
-        const y = raw.y + Math.cos(seed * 4.56) * 3;
-        const isCurrent = audioCurrentSong?.id === p.id;
-        const isSelected = state.selectedIds.includes(p.id);
-        const isFound = state.searchResults.includes(p.id);
-        const isHovered = state.hoveredPointId === p.id;
-        const isMarked = isCurrent || isSelected || isFound;
-        // 看疏密时只留要紧的几个点
-        if (viewMode === "heatmap" && !isMarked && !isHovered) continue;
-
-        dot(x, y, (isMarked ? 7 : p.isTagged ? 3.5 : 2) * (isHovered ? 1.5 : 1));
-        ctx.fillStyle =
-          viewMode === "heatmap"
-            ? color("--c-ink")
-            : isMarked
-              ? color("--c-spot")
-              : color("--c-ink", isHovered ? 1 : p.isTagged ? 0.6 : 0.3);
-        ctx.fill();
-        if (isCurrent || isSelected) {
-          dot(x, y, 13);
-          ctx.strokeStyle = color("--c-ink");
-          ctx.lineWidth = 2;
-          ctx.stroke();
-        }
-      }
-
-      // 圈选和框选的痕迹
-      ctx.strokeStyle = color("--c-ink");
-      ctx.fillStyle = color("--c-ink", 0.06);
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([5, 5]);
-      if (selectionMode === "lasso" && lassoPath.length > 1) {
+      // 圈和线：留在图上的，和正在画的
+      const drawing = pathRef.current;
+      const shape = drawing.length > 1 ? { spots: drawing, isClosed: tool === "circle" } : trail;
+      if (shape && shape.spots.length > 1) {
         ctx.beginPath();
-        ctx.moveTo(lassoPath[0].x, lassoPath[0].y);
-        lassoPath.forEach((p) => ctx.lineTo(p.x, p.y));
-        ctx.fill();
+        shape.spots.forEach((spot, index) => {
+          const { x, y } = at(spot);
+          if (index === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        if (shape.isClosed) {
+          ctx.closePath();
+          ctx.fillStyle = color("--c-spot", 0.1);
+          ctx.fill();
+        }
+        ctx.strokeStyle = color("--c-spot");
+        ctx.lineWidth = shape.isClosed ? 2 : 4;
         ctx.stroke();
       }
-      if (selectionMode === "marquee" && marqueeRect) {
-        const { x1, y1, x2, y2 } = marqueeRect;
-        ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
-        ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+
+      // 谁露出封面：正在放的、挑出来的、搜到的先占位置
+      const side = (width < 600 ? 34 : 44) * Math.min(2, 1 + (view.zoom - 1) * 0.12);
+      const order = new Map(picked.map((id, index) => [id, index]));
+      const found = new Set(searchResults);
+      const rank = (point: EmotionPoint) =>
+        point.id === placingId || point.id === cursor?.id
+          ? -3
+          : point.id === playingId
+            ? -2.5
+            : order.has(point.id)
+              ? -2 + order.get(point.id)! / 1e6
+              : found.has(point.id)
+                ? -1
+                : (seedOf(point.id) % 1000) / 1000;
+      const spots: Placed[] = points
+        .map((point) => ({
+          point,
+          rank: rank(point),
+          ...at(point.id === placingId && ghostRef.current ? ghostRef.current : point),
+        }))
+        .sort((a, b) => a.rank - b.rank);
+      const winners = placeCovers(spots, side + 4);
+      const isSeen = ({ x, y }: Spot) =>
+        x > -side && y > -side && x < width + side && y < height + side;
+      const isMarked = ({ point: { id } }: Placed) =>
+        order.has(id) || found.has(id) || id === playingId || id === placingId || id === cursor?.id;
+      const isPicking = order.size > 0 || found.size > 0 || placingId !== null;
+      const seen = spots.filter((spot) => isSeen(spot) && (!isHeat || isMarked(spot)));
+      const covers = seen.filter((spot) => winners.has(spot));
+      const dots = seen.filter((spot) => !winners.has(spot));
+      shownRef.current = { covers, dots, side };
+
+      for (const spot of dots) {
+        const isOn = isMarked(spot);
+        ctx.beginPath();
+        ctx.arc(spot.x, spot.y, isOn ? 5 : 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = isOn ? color("--c-spot") : color("--c-ink", isPicking ? 0.2 : 0.5);
+        ctx.fill();
       }
-      ctx.setLineDash([]);
-    };
-
-    const ro = new ResizeObserver(handleResize);
-    if (canvas.parentElement) ro.observe(canvas.parentElement);
-    handleResize();
-    const unsubscribe = useEmotionStore.subscribe(schedule);
-    // 昼夜和封面取色都写在 html 上
-    const inkObserver = new MutationObserver(schedule);
-    inkObserver.observe(document.documentElement, { attributes: true });
-    return () => {
-      ro.disconnect();
-      inkObserver.disconnect();
-      unsubscribe();
-      if (frame) cancelRaf(frame);
-    };
-  }, [audioCurrentSong]);
-
-  const handleMouseDown = (e: React.MouseEvent) => {
-    const { selectionMode, setLassoPath, setMarqueeRect, clearSelection } = getEmotionSnapshot();
-    const rect = canvasRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-
-    setDraggingState(true);
-    startPosRef.current = { x, y };
-
-    if (selectionMode === "lasso") setLassoPath([{ x, y }]);
-    else if (selectionMode === "marquee") setMarqueeRect({ x1: x, y1: y, x2: x, y2: y });
-    else if (selectionMode === "none" && !hoveredPoint) clearSelection();
-  };
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-
-    const {
-      points,
-      selectionMode,
-      lassoPath,
-      setLassoPath,
-      setMarqueeRect,
-      setHoveredPointId,
-      brushRadius,
-      setSelectedIds,
-    } = getEmotionSnapshot();
-
-    if (isDraggingRef.current) {
-      if (selectionMode === "lasso") {
-        setLassoPath([...lassoPath, { x, y }]);
-      } else if (selectionMode === "marquee") {
-        setMarqueeRect({ x1: startPosRef.current.x, y1: startPosRef.current.y, x2: x, y2: y });
-      } else if (selectionMode === "brush") {
-        const width = canvas.width / window.devicePixelRatio;
-        const height = canvas.height / window.devicePixelRatio;
-        const worldPos = canvasToWorld(x, y, width, height);
-        const radiusInWorld = (brushRadius / (width - getPadding(width) * 2)) * 2;
-
-        const newSelected = points
-          .filter((p) => {
-            const dist = Math.sqrt((p.x - worldPos.x) ** 2 + (p.y - worldPos.y) ** 2);
-            return dist < radiusInWorld;
-          })
-          .map((p) => p.id);
-
-        setSelectedIds((prev) =>
-          Array.from(new Set([...(Array.isArray(prev) ? prev : []), ...newSelected]))
-        );
-      }
-    } else {
-      // Hover detection
-      const width = canvas.width / window.devicePixelRatio;
-      const height = canvas.height / window.devicePixelRatio;
-      let minD = 20;
-      let near: EmotionPoint | null = null;
-      for (const p of points) {
-        const pos = getPixelPos(p, width, height);
-        const d = Math.sqrt((x - pos.x) ** 2 + (y - pos.y) ** 2);
-        if (d < minD) {
-          minD = d;
-          near = p;
+      // 占先的画在最上面，名牌再压在封面上
+      for (const spot of [...covers].reverse()) {
+        const { point } = spot;
+        const isOn = isMarked(spot);
+        const [x, y] = [spot.x - side / 2, spot.y - side / 2];
+        ctx.globalAlpha = isPicking && !isOn ? 0.22 : 1;
+        const thumb = thumbs.get(point.cover);
+        if (thumb) ctx.drawImage(thumb, x, y, side, side);
+        else drawTile(ctx, point, x, y, side);
+        ctx.globalAlpha = 1;
+        if (isOn) {
+          const isStrong =
+            point.id === playingId || point.id === placingId || point.id === cursor?.id;
+          ctx.strokeStyle = color(isStrong ? "--c-ink" : "--c-spot");
+          ctx.lineWidth = isStrong ? 4 : 3;
+          ctx.strokeRect(x - 1, y - 1, side + 2, side + 2);
+        }
+        const place = order.get(point.id);
+        if (isNumbered && place !== undefined) {
+          const text = String(place + 1);
+          ctx.font = `700 13px ${css.fontFamily}`;
+          const wide = Math.max(18, ctx.measureText(text).width + 8);
+          ctx.fillStyle = color("--c-ink");
+          ctx.fillRect(x - 3, y - 3, wide, 18);
+          ctx.fillStyle = color("--c-paper");
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(text, x - 3 + wide / 2, y + 7);
         }
       }
-      setHoveredPoint(near);
-      setHoveredPointId(near?.id || null);
-    }
-  };
 
-  const handleMouseUp = () => {
-    setDraggingState(false);
-    const {
-      selectionMode,
-      marqueeRect,
-      lassoPath,
-      points,
-      setSelectedIds,
-      setMarqueeRect,
-      setLassoPath,
-    } = getEmotionSnapshot();
+      // 封面一多就盖住大字：每片左上角补一个小名牌。窄屏太挤，下面的九宫格已经写着
+      if (covers.length >= TAGS_FROM && cell > 150) {
+        ctx.font = `700 15px ${css.fontFamily}`;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        namesRef.current = MOOD_AREAS.map((area) => {
+          const centre = areaCentre(area);
+          const { x, y } = at({ x: centre.x - 1 / 3, y: centre.y + 1 / 3 });
+          const name = nameOf(area);
+          const wide = ctx.measureText(name).width + 14;
+          ctx.fillStyle = color("--c-ink");
+          ctx.fillRect(x, y, wide, 24);
+          ctx.fillStyle = color("--c-paper");
+          ctx.fillText(name, x + 7, y + 13);
+          return { id: area.id, x, y, width: wide, height: 24, isTag: true };
+        });
+      }
+    }
+  );
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const box = canvas?.parentElement;
+    if (!canvas || !box) return;
+    let frame = 0;
+    // 画面是静止的：数据、选择、视野、尺寸或昼夜变了才重画一次
+    const schedule = () => {
+      frame ||= requestRaf(() => {
+        frame = 0;
+        paint(canvas, thumbs);
+      });
+    };
+    const thumbs = createCoverThumbs(schedule);
+    redrawRef.current = schedule;
+    const fit = () => {
+      const ratio = window.devicePixelRatio || 1;
+      canvas.width = Math.round(box.clientWidth * ratio);
+      canvas.height = Math.round(box.clientHeight * ratio);
+      schedule();
+    };
+    const resize = new ResizeObserver(fit);
+    resize.observe(box);
+    fit();
+    // 昼夜和封面取色都写在 html 上
+    const ink = new MutationObserver(schedule);
+    ink.observe(document.documentElement, { attributes: true });
+    // 滚轮要拦下页面自己的缩放，只能这样挂
+    const handleWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const spot = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+      const step = event.deltaMode === 1 ? event.deltaY * 30 : event.deltaY;
+      const factor = Math.exp(-Math.max(-240, Math.min(240, step)) * 0.002);
+      viewRef.current = zoomAt(viewRef.current, factor, spot, sizeOf(canvas));
+      setHovered(null);
+      schedule();
+    };
+    canvas.addEventListener("wheel", handleWheel, { passive: false });
+    return () => {
+      resize.disconnect();
+      ink.disconnect();
+      canvas.removeEventListener("wheel", handleWheel);
+      thumbs.dispose();
+      if (frame) cancelRaf(frame);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!placingId) ghostRef.current = null;
+    redrawRef.current();
+  });
+
+  const setView = (view: MapView) => {
+    viewRef.current = view;
+    setHovered(null);
+    redrawRef.current();
+  };
+  const zoomBy = (factor: number) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const width = canvas.width / window.devicePixelRatio;
-    const height = canvas.height / window.devicePixelRatio;
+    const size = sizeOf(canvas);
+    setView(zoomAt(viewRef.current, factor, { x: size.width / 2, y: size.height / 2 }, size));
+  };
+  useImperativeHandle(handleRef, () => ({ zoomBy, showAll: () => setView(WHOLE_MAP) }));
 
-    if (selectionMode === "marquee" && marqueeRect) {
-      const xMin = Math.min(marqueeRect.x1, marqueeRect.x2);
-      const xMax = Math.max(marqueeRect.x1, marqueeRect.x2);
-      const yMin = Math.min(marqueeRect.y1, marqueeRect.y2);
-      const yMax = Math.max(marqueeRect.y1, marqueeRect.y2);
+  /** 指着哪一首：先看封面，再看点 */
+  const hit = ({ x, y }: Spot): Placed | null => {
+    const { covers, dots, side } = shownRef.current;
+    const cover = covers.find(
+      (spot) => Math.abs(spot.x - x) <= side / 2 && Math.abs(spot.y - y) <= side / 2
+    );
+    if (cover) return cover;
+    let best: Placed | null = null;
+    let bestAway = 14;
+    for (const dot of dots) {
+      const away = Math.hypot(dot.x - x, dot.y - y);
+      if (away < bestAway) [best, bestAway] = [dot, away];
+    }
+    return best;
+  };
 
-      const ids = points
-        .filter((p) => {
-          const pos = getPixelPos(p, width, height);
-          return pos.x >= xMin && pos.x <= xMax && pos.y >= yMin && pos.y <= yMax;
-        })
-        .map((p) => p.id);
-      setSelectedIds(ids);
-      setMarqueeRect(null);
-    } else if (selectionMode === "lasso" && lassoPath.length > 2) {
-      const ids = points
-        .filter((p) => {
-          const pos = getPixelPos(p, width, height);
-          let inside = false;
-          for (let i = 0, j = lassoPath.length - 1; i < lassoPath.length; j = i++) {
-            if (
-              lassoPath[i].y > pos.y !== lassoPath[j].y > pos.y &&
-              pos.x <
-                ((lassoPath[j].x - lassoPath[i].x) * (pos.y - lassoPath[i].y)) /
-                  (lassoPath[j].y - lassoPath[i].y) +
-                  lassoPath[i].x
-            ) {
-              inside = !inside;
-            }
-          }
-          return inside;
-        })
-        .map((p) => p.id);
-      setSelectedIds(ids);
-      setLassoPath([]);
-    } else if (selectionMode === "none" && hoveredPoint) {
-      const song = songs.find((s) => s.id === hoveredPoint.id);
-      if (song) audioPlaySong(song);
+  const spotOf = (event: React.PointerEvent | React.MouseEvent): Spot => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  };
+  const worldOf = (spot: Spot) => toWorld(spot, viewRef.current, sizeOf(canvasRef.current!));
+
+  const handleDown = (event: React.PointerEvent) => {
+    if (event.button !== 0) return;
+    const spot = spotOf(event);
+    const fingers = fingersRef.current;
+    fingers.set(event.pointerId, spot);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    setCursor(null);
+    setHovered(null);
+    if (fingers.size === 2) {
+      // 第二根手指下来就是放大，画了一半的不要
+      const [a, b] = [...fingers.values()];
+      const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      pathRef.current = [];
+      ghostRef.current = null;
+      dragRef.current = {
+        start: middle,
+        last: middle,
+        isMoved: true,
+        pinch: Math.hypot(a.x - b.x, a.y - b.y),
+      };
+    } else if (fingers.size === 1) {
+      dragRef.current = { start: spot, last: spot, isMoved: false, pinch: null };
+      if (tool !== "look" && !placingId) pathRef.current = [worldOf(spot)];
     }
   };
 
-  const selectedPoint =
-    selectedIds.length === 1 ? points.find((p) => p.id === selectedIds[0]) : undefined;
-  const shownPoint = isDragging ? null : hoveredPoint || selectedPoint;
+  const handleMove = (event: React.PointerEvent) => {
+    const spot = spotOf(event);
+    const fingers = fingersRef.current;
+    const drag = dragRef.current;
+    if (!fingers.has(event.pointerId) || !drag) {
+      if (event.pointerType === "mouse") {
+        const next = hit(spot);
+        if (next?.point.id !== hovered?.point.id) setHovered(next);
+      }
+      return;
+    }
+    fingers.set(event.pointerId, spot);
+    const size = sizeOf(canvasRef.current!);
+    if (drag.pinch !== null) {
+      const [a, b] = [...fingers.values()];
+      if (!b) return;
+      const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const apart = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+      const moved = panBy(viewRef.current, middle.x - drag.last.x, middle.y - drag.last.y, size);
+      viewRef.current = zoomAt(moved, apart / drag.pinch, middle, size);
+      drag.last = middle;
+      drag.pinch = apart;
+      redrawRef.current();
+      return;
+    }
+    if (!drag.isMoved && Math.hypot(spot.x - drag.start.x, spot.y - drag.start.y) < DRAG_PX) return;
+    if (!drag.isMoved) {
+      drag.isMoved = true;
+      setIsGrabbing(true);
+    }
+    if (placingId) {
+      ghostRef.current = worldOf(spot);
+    } else if (tool === "look") {
+      viewRef.current = panBy(viewRef.current, spot.x - drag.last.x, spot.y - drag.last.y, size);
+    } else if (Math.hypot(spot.x - drag.last.x, spot.y - drag.last.y) < 3) {
+      return;
+    } else {
+      pathRef.current.push(worldOf(spot));
+    }
+    drag.last = spot;
+    redrawRef.current();
+  };
 
+  const handleUp = (event: React.PointerEvent) => {
+    const fingers = fingersRef.current;
+    if (!fingers.delete(event.pointerId)) return;
+    const drag = dragRef.current;
+    if (fingers.size > 0) return;
+    dragRef.current = null;
+    setIsGrabbing(false);
+    const path = pathRef.current;
+    pathRef.current = [];
+    redrawRef.current();
+    if (!drag || drag.pinch !== null || event.type === "pointercancel") {
+      ghostRef.current = null;
+      return;
+    }
+    const spot = spotOf(event);
+    if (placingId) return props.onPlace(placingId, worldOf(spot));
+    if (drag.isMoved) {
+      if (tool !== "look" && path.length > 2) props.onDraw(path);
+      return;
+    }
+    const name = namesRef.current.find(
+      ({ x, y, width, height }) =>
+        spot.x >= x && spot.x <= x + width && spot.y >= y && spot.y <= y + height
+    );
+    const target = name?.isTag ? null : hit(spot);
+    if (target) props.onPick(target.point);
+    else if (name && tool === "look") props.onArea(name.id);
+    else props.onEmpty();
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const way = WAYS[event.key];
+    const placing = points.find(({ id }) => id === placingId);
+    if (way && placing) {
+      const from = ghostRef.current ?? placing;
+      const inside = (value: number) => Math.max(-1, Math.min(1, value));
+      ghostRef.current = { x: inside(from.x + way.x * 0.05), y: inside(from.y + way.y * 0.05) };
+      redrawRef.current();
+    } else if (way) {
+      const from = cursor ?? points.find(({ id }) => id === playingId) ?? viewRef.current;
+      const next = neighbour(from, way, points);
+      if (next) {
+        setCursor(next);
+        // 走到边上时地图跟过去
+        const size = sizeOf(canvasRef.current!);
+        const { x, y } = toScreen(next, viewRef.current, size);
+        if (x < 40 || y < 40 || x > size.width - 40 || y > size.height - 40) {
+          setView(keepInside({ ...viewRef.current, x: next.x, y: next.y }));
+        }
+      }
+    } else if (event.key === "Enter" && placing) {
+      props.onPlace(placing.id, ghostRef.current ?? placing);
+    } else if (event.key === "Enter" && cursor) {
+      props.onPick(cursor);
+    } else if (event.key === "+" || event.key === "=") {
+      zoomBy(1.4);
+    } else if (event.key === "-") {
+      zoomBy(1 / 1.4);
+    } else if (event.key === "0") {
+      setView(WHOLE_MAP);
+    } else {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  const said = cursor && `${cursor.title}，${formatArtist(cursor.artist)}`;
   return (
-    <div className="absolute inset-0 overflow-hidden">
+    <div className={styles.map}>
       <canvas
         ref={canvasRef}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={() => {
-          setDraggingState(false);
-          setHoveredPoint(null);
-          setHoveredPointId(null);
+        tabIndex={0}
+        role="application"
+        aria-label="情感地图。方向键走到旁边一首，回车播放，加减号放大缩小"
+        data-song-menu={tool === "look" && !placingId ? "" : undefined}
+        data-cursor={
+          placingId || tool !== "look"
+            ? "draw"
+            : hovered
+              ? "point"
+              : isGrabbing
+                ? "grab"
+                : undefined
+        }
+        onPointerDown={handleDown}
+        onPointerMove={handleMove}
+        onPointerUp={handleUp}
+        onPointerCancel={handleUp}
+        onPointerLeave={() => setHovered(null)}
+        onBlur={() => setCursor(null)}
+        onKeyDown={handleKeyDown}
+        onContextMenu={(event) => {
+          const target = cursor ?? hit(spotOf(event))?.point;
+          if (target) props.onMenu(event, target);
+          else event.preventDefault();
         }}
-        className={`h-full w-full ${hoveredPoint ? "cursor-pointer" : "cursor-crosshair"}`}
       />
-      <div aria-hidden="true" className="pointer-events-none text-body font-bold">
-        <span className="absolute left-1/2 top-1 -translate-x-1/2">有劲</span>
-        <span className="absolute bottom-1 left-1/2 -translate-x-1/2">安静</span>
-        <span className="absolute left-0 top-1/2 -translate-y-1/2 [writing-mode:vertical-rl]">
-          低沉
-        </span>
-        <span className="absolute right-0 top-1/2 -translate-y-1/2 [writing-mode:vertical-rl]">
-          明亮
-        </span>
+      <div aria-hidden="true" className={styles.sides}>
+        <span>有劲</span>
+        <span>安静</span>
+        <span>低沉</span>
+        <span>明亮</span>
       </div>
-      {shownPoint &&
-        (() => {
-          const { width, height, clientWidth } = canvasMetrics;
-          const spot = getPixelPos(shownPoint, width, height);
-          return (
-            <div
-              className="pointer-events-none absolute z-10 flex w-[280px] max-w-full items-start gap-3 border-2 border-ink bg-sheet p-3"
-              style={{
-                left: Math.max(0, Math.min(spot.x + 24, clientWidth - 284)),
-                top: Math.max(0, Math.min(spot.y - 40, height - 150)),
-              }}
-            >
-              <span className="relative h-12 w-12 shrink-0 overflow-hidden bg-paper">
-                <CoverImage
-                  src={shownPoint.cover}
-                  alt=""
-                  size="sm"
-                  sizes="48px"
-                  className="object-cover"
-                />
-              </span>
-              <div className="min-w-0 flex-1">
-                <b className="block truncate">{shownPoint.title}</b>
-                <span className="block truncate text-body text-soft">
-                  {formatArtist(shownPoint.artist)}
-                </span>
-                {shownPoint.description && (
-                  <p className="mt-1 line-clamp-3 text-body">{shownPoint.description}</p>
-                )}
-                <span className="mt-1 block text-body text-soft">
-                  {shownPoint.x >= 0 ? "明亮" : "低沉"}，{shownPoint.y >= 0 ? "有劲" : "安静"}，
-                  {getEmotionSourceLabel(shownPoint.source)}
-                </span>
-              </div>
-            </div>
-          );
-        })()}
+      {hovered && !isGrabbing && (
+        <div
+          className={styles.tip}
+          style={{
+            left: `clamp(0px, ${hovered.x}px, 100% - 240px)`,
+            top: hovered.y > 110 ? hovered.y - 84 : hovered.y + 34,
+          }}
+        >
+          <b>{hovered.point.title}</b>
+          <span>{formatArtist(hovered.point.artist)}</span>
+        </div>
+      )}
+      <p role="status" className="sr-only">
+        {said}
+      </p>
     </div>
   );
 };
