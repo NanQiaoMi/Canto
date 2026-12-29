@@ -23,7 +23,8 @@ import {
   useMissingInks,
   type ShelfOrder,
 } from "./shelfOrder";
-import { ShelfRecord, Sleeve } from "./ShelfRecord";
+import { ShelfRecord } from "./ShelfRecord";
+import { RecordProgress, Sleeve } from "./Sleeve";
 import { ShelfRow } from "./ShelfRow";
 import { ShelfTracks } from "./ShelfTracks";
 import {
@@ -263,6 +264,14 @@ function Shelf({ onClose }: { onClose: () => void }) {
     next?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   };
 
+  const { songs, currentSongId: playingId, isSpinning, isLoaded, playSong } = playback;
+  const recordPlayback = {
+    songs,
+    currentSongId: playingId,
+    isSpinning,
+    isLoaded,
+    onPlaySong: playSong,
+  };
   const tracks = openItem && (
     <ShelfTracks
       key={openItem.id}
@@ -372,7 +381,7 @@ function Shelf({ onClose }: { onClose: () => void }) {
                   isLeaning={leaning}
                   artAt={artAt}
                   isDimmed={Boolean(matchedIds && !matchedIds.has(item.id))}
-                  isSpinning={isOut && playback.isSpinning}
+                  playback={isOut ? recordPlayback : null}
                   onToggle={() => {
                     playCardSelectTick();
                     setOpenId(isOut ? null : item.id);
@@ -386,7 +395,8 @@ function Shelf({ onClose }: { onClose: () => void }) {
         ))}
       {isNarrow && openItem && (
         <section key={openItem.id} className={styles.desk} aria-label={openItem.title}>
-          <Sleeve item={openItem} isSpinning={playback.isSpinning} />
+          <Sleeve item={openItem} playback={recordPlayback} />
+          <RecordProgress {...recordPlayback} />
           <div className={styles.info}>{tracks}</div>
         </section>
       )}

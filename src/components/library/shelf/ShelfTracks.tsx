@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { usePlaybackProgress } from "@/components/paper/PaperProgress";
 import { HeartMark } from "@/components/paper/HeartMark";
 import { sheetStyles, Word } from "@/components/paper/SideSheet";
 import { Waiting } from "@/components/paper/Waiting";
@@ -29,6 +30,13 @@ export interface ShelfTracksProps {
   onBack: () => void;
 }
 
+/** 正在放的那首，时长线从左往右变成专色 */
+function Played() {
+  const { currentTime, duration } = usePlaybackProgress();
+  const share = duration > 0 ? currentTime / duration : 0;
+  return <s style={{ transform: `scaleX(${share.toFixed(4)})` }} />;
+}
+
 /** 抽出来那张旁边的字：名字、几个动作、曲目 */
 export function ShelfTracks({
   item,
@@ -54,6 +62,7 @@ export function ShelfTracks({
       )
     : songs;
   const isEmpty = songs.length === 0;
+  const longest = Math.max(1, ...songs.map(({ duration }) => duration || 0));
   const { song } = item;
   const note = song
     ? [song.artist || "未知歌手", song.album && `《${song.album}》`].filter(Boolean).join("，")
@@ -129,6 +138,14 @@ export function ShelfTracks({
                   aria-current={track.id === currentSongId || undefined}
                   {...songMenuProps(track)}
                 >
+                  {!song && track.duration > 0 && (
+                    <u
+                      aria-hidden="true"
+                      style={{ "--long": track.duration / longest } as React.CSSProperties}
+                    >
+                      {track.id === currentSongId && <Played />}
+                    </u>
+                  )}
                   <button type="button" data-row-main onClick={() => onPlaySong(track)}>
                     <i>{index + 1}</i>
                     <span title={`${track.title}，${track.artist}`}>

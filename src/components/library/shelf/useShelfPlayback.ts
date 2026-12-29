@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import { useIntegratedAudioPipeline } from "@/lib/audio/useIntegratedAudioPipeline";
 import { loadAccountTracks } from "@/store/actions/playlistImportActions";
@@ -11,6 +11,8 @@ import { useQueueStore } from "@/store/queueStore";
 import type { PlatformType } from "@/store/userAccountStore";
 import type { Song } from "@/types/song";
 import type { ShelfRecordItem } from "./shelfSections";
+
+const NO_SONGS: Song[] = [];
 
 function shuffle(songs: Song[]): Song[] {
   const next = [...songs];
@@ -26,6 +28,7 @@ export function useShelfPlayback(openItem: ShelfRecordItem | null, browseSongs: 
   const currentSong = usePlayerStore((state) => state.currentSong);
   const isAudioPlaying = usePlaybackClock((state) => state.isPlaying);
   const togglePlay = useAudioStore((state) => state.togglePlaybackIntent);
+  const queue = useQueueStore((state) => state.queue);
   const setQueue = useQueueStore((state) => state.setQueue);
   const addToQueue = useQueueStore((state) => state.addToQueue);
   const { playTrackWithPipeline } = useIntegratedAudioPipeline();
@@ -35,7 +38,7 @@ export function useShelfPlayback(openItem: ShelfRecordItem | null, browseSongs: 
 
   const keyOf = (item: ShelfRecordItem) => `${item.cloudSource}:${item.cloudId}`;
   const loaded = openItem?.cloudId ? cloudTracks[keyOf(openItem)] : openItem?.songs;
-  const songs = Array.isArray(loaded) ? loaded : [];
+  const songs = Array.isArray(loaded) ? loaded : NO_SONGS;
   const status: "ready" | "loading" | "error" =
     loaded === "error" ? "error" : loaded || !openItem ? "ready" : "loading";
 
@@ -62,23 +65,32 @@ export function useShelfPlayback(openItem: ShelfRecordItem | null, browseSongs: 
     return () => clearTimeout(timer);
   }, [waiting, load]);
 
-  const start = (item: ShelfRecordItem, queue: Song[], first: Song) => {
+  const start = (item: ShelfRecordItem, next: Song[], first: Song) => {
     setPlayedId(item.id);
-    setQueue(queue);
+    setQueue(next);
     void playTrackWithPipeline(first);
   };
 
   const holdsCurrent = Boolean(openItem && songs.some(({ id }) => id === currentSong?.id));
-  const isLoaded = holdsCurrent && (Boolean(openItem?.song) || playedId === openItem?.id);
+  // 关掉架子再打开就不记得从哪张放的了，看「接着放」是不是正好这一张
+  const isQueued = useMemo(
+    () =>
+      playedId === null &&
+      queue.length === songs.length &&
+      queue.every(({ id }, index) => id === songs[index].id),
+    [playedId, queue, songs]
+  );
+  const isLoaded =
+    holdsCurrent && (Boolean(openItem?.song) || playedId === openItem?.id || isQueued);
 
   const play = async () => {
     if (!openItem) return;
     if (isLoaded) return togglePlay();
     // 单曲接着放同一类里的其他歌
     if (openItem.song) return start(openItem, browseSongs, openItem.song);
-    const queue = openItem.cloudId && !Array.isArray(loaded) ? await load(openItem) : songs;
-    if (queue?.length) start(openItem, queue, queue[0]);
-    else if (queue) toast.error("这张歌单里没有歌");
+    const next = openItem.cloudId && !Array.isArray(loaded) ? await load(openItem) : songs;
+    if (next?.length) start(openItem, next, next[0]);
+    else if (next) toast.error("这张歌单里没有歌");
   };
 
   return {
@@ -86,14 +98,15 @@ export function useShelfPlayback(openItem: ShelfRecordItem | null, browseSongs: 
     status,
     currentSongId: currentSong?.id,
     isSpinning: isAudioPlaying && holdsCurrent,
+    isLoaded,
     isPlaying: isAudioPlaying && isLoaded,
     play,
     playSong: (song: Song) => {
       if (openItem) start(openItem, openItem.song ? browseSongs : songs, song);
     },
     playShuffled: () => {
-      const queue = shuffle(songs);
-      if (openItem && queue.length) start(openItem, queue, queue[0]);
+      const next = shuffle(songs);
+      if (openItem && next.length) start(openItem, next, next[0]);
     },
     enqueue: () => {
       songs.forEach((song) => addToQueue(song));

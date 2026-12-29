@@ -56,7 +56,7 @@ export const readShelfPlaylists = (): Playlist[] =>
   );
 
 /** 合唱的歌每位都算。逗号和 & 不拆：有的名字里本来就有 */
-const singersOf = (artist: string) =>
+export const singersOf = (artist: string) =>
   artist
     .split(/[/;、|]|\s(?:feat|ft)\b\.?/i)
     .map((name) => name.trim())

@@ -19,6 +19,7 @@ vi.mock("@/utils/colorExtractor", () => ({
 
 import { songMenu } from "@/lib/songMenu/songMenu";
 import { useFavoritesStore } from "@/store/favoritesStore";
+import { usePlayerStore } from "@/store/playerStore";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { useQueueStore } from "@/store/queueStore";
 import { useUserAccountStore } from "@/store/userAccountStore";
@@ -110,6 +111,45 @@ describe("唱片架", () => {
       );
     });
     expect(songMenu.get()?.song.id).toBe("3");
+  });
+
+  it("指着唱片上的一圈看歌名，点一下放那一首", async () => {
+    await open();
+    const rings = $("[data-rings]");
+    vi.spyOn(rings, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, 200));
+    const pointer = (type: string, clientX: number) =>
+      act(() => {
+        rings.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, clientY: 100 }));
+      });
+    // 三首一样长：中间那圈在半径 27.8 到 38.7 之间
+    pointer("pointermove", 165);
+    expect($("[data-sleeve]").textContent).toContain("七里香3:20");
+    pointer("pointerup", 105);
+    expect(mocks.play).not.toHaveBeenCalled();
+    pointer("pointerup", 165);
+    expect(mocks.play).toHaveBeenCalledWith(expect.objectContaining({ id: "2" }));
+    expect(useQueueStore.getState().queue.map(({ id }) => id)).toEqual(["1", "2", "3"]);
+  });
+
+  it("点封面翻到背面看这张的总长，再点翻回来", async () => {
+    await open();
+    click($('[aria-label="翻到背面"]'));
+    expect($('[data-state="open"]').textContent).toContain("10 分钟从头放到尾");
+    click($('[aria-label="翻回封面"]'));
+    expect($('[data-state="open"]').textContent).not.toContain("从头放到尾");
+  });
+
+  it("放着这一张时显示整张进度；重开架子还认得", async () => {
+    await open();
+    expect(document.querySelector('[aria-label^="整张放到"]')).toBeNull();
+    act(() => {
+      useQueueStore.getState().setQueue(library);
+      usePlayerStore.setState({ currentSong: library[1] });
+    });
+    expect($('[aria-label^="整张放到"]').getAttribute("aria-label")).toBe(
+      "整张放到第 2 首，共 3 首"
+    );
+    act(() => usePlayerStore.setState({ currentSong: null }));
   });
 
   it("换排法后书脊重新排，下次打开还是这个；单曲没有厚薄可排", async () => {

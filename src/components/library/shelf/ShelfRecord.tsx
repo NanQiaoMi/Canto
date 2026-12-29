@@ -1,61 +1,11 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { EngravedDisc } from "@/components/paper/EngravedDisc";
-import { CoverImage } from "@/components/shared/ui/CoverImage";
 import { songMenuProps } from "@/lib/songMenu/songMenu";
-import { inkPalette, type InkPalette } from "@/lib/theme/coverInk";
-import { isInkKnown, readSpineInk, spineInkOf } from "./spineInk";
+import { RecordProgress, Sleeve, type RecordPlayback } from "./Sleeve";
 import { spineLook, spineWidth, type ShelfRecordItem } from "./shelfSections";
+import { useSpineInk } from "./useSpineInk";
 import styles from "./RecordShelf.module.css";
-
-/** 书脊的颜色；第一次见到的封面等停下来再读 */
-function useSpineInk(item: ShelfRecordItem): InkPalette {
-  const [cover] = item.covers;
-  const [, setReadCover] = useState<string | null>(null);
-  useEffect(() => {
-    if (!cover || isInkKnown(cover)) return;
-    let isAlive = true;
-    // 飞快滑过去的不取
-    const timer = setTimeout(() => {
-      void readSpineInk(cover).then(() => {
-        if (isAlive) setReadCover(cover);
-      });
-    }, 120);
-    return () => {
-      isAlive = false;
-      clearTimeout(timer);
-    };
-  }, [cover]);
-  return inkPalette(spineInkOf(item));
-}
-
-/** 封套和滑出来的半张唱片 */
-export function Sleeve({ item, isSpinning }: { item: ShelfRecordItem; isSpinning: boolean }) {
-  const { covers, songs, title } = item;
-  const first = songs[0];
-  return (
-    <div className={styles.art} aria-hidden="true">
-      <div className={styles.vinyl}>
-        <EngravedDisc
-          className={isSpinning ? `${styles.disc} ${styles.spinning}` : styles.disc}
-          song={{ id: `shelf-${item.id}`, cover: covers[0], title, artist: first?.artist }}
-        />
-      </div>
-      <div className={styles.sleeve} data-grid={covers.length > 1 || undefined}>
-        {covers.length > 0 ? (
-          covers.map((cover) => (
-            <span key={cover}>
-              <CoverImage src={cover} alt="" sizes="400px" className="object-cover" />
-            </span>
-          ))
-        ) : (
-          <b>{title}</b>
-        )}
-      </div>
-    </div>
-  );
-}
 
 interface ShelfRecordProps {
   item: ShelfRecordItem;
@@ -65,7 +15,8 @@ interface ShelfRecordProps {
   /** 书脊露出整层那幅画的哪一段 */
   artAt: number;
   isDimmed: boolean;
-  isSpinning: boolean;
+  /** 抽出来的那张才有 */
+  playback: RecordPlayback | null;
   onToggle: () => void;
   children?: React.ReactNode;
 }
@@ -79,12 +30,12 @@ export function ShelfRecord({
   isLeaning,
   artAt,
   isDimmed,
-  isSpinning,
+  playback,
   onToggle,
   children,
 }: ShelfRecordProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const { field, spotDay, spotNight } = useSpineInk(item);
+  const ink = useSpineInk(item);
   const isOpen = state === "open";
   // 放回去时内容多留一会儿，等封面转回书脊
   const [isKept, setIsKept] = useState(isOpen);
@@ -133,9 +84,7 @@ export function ShelfRecord({
           "--t": `${width}px`,
           "--art-at": `${-artAt}px`,
           "--letter": `${width > 48 ? 24 : width > 36 ? 19 : 16}px`,
-          "--cover-field": field.join(" "),
-          "--cover-day": spotDay.join(" "),
-          "--cover-night": spotNight.join(" "),
+          ...ink,
         } as React.CSSProperties
       }
       {...(item.song && songMenuProps(item.song))}
@@ -155,10 +104,11 @@ export function ShelfRecord({
       </button>
       {isKept && (
         <>
-          <Sleeve item={item} isSpinning={isSpinning} />
+          <Sleeve item={item} playback={playback} />
           <section className={styles.info} aria-label={item.title} inert={!isOpen}>
             {children}
           </section>
+          {isOpen && <RecordProgress {...playback} />}
         </>
       )}
     </div>

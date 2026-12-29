@@ -288,6 +288,143 @@
     transform: rotate(1turn);
   }
 }
+/* 一圈一首歌；中间那圈缝和唱片底色一样 */
+.rings,
+.label {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.rings {
+  touch-action: pan-y;
+  fill: none;
+}
+.rings[data-pointed] {
+  cursor: pointer;
+}
+.gap {
+  stroke: rgb(var(--cover-field));
+  stroke-width: 0.9;
+}
+.playing {
+  stroke: #fffdf8;
+  stroke-opacity: 0.9;
+}
+.pointed {
+  stroke: #fffdf8;
+  stroke-opacity: 0.5;
+}
+.label {
+  fill: rgb(var(--cover-day));
+}
+.label text {
+  fill: #fff;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+:global(.dark) .label {
+  fill: rgb(var(--cover-night));
+}
+:global(.dark) .label text {
+  fill: #191715;
+}
+.ringName {
+  position: absolute;
+  z-index: 3;
+  max-width: 240px;
+  padding: 3px 10px;
+  overflow: hidden;
+  background: #191715;
+  color: #f5f1e8;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.ringName b {
+  margin-right: 8px;
+}
+
+/* 封套：两面叠在一起，点一下翻过去 */
+.flip {
+  position: absolute;
+  inset: 0;
+  transform: perspective(1100px) rotateY(0deg);
+  transform-style: preserve-3d;
+  transition: transform var(--pull);
+}
+.flip[data-back] {
+  transform: perspective(1100px) rotateY(-180deg);
+}
+.sleeve,
+.back {
+  backface-visibility: hidden;
+}
+.back {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: calc(var(--h) * 0.065);
+  overflow: hidden;
+  background: rgb(var(--cover-field));
+  color: #191715;
+  font-size: 14px;
+  line-height: 1.35;
+  transform: rotateY(180deg);
+}
+.back p {
+  padding-top: 8px;
+  border-top: 2px solid;
+}
+.back b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 32px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.turn {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.turn:focus-visible {
+  outline: none;
+  border: 3px solid rgb(var(--c-ink));
+  box-shadow: inset 0 0 0 2px rgb(var(--c-paper));
+}
+
+/* 整张放到哪里：宽屏走在架子的板上，窄屏单独一条 */
+.whole::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(var(--c-spot));
+  transform: scaleX(var(--share));
+  transform-origin: 0 50%;
+}
+.record .whole {
+  position: absolute;
+  inset: 100% 26px auto 0;
+  height: 10px;
+}
+.desk .whole {
+  position: relative;
+  flex: 0 0 100%;
+  height: 6px;
+  background-color: rgb(var(--c-ink) / 0.16);
+}
+
 .sleeve {
   position: absolute;
   inset: 0;
@@ -387,12 +524,28 @@
   scrollbar-width: thin;
 }
 .track {
+  position: relative;
   display: flex;
   align-items: center;
   height: 44px;
   border-bottom: 1px solid rgb(var(--c-ink) / 0.16);
 }
-.track > :first-child {
+/* 时长线：最长的一首占满，其他按比例 */
+.track u {
+  position: absolute;
+  bottom: -1px;
+  left: 36px;
+  width: calc((100% - 80px) * var(--long));
+  height: 2px;
+  background: rgb(var(--c-ink) / 0.42);
+}
+.track u s {
+  position: absolute;
+  inset: 0;
+  background: rgb(var(--c-spot));
+  transform-origin: 0 50%;
+}
+.track > [data-row-main] {
   display: flex;
   flex: 1;
   gap: 12px;
