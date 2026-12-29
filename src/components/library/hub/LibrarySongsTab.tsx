@@ -21,6 +21,9 @@ import { LibrarySongRow } from "./LibrarySongRow";
 import { LxMusicSearchTab } from "./LxMusicSearchTab";
 import { RecordWall } from "./RecordWall";
 import { TextTabs } from "./TextTabs";
+import { DragGhost, PlaylistTray } from "../playlists/PlaylistTray";
+import { useSongDrag } from "@/hooks/useSongDrag";
+import { Word } from "@/components/paper/SideSheet";
 import { EmptyNote } from "@/components/paper/EmptyArt";
 import styles from "../LibraryHub.module.css";
 
@@ -101,6 +104,33 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
     [removeSong]
   );
 
+  /** null 是没在挑歌 */
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  const [isChoosing, setChoosing] = useState(false);
+  const togglePicked = useCallback(
+    (song: Song) =>
+      setPicked((current) => {
+        const next = new Set(current);
+        if (!next.delete(song.id)) next.add(song.id);
+        return next;
+      }),
+    []
+  );
+  const pickedSongs = useMemo(
+    () => (picked ? songs.filter(({ id }) => picked.has(id)) : []),
+    [songs, picked]
+  );
+  const stopPicking = () => {
+    setPicked(null);
+    setChoosing(false);
+  };
+  // 拿起选中的一首，就是把选中的都拿起来
+  const drag = useSongDrag((id) => {
+    if (picked?.has(id)) return pickedSongs;
+    const song = songs.find((item) => item.id === id);
+    return song ? [song] : [];
+  });
+
   const handleSaveEdit = useCallback(
     (updated: Song) => {
       updateSong(updated.id, updated);
@@ -165,7 +195,27 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
               ]}
               onChange={setLayout}
             />
+            {layout === "list" && filteredSongs.length > 0 && (
+              <Word
+                aria-pressed={picked !== null}
+                onClick={() => (picked ? stopPicking() : setPicked(new Set()))}
+              >
+                选几首
+              </Word>
+            )}
           </div>
+          {picked && layout === "list" && (
+            <div className={styles.picking}>
+              <span role="status">选了 {pickedSongs.length} 首</span>
+              <Word disabled={pickedSongs.length === 0} onClick={() => setChoosing(true)}>
+                加进歌单
+              </Word>
+              <Word onClick={() => setPicked(new Set(filteredSongs.map(({ id }) => id)))}>
+                全选
+              </Word>
+              <Word onClick={stopPicking}>不选了</Word>
+            </div>
+          )}
 
           {feedback && (
             <div
@@ -211,7 +261,7 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
           ) : layout === "wall" ? (
             <RecordWall songs={filteredSongs} currentSongId={currentSongId} onPlay={handlePlay} />
           ) : (
-            <div>
+            <div {...drag.rowsProps}>
               {filteredSongs.slice(0, rowCount).map((song, idx) => (
                 <LibrarySongRow
                   key={song.id}
@@ -222,11 +272,28 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
                   onQueueNext={handleQueueNext}
                   onEdit={setEditingSong}
                   onRemove={handleRemove}
+                  isPicked={picked ? picked.has(song.id) : undefined}
+                  onPick={togglePicked}
                 />
               ))}
             </div>
           )}
         </div>
+      )}
+
+      {drag.songs ? (
+        <>
+          <PlaylistTray songs={drag.songs} isDragging onClose={drag.cancel} />
+          <DragGhost songs={drag.songs} ghostRef={drag.ghostRef} />
+        </>
+      ) : (
+        isChoosing && (
+          <PlaylistTray
+            songs={pickedSongs}
+            onAdded={stopPicking}
+            onClose={() => setChoosing(false)}
+          />
+        )
       )}
 
       {editingSong && (

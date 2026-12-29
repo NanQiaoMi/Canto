@@ -16,11 +16,11 @@ export interface StackedPlaylist {
 
 interface SpineProps {
   item: StackedPlaylist;
-  isActive: boolean;
+  isActive?: boolean;
   onOpen: (id: string) => void;
 }
 
-const Spine = React.memo(function Spine({ item, isActive, onOpen }: SpineProps) {
+export const Spine = React.memo(function Spine({ item, isActive, onOpen }: SpineProps) {
   const ink = useSpineInk(item);
   return (
     <button
@@ -41,12 +41,12 @@ const Spine = React.memo(function Spine({ item, isActive, onOpen }: SpineProps) 
   );
 });
 
-interface NewPlaylistProps {
+export interface NewPlaylistProps {
   onCreate: (name: string) => void;
   onCancel: () => void;
 }
 
-function NewPlaylist({ onCreate, onCancel }: NewPlaylistProps) {
+export function NewPlaylist({ onCreate, onCancel }: NewPlaylistProps) {
   const [name, setName] = useState("");
   return (
     <form
