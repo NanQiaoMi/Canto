@@ -326,7 +326,7 @@ export function CalendarPage({ eventsByDate, findSong, still, onPlay }: Calendar
         <DaySongs day={picked} findSong={findSong} onPlay={onPlay} />
       )}
       <div className={styles.foot}>
-        <p className={pageStyles.note}>印得越满，听得越久。放了哪些歌只记最近两周。</p>
+        <p className={pageStyles.note}>印得越满，听得越久。放了哪些歌最多留 90 天。</p>
         {!still && (
           <Word aria-disabled={isSaving} onClick={() => void save()}>
             存成图片

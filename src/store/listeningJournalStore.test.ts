@@ -108,6 +108,44 @@ describe("listeningJournalStore", () => {
     expect(useListeningJournalStore.getState().eventsByDate["2026-05-20"]).toHaveLength(3);
   });
 
+  it("记一次播放时，90 天内的都留着，更早的清掉", () => {
+    const play = (songId: string) => [{ songId, playedAt: 1, listenSeconds: 60 }];
+    useListeningJournalStore.setState({
+      days: { "2026-02-01": day("2026-02-01"), "2026-02-20": day("2026-02-20") },
+      eventsByDate: {
+        "2026-02-01": play("old"),
+        "2026-02-20": play("far"),
+        "2026-05-01": play("near"),
+      },
+    });
+    useListeningJournalStore
+      .getState()
+      .recordPlay({ songId: "now", playedAt: Date.now(), listenSeconds: 60 });
+
+    const { days, eventsByDate } = useListeningJournalStore.getState();
+    expect(Object.keys(eventsByDate).sort()).toEqual(["2026-02-20", "2026-05-01", "2026-05-20"]);
+    expect(Object.keys(days).sort()).toEqual(["2026-02-20", "2026-05-20"]);
+  });
+
+  it("浏览器存不下时，以前存好的日志还在", () => {
+    localStorage.setItem("journal-store-v1", "旧日志");
+    const write = Storage.prototype.setItem;
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string
+    ) {
+      if (value !== "旧日志") throw new DOMException("满了", "QuotaExceededError");
+      write.call(this, key, value);
+    });
+    useListeningJournalStore
+      .getState()
+      .recordPlay({ songId: "a", playedAt: Date.now(), listenSeconds: 60 });
+    full.mockRestore();
+    expect(localStorage.getItem("journal-store-v1")).toBe("旧日志");
+    expect(useListeningJournalStore.getState().eventsByDate["2026-05-20"]).toHaveLength(1);
+  });
+
   it("preserves the note when recording another play for the same day", () => {
     const store = useListeningJournalStore.getState();
 

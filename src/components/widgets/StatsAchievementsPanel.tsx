@@ -123,7 +123,7 @@ function Row({ label, note, value }: { label: string; note?: string; value: Reac
   );
 }
 
-/** 歌手、专辑、最爱的歌：按听歌日志里每一次播放，对着曲库算。日志只留最近两周。 */
+/** 歌手、专辑、最爱的歌：按听歌日志里每一次播放，对着曲库算。日志最多留 90 天。 */
 function useRecentPlays() {
   const eventsByDate = useListeningJournalStore((state) => state.eventsByDate);
   const songs = usePlaylistStore((state) => state.songs);
@@ -168,7 +168,7 @@ function Overview({ stats }: { stats: ListeningStats }) {
         }))}
       />
 
-      <h3 className={sheetStyles.group}>最近两周</h3>
+      <h3 className={sheetStyles.group}>最近 90 天</h3>
       {hasRecent ? (
         <>
           <dl className="flex shrink-0 flex-wrap gap-x-14 gap-y-3 pb-4">
@@ -195,7 +195,7 @@ function Overview({ stats }: { stats: ListeningStats }) {
           <Row label="接下来可以" value={getListeningNextAction(summary)} />
         </>
       ) : (
-        <EmptyNote art="rings" title="这两周还没有记录" hint="放几首歌，这里就会算出来。" />
+        <EmptyNote art="rings" title="最近 90 天还没有记录" hint="放几首歌，这里就会算出来。" />
       )}
 
       <h3 className={sheetStyles.group}>习惯</h3>

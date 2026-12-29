@@ -204,7 +204,7 @@ export function ListeningRings() {
   );
 }
 
-/** 那天放了哪些歌。听歌日志只留两周、每天最后二十几次，记不全的说清楚 */
+/** 那天放了哪些歌。听歌日志最多留 90 天、每天最后二十几次，记不全的说清楚 */
 function DaySongs({ day: { date, playCount } }: { day: RingDay }) {
   const eventsByDate = useListeningJournalStore((state) => state.eventsByDate);
   const songs = usePlaylistStore((state) => state.songs);
@@ -218,7 +218,7 @@ function DaySongs({ day: { date, playCount } }: { day: RingDay }) {
   }, [eventsByDate, songs, date]);
 
   if (kept === 0) {
-    return <p className="mt-4 text-soft">放了哪些歌只记最近两周，这天的看不到了。</p>;
+    return <p className="mt-4 text-soft">这天放了哪些歌没有留下来，最多留 90 天。</p>;
   }
   return (
     <div className="mt-4">

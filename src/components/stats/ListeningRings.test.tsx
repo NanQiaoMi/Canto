@@ -88,13 +88,13 @@ describe("听歌年轮", () => {
     await press("Home");
     for (let i = 0; i < 11; i++) await press("ArrowRight");
     expect(slider().getAttribute("aria-valuetext")).toContain("12 月 10 日");
-    expect(host.textContent).toContain("这天的看不到了");
+    expect(host.textContent).toContain("这天放了哪些歌没有留下来");
   });
 
   it("有更早的记录才给看 90 天", async () => {
     listen(["2026-12-28", 1, 60]);
     await show();
-    expect(host.textContent).not.toContain("90 天");
+    expect([...host.querySelectorAll("button")].map((b) => b.textContent)).not.toContain("90 天");
     await act(async () => listen(["2026-10-20", 1, 60], ["2026-12-28", 1, 60]));
     const button = [...host.querySelectorAll("button")].find((b) => b.textContent === "90 天")!;
     await act(async () => button.click());
