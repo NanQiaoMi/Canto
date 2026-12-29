@@ -1,44 +1,31 @@
 import { describe, it, expect } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { SourceHealthSummary, HealthRow } from "./SourceHealthSummary";
+import { SourceHealthSummary, type HealthRow } from "./SourceHealthSummary";
 
 const base: HealthRow[] = [
-  { id: "netease", name: "网易云音乐", status: "ok", latencyMs: 88 },
-  { id: "qq", name: "QQ 音乐", status: "warn", latencyMs: null },
-  { id: "kuwo", name: "酷我音乐", status: "error", latencyMs: null },
+  { id: "netease", status: "ok" },
+  { id: "qq", status: "warn" },
+  { id: "kuwo", status: "error" },
 ];
+const render = (sources: HealthRow[], isDiagnosing = false) =>
+  renderToStaticMarkup(
+    <SourceHealthSummary sources={sources} isDiagnosing={isDiagnosing} onRunDiagnose={() => {}} />
+  );
 
 describe("SourceHealthSummary", () => {
-  it("aggregates counts into one line", () => {
-    const html = renderToStaticMarkup(
-      <SourceHealthSummary sources={base} onRunDiagnose={() => undefined} />
-    );
-    expect(html).toContain("1 在线");
-    expect(html).toContain("1 需处理");
-    expect(html).toContain("1 异常");
+  it("只写总数，不把每个平台再列一遍", () => {
+    const html = render(base);
+    expect(html).toContain("1 个连得上");
+    expect(html).toContain("1 个不稳");
+    expect(html).toContain("1 个连不上");
+    expect(html).not.toContain("data-status");
   });
 
-  it("renders per-source latency inline", () => {
-    const html = renderToStaticMarkup(
-      <SourceHealthSummary sources={base} onRunDiagnose={() => undefined} />
-    );
-    expect(html).toContain("88ms");
+  it("测的时候说正在测", () => {
+    expect(render(base, true)).toContain("正在测");
   });
 
-  it("shows a running state while diagnosing", () => {
-    const html = renderToStaticMarkup(
-      <SourceHealthSummary sources={base} isDiagnosing onRunDiagnose={() => undefined} />
-    );
-    expect(html).toContain("测速中");
-  });
-
-  it("shows an idle hint when nothing has been probed", () => {
-    const html = renderToStaticMarkup(
-      <SourceHealthSummary
-        sources={[{ id: "netease", name: "网易云音乐", status: "idle", latencyMs: null }]}
-        onRunDiagnose={() => undefined}
-      />
-    );
-    expect(html).toContain("尚未测速");
+  it("一个都没测过就直说", () => {
+    expect(render([{ id: "netease", status: "idle" }])).toContain("还没测过");
   });
 });

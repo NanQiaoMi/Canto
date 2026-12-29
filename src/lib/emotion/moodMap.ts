@@ -215,3 +215,18 @@ export function neighbour(
   }
   return best;
 }
+
+/** 一块字被封面盖住了几成。封面互不重叠，面积直接相加 */
+export function coveredShare(
+  box: Spot & { width: number; height: number },
+  covers: Spot[],
+  side: number
+): number {
+  const overlap = (from: number, size: number, centre: number) =>
+    Math.max(0, Math.min(from + size, centre + side / 2) - Math.max(from, centre - side / 2));
+  const area = covers.reduce(
+    (sum, { x, y }) => sum + overlap(box.x, box.width, x) * overlap(box.y, box.height, y),
+    0
+  );
+  return area / (box.width * box.height || 1);
+}

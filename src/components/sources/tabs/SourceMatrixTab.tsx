@@ -151,7 +151,7 @@ export function SourceMatrixTab({
       <SettingRow
         key={id}
         title={src.name}
-        badge={!isLogged ? "需登录" : undefined}
+        statusLabel={!isLogged ? "要登录" : undefined}
         status={statusOf(src)}
         latencyMs={latencyMs}
         description={src.description}
@@ -231,10 +231,7 @@ export function SourceMatrixTab({
   /** 顶部健康摘要的数据源：与卡片行共用 statusOf，避免两套状态映射口径不一致 */
   const healthRows: HealthRow[] = sourceList.map((src) => ({
     id: src.id,
-    name: src.name,
     status: statusOf(src),
-    latencyMs:
-      src.health.status === "untested" || !src.health.lastChecked ? null : src.health.latencyMs,
   }));
 
   return (

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSearchStore } from "@/store/searchStore";
 
 const mocks = vi.hoisted(() => ({
+  history: [],
   playSong: vi.fn(),
   playQueue: vi.fn(),
   addToQueue: vi.fn(),

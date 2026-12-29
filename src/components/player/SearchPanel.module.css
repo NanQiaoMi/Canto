@@ -42,30 +42,6 @@
   color: rgb(var(--c-ink));
   background: rgb(var(--c-sheet));
 }
-.recent {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 26px;
-  font-size: 18px;
-}
-.recent > span {
-  display: inline-flex;
-  max-width: 100%;
-  align-items: baseline;
-  gap: 8px;
-}
-.recent .term {
-  overflow: hidden;
-  font-weight: 400;
-  text-overflow: ellipsis;
-}
-.remove {
-  color: rgb(var(--c-soft));
-  font-size: 15px;
-}
-.remove:hover {
-  color: rgb(var(--c-ink));
-}
 @media (max-width: 759px) {
   .head {
     flex-wrap: wrap;
