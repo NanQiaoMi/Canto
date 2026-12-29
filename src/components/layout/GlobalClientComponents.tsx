@@ -11,6 +11,7 @@ import { useTabSong } from "@/hooks/useTabSong";
 import { useStorageDegradedToast } from "@/hooks/useStorageDegradedToast";
 import { bootstrapApp } from "@/lib/bootstrap";
 import { hydrateStores } from "@/lib/bootstrapStores";
+import { runDueBackup } from "@/store/actions/backupActions";
 import { compactExistingStorage } from "@/lib/storage/safeStorage";
 
 import { GestureController } from "@/components/interaction/GestureController";
@@ -26,9 +27,17 @@ export function GlobalClientComponents() {
   // 必须先于所有 useEffect 恢复持久化数据：useAudioPlayer 的 effect 会写 playerStore，
   // 若抢在恢复之前，默认值（无当前歌曲、默认音量）会覆盖用户上次的播放状态。
   useLayoutEffect(() => {
-    void hydrateStores().catch((error: unknown) => {
-      console.error("[Bootstrap] Persisted store hydration failed; keeping default UI.", error);
-    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    void hydrateStores().then(
+      () => {
+        // 到期的自动备份：等开屏和首页忙完再做
+        timer = setTimeout(() => void runDueBackup(), 15_000);
+      },
+      (error: unknown) => {
+        console.error("[Bootstrap] Persisted store hydration failed; keeping default UI.", error);
+      }
+    );
+    return () => clearTimeout(timer);
   }, []);
   useAudioPlayer();
   useMediaSession();

@@ -1,28 +1,76 @@
-import { describe, it, expect } from "vitest";
-import { renderToStaticMarkup } from "react-dom/server";
+import React, { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { usePlaylistStore } from "@/store/playlistStore";
+import { useStorageAnalyticsStore } from "@/store/useStorageAnalyticsStore";
+import type { Song } from "@/types/song";
+import { DataDashboardTab } from "./DataDashboardTab";
 
-describe("DataDashboardTab 主角指标", () => {
-  it("把存储配额做成首屏主角（含单位与配额上限）", async () => {
-    const { DataDashboardTab } = await import("./DataDashboardTab");
-    const html = renderToStaticMarkup(<DataDashboardTab onNavigateTab={() => {}} />);
-    expect(html).toContain("已用存储");
-    expect(html).toMatch(/\d+(\.\d+)?\s*(KB|MB|GB|B)/);
-    expect(html).toContain("配额");
+const MB = 1024 * 1024;
+const song = (id: string, more: Partial<Song> = {}): Song => ({
+  id,
+  title: id,
+  artist: "甲",
+  duration: 200,
+  source: "local",
+  format: "mp3",
+  ...more,
+});
+
+let container: HTMLDivElement;
+let root: Root;
+const changeSubView = vi.fn();
+const render = () =>
+  act(async () =>
+    root.render(<DataDashboardTab onNavigateTab={vi.fn()} onChangeSubView={changeSubView} />)
+  );
+const part = (id: string) => container.querySelector(`li[data-part="${id}"]`)!.textContent;
+
+beforeEach(() => {
+  container = document.body.appendChild(document.createElement("div"));
+  root = createRoot(container);
+  usePlaylistStore.setState({ songs: [song("a"), song("a", { id: "b" }), song("c")] });
+  useStorageAnalyticsStore.setState((state) => ({
+    lastUpdated: 1,
+    storageDetails: {
+      ...state.storageDetails,
+      localMusicBytes: 750 * MB,
+      localMusicCount: 3,
+      offlineAudioBytes: 245 * MB,
+      offlineAudioCount: 8,
+      coversBytes: 5 * MB,
+      totalUsageBytes: 1000 * MB,
+      quotaBytes: 0,
+    },
+  }));
+});
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+describe("存储总览", () => {
+  it("每一类写着多大、占几成；太少的只写字，不在唱片上画", async () => {
+    await render();
+    expect(part("music")).toBe("导入的歌3 首750.00 MB75%");
+    expect(part("art")).toContain("不到 1%");
+    expect(part("lyrics")).toContain("没有");
+    const rings = [...container.querySelectorAll("[data-storage-disc] g")];
+    expect(rings.map((ring) => ring.getAttribute("data-part"))).toEqual(["music", "offline"]);
   });
 
-  it("四类主角指标各自成组，不再平铺同级", async () => {
-    const { DataDashboardTab } = await import("./DataDashboardTab");
-    const html = renderToStaticMarkup(<DataDashboardTab onNavigateTab={() => {}} />);
-    for (const t of ["存储与配额", "音质与编码", "云端账号", "曲库健康"]) {
-      expect(html).toContain(t);
-    }
+  it("浏览器没说上限就不写上限；重复的歌能去整理", async () => {
+    await render();
+    expect(container.textContent).not.toContain("最多能用");
+    expect(container.textContent).toContain("多出来 1 份");
+    const go = [...container.querySelectorAll("button")].find((b) => b.textContent === "去整理")!;
+    act(() => go.click());
+    expect(changeSubView).toHaveBeenCalledWith("health");
   });
 
-  it("分组标题使用统一的组头样式", async () => {
-    const { DataDashboardTab } = await import("./DataDashboardTab");
-    const html = renderToStaticMarkup(<DataDashboardTab onNavigateTab={() => {}} />);
-    const titles = [...html.matchAll(/<h3[^>]*class="([^"]*)"/g)].map((match) => match[1]);
-    expect(titles).toHaveLength(4);
-    expect(new Set(titles).size).toBe(1);
+  it("还没算完就说在算，不摆数字", async () => {
+    useStorageAnalyticsStore.setState({ lastUpdated: 0, isAnalyzing: true });
+    await render();
+    expect(container.textContent).toBe("正在算占了多少");
   });
 });

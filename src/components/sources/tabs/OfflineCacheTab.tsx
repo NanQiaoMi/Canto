@@ -3,7 +3,11 @@
 import React, { useState, useCallback, useMemo } from "react";
 import { Waiting } from "@/components/paper/Waiting";
 import { useNetworkAudioCache } from "@/hooks/useNetworkAudioCache";
-import { getAllCachedAudioMeta, CachedNetworkAudioMeta } from "@/services/networkAudioCache";
+import {
+  getAllCachedAudioMeta,
+  readCacheLimitGb,
+  type CachedNetworkAudioMeta,
+} from "@/services/networkAudioCache";
 import { useAudioStore } from "@/store/audioStore";
 import { ErrorBanner } from "@/components/ui/settings";
 import { EmptyState } from "@/components/shared/Glass/EmptyState";
@@ -89,7 +93,7 @@ export function OfflineCacheTab() {
       <div className="space-y-4">
         <p className="text-subhead text-fg-secondary">
           网上的歌放过一次就会存在这台电脑上，下次直接放。已存 {stats.count} 首，占{" "}
-          {stats.totalSizeMB} MB，最多用 4000 MB，满了先清掉最久没听的。
+          {stats.totalSizeMB} MB，最多用 {readCacheLimitGb()} GB，满了先清掉最久没听的。
         </p>
 
         {/* Action Header & Search */}

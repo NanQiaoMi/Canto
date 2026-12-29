@@ -3,14 +3,15 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { TextTabs } from "@/components/library/hub/TextTabs";
 import { ProgressLine, SideSheet, SongRow, Word, sheetStyles } from "@/components/paper/SideSheet";
+import { AutoBackupRows } from "./AutoBackupRows";
 import { usePanelBusy } from "@/components/shared/panelLifecycle";
 import {
   BackupItem,
   BackupPreview,
-  BackupSchedule,
   BackupType,
   useBackupRestoreStore,
 } from "@/store/backupRestoreStore";
+import { PLAYLISTS_KEY } from "@/lib/library/savedPlaylists";
 import { toast } from "@/store/actions/uiActions";
 import type { RestoreReport, RestoreSkipReason } from "@/lib/storage/backupSchema";
 
@@ -65,7 +66,8 @@ const STORE_COPY: Record<string, string> = {
   "performance-v8-store": "画面流畅度",
   "player-skin-store-v1": "播放器外观",
   "player-store": "播放状态",
-  "playlist-group-store-v1": "歌单",
+  [PLAYLISTS_KEY]: "歌单",
+  "playlist-group-store-v1": "歌单分组",
   "playlist-store": "旧版歌单",
   "professional-mode-store-v5": "专业工具",
   "queue-store-v5": "接着放和听歌记录",
@@ -93,13 +95,11 @@ export const BackupRestorePanel: React.FC<BackupRestorePanelProps> = ({ isOpen, 
   usePanelBusy(isBackingUp || isRestoring);
   const restoreError = useBackupRestoreStore((state) => state.restoreError);
   const restoreReport = useBackupRestoreStore((state) => state.restoreReport);
-  const schedules = useBackupRestoreStore((state) => state.schedules);
   const createBackup = useBackupRestoreStore((state) => state.createBackup);
   const downloadBackup = useBackupRestoreStore((state) => state.downloadBackup);
   const deleteBackup = useBackupRestoreStore((state) => state.deleteBackup);
   const restoreBackup = useBackupRestoreStore((state) => state.restoreBackup);
   const uploadBackup = useBackupRestoreStore((state) => state.uploadBackup);
-  const addSchedule = useBackupRestoreStore((state) => state.addSchedule);
   const getBackupPreview = useBackupRestoreStore((state) => state.getBackupPreview);
   const pruneOrphanBackupBodies = useBackupRestoreStore((state) => state.pruneOrphanBackupBodies);
 
@@ -127,7 +127,12 @@ export const BackupRestorePanel: React.FC<BackupRestorePanelProps> = ({ isOpen, 
         )}
 
         {activeTab === "schedule" && (
-          <ScheduleTab schedules={schedules} onAddSchedule={addSchedule} />
+          <>
+            <p className={sheetStyles.sub}>
+              到时间后，下次打开 Canto 会自动做一份全部备份。它也存在这个浏览器里，重要的记得下载。
+            </p>
+            <AutoBackupRows />
+          </>
         )}
 
         {activeTab === "restore" && (
@@ -229,60 +234,6 @@ function BackupHistoryTab({
         />
       ))}
     </div>
-  );
-}
-
-function ScheduleTab({
-  schedules,
-  onAddSchedule,
-}: {
-  schedules: BackupSchedule[];
-  onAddSchedule: (schedule: Omit<BackupSchedule, "id">) => void;
-}) {
-  const scheduleOptions = [
-    { id: "daily" as const, name: "每天", desc: "每天自动做一份全部备份" },
-    { id: "weekly" as const, name: "每周", desc: "每周自动做一份全部备份" },
-    { id: "monthly" as const, name: "每月", desc: "每月自动做一份全部备份" },
-  ];
-
-  return (
-    <>
-      <p className={sheetStyles.sub}>
-        选一个频率，只留最近 10 份。自动备份也存在这个浏览器里，重要的记得下载。
-      </p>
-      <div className="mt-3">
-        {scheduleOptions.map((option) => (
-          <SongRow
-            key={option.id}
-            noCover
-            title={option.name}
-            note={option.desc}
-            meta={<Word>加上</Word>}
-            onClick={() =>
-              onAddSchedule({
-                enabled: true,
-                frequency: option.id,
-                time: "02:00",
-                maxBackups: 10,
-                backupType: "full",
-              })
-            }
-          />
-        ))}
-      </div>
-      <h3 className={sheetStyles.group}>已经设好的</h3>
-      {schedules.length === 0 ? (
-        <p className="text-soft">还没有。</p>
-      ) : (
-        schedules.map((schedule) => (
-          <p key={schedule.id} className="py-1">
-            {scheduleOptions.find((option) => option.id === schedule.frequency)?.name ??
-              schedule.frequency}
-            ，{schedule.enabled ? "开着" : "已关掉"}
-          </p>
-        ))
-      )}
-    </>
   );
 }
 

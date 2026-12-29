@@ -6,10 +6,24 @@ import { useToastStore } from "@/store/toastStore";
 
 const UNDO_MS = 5000;
 
-/** 说一句做了什么，旁边带「撤销」 */
-export function showUndo(message: string, undo: () => void): void {
-  const action = { label: "撤销", run: undo };
+/** 说一句做了什么，旁边带「撤销」。提示没了又没撤销，就调 onKept：真正删东西放在那里 */
+export function showUndo(message: string, undo: () => void, onKept?: () => void): void {
+  let isUndone = false;
+  const action = {
+    label: "撤销",
+    run: () => {
+      if (isUndone) return;
+      isUndone = true;
+      undo();
+    },
+  };
   useToastStore.getState().showToast(message, "info", UNDO_MS, { action });
+  if (!onKept) return;
+  const stop = useToastStore.subscribe(({ toasts }) => {
+    if (toasts.some((toast) => toast.action === action)) return;
+    stop();
+    if (!isUndone) onKept();
+  });
 }
 
 export function removeFromQueueWithUndo(index: number): void {

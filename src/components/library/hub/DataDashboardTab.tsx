@@ -1,331 +1,188 @@
 "use client";
 
-import React, { useEffect } from "react";
-import { DrawnRing } from "@/components/paper/Waiting";
+import React, { useMemo, useState } from "react";
+import { EmptyNote } from "@/components/paper/EmptyArt";
+import { Word } from "@/components/paper/SideSheet";
+import { Waiting } from "@/components/paper/Waiting";
 import { useSlow } from "@/hooks/useSlow";
-import { useStorageAnalyticsStore, formatStorageBytes } from "@/store/useStorageAnalyticsStore";
+import { shareText } from "@/lib/disc/storageRings";
+import { libraryFacts } from "@/lib/library/libraryFacts";
+import type { StorageSubView } from "@/lib/library/hubTabs";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
-import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
+import { useStorageAnalyticsStore, formatStorageBytes } from "@/store/useStorageAnalyticsStore";
 import { useUserAccountStore } from "@/store/userAccountStore";
-import { SettingSection, SettingRow, StatusDot, type StatusKind } from "@/components/ui/settings";
-import { LiquidStorageGauge } from "./LiquidStorageGauge";
-import { QualityDistributionChart } from "./QualityDistributionChart";
-import { PlatformDonutChart } from "./PlatformDonutChart";
-import { LibraryHealthRadar } from "./LibraryHealthRadar";
-import { HardDrive, Cloud, RefreshCw, Zap } from "lucide-react";
+import { isMissingCover } from "@/utils/placeholderCover";
+import { hasCover } from "@/hooks/useMissingCovers";
+import { SettingLine } from "./SettingLine";
+import styles from "./Storage.module.css";
+import { StorageDisc } from "./StorageDisc";
 
 interface DataDashboardTabProps {
-  onNavigateTab: (tabKey: string) => void;
-  onFilterQuality?: (quality: string | null) => void;
+  onNavigateTab: (tab: "songs" | "cloud" | "lx_search") => void;
+  onChangeSubView: (view: StorageSubView) => void;
 }
 
-/** 覆盖率类指标：越高越好，按阈值落到四种状态位 */
-const coverageTone = (score: number): StatusKind => {
-  if (score >= 90) return "ok";
-  if (score >= 75) return "warn";
-  return "error";
-};
+const hasRealCover = (cover: string | undefined) => hasCover(cover) && !isMissingCover(cover);
+const listed = (parts: (string | false)[]) => parts.filter(Boolean).join("，");
 
-export const DataDashboardTab: React.FC<DataDashboardTabProps> = ({
-  onNavigateTab,
-  onFilterQuality,
-}) => {
+/** 存储总览：占了多少、是什么、曲库里有些什么。每个数都是数出来的 */
+export function DataDashboardTab({ onNavigateTab, onChangeSubView }: DataDashboardTabProps) {
   const songs = usePlaylistStore(selectSongs);
-  const storageDetails = useStorageAnalyticsStore((state) => state.storageDetails);
-  const usagePercent = useStorageAnalyticsStore((state) => state.usagePercent);
-  const qualityStats = useStorageAnalyticsStore((state) => state.qualityStats);
-  const platformStats = useStorageAnalyticsStore((state) => state.platformStats);
-  const healthRadar = useStorageAnalyticsStore((state) => state.healthRadar);
-  const diagnostics = useStorageAnalyticsStore((state) => state.diagnostics);
+  const details = useStorageAnalyticsStore((state) => state.storageDetails);
+  const lastUpdated = useStorageAnalyticsStore((state) => state.lastUpdated);
   const isAnalyzing = useStorageAnalyticsStore((state) => state.isAnalyzing);
   const isSlow = useSlow(isAnalyzing);
-  const refreshAnalytics = useStorageAnalyticsStore((state) => state.refreshAnalytics);
-  const activeCount = useOfflineDownloadStore((state) => state.activeCount);
-  const totalSpeedFormatted = useOfflineDownloadStore((state) => state.totalSpeedFormatted);
-
-  // 与音源管理、顶栏同源的账号状态：逐字段订阅，避免选择器返回新对象触发重渲染
-  const neteaseUser = useUserAccountStore((state) => state.neteaseUser);
-  const qqUser = useUserAccountStore((state) => state.qqUser);
-  const kugouUser = useUserAccountStore((state) => state.kugouUser);
-  const kuwoUser = useUserAccountStore((state) => state.kuwoUser);
-  const qishuiUser = useUserAccountStore((state) => state.qishuiUser);
-
-  useEffect(() => {
-    if (storageDetails.totalUsageBytes === 0 && songs.length > 0) {
-      refreshAnalytics(songs);
-    }
-  }, [songs, refreshAnalytics, storageDetails.totalUsageBytes]);
-
-  const usedText = formatStorageBytes(storageDetails.totalUsageBytes);
-  const quotaText = formatStorageBytes(storageDetails.quotaBytes);
-  // 阈值与 useStorageAnalyticsStore 生成的「存储空间」诊断保持一致，避免同屏两种口径
-  const usageTone: StatusKind = usagePercent > 80 ? "error" : usagePercent > 60 ? "warn" : "ok";
-
-  const platforms = [
-    {
-      id: "netease",
-      name: "网易云音乐",
-      loggedIn: Boolean(neteaseUser?.loggedIn),
-      nickname: neteaseUser?.nickname,
-    },
-    { id: "qq", name: "QQ音乐", loggedIn: Boolean(qqUser?.loggedIn), nickname: qqUser?.nickname },
-    {
-      id: "kugou",
-      name: "酷狗音乐",
-      loggedIn: Boolean(kugouUser?.loggedIn),
-      nickname: kugouUser?.nickname,
-    },
-    {
-      id: "kuwo",
-      name: "酷我音乐",
-      loggedIn: Boolean(kuwoUser?.loggedIn),
-      nickname: kuwoUser?.nickname,
-    },
-    {
-      id: "qishui",
-      name: "汽水音乐",
-      loggedIn: Boolean(qishuiUser?.loggedIn),
-      nickname: qishuiUser?.nickname,
-    },
-  ];
-  const loggedInCount = platforms.filter((p) => p.loggedIn).length;
-
-  // 曲库健康：数量类指标由健康雷达的覆盖率反推，与雷达展示的百分比口径一致
-  const missingCover = Math.max(
-    0,
-    songs.length - Math.round((healthRadar.coverCoverage / 100) * songs.length)
+  const refresh = useStorageAnalyticsStore((state) => state.refreshAnalytics);
+  const accounts = useUserAccountStore((state) =>
+    [
+      state.neteaseUser?.loggedIn && "网易云",
+      state.qqUser?.loggedIn && "QQ 音乐",
+      state.kugouUser?.loggedIn && "酷狗",
+      state.kuwoUser?.loggedIn && "酷我",
+      state.qishuiUser?.loggedIn && "汽水音乐",
+    ]
+      .filter(Boolean)
+      .join("、")
   );
-  const brokenSource = Math.max(
-    0,
-    songs.length - Math.round((healthRadar.activeSourceRate / 100) * songs.length)
-  );
-  const healthItems: { label: string; value: string; tone: StatusKind }[] = [
-    {
-      label: "曲库总资产",
-      value: `${songs.length} 首`,
-      tone: songs.length > 0 ? "ok" : "idle",
-    },
-    {
-      label: "缺失封面",
-      value: `${missingCover} 首`,
-      tone: coverageTone(healthRadar.coverCoverage),
-    },
-    {
-      label: "无法解析",
-      value: `${brokenSource} 首`,
-      tone: coverageTone(healthRadar.activeSourceRate),
-    },
-  ];
+  const [pointed, setPointed] = useState<string | null>(null);
 
-  const storageBreakdown = [
-    { label: "本地音频", bytes: storageDetails.localMusicBytes, strong: true },
-    { label: "网络离线", bytes: storageDetails.offlineAudioBytes, strong: true },
-    { label: "封面缓存", bytes: storageDetails.coversBytes, strong: false },
-    { label: "歌词与索引", bytes: storageDetails.lyricsBytes, strong: false },
+  const facts = useMemo(
+    () => libraryFacts(songs, (id) => details.fileBytes.get(id), hasRealCover),
+    [songs, details.fileBytes]
+  );
+
+  const total = details.totalUsageBytes;
+  const known =
+    details.localMusicBytes +
+    details.offlineAudioBytes +
+    details.cacheBytes +
+    details.coversBytes +
+    details.lyricsBytes;
+  const parts = [
+    {
+      id: "music",
+      name: "导入的歌",
+      bytes: details.localMusicBytes,
+      count: details.localMusicCount,
+      open: () => onNavigateTab("songs"),
+    },
+    {
+      id: "offline",
+      name: "下载的歌",
+      bytes: details.offlineAudioBytes,
+      count: details.offlineAudioCount,
+      open: () => onChangeSubView("downloads"),
+    },
+    {
+      id: "cache",
+      name: "听过自动存下的",
+      bytes: details.cacheBytes,
+      count: details.cacheCount,
+      open: () => onChangeSubView("health"),
+    },
+    { id: "art", name: "封面", bytes: details.coversBytes },
+    { id: "lyrics", name: "歌词", bytes: details.lyricsBytes },
+    { id: "rest", name: "页面和设置", bytes: Math.max(0, total - known) },
   ];
+  const [amount, unit] = formatStorageBytes(total).split(" ");
+
+  if (lastUpdated === 0) {
+    return isAnalyzing ? (
+      <Waiting>正在算占了多少</Waiting>
+    ) : (
+      <EmptyNote art="record" title="还没算出占了多少" hint="浏览器没让读这些数据。">
+        <Word onClick={() => void refresh()}>再算一次</Word>
+      </EmptyNote>
+    );
+  }
 
   return (
-    <div className="animate-fade-in select-none">
-      {/* 顶部标题与一键刷新 */}
-      <div className="flex min-w-0 items-center justify-between gap-3 mb-6">
-        <div className="min-w-0">
-          <p className="text-subhead text-fg-tertiary">占用空间、音质分布、音源来源和曲库健康</p>
+    <div>
+      <div className={styles.space}>
+        <StorageDisc
+          parts={parts}
+          amount={amount}
+          unit={unit}
+          pointed={pointed}
+          onPoint={setPointed}
+        />
+        <div>
+          <h2 className={styles.head}>一共占了 {formatStorageBytes(total)}</h2>
+          <p className={styles.soft}>
+            都存在这个浏览器里
+            {details.quotaBytes > 0 &&
+              `，最多能用 ${formatStorageBytes(details.quotaBytes)}，已用 ${shareText(total, details.quotaBytes)}`}
+            。
+          </p>
+          <ul className={styles.parts}>
+            {parts.map(({ id, name, bytes, count, open }) => (
+              <li
+                key={id}
+                data-part={id}
+                data-pointed={pointed === id ? "" : undefined}
+                onPointerEnter={() => setPointed(id)}
+                onPointerLeave={() => setPointed(null)}
+              >
+                <i aria-hidden="true" />
+                {open ? <Word onClick={open}>{name}</Word> : <span>{name}</span>}
+                <span className={styles.count}>{count ? `${count} 首` : ""}</span>
+                <b>{bytes > 0 ? formatStorageBytes(bytes) : ""}</b>
+                <span>{shareText(bytes, total)}</span>
+              </li>
+            ))}
+          </ul>
+          <Word disabled={isAnalyzing} onClick={() => void refresh()}>
+            {isSlow ? "正在算" : "重新算一遍"}
+          </Word>
         </div>
-
-        <button
-          type="button"
-          onClick={() => refreshAnalytics(songs)}
-          disabled={isAnalyzing}
-          className="flex shrink-0 items-center gap-1.5 px-3 py-1.5 bg-ink/[0.07] hover:bg-ink/[0.06] text-fg text-caption font-semibold border border-line transition-all disabled:opacity-50 cursor-pointer"
-        >
-          {isSlow ? <DrawnRing size={14} /> : <RefreshCw className="w-3.5 h-3.5" />}
-          <span>{isSlow ? "正在诊断..." : "重新体检"}</span>
-        </button>
       </div>
 
-      {/* ① 存储与配额 */}
-      <section className="mb-7" aria-labelledby="storage-quota-heading">
-        <div className="flex min-w-0 items-end justify-between gap-3 px-1 mb-2">
-          <div className="min-w-0">
-            <h3 id="storage-quota-heading" className="text-title font-bold text-fg">
-              存储与配额
-            </h3>
-            <p className="mt-1 text-caption leading-relaxed text-fg-tertiary">
-              本地数据卷与配额占用
-            </p>
-          </div>
-          <span className="shrink-0 text-caption text-fg-tertiary tabular-nums">
-            {`${usedText} / ${quotaText}`}
-          </span>
-        </div>
-
-        <div className="border-t-[3px] border-ink bg-surface-content">
-          <div className="relative z-10 p-4 sm:p-5 lg:p-7">
-            <div className="grid min-w-0 grid-cols-1 items-center gap-5 lg:grid-cols-[minmax(0,1fr)_14rem] lg:gap-8">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <HardDrive className="w-4 h-4 text-info" />
-                  <span className="text-caption font-medium text-fg-secondary">已用存储空间</span>
-                  <StatusDot status={usageTone} label={`${usagePercent.toFixed(1)}%`} />
-                </div>
-                <div className="mt-3 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="text-4xl sm:text-5xl font-bold text-fg tabular-nums tracking-tight leading-none">
-                    {usedText}
-                  </span>
-                  <span className="text-caption text-fg-tertiary tabular-nums">
-                    配额 {quotaText}
-                  </span>
-                </div>
-                <div className="mt-3 flex flex-wrap items-center gap-2 text-caption tabular-nums text-fg-tertiary">
-                  <span className="rounded-full border border-line bg-surface-content px-2 py-1">
-                    IndexedDB 沙盒
-                  </span>
-                  <span>本地数据与离线缓存占用</span>
-                </div>
-
-                <div className="mt-5 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
-                  {storageBreakdown.map((item) => (
-                    <div
-                      key={item.label}
-                      className="flex min-w-0 items-center justify-between gap-3 border border-line bg-ink/[0.05] px-3 py-2.5"
-                    >
-                      <span className="truncate text-caption text-fg-secondary">{item.label}</span>
-                      <span
-                        className={`shrink-0 tabular-nums text-caption font-semibold ${
-                          item.strong ? "text-fg" : "text-fg"
-                        }`}
-                      >
-                        {formatStorageBytes(item.bytes)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex min-w-0 justify-center border border-line bg-ink/[0.05] p-3 sm:p-4">
-                <LiquidStorageGauge
-                  usedBytes={storageDetails.totalUsageBytes}
-                  quotaBytes={storageDetails.quotaBytes}
-                  usagePercent={usagePercent}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="relative z-10 border-t border-line bg-ink/[0.05]">
-            <SettingRow
-              title="离线就绪曲目"
-              subtitle={
-                activeCount > 0
-                  ? `下载中 ${activeCount} 首，速度 ${totalSpeedFormatted}`
-                  : "纯离线即开即播已就绪"
-              }
-              status={storageDetails.offlineAudioCount > 0 ? "ok" : "idle"}
-              trailing={
-                <span className="text-caption font-semibold tabular-nums text-fg">
-                  {`${storageDetails.offlineAudioCount} 首`}
-                </span>
+      <section className={styles.block}>
+        <h2 className={styles.head}>曲库里的 {facts.total} 首</h2>
+        {facts.total === 0 ? (
+          <p className={styles.soft}>还没有歌。导入电脑里的音乐，或者去网上搜一首。</p>
+        ) : (
+          <>
+            <SettingLine
+              title="从哪里来"
+              note={facts.sources.map(([name, count]) => `${name} ${count} 首`).join("，")}
+            />
+            <SettingLine
+              title="音质"
+              note={listed([
+                facts.lossless > 0 && `无损 ${facts.lossless} 首`,
+                facts.lossy > 0 &&
+                  `有损 ${facts.lossy} 首${facts.lossyKbps ? `（平均 ${facts.lossyKbps} kbps）` : ""}`,
+                facts.unknownQuality > 0 && `${facts.unknownQuality} 首要放的时候才知道`,
+              ])}
+            />
+            <SettingLine
+              title="缺的东西"
+              note={
+                listed([
+                  facts.noCover > 0 && `${facts.noCover} 首没有封面`,
+                  facts.noLyrics > 0 && `${facts.noLyrics} 首导入的歌没有歌词`,
+                ]) || "封面和歌词都齐了"
               }
             />
-          </div>
-        </div>
-      </section>
-
-      {/* ② 音质与编码 */}
-      <SettingSection title="音质与编码" description="按码率分档统计曲目数量">
-        <div className="p-5">
-          <div className="flex items-center justify-between mb-3">
-            <h4 className="text-caption font-bold text-fg tracking-tight flex items-center gap-1.5">
-              <Zap className="w-4 h-4 text-fg" />
-              音质层级分布与码率分析
-            </h4>
-            <span className="text-caption text-fg-tertiary">点击柱状条联动筛选</span>
-          </div>
-
-          <QualityDistributionChart
-            stats={qualityStats}
-            onSelectQuality={(q) => {
-              if (onFilterQuality) onFilterQuality(q);
-            }}
-          />
-
-          <div className="flex items-center justify-between text-caption text-fg-secondary mt-3 p-2.5 bg-surface-content border border-line">
-            <span>需要查找曲库外歌曲时，可在「全网聚搜」中检索在线音源。</span>
-            <button
-              onClick={() => onNavigateTab("lx_search")}
-              className="px-3 py-1 bg-ink text-paper font-semibold hover:bg-ink/85 transition-all shrink-0 ml-2"
+            <SettingLine
+              title="重复的歌"
+              note={facts.extraCopies > 0 ? `多出来 ${facts.extraCopies} 份` : "没有重复的"}
             >
-              即刻探索
-            </button>
-          </div>
-        </div>
-      </SettingSection>
-
-      {/* ③ 云端账号 */}
-      <SettingSection
-        title="云端账号"
-        description="与音源管理同源的登录状态"
-        action={
-          <span className="text-caption text-fg-tertiary tabular-nums">
-            {`${loggedInCount} / ${platforms.length} 已登录`}
-          </span>
-        }
-      >
-        {platforms.map((p) => (
-          <SettingRow
-            key={p.id}
-            title={p.name}
-            status={p.loggedIn ? "ok" : "idle"}
-            trailing={
-              <span className="text-caption text-fg-tertiary">
-                {p.loggedIn ? p.nickname || "已登录" : "未登录"}
-              </span>
-            }
-          />
-        ))}
-
-        <div className="border-t border-line p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h4 className="text-caption font-bold text-fg tracking-tight flex items-center gap-1.5">
-              <Cloud className="w-4 h-4 text-fg" />
-              多平台音源资产构成
-            </h4>
-            <span className="text-caption tabular-nums text-fg-tertiary">
-              {songs.length} 首总计
-            </span>
-          </div>
-
-          <PlatformDonutChart stats={platformStats} />
-        </div>
-      </SettingSection>
-
-      {/* ④ 曲库健康 */}
-      <SettingSection title="曲库健康" description="总数、缺失封面、无法解析">
-        {healthItems.map((h) => (
-          <SettingRow
-            key={h.label}
-            title={h.label}
-            status={h.tone}
-            trailing={
-              <span className="text-caption font-semibold tabular-nums text-fg">{h.value}</span>
-            }
-          />
-        ))}
-
-        <div className="border-t border-line p-5">
-          <LibraryHealthRadar
-            metrics={healthRadar}
-            diagnostics={diagnostics}
-            onActionClick={(actionKey) => {
-              if (actionKey.startsWith("tab-")) {
-                const target = actionKey.replace("tab-", "").split("-")[0];
-                onNavigateTab(target === "health" ? "health_storage" : target);
-              }
-            }}
-          />
-        </div>
-      </SettingSection>
+              {facts.extraCopies > 0 && (
+                <Word onClick={() => onChangeSubView("health")}>去整理</Word>
+              )}
+            </SettingLine>
+          </>
+        )}
+        <SettingLine title="平台账号" note={accounts ? `登录了${accounts}` : "一个都没登录"}>
+          <Word onClick={() => onNavigateTab("cloud")}>去云端</Word>
+        </SettingLine>
+        <SettingLine title="想找曲库里没有的歌">
+          <Word onClick={() => onNavigateTab("lx_search")}>去网上搜歌</Word>
+        </SettingLine>
+      </section>
     </div>
   );
-};
+}

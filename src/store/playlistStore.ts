@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { songsData, searchSongs, filterSongsByArtist, filterSongsByAlbum } from "@/data/songsData";
-import { getAllStoredMusic } from "@/services/localMusicStorage";
+import { readLibraryRecords } from "@/services/pendingRemovals";
 import { getCoverFromCache, saveCoverToCache, deleteCoverFromCache } from "@/services/coverCache";
 import { Song } from "@/types/song";
 import { describeLoadError, storedMusicToSong } from "@/utils/storedMusicToSong";
@@ -59,7 +59,7 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
     set({ libraryLoadStatus: "loading", libraryLoadError: null });
     let storedSongs: Song[];
     try {
-      const stored = await getAllStoredMusic();
+      const stored = await readLibraryRecords();
       storedSongs = stored.map(storedMusicToSong);
     } catch (error) {
       console.error("Error loading stored music:", error);

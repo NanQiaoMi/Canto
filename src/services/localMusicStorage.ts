@@ -51,6 +51,76 @@ const inMemoryOfflineAudios = new Map<string, OfflineAudioRecord>();
 
 // Schema/version/upgrade live in @/lib/storage/vibeMusicDb (single open path).
 
+interface RecordSize {
+  file: number;
+  cover: number;
+  lyrics: number;
+}
+type SizedRecord = StoredMusic | OfflineAudioRecord;
+
+/** 每条记录多大。读过、存过一次就记着：算占用时不用再把几千个音频文件整个读一遍 */
+const knownSizes = {
+  [STORE_NAME]: new Map<IDBValidKey, RecordSize>(),
+  [OFFLINE_STORE]: new Map<IDBValidKey, RecordSize>(),
+};
+type SizedStore = keyof typeof knownSizes;
+
+function sizeOf(record: SizedRecord): RecordSize {
+  const cover = "songId" in record ? record.cover : record.coverData;
+  return {
+    file: record.fileData?.byteLength || record.fileSize || 0,
+    // 字符串在内存里每个字两字节，是个约数
+    cover: (cover?.length ?? 0) * 2,
+    lyrics: (record.lyrics?.length ?? 0) * 2,
+  };
+}
+
+function rememberSizes(name: SizedStore, records: readonly SizedRecord[]): void {
+  for (const record of records) {
+    knownSizes[name].set("songId" in record ? record.songId : record.id, sizeOf(record));
+  }
+}
+
+async function readSizes(name: SizedStore): Promise<Map<string, RecordSize>> {
+  if (!isIDBAvailable) {
+    const memory: ReadonlyMap<string, SizedRecord> =
+      name === STORE_NAME ? inMemoryLocalMusic : inMemoryOfflineAudios;
+    return new Map(Array.from(memory, ([id, record]) => [id, sizeOf(record)]));
+  }
+  const db = await openVibeMusicDb();
+  const known = knownSizes[name];
+  return new Promise((resolve, reject) => {
+    const sizes = new Map<string, RecordSize>();
+    const transaction = db.transaction([name], "readonly");
+    const store = transaction.objectStore(name);
+    const request = store.getAllKeys();
+    request.onsuccess = () => {
+      const keys = request.result;
+      let next = 0;
+      // 没见过的一条条读，读完就丢，不把音频同时搬进内存
+      const step = () => {
+        for (; next < keys.length; next += 1) {
+          const key = keys[next];
+          const size = known.get(key);
+          if (!size) {
+            const one = store.get(key);
+            one.onsuccess = () => {
+              known.set(key, sizeOf(one.result as SizedRecord));
+              step();
+            };
+            return;
+          }
+          sizes.set(String(key), size);
+        }
+        resolve(sizes);
+      };
+      step();
+    };
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+  });
+}
+
 // Save music file to IndexedDB
 export const saveMusicFile = async (music: StoredMusic): Promise<void> => {
   if (!isIDBAvailable) {
@@ -63,7 +133,10 @@ export const saveMusicFile = async (music: StoredMusic): Promise<void> => {
     const store = transaction.objectStore(STORE_NAME);
     const request = store.put(music);
 
-    request.onsuccess = () => resolve();
+    request.onsuccess = () => {
+      rememberSizes(STORE_NAME, [music]);
+      resolve();
+    };
     request.onerror = () => reject(request.error);
   });
 };
@@ -79,14 +152,16 @@ export const getAllStoredMusic = async (): Promise<StoredMusic[]> => {
     const store = transaction.objectStore(STORE_NAME);
     const request = store.getAll();
 
-    request.onsuccess = () => resolve(request.result || []);
+    request.onsuccess = () => {
+      rememberSizes(STORE_NAME, request.result ?? []);
+      resolve(request.result || []);
+    };
     request.onerror = () => reject(request.error);
   });
 };
 
 /** 不含音频本体的记录：列清单、查重、算占用都够用 */
 export type StoredMusicInfo = Omit<StoredMusic, "fileData">;
-type OfflineAudioInfo = Omit<OfflineAudioRecord, "fileData">;
 
 /**
  * 逐条读，读完一条就丢掉音频本体。
@@ -124,10 +199,16 @@ export const getAllStoredMusicInfo = async (): Promise<StoredMusicInfo[]> =>
     ? readWithoutAudio<StoredMusic>(STORE_NAME)
     : Array.from(inMemoryLocalMusic.values(), withoutAudio);
 
-const getAllOfflineAudioInfo = async (): Promise<OfflineAudioInfo[]> =>
-  isIDBAvailable
-    ? readWithoutAudio<OfflineAudioRecord>(OFFLINE_STORE)
-    : Array.from(inMemoryOfflineAudios.values(), withoutAudio);
+/** 只取编号，不碰音频，几千首也很快 */
+export const getStoredMusicIds = async (): Promise<Set<string>> => {
+  if (!isIDBAvailable) return new Set(inMemoryLocalMusic.keys());
+  const db = await openVibeMusicDb();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction([STORE_NAME], "readonly").objectStore(STORE_NAME).getAllKeys();
+    request.onsuccess = () => resolve(new Set(request.result.map(String)));
+    request.onerror = () => reject(request.error);
+  });
+};
 
 // Get a single music file
 export const getStoredMusic = async (id: string | number): Promise<StoredMusic | null> => {
@@ -176,6 +257,23 @@ export const deleteStoredMusic = async (id: string): Promise<void> => {
   });
 };
 
+/** 一次删掉几首：要么都删掉，要么都还在 */
+export const deleteStoredMusics = async (ids: readonly string[]): Promise<void> => {
+  if (!isIDBAvailable) {
+    for (const id of ids) inMemoryLocalMusic.delete(id);
+    return;
+  }
+  const db = await openVibeMusicDb();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction([STORE_NAME], "readwrite");
+    const store = transaction.objectStore(STORE_NAME);
+    for (const id of ids) store.delete(id);
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+  });
+};
+
 // Clear all stored music
 export const clearAllStoredMusic = async (): Promise<void> => {
   if (!isIDBAvailable) {
@@ -206,7 +304,10 @@ export const saveOfflineAudio = async (record: OfflineAudioRecord): Promise<void
     const store = transaction.objectStore(OFFLINE_STORE);
     const request = store.put(record);
 
-    request.onsuccess = () => resolve();
+    request.onsuccess = () => {
+      rememberSizes(OFFLINE_STORE, [record]);
+      resolve();
+    };
     request.onerror = () => reject(request.error);
   });
 };
@@ -237,7 +338,10 @@ export const getAllOfflineAudios = async (): Promise<OfflineAudioRecord[]> => {
     const store = transaction.objectStore(OFFLINE_STORE);
     const request = store.getAll();
 
-    request.onsuccess = () => resolve(request.result || []);
+    request.onsuccess = () => {
+      rememberSizes(OFFLINE_STORE, request.result ?? []);
+      resolve(request.result || []);
+    };
     request.onerror = () => reject(request.error);
   });
 };
@@ -316,7 +420,10 @@ export interface StorageDetailResult {
   lyricsBytes: number;
   indexedDbEstimateBytes: number;
   totalUsageBytes: number;
+  /** 浏览器没说就是 0 */
   quotaBytes: number;
+  /** 每个导入的文件多大，算码率用 */
+  fileBytes: ReadonlyMap<string, number>;
 }
 
 export const getStorageDetails = async (): Promise<StorageDetailResult> => {
@@ -326,41 +433,35 @@ export const getStorageDetails = async (): Promise<StorageDetailResult> => {
   let offlineAudioCount = 0;
   let coversBytes = 0;
   let lyricsBytes = 0;
+  const fileBytes = new Map<string, number>();
 
   try {
-    const localMusics = await getAllStoredMusicInfo();
-    localMusicCount = localMusics.length;
-    for (const m of localMusics) {
-      localMusicBytes += m.fileSize ?? 0;
-      if (m.coverData) {
-        coversBytes += m.coverData.length * 2; // UTF-16 approximate size
-      }
-      if (m.lyrics) {
-        lyricsBytes += m.lyrics.length * 2;
-      }
+    const files = await readSizes(STORE_NAME);
+    localMusicCount = files.size;
+    for (const [id, { file, cover, lyrics }] of files) {
+      localMusicBytes += file;
+      coversBytes += cover;
+      lyricsBytes += lyrics;
+      fileBytes.set(id, file);
     }
   } catch {
     // Ignore error
   }
 
   try {
-    const offlineAudios = await getAllOfflineAudioInfo();
-    offlineAudioCount = offlineAudios.length;
-    for (const o of offlineAudios) {
-      offlineAudioBytes += o.fileSize;
-      if (o.cover) {
-        coversBytes += o.cover.length * 2;
-      }
-      if (o.lyrics) {
-        lyricsBytes += o.lyrics.length * 2;
-      }
+    const downloads = await readSizes(OFFLINE_STORE);
+    offlineAudioCount = downloads.size;
+    for (const { file, cover, lyrics } of downloads.values()) {
+      offlineAudioBytes += file;
+      coversBytes += cover;
+      lyricsBytes += lyrics;
     }
   } catch {
     // Ignore error
   }
 
   let totalUsageBytes = localMusicBytes + offlineAudioBytes + coversBytes + lyricsBytes;
-  let quotaBytes = 50 * 1024 * 1024 * 1024; // Default 50GB
+  let quotaBytes = 0;
   let indexedDbEstimateBytes = totalUsageBytes;
 
   if (typeof navigator !== "undefined" && navigator.storage && navigator.storage.estimate) {
@@ -388,5 +489,6 @@ export const getStorageDetails = async (): Promise<StorageDetailResult> => {
     indexedDbEstimateBytes,
     totalUsageBytes,
     quotaBytes,
+    fileBytes,
   };
 };

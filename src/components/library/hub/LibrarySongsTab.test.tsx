@@ -42,10 +42,11 @@ vi.mock("@/store/audioStore", () => ({
     selector({ playQueue: mocks.playQueue }),
 }));
 
-vi.mock("@/store/queueStore", () => ({
-  useQueueStore: (selector: (s: { insertNext: typeof mocks.insertNext }) => unknown) =>
-    selector({ insertNext: mocks.insertNext }),
-}));
+vi.mock("@/store/queueStore", async (importOriginal) => {
+  const { useQueueStore } = await importOriginal<typeof import("@/store/queueStore")>();
+  useQueueStore.setState({ insertNext: mocks.insertNext });
+  return { useQueueStore };
+});
 
 vi.mock("./LxMusicSearchTab", () => ({
   LxMusicSearchTab: () => <div data-testid="lx-search-tab">Online Search View</div>,
@@ -145,7 +146,7 @@ describe("LibrarySongsTab", () => {
     });
     expect(container.querySelector('[role="status"]')?.textContent).toContain("已更新");
 
-    const deleteBtn = container.querySelector('button[title="删除"]');
+    const deleteBtn = container.querySelector('button[title="从曲库拿掉"]');
     await act(async () => {
       deleteBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
@@ -204,7 +205,10 @@ describe("LibrarySongsTab", () => {
     const more = container.querySelector<HTMLButtonElement>('button[aria-label="更多 本地晴天"]')!;
     await act(async () => more.click());
     expect(songMenu.get()?.song.id).toBe("loc-1");
-    expect(songMenu.get()?.options.after?.map((item) => item.label)).toEqual(["编辑", "删除"]);
+    expect(songMenu.get()?.options.after?.map((item) => item.label)).toEqual([
+      "编辑",
+      "从曲库拿掉",
+    ]);
     songMenu.set(null);
   });
 });

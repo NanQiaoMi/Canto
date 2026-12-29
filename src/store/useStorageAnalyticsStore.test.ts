@@ -1,6 +1,24 @@
-import { describe, it, expect } from "vitest";
-import { useStorageAnalyticsStore, formatStorageBytes } from "./useStorageAnalyticsStore";
-import { Song } from "@/types/song";
+import { describe, expect, it, vi } from "vitest";
+import { formatStorageBytes, useStorageAnalyticsStore } from "./useStorageAnalyticsStore";
+
+const getStorageDetails = vi.hoisted(() => vi.fn());
+vi.mock("@/services/localMusicStorage", () => ({ getStorageDetails }));
+vi.mock("@/services/networkAudioCache", () => ({
+  getCacheStats: async () => ({ count: 2, totalSizeBytes: 300 }),
+}));
+
+const details = {
+  localMusicBytes: 1000,
+  localMusicCount: 1,
+  offlineAudioBytes: 0,
+  offlineAudioCount: 0,
+  coversBytes: 0,
+  lyricsBytes: 0,
+  indexedDbEstimateBytes: 0,
+  totalUsageBytes: 1000,
+  quotaBytes: 0,
+  fileBytes: new Map([["a", 1000]]),
+};
 
 describe("useStorageAnalyticsStore", () => {
   it("should format bytes correctly", () => {
@@ -10,51 +28,14 @@ describe("useStorageAnalyticsStore", () => {
     expect(formatStorageBytes(1024 * 1024 * 1024 * 2.5)).toBe("2.50 GB");
   });
 
-  it("should calculate quality, platform and health statistics from song library", async () => {
-    const testSongs: Song[] = [
-      {
-        id: "1",
-        title: "Song 1",
-        artist: "Artist 1",
-        source: "netease",
-        duration: 200,
-        cover: "https://cover.jpg",
-        lyrics: "[00:00.00]Lyrics",
-      },
-      {
-        id: "2",
-        title: "Song 2 (Hi-Res)",
-        artist: "Artist 2",
-        source: "qq",
-        duration: 210,
-        cover: "https://cover.jpg",
-        lyrics: "[00:00.00]Lyrics",
-      },
-      { id: "3", title: "Song 3 (FLAC)", artist: "Artist 3", source: "kugou", duration: 190 },
-      {
-        id: "4",
-        title: "Song 4",
-        artist: "Artist 4",
-        source: "local",
-        duration: 220,
-        audioUrl: "stored://local-4",
-      },
-    ];
-
+  it("把自动存下来的歌也算进总数；正在算时又来，只补算一次", async () => {
+    getStorageDetails.mockResolvedValue(details);
     const { refreshAnalytics } = useStorageAnalyticsStore.getState();
-    await refreshAnalytics(testSongs);
-
-    const state = useStorageAnalyticsStore.getState();
-    expect(state.platformStats.total).toBe(4);
-    expect(state.platformStats.netease).toBe(1);
-    expect(state.platformStats.qq).toBe(1);
-    expect(state.platformStats.kugou).toBe(1);
-    expect(state.platformStats.local).toBe(1);
-
-    expect(state.qualityStats.hiresCount).toBe(1);
-    expect(state.qualityStats.flacCount).toBe(2); // Song 3 FLAC + Song 4 local
-
-    expect(state.healthRadar.overallScore).toBeGreaterThanOrEqual(0);
-    expect(state.healthRadar.overallScore).toBeLessThanOrEqual(100);
+    await Promise.all([refreshAnalytics(), refreshAnalytics(), refreshAnalytics()]);
+    const { storageDetails, isAnalyzing, lastUpdated } = useStorageAnalyticsStore.getState();
+    expect(storageDetails).toMatchObject({ cacheCount: 2, cacheBytes: 300, totalUsageBytes: 1300 });
+    expect(isAnalyzing).toBe(false);
+    expect(lastUpdated).toBeGreaterThan(0);
+    expect(getStorageDetails.mock.calls.length).toBeLessThanOrEqual(2);
   });
 });

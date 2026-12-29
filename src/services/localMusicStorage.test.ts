@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { OfflineAudioRecord, StoredMusic } from "./localMusicStorage";
 
 const music = (id: string, bytes: number): StoredMusic => ({
@@ -44,6 +44,43 @@ describe("localMusicStorage", () => {
       offlineAudioCount: 1,
       coversBytes: 22,
       lyricsBytes: 8,
+    });
+  });
+
+  it("量过一次就记着，再算不重读音频；换了文件、删了歌都跟着变", async () => {
+    const storage = await import("./localMusicStorage");
+    await storage.clearAllStoredMusic();
+    await storage.saveMusicFile(music("kept", 100));
+    await storage.saveMusicFile(music("gone", 40));
+    await storage.getStorageDetails();
+
+    const get = vi.spyOn(IDBObjectStore.prototype, "get");
+    const cursor = vi.spyOn(IDBObjectStore.prototype, "openCursor");
+    await storage.saveMusicFile(music("kept", 70));
+    await storage.deleteStoredMusic("gone");
+    const details = await storage.getStorageDetails();
+
+    expect(details).toMatchObject({ localMusicBytes: 70, localMusicCount: 1 });
+    expect([...details.fileBytes]).toEqual([["kept", 70]]);
+    expect(get).not.toHaveBeenCalled();
+    expect(cursor).not.toHaveBeenCalled();
+    get.mockRestore();
+    cursor.mockRestore();
+  });
+
+  it("别处存进来、还没量过的，会去读一次", async () => {
+    const storage = await import("./localMusicStorage");
+    const { openVibeMusicDb } = await import("@/lib/storage/vibeMusicDb");
+    await storage.clearAllStoredMusic();
+    const db = await openVibeMusicDb();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(["localMusic"], "readwrite");
+      tx.objectStore("localMusic").put(music("elsewhere", 25));
+      tx.oncomplete = () => resolve();
+    });
+    expect(await storage.getStorageDetails()).toMatchObject({
+      localMusicBytes: 25,
+      localMusicCount: 1,
     });
   });
 });

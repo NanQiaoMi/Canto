@@ -19,6 +19,7 @@ import {
 } from "@/lib/library/hubTabs";
 import { whenScreenSettled } from "@/lib/theme/screenChange";
 import { DataDashboardTab } from "./hub/DataDashboardTab";
+import { PageShown } from "@/hooks/useGradualCount";
 import { LibrarySongsTab } from "./hub/LibrarySongsTab";
 import { CloudAssetsTab } from "./hub/CloudAssetsTab";
 import { OfflineDownloadsTab } from "./hub/OfflineDownloadsTab";
@@ -150,12 +151,12 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
     // 算占用要读一遍曲库，等换页动画放完再读
     let isStale = false;
     void whenScreenSettled().then(() => {
-      if (!isStale) void refreshAnalytics(songs);
+      if (!isStale) void refreshAnalytics();
     });
     return () => {
       isStale = true;
     };
-  }, [isOpen, songs, refreshAnalytics]);
+  }, [isOpen, songs.length, refreshAnalytics]);
 
   // Keyboard shortcut ESC to exit
   useEffect(() => {
@@ -264,59 +265,72 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
       <main aria-label="曲库工作区" className={`custom-scrollbar ${styles.main}`}>
         <h1 className={styles.title}>{TAB_TITLES[activeTab]}</h1>
         {shouldRenderTab("local") && (
-          <div data-tab="local" hidden={activeTab !== "local"}>
-            <LocalMusicManager droppedFiles={droppedFiles} onDropHandled={clearDroppedFiles} />
-          </div>
+          <PageShown.Provider value={activeTab === "local"}>
+            <div data-tab="local" hidden={activeTab !== "local"}>
+              <LocalMusicManager droppedFiles={droppedFiles} onDropHandled={clearDroppedFiles} />
+            </div>
+          </PageShown.Provider>
         )}
 
         {shouldRenderTab("songs") && (
-          <div data-tab="songs" hidden={activeTab !== "songs"}>
-            <LibrarySongsTab
-              subView={songsSubView}
-              onChangeSubView={persistSongsSubView}
-              onGoToImport={() => handleSelectTab("local")}
-            />
-          </div>
+          <PageShown.Provider value={activeTab === "songs"}>
+            <div data-tab="songs" hidden={activeTab !== "songs"}>
+              <LibrarySongsTab
+                subView={songsSubView}
+                onChangeSubView={persistSongsSubView}
+                onGoToImport={() => handleSelectTab("local")}
+              />
+            </div>
+          </PageShown.Provider>
         )}
 
         {shouldRenderTab("playlists") && (
-          <div data-tab="playlists" hidden={activeTab !== "playlists"} className="space-y-8">
-            <PlaylistHubTab />
-            <SavedMixPlaylistsSection />
-          </div>
+          <PageShown.Provider value={activeTab === "playlists"}>
+            <div data-tab="playlists" hidden={activeTab !== "playlists"} className="space-y-8">
+              <PlaylistHubTab />
+              <SavedMixPlaylistsSection />
+            </div>
+          </PageShown.Provider>
         )}
 
         {shouldRenderTab("cloud") && (
-          <div data-tab="cloud" hidden={activeTab !== "cloud"}>
-            <CloudAssetsTab />
-          </div>
+          <PageShown.Provider value={activeTab === "cloud"}>
+            <div data-tab="cloud" hidden={activeTab !== "cloud"}>
+              <CloudAssetsTab />
+            </div>
+          </PageShown.Provider>
         )}
 
         {shouldRenderTab("health_storage") && (
-          <div
-            data-tab="health_storage"
-            hidden={activeTab !== "health_storage"}
-            className="space-y-6"
-          >
-            <TextTabs
-              label="存储分区"
-              value={storageSubView}
-              options={
-                [
-                  ["overview", "总览"],
-                  ["downloads", "离线下载"],
-                  ["health", "存储体检"],
-                ] as const
-              }
-              onChange={persistStorageSubView}
-            />
+          <PageShown.Provider value={activeTab === "health_storage"}>
+            <div
+              data-tab="health_storage"
+              hidden={activeTab !== "health_storage"}
+              className="space-y-6"
+            >
+              <TextTabs
+                label="存储分区"
+                value={storageSubView}
+                options={
+                  [
+                    ["overview", "总览"],
+                    ["downloads", "离线下载"],
+                    ["health", "整理"],
+                  ] as const
+                }
+                onChange={persistStorageSubView}
+              />
 
-            {storageSubView === "overview" && (
-              <DataDashboardTab onNavigateTab={(tab) => handleSelectTab(tab as HubTabKey)} />
-            )}
-            {storageSubView === "downloads" && <OfflineDownloadsTab />}
-            {storageSubView === "health" && <HealthStorageTab />}
-          </div>
+              {storageSubView === "overview" && (
+                <DataDashboardTab
+                  onNavigateTab={handleSelectTab}
+                  onChangeSubView={persistStorageSubView}
+                />
+              )}
+              {storageSubView === "downloads" && <OfflineDownloadsTab />}
+              {storageSubView === "health" && <HealthStorageTab />}
+            </div>
+          </PageShown.Provider>
         )}
       </main>
       {dragging && <div className={styles.drop}>松开就导入</div>}

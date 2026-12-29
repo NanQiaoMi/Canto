@@ -114,6 +114,19 @@ export const deleteCoverFromCache = async (id: string): Promise<void> => {
   }
 };
 
+/** 封面只是缓存，删不掉也不碍事 */
+export const deleteCoversFromCache = async (ids: readonly string[]): Promise<void> => {
+  const db = await openCoverDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction([COVER_STORE], "readwrite");
+    const store = transaction.objectStore(COVER_STORE);
+    for (const id of ids) store.delete(id);
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+  });
+};
+
 // Clear old cached covers (older than 30 days)
 export const clearOldCovers = async (): Promise<void> => {
   const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useCallback, useEffect } from "react";
+import React, { useState, useRef, useCallback, useContext, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { DrawnRing, Waiting } from "@/components/paper/Waiting";
 import { usePlaylistStore } from "@/store/playlistStore";
@@ -13,13 +13,13 @@ import { Song } from "@/types/song";
 import { generateSongId } from "@/utils/songValidation";
 import {
   saveMusicFile,
-  getAllStoredMusicInfo,
   deleteStoredMusic,
   clearAllStoredMusic,
   type StoredMusic,
   type StoredMusicInfo,
 } from "@/services/localMusicStorage";
-import { useGradualCount } from "@/hooks/useGradualCount";
+import { readLibraryInfos } from "@/services/pendingRemovals";
+import { PageShown, useGradualCount } from "@/hooks/useGradualCount";
 import { associateLyricsWithAudioFiles } from "@/services/lyricsService";
 import Image from "next/image";
 import { Trash2 } from "lucide-react";
@@ -56,10 +56,11 @@ interface LocalMusicManagerProps {
   onDropHandled?: () => void;
 }
 
-export const LocalMusicManager: React.FC<LocalMusicManagerProps> = ({
+export const LocalMusicManager = React.memo(function LocalMusicManager({
   droppedFiles,
   onDropHandled,
-}) => {
+}: LocalMusicManagerProps) {
+  const isShown = useContext(PageShown);
   const removeSong = usePlaylistStore(selectRemoveSong);
   const importSongs = usePlaylistStore(selectImportSongs);
   const playlistSongs = usePlaylistStore(selectSongs);
@@ -80,7 +81,7 @@ export const LocalMusicManager: React.FC<LocalMusicManagerProps> = ({
   const loadStoredMusic = useCallback(async () => {
     setIsLoading(true);
     try {
-      const stored = await getAllStoredMusicInfo();
+      const stored = await readLibraryInfos();
       const songList: Song[] = stored.map(storedMusicToSong);
 
       setLocalSongs(songList);
@@ -98,20 +99,22 @@ export const LocalMusicManager: React.FC<LocalMusicManagerProps> = ({
     }
   }, [importSongs, playlistSongs]);
 
-  // Load stored music on mount
+  // 打开时读一遍；曲库变了，等这一页看得见时再读
   useEffect(() => {
+    if (!isShown) return;
     const timeout = window.setTimeout(() => {
       void loadStoredMusic();
     }, 0);
 
-    return () => {
-      window.clearTimeout(timeout);
-      if (autoCloseTimerRef.current !== null) {
-        window.clearTimeout(autoCloseTimerRef.current);
-        autoCloseTimerRef.current = null;
-      }
-    };
-  }, [loadStoredMusic]);
+    return () => window.clearTimeout(timeout);
+  }, [isShown, loadStoredMusic]);
+
+  useEffect(
+    () => () => {
+      if (autoCloseTimerRef.current !== null) window.clearTimeout(autoCloseTimerRef.current);
+    },
+    []
+  );
 
   const isSupportedAudioFile = (file: File): boolean => {
     const extension = "." + file.name.split(".").pop()?.toLowerCase();
@@ -245,7 +248,7 @@ export const LocalMusicManager: React.FC<LocalMusicManagerProps> = ({
 
     let existingRecords: StoredMusicInfo[] = [];
     try {
-      existingRecords = await getAllStoredMusicInfo();
+      existingRecords = await readLibraryInfos();
     } catch (error) {
       console.warn("[LocalMusicManager] 读取已有本地曲库失败，跳过历史查重", error);
     }
@@ -753,4 +756,4 @@ export const LocalMusicManager: React.FC<LocalMusicManagerProps> = ({
       </AnimatePresence>
     </div>
   );
-};
+});

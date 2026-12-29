@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from "react";
+import { songKey } from "@/lib/library/songSwaps";
 import type { Song } from "@/types/song";
 
-/** 不同平台的编号会撞上，要连平台一起认 */
-export const songKey = ({ id, source }: Song): string => `${source ?? ""}:${id}`;
+export { songKey };
 
 /** 在一份清单里挑几首：点一首选一首，按住 Shift 再点选中间一段 */
 export function useSongPicking(songs: Song[]) {

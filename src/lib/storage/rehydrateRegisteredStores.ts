@@ -1,3 +1,5 @@
+import { PLAYLISTS_KEY, PLAYLISTS_RESTORED } from "@/lib/library/savedPlaylists";
+
 export type RehydrateHandle = () => void | Promise<void>;
 
 interface PersistLike {
@@ -114,6 +116,11 @@ export async function rehydrateRegisteredStores(
   const targets = keys && keys.length > 0 ? Array.from(new Set(keys)) : [...REHYDRATABLE_KEYS];
 
   for (const key of targets) {
+    if (key === PLAYLISTS_KEY) {
+      window.dispatchEvent(new Event(PLAYLISTS_RESTORED));
+      result.ok.push(key);
+      continue;
+    }
     const explicit = explicitHandles.get(key);
     if (explicit) {
       try {

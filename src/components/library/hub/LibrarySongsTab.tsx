@@ -4,11 +4,8 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Song } from "@/types/song";
 import { usePlaylistStore } from "@/store/playlistStore";
-import {
-  selectRemoveSong,
-  selectSongs,
-  selectUpdateSong,
-} from "@/store/selectors/playlistSelectors";
+import { selectSongs, selectUpdateSong } from "@/store/selectors/playlistSelectors";
+import { removeFromLibrary } from "@/store/actions/libraryActions";
 import { useAudioStore } from "@/store/audioStore";
 import { useQueueStore } from "@/store/queueStore";
 import { EngravedDisc } from "@/components/paper/EngravedDisc";
@@ -43,7 +40,6 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
 }) => {
   const songs = usePlaylistStore(selectSongs);
   const updateSong = usePlaylistStore(selectUpdateSong);
-  const removeSong = usePlaylistStore(selectRemoveSong);
   const playQueue = useAudioStore((state) => state.playQueue);
   const currentSong = usePlayerStore((state) => state.currentSong);
   const currentSongId = currentSong?.id;
@@ -94,14 +90,6 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
       setFeedback(`已将《${song.title}》设为下一首播放`);
     },
     [insertNext]
-  );
-
-  const handleRemove = useCallback(
-    (song: Song) => {
-      removeSong(song.id);
-      setFeedback(`已从曲库移除《${song.title}》`);
-    },
-    [removeSong]
   );
 
   /** null 是没在挑歌 */
@@ -271,7 +259,8 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
                   onPlay={handlePlay}
                   onQueueNext={handleQueueNext}
                   onEdit={setEditingSong}
-                  onRemove={handleRemove}
+                  onRemove={removeFromLibrary}
+                  removeLabel="从曲库拿掉"
                   isPicked={picked ? picked.has(song.id) : undefined}
                   onPick={togglePicked}
                 />

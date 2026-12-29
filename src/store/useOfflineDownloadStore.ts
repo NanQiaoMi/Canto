@@ -10,6 +10,8 @@ import {
   deleteOfflineAudio,
   clearAllOfflineAudios,
 } from "@/services/localMusicStorage";
+import { audioKindOf } from "@/lib/audio/audioKind";
+import { readDownloadLimit, saveDownloadLimit } from "@/lib/library/downloadLimit";
 import { multiSourceResolver } from "@/services/MultiSourceResolver";
 import { abortControllers, createInitialOfflineDownloadState } from "./offlineDownload/helpers";
 import { createDownloadPipeline } from "./offlineDownload/downloadPipeline";
@@ -22,9 +24,10 @@ export const useOfflineDownloadStore = create<OfflineDownloadState>((set, get, a
 
   return {
     ...createInitialOfflineDownloadState(),
+    concurrencyLimit: readDownloadLimit(),
 
     setConcurrency: (limit) => {
-      set({ concurrencyLimit: Math.max(1, Math.min(5, limit)) });
+      set({ concurrencyLimit: saveDownloadLimit(limit) });
       processQueue();
     },
 
@@ -238,13 +241,7 @@ export const useOfflineDownloadStore = create<OfflineDownloadState>((set, get, a
                 })
               );
             }
-            if (updatedCount > 0) {
-              const refreshed = await getAllOfflineAudios();
-              set({ offlineRecords: refreshed });
-              console.info(
-                `[useOfflineDownloadStore] ✨ 已自动为 ${updatedCount} 首历史离线歌曲静默补全并固化 LRC 歌词！`
-              );
-            }
+            if (updatedCount > 0) set({ offlineRecords: await getAllOfflineAudios() });
           }, 300);
         }
       } catch (err) {
@@ -296,7 +293,7 @@ export const useOfflineDownloadStore = create<OfflineDownloadState>((set, get, a
       if (!record || !record.fileData) return false;
 
       try {
-        const ext = record.quality === "lossless" || record.quality === "hires" ? "flac" : "mp3";
+        const ext = audioKindOf(record.fileData)?.ext ?? "mp3";
         const filename = `${song.artist || "未知歌手"} - ${song.title || "未知曲目"}.${ext}`;
         const blob = new Blob([record.fileData], { type: record.mimeType || "audio/mpeg" });
         const url = URL.createObjectURL(blob);

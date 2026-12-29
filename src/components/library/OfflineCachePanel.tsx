@@ -54,7 +54,7 @@ export const OfflineCachePanel: React.FC<OfflineCachePanelProps> = ({ isOpen, on
   };
 
   const handleClearAll = async () => {
-    if (confirm("确定要清空所有离线缓存吗？")) {
+    if (confirm(`清空缓存的 ${stats.totalCached} 首？导入的歌不会动。`)) {
       await clearAllCache();
     }
   };

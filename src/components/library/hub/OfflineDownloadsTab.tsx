@@ -1,436 +1,308 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Search } from "lucide-react";
+import { AskFirst } from "@/components/paper/AskFirst";
+import { EmptyNote } from "@/components/paper/EmptyArt";
+import { Word } from "@/components/paper/SideSheet";
 import { Waiting } from "@/components/paper/Waiting";
-import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
+import { CoverImage } from "@/components/shared/ui/CoverImage";
+import { useGradualCount } from "@/hooks/useGradualCount";
+import { audioKindOf } from "@/lib/audio/audioKind";
+import type { SongMenuItem } from "@/lib/songMenu/songMenu";
+import { deleteDownload, deleteDownloads } from "@/store/actions/downloadActions";
+import { showToast } from "@/store/actions/uiActions";
 import { useAudioStore } from "@/store/audioStore";
+import { usePlayerStore } from "@/store/playerStore";
+import { useQueueStore } from "@/store/queueStore";
+import { useOfflineDownloadStore, type DownloadTask } from "@/store/useOfflineDownloadStore";
 import { formatStorageBytes } from "@/store/useStorageAnalyticsStore";
-import {
-  Download,
-  Play,
-  Pause,
-  Trash2,
-  CheckCircle2,
-  RotateCw,
-  FolderDown,
-  Pin,
-  Sliders,
-  XCircle,
-  Search,
-} from "lucide-react";
-import { Song } from "@/types/song";
+import type { Song } from "@/types/song";
+import { LibrarySongRow } from "./LibrarySongRow";
+import online from "./Online.module.css";
+import { SettingLine } from "./SettingLine";
+import styles from "./Storage.module.css";
+import { TextTabs } from "./TextTabs";
 
-export const OfflineDownloadsTab: React.FC = () => {
+const LIMITS = [
+  ["1", "1 首"],
+  ["2", "2 首"],
+  ["3", "3 首"],
+  ["4", "4 首"],
+  ["5", "5 首"],
+] as const;
+
+type Record = ReturnType<typeof useOfflineDownloadStore.getState>["offlineRecords"][number];
+
+/** 真实的格式和码率：看文件开头、用大小除以时长，不是下载时选的那个音质 */
+function describe({ fileData, fileSize, duration, isPinned }: Record): string {
+  const kind = audioKindOf(fileData);
+  const kbps = duration > 0 ? Math.round((fileSize * 8) / duration / 1000) : 0;
+  return [
+    kind && kind.name + (kbps > 0 ? ` ${kbps} kbps` : ""),
+    formatStorageBytes(fileSize),
+    isPinned && "清空时留着",
+  ]
+    .filter(Boolean)
+    .join("，");
+}
+
+const toSong = (record: Record): Song => ({
+  id: record.songId,
+  title: record.title,
+  artist: record.artist,
+  album: record.album,
+  duration: record.duration,
+  cover: record.cover,
+  lyrics: record.lyrics,
+  translationLyrics: record.translationLyrics,
+  audioUrl: `offline://${record.songId}`,
+  source: record.source || "offline",
+});
+
+function stateOf({ status, progress, speedFormatted, error }: DownloadTask): string {
+  const percent = `${Math.round(progress)}%`;
+  if (status === "downloading") return `${percent}，${speedFormatted}`;
+  if (status === "paused") return progress > 0 ? `停在 ${percent}` : "停着";
+  if (status === "error") return `没下成：${error || "不知道为什么，再试一次"}`;
+  return "排着队";
+}
+
+function Task({ task }: { task: DownloadTask }) {
+  const pause = useOfflineDownloadStore((state) => state.pauseDownload);
+  const resume = useOfflineDownloadStore((state) => state.resumeDownload);
+  const cancel = useOfflineDownloadStore((state) => state.cancelDownload);
+  const { id, song, status, progress } = task;
+  const isGoing = status === "downloading" || status === "pending";
+  return (
+    <li className={styles.task} data-state={status}>
+      <span className={styles.cover}>
+        <CoverImage src={song.cover} alt="" fill size="sm" sizes="52px" className="object-cover" />
+      </span>
+      <div>
+        <b title={song.title}>{song.title}</b>
+        <p>
+          {song.artist}，{stateOf(task)}
+        </p>
+      </div>
+      <span className={styles.words}>
+        <Word
+          aria-label={`${isGoing ? "停一下" : "继续"}《${song.title}》`}
+          onClick={() => (isGoing ? pause : resume)(id)}
+        >
+          {isGoing ? "停一下" : status === "error" ? "再试" : "继续"}
+        </Word>
+        <Word aria-label={`不下了《${song.title}》`} onClick={() => cancel(id)}>
+          不下了
+        </Word>
+      </span>
+      <div
+        role="progressbar"
+        aria-label={`${song.title} 的下载进度`}
+        aria-valuenow={Math.round(progress)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        className={styles.bar}
+      >
+        <i style={{ width: `${progress}%` }} />
+      </div>
+    </li>
+  );
+}
+
+export function OfflineDownloadsTab() {
   const tasks = useOfflineDownloadStore((state) => state.tasks);
-  const activeCount = useOfflineDownloadStore((state) => state.activeCount);
-  const concurrencyLimit = useOfflineDownloadStore((state) => state.concurrencyLimit);
-  const totalSpeedFormatted = useOfflineDownloadStore((state) => state.totalSpeedFormatted);
-  const offlineRecords = useOfflineDownloadStore((state) => state.offlineRecords);
-  const isLoadingRecords = useOfflineDownloadStore((state) => state.isLoadingRecords);
-  const setConcurrency = useOfflineDownloadStore((state) => state.setConcurrency);
-  const pauseDownload = useOfflineDownloadStore((state) => state.pauseDownload);
-  const resumeDownload = useOfflineDownloadStore((state) => state.resumeDownload);
-  const cancelDownload = useOfflineDownloadStore((state) => state.cancelDownload);
+  const speed = useOfflineDownloadStore((state) => state.totalSpeedFormatted);
+  const limit = useOfflineDownloadStore((state) => state.concurrencyLimit);
+  const setLimit = useOfflineDownloadStore((state) => state.setConcurrency);
+  const records = useOfflineDownloadStore((state) => state.offlineRecords);
+  const isLoading = useOfflineDownloadStore((state) => state.isLoadingRecords);
   const pauseAll = useOfflineDownloadStore((state) => state.pauseAll);
   const resumeAll = useOfflineDownloadStore((state) => state.resumeAll);
   const clearCompleted = useOfflineDownloadStore((state) => state.clearCompleted);
+  const clearStopped = useOfflineDownloadStore((state) => state.clearFailedOrPausedTasks);
   const clearAllTasks = useOfflineDownloadStore((state) => state.clearAllTasks);
-  const clearFailedOrPausedTasks = useOfflineDownloadStore(
-    (state) => state.clearFailedOrPausedTasks
-  );
-  const loadOfflineRecords = useOfflineDownloadStore((state) => state.loadOfflineRecords);
-  const deleteOfflineSong = useOfflineDownloadStore((state) => state.deleteOfflineSong);
-  const clearAllOffline = useOfflineDownloadStore((state) => state.clearAllOffline);
-  const togglePinSong = useOfflineDownloadStore((state) => state.togglePinSong);
-  const exportSongAsFile = useOfflineDownloadStore((state) => state.exportSongAsFile);
-
-  const playSong = useAudioStore((state) => state.playSong);
-  const [offlineSearch, setOfflineSearch] = useState("");
-  const [exportFeedback, setExportFeedback] = useState<string | null>(null);
+  const loadRecords = useOfflineDownloadStore((state) => state.loadOfflineRecords);
+  const togglePin = useOfflineDownloadStore((state) => state.togglePinSong);
+  const exportSong = useOfflineDownloadStore((state) => state.exportSongAsFile);
+  const playQueue = useAudioStore((state) => state.playQueue);
+  const insertNext = useQueueStore((state) => state.insertNext);
+  const currentSongId = usePlayerStore((state) => state.currentSong?.id);
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
-    loadOfflineRecords();
-  }, [loadOfflineRecords]);
+    void loadRecords();
+  }, [loadRecords]);
 
-  const taskList = Object.values(tasks).sort((a, b) => b.addedAt - a.addedAt);
-  const activeTasks = taskList.filter(
-    (t) =>
-      t.status === "downloading" ||
-      t.status === "pending" ||
-      t.status === "paused" ||
-      t.status === "error"
+  const list = Object.values(tasks).sort((a, b) => a.addedAt - b.addedAt);
+  const waiting = list.filter(({ status }) => status !== "completed");
+  const finished = list.length - waiting.length;
+  const downloading = waiting.filter(({ status }) => status === "downloading").length;
+  const isGoing = waiting.some(({ status }) => status === "downloading" || status === "pending");
+  const hasStopped = waiting.some(({ status }) => status === "paused" || status === "error");
+  const taskCount = useGradualCount(waiting.length);
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return q
+      ? records.filter(({ title, artist, album }) =>
+          [title, artist, album].some((text) => text?.toLowerCase().includes(q))
+        )
+      : records;
+  }, [records, query]);
+  const songs = useMemo(() => visible.map(toSong), [visible]);
+  const byId = useMemo(() => new Map(records.map((item) => [item.songId, item])), [records]);
+  const notes = useMemo(() => visible.map(describe), [visible]);
+  const rowCount = useGradualCount(songs.length);
+  const loose = records.filter(({ isPinned }) => !isPinned);
+  const pinned = records.length - loose.length;
+  const bytes = loose.reduce((sum, { fileSize }) => sum + fileSize, 0);
+
+  const play = useCallback((index: number) => playQueue(songs, index), [playQueue, songs]);
+  const queueNext = useCallback(
+    (song: Song) => {
+      insertNext(song);
+      showToast(`下一首放《${song.title}》`, "success");
+    },
+    [insertNext]
   );
-
-  const filteredOffline = offlineRecords.filter((rec) => {
-    if (!offlineSearch) return true;
-    const q = offlineSearch.toLowerCase();
-    return (
-      (rec.title && rec.title.toLowerCase().includes(q)) ||
-      (rec.artist && rec.artist.toLowerCase().includes(q)) ||
-      (rec.album && rec.album.toLowerCase().includes(q))
-    );
-  });
-
-  const handleExport = async (song: Song) => {
-    setExportFeedback(`正在导出「${song.title}」至系统本地文件...`);
-    const ok = await exportSongAsFile(song);
-    if (ok) {
-      setExportFeedback(`已导出「${song.title}」`);
-    } else {
-      setExportFeedback("导出失败，请检查文件权限");
-    }
-    setTimeout(() => setExportFeedback(null), 3000);
-  };
+  const remove = useCallback(
+    (song: Song) => {
+      const record = byId.get(song.id);
+      if (record) void deleteDownload(record);
+    },
+    [byId]
+  );
+  const moreItems = useCallback(
+    (song: Song): SongMenuItem[] => [
+      {
+        label: "存成文件",
+        run: () =>
+          void exportSong(song).then((ok) =>
+            ok
+              ? showToast(`《${song.title}》存到浏览器的下载文件夹了`, "success")
+              : showToast("没存成，再试一次", "error")
+          ),
+      },
+      {
+        label: byId.get(song.id)?.isPinned ? "清空时不用留着" : "清空时留着",
+        run: () => void togglePin(song.id),
+      },
+    ],
+    [byId, exportSong, togglePin]
+  );
 
   return (
-    <div className="space-y-6 animate-fade-in select-none">
-      {/* 顶部下载控制台与速度仪表 */}
-      <div className="p-5 bg-surface-content border border-line flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-ink/[0.07] border border-line flex items-center justify-center text-fg shrink-0">
-            <Download className={`w-6 h-6 ${activeCount > 0 ? "animate-bounce" : ""}`} />
-          </div>
+    <div>
+      <SettingLine title="同时下几首" note="网速慢时选少一点，每首反而快些">
+        <TextTabs
+          label="同时下几首"
+          value={String(limit) as (typeof LIMITS)[number][0]}
+          options={LIMITS}
+          onChange={(value) => setLimit(Number(value))}
+        />
+      </SettingLine>
 
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-body font-bold text-fg tracking-tight">离线下载</h3>
-              <span className="text-caption tabular-nums px-2 py-0.5 bg-ink/[0.07] text-fg font-bold border border-line">
-                {activeCount > 0 ? `下载中 ${activeCount}` : "就绪空闲"}
-              </span>
-            </div>
-            <p className="text-caption text-fg-tertiary tabular-nums mt-0.5 flex items-center gap-2">
-              <span>
-                当前瞬时速率: <strong className="text-fg font-bold">{totalSpeedFormatted}</strong>
-              </span>
-              <span>队列中: {taskList.length} 个任务</span>
-            </p>
-          </div>
-        </div>
-
-        {/* 快捷批量控制按钮组与并发调节 */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* 并发数调节 */}
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-ink/[0.05] border border-line text-caption text-fg">
-            <Sliders className="w-3.5 h-3.5 text-fg-tertiary" />
-            <span className="text-fg-secondary text-caption">并发:</span>
-            <select
-              value={concurrencyLimit}
-              onChange={(e) => setConcurrency(Number(e.target.value))}
-              className="bg-transparent text-fg font-bold tabular-nums text-caption focus:outline-none cursor-pointer"
-            >
-              <option value="1" className="bg-surface-float text-fg">
-                1 线程
-              </option>
-              <option value="2" className="bg-surface-float text-fg">
-                2 线程
-              </option>
-              <option value="3" className="bg-surface-float text-fg">
-                3 线程
-              </option>
-              <option value="4" className="bg-surface-float text-fg">
-                4 线程
-              </option>
-              <option value="5" className="bg-surface-float text-fg">
-                5 线程
-              </option>
-            </select>
-          </div>
-
-          <button
-            type="button"
-            onClick={resumeAll}
-            className="px-3.5 py-1.5 bg-ink text-paper hover:bg-ink/85 text-caption font-semibold transition-all cursor-pointer"
-          >
-            全部开始
-          </button>
-
-          <button
-            type="button"
-            onClick={pauseAll}
-            className="px-3 py-1.5 bg-ink/[0.07] hover:bg-ink/[0.06] text-fg text-caption font-semibold border border-line transition-all cursor-pointer"
-          >
-            全部暂停
-          </button>
-
-          <button
-            type="button"
-            onClick={clearCompleted}
-            className="px-3 py-1.5 bg-surface-content hover:bg-ink/[0.06] text-fg-secondary hover:text-fg text-caption font-medium border border-line transition-all cursor-pointer"
-            title="移除所有已下载完成的任务"
-          >
-            清空完成项
-          </button>
-
-          <button
-            type="button"
-            onClick={clearFailedOrPausedTasks}
-            className="px-3 py-1.5 bg-surface-content hover:bg-ink/[0.06] text-fg-secondary hover:text-fg border border-line text-caption font-medium transition-all cursor-pointer"
-            title="移除所有暂停与失败的任务"
-          >
-            清空暂停/失败
-          </button>
-
-          <button
-            type="button"
-            onClick={clearAllTasks}
-            className="px-3 py-1.5 bg-danger/10 hover:bg-danger/10 text-danger border border-danger/40 text-caption font-semibold transition-all cursor-pointer"
-            title="强制取消并清空整个下载队列"
-          >
-            清空全部任务
-          </button>
-        </div>
-      </div>
-
-      {exportFeedback && (
-        <div className="p-3 bg-ink/[0.07] border border-line text-caption text-fg text-center font-medium animate-fade-in">
-          {exportFeedback}
-        </div>
-      )}
-
-      {/* 模块 1: 正在下载队列 (Active / Pending Tasks) */}
-      {taskList.length > 0 && (
-        <div className="p-5 bg-surface-content border border-line space-y-3">
-          <div className="flex items-center justify-between">
-            <h4 className="text-caption font-bold text-fg tracking-tight flex items-center gap-1.5">
-              <Download className="w-4 h-4 text-info" />
-              下载任务队列 ({taskList.length} 个任务，其中 {activeCount} 个正在传输)
-            </h4>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={clearAllTasks}
-                className="px-2.5 py-1 bg-danger/10 hover:bg-danger/10 text-danger text-caption font-semibold border border-danger/40 transition-all cursor-pointer"
-              >
-                一键清空全部
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-2.5 max-h-72 overflow-y-auto pr-2 custom-scrollbar">
-            {activeTasks.map((t) => {
-              const isDownloading = t.status === "downloading";
-              const isPaused = t.status === "paused";
-              const isError = t.status === "error";
-
-              return (
-                <div
-                  key={t.id}
-                  className="p-3 bg-surface-content border border-line hover:border-line transition-all space-y-2"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 overflow-hidden bg-ink/[0.07] border border-line shrink-0">
-                        <img
-                          src={t.song.cover || "/default-cover.svg"}
-                          alt={t.song.title}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-caption font-semibold text-fg truncate leading-tight flex items-center gap-1.5">
-                          {t.song.title}
-                          <span className="text-caption px-1.5 py-0.2 bg-info/10 text-info tabular-nums">
-                            {t.quality === "lossless" ? "FLAC 无损" : "320K"}
-                          </span>
-                        </p>
-                        <p className="text-caption text-fg-tertiary truncate mt-0.5">
-                          {t.song.artist}，{t.speedFormatted}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Controls */}
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {isDownloading ? (
-                        <button
-                          type="button"
-                          onClick={() => pauseDownload(t.id)}
-                          className="p-1.5 bg-ink/[0.07] hover:bg-ink/[0.06] text-fg transition-all cursor-pointer"
-                          title="暂停"
-                        >
-                          <Pause className="w-3.5 h-3.5" />
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => resumeDownload(t.id)}
-                          className="p-1.5 bg-ink/[0.07] hover:bg-ink/[0.06] text-fg transition-all cursor-pointer"
-                          title="开始/重试"
-                        >
-                          <RotateCw className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={() => cancelDownload(t.id)}
-                        className="p-1.5 bg-surface-content hover:bg-danger/10 text-fg-tertiary hover:text-danger transition-all cursor-pointer"
-                        title="取消任务"
-                      >
-                        <XCircle className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Progress bar */}
-                  <div className="w-full h-1.5 bg-ink/[0.12] overflow-hidden">
-                    <div
-                      className={`h-full transition-all duration-300 ${
-                        isError ? "bg-danger" : isPaused ? "bg-warning" : "bg-info"
-                      }`}
-                      style={{ width: `${t.progress}%` }}
-                    />
-                  </div>
-
-                  {isError && t.error && (
-                    <p className="text-caption text-danger tabular-nums truncate">
-                      错误: {t.error}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* 模块 2: 已离线本地曲库管理器 (Downloaded Songs & Storage Manager) */}
-      <div className="p-5 bg-surface-content border border-line space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-success" />
-            <h4 className="text-caption font-bold text-fg tracking-tight">
-              已离线缓存曲库 ({offlineRecords.length} 首，纯离线秒播)
-            </h4>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            <div className="relative flex items-center">
-              <Search className="w-3.5 h-3.5 text-fg-tertiary absolute left-3" />
-              <input
-                type="text"
-                placeholder="搜索已离线歌曲..."
-                value={offlineSearch}
-                onChange={(e) => setOfflineSearch(e.target.value)}
-                className="w-full sm:w-52 bg-ink/[0.07] border border-line pl-8 pr-3 py-1.5 text-caption text-fg placeholder:text-fg-tertiary focus:outline-none focus:border-success/40 transition-all"
+      {list.length > 0 && (
+        <section className={styles.block}>
+          <h2 className={styles.head}>
+            {waiting.length > 0 ? `还有 ${waiting.length} 首没下完` : "都下好了"}
+          </h2>
+          <p className={styles.soft} role="status">
+            {listedState(downloading, speed, finished)}
+          </p>
+          <div className={online.tools}>
+            {hasStopped && <Word onClick={resumeAll}>全部继续</Word>}
+            {isGoing && <Word onClick={pauseAll}>全部停一下</Word>}
+            {finished > 0 && <Word onClick={clearCompleted}>收起下好的</Word>}
+            {hasStopped && <Word onClick={clearStopped}>去掉停着和没下成的</Word>}
+            {waiting.length > 0 && (
+              <AskFirst
+                label="全都不下了"
+                question={`${waiting.length} 首都不下了，下到一半的也不留。已经下好的不受影响。`}
+                yes="都不下了"
+                onYes={clearAllTasks}
               />
-            </div>
-
-            <button
-              type="button"
-              onClick={clearAllOffline}
-              className="px-3 py-1.5 bg-danger/10 hover:bg-danger/10 text-danger border border-danger/40 text-caption font-semibold transition-all cursor-pointer shrink-0"
-            >
-              清空离线
-            </button>
-          </div>
-        </div>
-
-        {/* 已离线列表 */}
-        {filteredOffline.length > 0 ? (
-          <div data-list className="max-h-96 overflow-y-auto space-y-1.5 pr-2 custom-scrollbar">
-            {filteredOffline.map((record, idx) => {
-              const songItem: Song = {
-                id: record.songId,
-                title: record.title,
-                artist: record.artist,
-                album: record.album,
-                duration: record.duration,
-                cover: record.cover,
-                lyrics: record.lyrics,
-                translationLyrics: record.translationLyrics,
-                audioUrl: `offline://${record.songId}`,
-                source: record.source || "offline",
-              };
-
-              return (
-                <div
-                  key={record.songId || idx}
-                  data-list-row
-                  className="flex items-center justify-between p-2.5 bg-surface-content hover:bg-ink/[0.06] border border-line hover:border-line transition-all group"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="text-caption tabular-nums text-fg-tertiary w-5 text-right shrink-0">
-                      {idx + 1}
-                    </span>
-                    <div className="w-10 h-10 overflow-hidden bg-surface-content border border-line shrink-0">
-                      <img
-                        src={record.cover || "/default-cover.svg"}
-                        alt={record.title}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-caption font-semibold text-fg truncate leading-tight flex items-center gap-1.5">
-                        {record.title}
-                        {record.isPinned && (
-                          <Pin className="w-3 h-3 text-info fill-info shrink-0" />
-                        )}
-                      </p>
-                      <p className="text-caption text-fg-tertiary truncate mt-0.5 tabular-nums">
-                        {record.artist}，{formatStorageBytes(record.fileSize)}，
-                        {record.quality.toUpperCase()}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => togglePinSong(record.songId)}
-                      className={`p-1.5 border transition-all cursor-pointer ${
-                        record.isPinned
-                          ? "bg-info/10 text-info border-info/40"
-                          : "bg-surface-content hover:bg-ink/[0.06] text-fg-tertiary hover:text-fg border-line"
-                      }`}
-                      title={record.isPinned ? "已锁定 (防自动清理)" : "锁定此歌曲"}
-                    >
-                      <Pin className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleExport(songItem)}
-                      className="p-1.5 bg-ink/[0.07] hover:bg-ink hover:text-paper text-fg transition-all cursor-pointer"
-                      title="导出为本地文件 (.flac / .mp3)"
-                    >
-                      <FolderDown className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                      type="button"
-                      data-row-main
-                      onClick={() => playSong(songItem)}
-                      className="p-1.5 bg-ink/[0.07] hover:bg-ink hover:text-paper text-fg transition-all cursor-pointer"
-                      title="离线秒播"
-                    >
-                      <Play className="w-3.5 h-3.5 fill-current" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => deleteOfflineSong(record.songId)}
-                      className="p-1.5 bg-surface-content hover:bg-danger/10 text-fg-tertiary hover:text-danger transition-all cursor-pointer"
-                      title="删除离线缓存"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="py-12 text-center text-fg-tertiary text-caption">
-            {isLoadingRecords ? (
-              <Waiting className="justify-center">正在读取离线的歌</Waiting>
-            ) : (
-              "暂无已下载离线的歌曲，在云端歌单或单曲中点击「离线下载」即可高速存入本地。"
             )}
           </div>
+          <ul>
+            {waiting.slice(0, taskCount).map((task) => (
+              <Task key={task.id} task={task} />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className={styles.block}>
+        <h2 className={styles.head}>
+          {records.length > 0 ? `下载好的 ${records.length} 首` : "下载好的歌"}
+        </h2>
+        {records.length === 0 ? (
+          isLoading ? (
+            <Waiting>正在读下载的歌</Waiting>
+          ) : (
+            <EmptyNote
+              art="record"
+              title="还没下载过歌"
+              hint="在「云端」「网上搜歌」或歌单里，点一首歌的「更多」，选「下载到本机」。没有网也能放。"
+            />
+          )
+        ) : (
+          <>
+            <div className={online.tools}>
+              <label className={online.find}>
+                <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <input
+                  type="search"
+                  aria-label="在下载好的歌里找"
+                  placeholder="找歌名、歌手、专辑"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </label>
+              {loose.length > 0 && (
+                <AskFirst
+                  label="清空下载的歌"
+                  question={`会删掉 ${loose.length} 首，腾出 ${formatStorageBytes(bytes)}，删了要重新下载。${pinned > 0 ? `标了「清空时留着」的 ${pinned} 首不动。` : ""}`}
+                  yes={`删掉 ${loose.length} 首`}
+                  onYes={() => void deleteDownloads(loose)}
+                />
+              )}
+            </div>
+            {songs.length === 0 ? (
+              <EmptyNote art="lens" title="没有对得上的" hint="换个词试试。" />
+            ) : (
+              <div data-list>
+                {songs.slice(0, rowCount).map((song, index) => (
+                  <LibrarySongRow
+                    key={song.id}
+                    song={song}
+                    index={index}
+                    isCurrent={song.id === currentSongId}
+                    onPlay={play}
+                    onQueueNext={queueNext}
+                    onRemove={remove}
+                    removeLabel="删掉下载"
+                    moreItems={moreItems}
+                    note={notes[index]}
+                  />
+                ))}
+              </div>
+            )}
+          </>
         )}
-      </div>
+      </section>
     </div>
   );
-};
+}
+
+function listedState(downloading: number, speed: string, finished: number): string {
+  return (
+    [
+      downloading > 0 && `正在下 ${downloading} 首，${speed}`,
+      finished > 0 && `下好了 ${finished} 首`,
+    ]
+      .filter(Boolean)
+      .join("，") || "现在没有在下"
+  );
+}

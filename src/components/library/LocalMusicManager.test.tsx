@@ -439,4 +439,26 @@ describe("LocalMusicManager", () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it("刚从曲库拿掉、还能撤销的歌，不会被这一页加回去", async () => {
+    const record = (id: string) => ({ id, title: id, artist: "a", album: "b", duration: 1 });
+    mocks.getAllStoredMusicInfo.mockResolvedValue([record("keep"), record("gone")]);
+    const [{ LocalMusicManager }, { usePlaylistStore: library }, { markForRemoval }] =
+      await Promise.all([
+        import("./LocalMusicManager"),
+        import("@/store/playlistStore"),
+        import("@/services/pendingRemovals"),
+      ]);
+    library.setState(library.getInitialState(), true);
+    await act(async () => root.render(<LocalMusicManager />));
+    await vi.waitFor(() => expect(container.textContent).toContain("本地音乐库: 2 首"));
+
+    await act(async () => {
+      markForRemoval(["gone"]);
+      library.setState((state) => ({ songs: state.songs.filter(({ id }) => id !== "gone") }));
+    });
+    await vi.waitFor(() => expect(container.textContent).toContain("本地音乐库: 1 首"));
+    expect(library.getState().songs.map(({ id }) => id)).toEqual(["keep"]);
+    localStorage.removeItem("canto_pending_removals");
+  });
 });
