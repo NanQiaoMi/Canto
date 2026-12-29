@@ -34,6 +34,19 @@ export function useFindSong() {
   }, [library]);
 }
 
+/** 日志里只记了歌的编号：先到曲库里找，网上的歌再到播放记录里找 */
+export function useLibrarySong() {
+  const library = usePlaylistStore((state) => state.songs);
+  return useMemo(() => {
+    const byId = new Map<string, Song>();
+    for (const { song } of Object.values(peekListeningHistory())) {
+      if (!["local", "upload"].includes(song.source)) byId.set(song.id, song);
+    }
+    for (const song of library) byId.set(song.id, song);
+    return (songId: string): Song | undefined => byId.get(songId);
+  }, [library]);
+}
+
 /** 刻一张唱片当封面，连同它的颜色 */
 export function useDiscPicture(song: Song | undefined): DiscPicture | null {
   const [disc, setDisc] = useState<(DiscPicture & { id: string }) | null>(null);

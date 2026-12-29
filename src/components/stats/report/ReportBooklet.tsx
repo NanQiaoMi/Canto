@@ -8,8 +8,10 @@ import { REPORT_SPANS, dayText, type ListeningReport, type ReportSong } from "@/
 import { localDay } from "@/lib/stats/viewModels";
 import { playQueue, playSong } from "@/store/actions/playbackActions";
 import { createPlaylistOf } from "@/store/actions/songMenuActions";
+import { useListeningJournalStore } from "@/store/listeningJournalStore";
 import type { Song } from "@/types/song";
 import { Booklet, type BookletPage } from "./Booklet";
+import { CalendarPage, hasCalendar, prepareCalendarCovers } from "./CalendarPage";
 import {
   ArtistsPage,
   CoverPage,
@@ -26,7 +28,7 @@ import {
 } from "./ReportPages";
 import styles from "./ReportPages.module.css";
 import { drawLongPicture } from "./longPicture";
-import { useDiscPicture, useFindSong } from "./useReport";
+import { useDiscPicture, useFindSong, useLibrarySong } from "./useReport";
 
 interface ReportBookletProps {
   report: ListeningReport;
@@ -48,6 +50,8 @@ export function ReportBooklet({
 }: ReportBookletProps) {
   const { showToast } = useGlassToast();
   const findSong = useFindSong();
+  const librarySong = useLibrarySong();
+  const eventsByDate = useListeningJournalStore((state) => state.eventsByDate);
   const printRef = useRef<HTMLDivElement>(null);
   const top = report.songs[0] as ReportSong | undefined;
   const topSong = top && (findSong(top) ?? top.song);
@@ -105,6 +109,18 @@ export function ReportBooklet({
         name: "年轮",
         content: <RingsPage report={report} still={isStill} />,
       },
+      hasCalendar(eventsByDate) && {
+        id: "calendar",
+        name: "日历",
+        content: (
+          <CalendarPage
+            eventsByDate={eventsByDate}
+            findSong={librarySong}
+            still={isStill}
+            onPlay={playSong}
+          />
+        ),
+      },
       report.moods && { id: "moods", name: "心情", content: <MoodPage report={report} /> },
       (!isStill || writing) && {
         id: "writing",
@@ -122,6 +138,8 @@ export function ReportBooklet({
     try {
       // 唱片在后台刻，没刻好就存会是空的
       if (topSong) await engraveDiscPicture(topSong);
+      // 日历上的封面也要先取回来，不然长图里是墨块
+      await prepareCalendarCovers(eventsByDate, librarySong);
       await new Promise((resolve) => setTimeout(resolve, 50));
       const pages = [...(printRef.current?.children ?? [])] as HTMLElement[];
       saveBlob(await drawLongPicture(pages), `听歌报告 ${spanName} ${today}.png`);
