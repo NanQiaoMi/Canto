@@ -59,7 +59,9 @@ export type RenderRecord = (
   item: ShelfRecordItem,
   isLeaning: boolean,
   /** 露出画的哪一段（从左边数的像素） */
-  artAt: number
+  artAt: number,
+  /** 在这一段里从左边数第几张 */
+  place: number
 ) => React.ReactNode;
 
 interface PieceProps {
@@ -90,7 +92,9 @@ function Piece({ piece, isPinned, render, offsets, height, firstCover }: PiecePr
     >
       <div className={styles.records}>
         {isShown &&
-          items.map((item, index) => render(item, isLeaning(piece, index), at.get(item.id) ?? 0))}
+          items.map((item, index) =>
+            render(item, isLeaning(piece, index), at.get(item.id) ?? 0, index)
+          )}
       </div>
       <div className={styles.board} />
       <p className={styles.tag}>
@@ -104,6 +108,8 @@ function Piece({ piece, isPinned, render, offsets, height, firstCover }: PiecePr
 interface ShelfRowProps {
   pieces: ShelfPiece[];
   isNarrow: boolean;
+  /** 书脊正从右边推进来 */
+  isArriving: boolean;
   openId?: string;
   /** 书脊的高度 */
   height: number;
@@ -113,7 +119,15 @@ interface ShelfRowProps {
 }
 
 /** 一层架子：书脊合起来是一幅画，抽走一张，画就缺一条 */
-export function ShelfRow({ pieces, isNarrow, openId, height, firstCover, render }: ShelfRowProps) {
+export function ShelfRow({
+  pieces,
+  isNarrow,
+  isArriving,
+  openId,
+  height,
+  firstCover,
+  render,
+}: ShelfRowProps) {
   const ref = useRef<HTMLDivElement>(null);
   const isNear = useIsNear(ref);
   // 窄屏一行可能有几千张，每段各刻一幅
@@ -122,6 +136,7 @@ export function ShelfRow({ pieces, isNarrow, openId, height, firstCover, render 
     <div
       ref={ref}
       data-shelf
+      data-arriving={isArriving || undefined}
       data-art={art.style ? "" : undefined}
       className={styles.row}
       style={art.style}

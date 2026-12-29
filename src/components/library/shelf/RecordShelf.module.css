@@ -99,7 +99,19 @@
   width: var(--t);
   height: var(--h);
   perspective: 1100px;
-  transition: width var(--pull);
+  transition:
+    width var(--pull),
+    translate var(--touch);
+}
+/* 打开和换分类时从右边依次推进来 */
+.row[data-arriving] .record {
+  animation: arrive var(--pull) backwards;
+  animation-delay: calc(var(--at) * 12ms);
+}
+@keyframes arrive {
+  from {
+    translate: 100vw;
+  }
 }
 .record[data-leaning] {
   margin-left: 22px;
@@ -219,9 +231,46 @@
 .spine:focus-visible {
   transform: translateY(-14px);
 }
+/* 像用手指拨开：抬起来的那张，两边各让一点，越远让得越少 */
+.record:has(> .spine:focus-visible) + .record {
+  translate: 6px;
+}
+.record:has(+ .record > .spine:focus-visible) {
+  translate: -6px;
+}
+.record:has(> .spine:focus-visible) + .record + .record {
+  translate: 4px;
+}
+.record:has(+ .record + .record > .spine:focus-visible) {
+  translate: -4px;
+}
+.record:has(> .spine:focus-visible) + .record + .record + .record {
+  translate: 2px;
+}
+.record:has(+ .record + .record + .record > .spine:focus-visible) {
+  translate: -2px;
+}
 @media (hover: hover) {
   .record[data-state="in"] .spine:hover {
     transform: translateY(-14px);
+  }
+  .record[data-state="in"]:hover + .record {
+    translate: 6px;
+  }
+  .record:has(+ .record[data-state="in"]:hover) {
+    translate: -6px;
+  }
+  .record[data-state="in"]:hover + .record + .record {
+    translate: 4px;
+  }
+  .record:has(+ .record + .record[data-state="in"]:hover) {
+    translate: -4px;
+  }
+  .record[data-state="in"]:hover + .record + .record + .record {
+    translate: 2px;
+  }
+  .record:has(+ .record + .record + .record[data-state="in"]:hover) {
+    translate: -2px;
   }
 }
 .record[data-state="open"] > .spine {
@@ -235,10 +284,11 @@
 
 /* 封面从书脊转过来，黑胶随后滑出 */
 .art {
+  --size: var(--h);
   position: relative;
   flex: none;
-  width: var(--h);
-  height: var(--h);
+  width: var(--size);
+  height: var(--size);
 }
 .record .art {
   position: absolute;
@@ -299,6 +349,11 @@
 .rings {
   touch-action: pan-y;
   fill: none;
+}
+.rings:focus-visible {
+  outline: 3px solid rgb(var(--c-ink));
+  outline-offset: 2px;
+  border-radius: 50%;
 }
 .rings[data-pointed] {
   cursor: pointer;
@@ -370,23 +425,24 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 8px;
-  padding: calc(var(--h) * 0.065);
+  /* 三条都要放得下，字跟着封套大小走 */
+  gap: 4px;
+  padding: calc(var(--size) * 0.055);
   overflow: hidden;
   background: rgb(var(--cover-field));
   color: #191715;
-  font-size: 14px;
+  font-size: min(14px, var(--size) * 0.062);
   line-height: 1.35;
   transform: rotateY(180deg);
 }
 .back p {
-  padding-top: 8px;
+  padding-top: calc(var(--size) * 0.02);
   border-top: 2px solid;
 }
 .back b {
   display: -webkit-box;
   overflow: hidden;
-  font-size: 32px;
+  font-size: min(32px, var(--size) * 0.115);
   font-weight: 900;
   line-height: 1.1;
   letter-spacing: -0.02em;
@@ -621,8 +677,7 @@
   padding: 4px var(--side) 28px;
 }
 .desk .art {
-  width: 210px;
-  height: 210px;
+  --size: min(210px, 61vw);
 }
 .desk .info {
   flex: 1 1 320px;

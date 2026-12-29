@@ -14,6 +14,8 @@ interface ShelfRecordProps {
   isLeaning: boolean;
   /** 书脊露出整层那幅画的哪一段 */
   artAt: number;
+  /** 在这一段里第几张，进场时按这个先后推进来 */
+  place: number;
   isDimmed: boolean;
   /** 抽出来的那张才有 */
   playback: RecordPlayback | null;
@@ -29,6 +31,7 @@ export function ShelfRecord({
   state,
   isLeaning,
   artAt,
+  place,
   isDimmed,
   playback,
   onToggle,
@@ -54,12 +57,14 @@ export function ShelfRecord({
         const record = ref.current;
         const row = record?.closest<HTMLElement>("[data-shelf]");
         if (!record || !row) return;
-        const box = record.getBoundingClientRect();
-        const view = row.getBoundingClientRect();
+        // 按排版的位置算：进场和让开时书脊还在动
+        const left = record.offsetLeft - row.offsetLeft;
+        const right = left + record.offsetWidth;
         const edge = 44;
-        if (box.left < view.left + edge) row.scrollLeft += box.left - view.left - edge;
-        else if (box.right > view.right - edge) {
-          row.scrollLeft += Math.min(box.right - view.right + edge, box.left - view.left - edge);
+        const view = row.scrollLeft;
+        if (left < view + edge) row.scrollLeft = left - edge;
+        else if (right > view + row.clientWidth - edge) {
+          row.scrollLeft = Math.min(right - row.clientWidth + edge, left - edge);
         }
         row.scrollIntoView?.({ block: "nearest" });
       },
@@ -81,6 +86,7 @@ export function ShelfRecord({
       className={styles.record}
       style={
         {
+          "--at": place,
           "--t": `${width}px`,
           "--art-at": `${-artAt}px`,
           "--letter": `${width > 48 ? 24 : width > 36 ? 19 : 16}px`,

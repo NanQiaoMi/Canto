@@ -131,6 +131,39 @@ describe("唱片架", () => {
     expect(useQueueStore.getState().queue.map(({ id }) => id)).toEqual(["1", "2", "3"]);
   });
 
+  it("唱片能用键盘：方向键换圈，回车放，不会跑到旁边的书脊上", async () => {
+    await open();
+    const rings = $("[data-rings]");
+    const press = (key: string) =>
+      act(() => {
+        rings.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      });
+    press("End");
+    expect(rings.getAttribute("aria-valuenow")).toBe("3");
+    press("ArrowLeft");
+    expect(rings.getAttribute("aria-valuetext")).toBe("七里香");
+    expect($("[data-sleeve]").textContent).toContain("七里香3:20");
+    press("Enter");
+    expect(mocks.play).toHaveBeenCalledWith(expect.objectContaining({ id: "2" }));
+  });
+
+  it("书脊打开时推进来一次，搜索后不再推，换分类再推一次", async () => {
+    vi.useFakeTimers();
+    try {
+      await open();
+      const isArriving = () => document.querySelector("[data-arriving]") !== null;
+      expect(isArriving()).toBe(true);
+      act(() => void vi.advanceTimersByTime(1300));
+      expect(isArriving()).toBe(false);
+      click([...document.querySelectorAll("button")].find((b) => b.textContent === "单曲")!);
+      expect(isArriving()).toBe(true);
+      act(() => void vi.advanceTimersByTime(1300));
+      expect(isArriving()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("点封面翻到背面看这张的总长，再点翻回来", async () => {
     await open();
     click($('[aria-label="翻到背面"]'));

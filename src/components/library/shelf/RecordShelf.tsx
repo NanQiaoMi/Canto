@@ -48,6 +48,8 @@ const HINTS: Record<ShelfBrowseType, string> = {
 };
 /** 两边的留白，和 module.css 里 --side 的宽屏值一致 */
 const SIDE = 44;
+/** 书脊全部推进来要多久：最后一张出发的时间加上路上的时间，留点余量 */
+const ARRIVE_MS = 1200;
 
 function useOfflineSongs(isOpen: boolean): Song[] {
   const records = useOfflineDownloadStore((state) => state.offlineRecords);
@@ -121,6 +123,12 @@ function Shelf({ onClose }: { onClose: () => void }) {
   const [customPlaylists] = useState(readShelfPlaylists);
 
   const [browseType, setBrowseType] = useState<ShelfBrowseType>("playlists");
+  /** 书脊已经推进来过的分类；打开和换分类时各推一次，滚动和搜索出来的不推 */
+  const [arrivedType, setArrivedType] = useState<ShelfBrowseType | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => setArrivedType(browseType), ARRIVE_MS);
+    return () => clearTimeout(timer);
+  }, [browseType]);
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState<ShelfOrder>(readShelfOrder);
   /** undefined 是还没挑过，打开时自动抽一张；null 是都放回去了 */
@@ -368,10 +376,11 @@ function Shelf({ onClose }: { onClose: () => void }) {
             key={`${browseType}-${row}`}
             pieces={pieces}
             isNarrow={isNarrow}
+            isArriving={arrivedType !== browseType && row < 3}
             openId={openItem?.id}
             height={spineHeight}
             firstCover={row === 0 ? currentCover : undefined}
-            render={(item, leaning, artAt) => {
+            render={(item, leaning, artAt, place) => {
               const isOut = item.id === openItem?.id;
               return (
                 <ShelfRecord
@@ -380,6 +389,7 @@ function Shelf({ onClose }: { onClose: () => void }) {
                   state={!isOut ? "in" : isNarrow ? "raised" : "open"}
                   isLeaning={leaning}
                   artAt={artAt}
+                  place={place}
                   isDimmed={Boolean(matchedIds && !matchedIds.has(item.id))}
                   playback={isOut ? recordPlayback : null}
                   onToggle={() => {
