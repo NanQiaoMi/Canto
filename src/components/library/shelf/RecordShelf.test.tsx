@@ -1,0 +1,153 @@
+import React, { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Song } from "@/types/song";
+
+const mocks = vi.hoisted(() => ({ play: vi.fn(), tracks: vi.fn() }));
+vi.mock("@/lib/audio/useIntegratedAudioPipeline", () => ({
+  useIntegratedAudioPipeline: () => ({ playTrackWithPipeline: mocks.play }),
+}));
+vi.mock("@/store/actions/playlistImportActions", () => ({ loadAccountTracks: mocks.tracks }));
+vi.mock("@/store/useOfflineDownloadStore", () => {
+  const state = { offlineRecords: [], loadOfflineRecords: async () => undefined };
+  return { useOfflineDownloadStore: (pick: (value: typeof state) => unknown) => pick(state) };
+});
+vi.mock("@/components/paper/EngravedDisc", () => ({ EngravedDisc: () => null }));
+vi.mock("@/utils/colorExtractor", () => ({
+  extractCoverInk: async () => null,
+}));
+
+import { songMenu } from "@/lib/songMenu/songMenu";
+import { useFavoritesStore } from "@/store/favoritesStore";
+import { usePlaylistStore } from "@/store/playlistStore";
+import { useQueueStore } from "@/store/queueStore";
+import { useUserAccountStore } from "@/store/userAccountStore";
+import { RecordShelf } from "./RecordShelf";
+
+const song = (id: string, title: string): Song => ({
+  id,
+  title,
+  artist: "周杰伦",
+  duration: 200,
+  source: "local",
+});
+const library = [song("1", "晴天"), song("2", "七里香"), song("3", "稻香")];
+
+let root: Root;
+let host: HTMLDivElement;
+const onClose = vi.fn();
+const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+const word = (text: string) =>
+  [...document.querySelectorAll("button")].find((item) => item.textContent === text)!;
+const click = (element: HTMLElement) => act(() => element.click());
+const key = (name: string) =>
+  act(() => {
+    (document.activeElement ?? document.body).dispatchEvent(
+      new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })
+    );
+  });
+const type = (input: HTMLInputElement, value: string) =>
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+const opened = () => document.querySelector<HTMLElement>('[data-state="open"]')?.dataset.record;
+
+beforeEach(() => {
+  vi.stubGlobal("innerWidth", 1400);
+  vi.stubGlobal("innerHeight", 900);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
+  localStorage.setItem(
+    "vibe_custom_playlists_v1",
+    JSON.stringify([{ id: "mine", title: "下雨天", songs: [library[1]] }])
+  );
+  usePlaylistStore.setState({ songs: library, recentPlayed: [] });
+  useFavoritesStore.setState({ favorites: [] });
+  useUserAccountStore.setState({ userPlaylists: [] });
+  mocks.play.mockReset();
+  mocks.tracks.mockReset();
+  onClose.mockReset();
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  localStorage.clear();
+  songMenu.set(null);
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+const open = () => act(async () => root.render(<RecordShelf onClose={onClose} />));
+
+describe("唱片架", () => {
+  it("点书脊抽出来，点歌从这一首放整张", async () => {
+    await open();
+    expect(opened()).toBe("pl-all");
+    click($('[data-spine][aria-label="下雨天，1 首"]'));
+    expect(opened()).toBe("mine");
+    click($('[data-spine][aria-label="全部歌曲，3 首"]'));
+    click(
+      $(
+        '[data-state="open"] [aria-current], [data-state="open"] [data-list-row]:nth-child(1) [data-row-main]'
+      )
+    );
+    expect(mocks.play).toHaveBeenCalledWith(expect.objectContaining({ id: "1" }));
+    expect(useQueueStore.getState().queue.map(({ id }) => id)).toEqual(["1", "2", "3"]);
+  });
+
+  it("在一张里搜歌、点心收藏、右键出歌曲菜单", async () => {
+    await open();
+    type($('input[aria-label="在「全部歌曲」里搜歌"]'), "稻香");
+    expect(document.querySelectorAll('[data-state="open"] [data-list-row]')).toHaveLength(1);
+
+    click($('button[aria-label="喜欢 稻香"]'));
+    expect(useFavoritesStore.getState().favorites.map(({ id }) => id)).toEqual(["3"]);
+
+    act(() => {
+      $('[data-state="open"] [data-list-row]').dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true })
+      );
+    });
+    expect(songMenu.get()?.song.id).toBe("3");
+  });
+
+  it("搜索时对不上的变淡，都对不上就直说", async () => {
+    await open();
+    type($('input[aria-label="在唱片架中搜索"]'), "下雨");
+    expect($('[data-record="pl-all"]').dataset.dimmed).toBe("true");
+    expect($('[data-record="mine"]').dataset.dimmed).toBeUndefined();
+    type($('input[aria-label="在唱片架中搜索"]'), "没有的歌");
+    expect(document.body.textContent).toContain("没有找到“没有的歌”");
+  });
+
+  it("方向键走到旁边一张；Esc 先放回去，再关架子", async () => {
+    await open();
+    key("ArrowRight");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("下雨天，1 首");
+    key("Escape");
+    expect(opened()).toBeUndefined();
+    expect(onClose).not.toHaveBeenCalled();
+    key("Escape");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("平台歌单抽出来才取曲目，取不到能再试", async () => {
+    vi.useFakeTimers();
+    useUserAccountStore.setState({
+      userPlaylists: [{ id: "77", name: "云端", source: "netease", trackCount: 20 }] as never,
+    });
+    mocks.tracks.mockRejectedValueOnce(new Error("断网")).mockResolvedValueOnce([library[0]]);
+    await open();
+    await act(() => vi.advanceTimersByTimeAsync(400));
+    expect(mocks.tracks).not.toHaveBeenCalled();
+
+    click($('[data-spine][aria-label="云端，20 首"]'));
+    await act(() => vi.advanceTimersByTimeAsync(400));
+    expect(document.body.textContent).toContain("平台没有给出曲目");
+    click(word("再试一次"));
+    await act(() => vi.advanceTimersByTimeAsync(400));
+    expect($('[data-state="open"] [data-list-row]').textContent).toContain("晴天");
+    vi.useRealTimers();
+  });
+});

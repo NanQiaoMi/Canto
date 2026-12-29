@@ -99,7 +99,7 @@ const FACTORIES = {
   aiAgent: () =>
     import("@/components/ai-agent/AIAgentPanel").then((m) => ({ default: m.AIAgentPanel })),
   shelf3D: () =>
-    import("@/components/library/Shelf3DView").then((m) => ({ default: m.Shelf3DView })),
+    import("@/components/library/shelf/RecordShelf").then((m) => ({ default: m.RecordShelf })),
   accountCenter: () =>
     import("@/components/account/MultiPlatformAccountModal").then((m) => ({
       default: m.MultiPlatformAccountModal,

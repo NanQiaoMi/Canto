@@ -116,7 +116,7 @@ export function Apple3DQueueDrawer() {
         <div
           role="button"
           tabIndex={0}
-          aria-label="打开 3D 空间唱片架"
+          aria-label="打开唱片架"
           onMouseEnter={handleHandleMouseEnter}
           onMouseLeave={handleHandleMouseLeave}
           onMouseMove={handleHandleMouseMove}
@@ -128,7 +128,7 @@ export function Apple3DQueueDrawer() {
             }
           }}
           className="fixed top-1/2 -translate-y-1/2 right-0 z-40 h-36 flex items-center justify-end pointer-events-auto cursor-pointer select-none group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 rounded-l-float"
-          title={`点击或停驻呼出 3D 空间唱片架 (快捷键 Q / ${shelfShortcut})`}
+          title={`点一下或停一会儿打开唱片架（快捷键 Q / ${shelfShortcut}）`}
         >
           <motion.div
             animate={{

@@ -215,7 +215,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         link("全屏可视化", "跟着音乐动的画面", "visual 舞台", () =>
           setCurrentView("visualization")
         ),
-        link("唱片架", "在立体的架子上翻唱片", "3d shelf 歌单", panel("shelf3D")),
+        link("唱片架", "把歌单当唱片一张张抽出来看", "3d shelf 歌单", panel("shelf3D")),
         link("隔空手势", "用摄像头切歌、调音量", "gesture hand 交互", panel("gestureSettings")),
         link("键盘快捷键", "查看和修改", "keyboard shortcut 交互", panel("keyboardShortcuts")),
       ],

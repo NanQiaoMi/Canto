@@ -144,6 +144,7 @@ src/
 ### 账号、歌单导入与推荐
 
 - 登录只有一个标准：平台真的认这份凭证（`/api/login/*`、`/api/qq/login/*`）。酷狗、酷我没有能核对的公开接口，只保存 Cookie；汽水未接。连不上平台时不当成登录失效。
+- 封面取色和刻唱片要读像素，QQ 音乐的图床不允许，读不到时改走 `/api/cover`：只放行音乐平台的图床（名单在 `src/lib/media/coverRelay.ts`），不跟跳转，单张最多 5 MB。
 - 公开歌单、榜单在 `src/lib/playlists/server/` 读；分享短链接每一跳都必须还在这几个平台的域名里。导入的歌单存在 `vibe_custom_playlists_v1`，多一个可选的 `origin`，再导入就是更新。
 - 每日推荐和智能混音共用 `src/store/actions/candidateActions.ts` 收集的候选（曲库、账号每日推荐、收藏、听歌记录、歌单、榜单），示例歌不参加；拿给用户前由 `src/services/playability.ts` 逐首试过。
 - 「能放」要排除片段：酷我对收费歌一律返回同一个 11 秒提示音，见 `src/lib/audio/clipCheck.ts`。
@@ -175,7 +176,7 @@ src/
 | 样式方案   | Tailwind + CSS 变量                                                   | 纸与专色设计系统，见 DESIGN.md                                             |
 | 动画引擎   | Framer Motion                                                         | React 集成度最高、Spring Physics 支持                                      |
 | 音频引擎   | Web Audio API                                                         | 浏览器原生、低延迟、无需外部依赖                                           |
-| 可视化渲染 | Canvas 2D（V7 当前挂载）/ WebGL（Shelf3D）                            | 当前 14 个 V7 效果；V8 已归档 archive/visualization-v8/（D1 保留，不接线） |
+| 可视化渲染 | Canvas 2D（V7 当前挂载）/ CSS 3D（唱片架）                            | 当前 14 个 V7 效果；V8 已归档 archive/visualization-v8/（D1 保留，不接线） |
 | 持久化     | localStorage (Zustand persist)                                        | 简单、无服务器依赖                                                         |
 
 ---

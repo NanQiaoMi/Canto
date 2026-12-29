@@ -1,0 +1,394 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { TextTabs } from "@/components/library/hub/TextTabs";
+import { EmptyNote } from "@/components/paper/EmptyArt";
+import { sheetStyles, Word } from "@/components/paper/SideSheet";
+import { useViewportSize } from "@/hooks/useViewportSize";
+import { playCardSelectTick, playTactileTick } from "@/lib/audio/tactileSound";
+import { songMenu } from "@/lib/songMenu/songMenu";
+import { useFavoritesStore } from "@/store/favoritesStore";
+import { usePlayerStore } from "@/store/playerStore";
+import { usePlaylistGroupStore } from "@/store/playlistGroupStore";
+import { usePlaylistStore } from "@/store/playlistStore";
+import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
+import { useUserAccountStore } from "@/store/userAccountStore";
+import type { Song } from "@/types/song";
+import { BROWSE_OPTIONS, getShelfEmptyText, type ShelfBrowseType } from "../shelf3dItems";
+import { ShelfRecord, Sleeve } from "./ShelfRecord";
+import { ShelfTracks } from "./ShelfTracks";
+import {
+  buildShelfGroups,
+  filterSections,
+  isLeaning,
+  matchesRecord,
+  packShelves,
+  readShelfPlaylists,
+  type ShelfPiece,
+  type ShelfRecordItem,
+} from "./shelfSections";
+import { useShelfPlayback } from "./useShelfPlayback";
+import styles from "./RecordShelf.module.css";
+
+const TABS = BROWSE_OPTIONS.map(({ type, label }) => [type, label] as const);
+const HINTS: Record<ShelfBrowseType, string> = {
+  playlists: "在「曲库」的「歌单」里新建一张，或把平台上的歌单导进来，就会摆到这里。",
+  tracks: "把音乐文件拖进「曲库」，就会一首一张摆到这里。",
+  favorites: "点歌曲旁边的心，喜欢的歌就会摆到这里。",
+  recent: "放过的歌会按先后摆到这里。",
+  offline: "把歌存到本地后，断网也能从这里放。",
+  daily: "打开「每日推荐」挑好一批，就会摆到这里。",
+};
+/** 两边的留白，和 module.css 里 --side 的宽屏值一致 */
+const SIDE = 44;
+
+function useOfflineSongs(isOpen: boolean): Song[] {
+  const records = useOfflineDownloadStore((state) => state.offlineRecords);
+  const load = useOfflineDownloadStore((state) => state.loadOfflineRecords);
+  useEffect(() => {
+    if (isOpen) void load();
+  }, [isOpen, load]);
+  return useMemo(
+    () =>
+      (records ?? []).map((record) => ({
+        id: record.songId,
+        title: record.title || "没有名字的歌",
+        artist: record.artist || "未知歌手",
+        album: record.album || "",
+        duration: record.duration || 0,
+        cover: record.cover || "/default-cover.svg",
+        lyrics: record.lyrics,
+        translationLyrics: record.translationLyrics,
+        source: (record.source as Song["source"]) || "offline",
+        audioUrl: `offline://${record.songId}`,
+      })) as Song[],
+    [records]
+  );
+}
+
+/** 架子的一段。离得远的只占位置不画，几千张也不卡 */
+function Piece({
+  piece,
+  isPinned,
+  render,
+}: {
+  piece: ShelfPiece;
+  /** 抽出来的那张在这一段，不能收掉 */
+  isPinned: boolean;
+  render: (item: ShelfRecordItem, isLeaning: boolean) => React.ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [isNear, setIsNear] = useState(typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    if (!ref.current || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => setIsNear(entries.at(-1)!.isIntersecting),
+      { rootMargin: "500px" }
+    );
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  const isShown = isNear || isPinned;
+  const { items, name, start, total, width } = piece;
+  return (
+    <div ref={ref} className={styles.piece} style={isShown ? undefined : { width }}>
+      <div className={styles.records}>
+        {isShown && items.map((item, index) => render(item, isLeaning(piece, index)))}
+      </div>
+      <div className={styles.board} />
+      <p className={styles.tag}>
+        {start === 0 && <b>{name}</b>}
+        {start === 0 ? `${total} 张` : `第 ${start + 1} 到 ${start + items.length} 张`}
+      </p>
+    </div>
+  );
+}
+
+/** 方向键在书脊之间走：左右是旁边一张，上下是另一层里最近的一张 */
+function neighbourSpine(root: HTMLElement, key: string): HTMLElement | null {
+  const records = [...root.querySelectorAll<HTMLElement>("[data-record]")];
+  const here =
+    records.find((record) => record.contains(document.activeElement)) ??
+    records.find((record) => record.dataset.state !== "in");
+  const spineOf = (record?: HTMLElement) =>
+    record?.querySelector<HTMLElement>("[data-spine]") ?? null;
+  if (!here) return spineOf(records[0]);
+  if (key === "ArrowLeft" || key === "ArrowRight") {
+    return spineOf(records[records.indexOf(here) + (key === "ArrowRight" ? 1 : -1)]);
+  }
+  const shelves = [...root.querySelectorAll<HTMLElement>("[data-shelf]")];
+  const row = shelves.findIndex((shelf) => shelf.contains(here));
+  const next = shelves[row + (key === "ArrowDown" ? 1 : -1)];
+  if (!next) return null;
+  const x = here.getBoundingClientRect().left;
+  const away = (record: HTMLElement) => Math.abs(record.getBoundingClientRect().left - x);
+  const [nearest] = [...next.querySelectorAll<HTMLElement>("[data-record]")].sort(
+    (a, b) => away(a) - away(b)
+  );
+  return spineOf(nearest);
+}
+
+interface RecordShelfProps {
+  isOpen?: boolean;
+  onClose: () => void;
+}
+
+/** 唱片架：一层层书脊，点一张抽出来看封面和曲目。面板常驻，关上时不画 */
+export function RecordShelf({ isOpen = true, onClose }: RecordShelfProps) {
+  return isOpen ? <Shelf onClose={onClose} /> : null;
+}
+
+function Shelf({ onClose }: { onClose: () => void }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const library = usePlaylistStore((state) => state.songs);
+  const recent = usePlaylistStore((state) => state.recentPlayed);
+  const groups = usePlaylistGroupStore((state) => state.groups);
+  const favorites = useFavoritesStore((state) => state.favorites);
+  const cloudPlaylists = useUserAccountStore((state) => state.userPlaylists);
+  const currentSongId = usePlayerStore((state) => state.currentSong?.id);
+  const offlineSongs = useOfflineSongs(true);
+  // 自建歌单直接写在 localStorage，没有订阅；每次打开重读
+  const [customPlaylists] = useState(readShelfPlaylists);
+
+  const [browseType, setBrowseType] = useState<ShelfBrowseType>("playlists");
+  const [query, setQuery] = useState("");
+  /** undefined 是还没挑过，打开时自动抽一张；null 是都放回去了 */
+  const [openId, setOpenId] = useState<string | null | undefined>(undefined);
+
+  const all = useMemo(
+    () =>
+      buildShelfGroups(browseType, {
+        songs: library,
+        offlineSongs,
+        favorites,
+        recent,
+        groups,
+        cloudPlaylists,
+        customPlaylists,
+      }),
+    [browseType, library, offlineSongs, favorites, recent, groups, cloudPlaylists, customPlaylists]
+  );
+  const items = useMemo(() => all.flat().flatMap((section) => section.items), [all]);
+  // 歌单不多，搜的时候留在原位、对不上的变淡；单曲可能几千张，只留对得上的
+  const isDimming = browseType === "playlists";
+  const matched = useMemo(
+    () => (query.trim() ? items.filter((item) => matchesRecord(item, query)) : items),
+    [items, query]
+  );
+
+  const { width, height } = useViewportSize();
+  // 窄屏和矮屏：内容放到架子下面
+  const isNarrow = width < 900 || height < 600;
+  const shelves = useMemo(() => {
+    const shown = isDimming ? all : filterSections(all, query);
+    if (!isNarrow) return packShelves(shown, width - SIDE * 2);
+    // 窄屏排成一行左右划；每 24 张一段，远的不画
+    const pieces = shown.flat().flatMap((section) => {
+      const parts = [];
+      for (let start = 0; start < section.items.length; start += 24) {
+        const part = section.items.slice(start, start + 24);
+        const [[piece]] = packShelves([[{ ...section, items: part }]], Infinity);
+        parts.push({
+          ...piece,
+          key: `${section.name}-${start}`,
+          start,
+          total: section.items.length,
+        });
+      }
+      return parts;
+    });
+    return pieces.length > 0 ? [pieces] : [];
+  }, [all, query, isDimming, isNarrow, width]);
+
+  if (openId === undefined && items.length > 0) {
+    // 先抽正在放的那张；「全部歌曲」什么都有，不算
+    const playing = items.find(
+      (item) => item.id !== "pl-all" && item.songs.some(({ id }) => id === currentSongId)
+    );
+    setOpenId((playing ?? items[0]).id);
+  }
+  const openItem = matched.find(({ id }) => id === openId) ?? null;
+  const browseSongs = useMemo(() => matched.flatMap((item) => item.songs), [matched]);
+  const playback = useShelfPlayback(openItem, browseSongs);
+
+  const putBack = () => {
+    playTactileTick({ type: "snap" });
+    setOpenId(null);
+    const spine = [...(rootRef.current?.querySelectorAll<HTMLElement>("[data-record]") ?? [])]
+      .find((record) => record.dataset.record === openItem?.id)
+      ?.querySelector<HTMLElement>("[data-spine]");
+    spine?.focus({ preventScroll: true });
+  };
+  const close = () => {
+    playTactileTick({ type: "snap" });
+    onClose();
+  };
+
+  // Esc 一层层来：清搜索词、放回唱片、关掉架子。侧边把手也在听 Esc，所以在捕获阶段先接
+  const handleEscape = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    handleEscape.current = () => {
+      if (query && document.activeElement?.closest("header")) setQuery("");
+      else if (openItem) putBack();
+      else close();
+    };
+  });
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || songMenu.get()) return;
+      // 上面还开着别的面板（加进歌单、歌手），先让它关
+      const root = rootRef.current;
+      const others = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')];
+      if (others.some((dialog) => dialog !== root)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      handleEscape.current();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, []);
+
+  useEffect(() => {
+    const opener = document.activeElement;
+    rootRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) {
+        opener.focus({ preventScroll: true });
+      }
+    };
+  }, []);
+
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    const target = event.target as HTMLElement;
+    if (event.ctrlKey || event.metaKey || event.altKey || target.closest("input")) return;
+    if (event.key === " " && !target.closest("button")) {
+      event.preventDefault();
+      event.stopPropagation();
+      void playback.play();
+      return;
+    }
+    if (!event.key.startsWith("Arrow") || !rootRef.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const next = neighbourSpine(rootRef.current, event.key);
+    next?.focus({ preventScroll: true });
+    next?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  };
+
+  const tracks = openItem && (
+    <ShelfTracks
+      key={openItem.id}
+      item={openItem}
+      songs={playback.songs}
+      status={playback.status}
+      currentSongId={playback.currentSongId}
+      isPlaying={playback.isPlaying}
+      onPlay={() => void playback.play()}
+      onPlaySong={playback.playSong}
+      onShuffle={playback.playShuffled}
+      onEnqueue={playback.enqueue}
+      onRetry={playback.retry}
+      onBack={putBack}
+    />
+  );
+  const q = query.trim();
+  const matchedIds = q && isDimming ? new Set(matched.map(({ id }) => id)) : null;
+
+  return (
+    <div
+      ref={rootRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label="唱片架"
+      tabIndex={-1}
+      onKeyDown={handleKeyDown}
+      className={`paper ${styles.shelf}`}
+      data-narrow={isNarrow || undefined}
+    >
+      <header className={styles.head}>
+        <h2>唱片架</h2>
+        <div className={styles.tabs}>
+          <TextTabs
+            label="分类"
+            value={browseType}
+            options={TABS}
+            onChange={(type) => {
+              playTactileTick({ type: "snap" });
+              setBrowseType(type);
+              setOpenId(undefined);
+            }}
+          />
+        </div>
+        <label className={styles.search}>
+          <input
+            type="text"
+            className={sheetStyles.field}
+            aria-label="在唱片架中搜索"
+            placeholder="搜歌单或歌曲"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+        <Word title="关闭（Esc）" onClick={close}>
+          关闭
+        </Word>
+      </header>
+
+      {q && matched.length > 0 && (
+        <p role="status" className={styles.found}>
+          找到 {matched.length} 张
+        </p>
+      )}
+      {matched.length === 0 && (
+        <div className={styles.found}>
+          <EmptyNote
+            art={q ? "lens" : "record"}
+            title={getShelfEmptyText(browseType, query)}
+            hint={q ? "换个词试试，歌单名、歌名和歌手都能搜。" : HINTS[browseType]}
+          />
+        </div>
+      )}
+      {(matched.length > 0 || isDimming) &&
+        shelves.map((pieces, row) => (
+          <div key={`${browseType}-${row}`} data-shelf className={styles.row}>
+            {pieces.map((piece) => (
+              <Piece
+                key={piece.key}
+                piece={piece}
+                isPinned={piece.items.some(({ id }) => id === openItem?.id)}
+                render={(item, leaning) => {
+                  const isOut = item.id === openItem?.id;
+                  return (
+                    <ShelfRecord
+                      key={item.id}
+                      item={item}
+                      state={!isOut ? "in" : isNarrow ? "raised" : "open"}
+                      isLeaning={leaning}
+                      isDimmed={Boolean(matchedIds && !matchedIds.has(item.id))}
+                      isSpinning={isOut && playback.isSpinning}
+                      onToggle={() => {
+                        playCardSelectTick();
+                        setOpenId(isOut ? null : item.id);
+                      }}
+                    >
+                      {isOut && tracks}
+                    </ShelfRecord>
+                  );
+                }}
+              />
+            ))}
+            <div className={styles.rest} aria-hidden="true">
+              <div className={styles.records} />
+              <div className={styles.board} />
+            </div>
+          </div>
+        ))}
+      {isNarrow && openItem && (
+        <section key={openItem.id} className={styles.desk} aria-label={openItem.title}>
+          <Sleeve item={openItem} isSpinning={playback.isSpinning} />
+          <div className={styles.info}>{tracks}</div>
+        </section>
+      )}
+    </div>
+  );
+}

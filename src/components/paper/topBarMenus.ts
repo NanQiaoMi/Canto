@@ -21,7 +21,7 @@ export const DISCOVER_MENU: MenuEntry[] = [
   { label: "听歌报告", desc: "听歌统计与口味", target: { panel: "dnaJournal" } },
   { label: "听歌记录", desc: "最近播放与排行", target: { panel: "listeningHistory" } },
   { label: "音源管理", desc: "解析通道与降级切换", target: { sources: true } },
-  { label: "唱片架", desc: "3D 封面浏览", target: { panel: "shelf3D" } },
+  { label: "唱片架", desc: "按书脊翻歌单和歌曲", target: { panel: "shelf3D" } },
 ];
 
 export const TOOLS_MENU: MenuEntry[] = [

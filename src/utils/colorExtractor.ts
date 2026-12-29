@@ -1,3 +1,4 @@
+import { relayedCover } from "@/lib/media/coverRelay";
 import { readCoverInk, type CoverInk } from "@/lib/theme/coverInk";
 
 export interface ThemeColors {
@@ -110,15 +111,34 @@ export function extractColorsFromImage(imageUrl: string): Promise<ThemeColors> {
       finish(defaultColors);
     }, 3000);
 
-    img.onload = () => {
+    const read = (small?: ImageBitmap) => {
       try {
-        finish(performColorExtraction(img, (ink) => inkCache.set(imageUrl, ink)));
+        finish(performColorExtraction(img, small, (ink) => inkCache.set(imageUrl, ink)));
       } catch {
         finish(defaultColors);
       }
     };
+    // 让浏览器在后台解码并缩小；直接画会在主线程解码，一次来几十张就卡
+    img.onload = () => {
+      if (typeof createImageBitmap === "undefined") return read();
+      const { width, height } = sampleSize(img);
+      createImageBitmap(img, { resizeWidth: width, resizeHeight: height }).then(
+        (small) => {
+          read(small);
+          small.close();
+        },
+        () => read()
+      );
+    };
 
+    let relay = relayedCover(imageUrl);
     img.onerror = () => {
+      // 图床不让读像素：换本站中转再试一次
+      if (relay && !isSettled) {
+        img.src = relay;
+        relay = null;
+        return;
+      }
       // 跨域或加载失败时静默降级为默认钛灰配色，不触发控制台致命错误
       finish(defaultColors);
     };
@@ -140,11 +160,23 @@ export function extractColorsFromImage(imageUrl: string): Promise<ThemeColors> {
   return promise;
 }
 
+/** 降低分辨率以提高性能：长边最多 150 像素 */
+function sampleSize(img: HTMLImageElement) {
+  const width = img.naturalWidth || img.width || 100;
+  const height = img.naturalHeight || img.height || 100;
+  const scale = Math.min(1, 150 / Math.max(width, height));
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+  };
+}
+
 /**
  * 执行颜色提取的核心算法
  */
 function performColorExtraction(
   img: HTMLImageElement,
+  small: ImageBitmap | undefined,
   onInk: (ink: CoverInk) => void
 ): ThemeColors {
   try {
@@ -155,15 +187,11 @@ function performColorExtraction(
       return defaultColors;
     }
 
-    // 降低分辨率以提高性能
-    const imgWidth = img.naturalWidth || img.width || 100;
-    const imgHeight = img.naturalHeight || img.height || 100;
-    const maxSize = 150;
-    const scale = Math.min(1, maxSize / Math.max(imgWidth, imgHeight));
-    canvas.width = Math.max(1, Math.round(imgWidth * scale));
-    canvas.height = Math.max(1, Math.round(imgHeight * scale));
+    const { width, height } = sampleSize(img);
+    canvas.width = width;
+    canvas.height = height;
 
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(small ?? img, 0, 0, canvas.width, canvas.height);
 
     const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const pixels = imageData.data;
