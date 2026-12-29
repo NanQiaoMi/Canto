@@ -11,6 +11,10 @@ export async function POST(request: NextRequest) {
     }
 
     const result = await neteaseWeApiRequest("/api/w/nuser/account/get", {}, { cookie });
+    if (result.status >= 500) {
+      const message = "网易云没有回应，过一会儿再试";
+      return NextResponse.json({ loggedIn: false, message }, { status: 502 });
+    }
     const profile = result.body?.profile;
     const account = result.body?.account;
 
@@ -39,7 +43,10 @@ export async function POST(request: NextRequest) {
       return res;
     }
 
-    return NextResponse.json({ loggedIn: false, message: "Cookie 无效或已过期" }, { status: 401 });
+    return NextResponse.json(
+      { loggedIn: false, message: "网易云不认这份 Cookie，可能没复制全，或者已经过期" },
+      { status: 401 }
+    );
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Cookie verification failed";
     return NextResponse.json({ loggedIn: false, message }, { status: 500 });

@@ -4,81 +4,23 @@
  */
 import type { Song } from "@/types/song";
 import type { LxPlatform } from "../protocol";
-import { makeLxSongId } from "../songId";
-
-const USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
-const TIMEOUT_MS = 6_000;
-const DEFAULT_COVER = "/default-cover.svg";
-
-type Json = Record<string, unknown>;
-const list = (value: unknown): Json[] => (Array.isArray(value) ? (value as Json[]) : []);
-const at = (value: unknown, ...path: string[]): unknown =>
-  path.reduce<unknown>((node, key) => (node as Json | undefined)?.[key], value);
-const text = (value: unknown): string => (value == null ? "" : String(value));
-
-function clean(value: unknown): string {
-  return text(value)
-    .replace(/<\/?em>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&(#39|apos);/g, "'")
-    .replace(/&amp;/g, "&")
-    .trim();
-}
-
-async function load(url: string, init: RequestInit = {}): Promise<string> {
-  const response = await fetch(url, {
-    ...init,
-    headers: { "User-Agent": USER_AGENT, ...init.headers },
-    cache: "no-store",
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return response.text();
-}
-
-interface Found {
-  id: string;
-  extra?: string;
-  title: unknown;
-  artist: string;
-  album: unknown;
-  duration: number;
-  cover?: string;
-}
-
-function toSong(platform: LxPlatform, item: Found): Song {
-  return {
-    id: makeLxSongId(platform, item.id, item.extra),
-    title: clean(item.title),
-    artist: clean(item.artist) || "未知歌手",
-    album: clean(item.album),
-    duration: Math.round(item.duration) || 0,
-    cover: item.cover || DEFAULT_COVER,
-    source: "lx_custom",
-    audioUrl: "",
-  };
-}
-
-const names = (value: unknown): string =>
-  list(value)
-    .map((singer) => clean(singer.name))
-    .filter(Boolean)
-    .join("/");
+import {
+  at,
+  clean,
+  fromNeteaseSong,
+  fromQqSong,
+  list,
+  load,
+  names,
+  text,
+  toSong,
+  type Found,
+} from "./platformData";
 
 async function searchNetease(keyword: string, limit: number): Promise<Found[]> {
   const url = `https://music.163.com/api/cloudsearch/pc?s=${encodeURIComponent(keyword)}&type=1&offset=0&limit=${limit}`;
   const data = JSON.parse(await load(url, { headers: { Referer: "https://music.163.com" } }));
-  return list(at(data, "result", "songs")).map((song) => ({
-    id: text(song.id),
-    title: song.name,
-    artist: names(song.ar),
-    album: at(song, "al", "name"),
-    duration: Number(song.dt) / 1000,
-    cover: text(at(song, "al", "picUrl")).replace(/^http:/, "https:"),
-  }));
+  return list(at(data, "result", "songs")).map(fromNeteaseSong);
 }
 
 async function searchKuwo(keyword: string, limit: number): Promise<Found[]> {
@@ -158,17 +100,7 @@ async function searchQq(keyword: string, limit: number): Promise<Found[]> {
   const data = JSON.parse(await load("https://u.y.qq.com/cgi-bin/musicu.fcg", init));
   const songs = list(at(data, "req", "data", "body", "item_song"));
   if (songs.length > 0) {
-    return songs.map((song) => ({
-      id: text(song.mid),
-      extra: text(at(song, "file", "media_mid")),
-      title: song.name || song.title,
-      artist: names(song.singer),
-      album: at(song, "album", "name"),
-      duration: Number(song.interval),
-      cover: at(song, "album", "mid")
-        ? `https://y.gtimg.cn/music/photo_new/T002R300x300M000${text(at(song, "album", "mid"))}.jpg`
-        : "",
-    }));
+    return songs.map(fromQqSong);
   }
   // 正式搜索偶尔不给结果，用搜索框的联想补几首；它不带专辑和时长
   const hint = `https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg?format=json&key=${encodeURIComponent(keyword)}`;

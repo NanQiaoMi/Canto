@@ -22,6 +22,10 @@ export async function GET(request: NextRequest) {
 
   try {
     const result = await neteaseWeApiRequest("/api/w/nuser/account/get", {}, { cookie });
+    // 连不上网易云不等于登录失效
+    if (result.status >= 500) {
+      return NextResponse.json({ message: "网易云没有回应" }, { status: 502 });
+    }
     const profile = result.body?.profile;
     const account = result.body?.account;
 

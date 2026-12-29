@@ -68,19 +68,8 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
   const activeHubTab = useDataManagerStore((state) => state.activeHubTab);
   const setActiveHubTab = useDataManagerStore((state) => state.setActiveHubTab);
 
-  const isAnyLoggedIn = useUserAccountStore((state) =>
-    Boolean(
-      state.neteaseUser?.loggedIn ||
-      state.qqUser?.loggedIn ||
-      state.kugouUser?.loggedIn ||
-      state.kuwoUser?.loggedIn ||
-      state.qishuiUser?.loggedIn ||
-      (state.neteaseCookie && state.neteaseCookie.trim().length > 5) ||
-      (state.qqCookie && state.qqCookie.trim().length > 5) ||
-      (state.kugouCookie && state.kugouCookie.trim().length > 5) ||
-      (state.kuwoCookie && state.kuwoCookie.trim().length > 5) ||
-      (state.qishuiCookie && state.qishuiCookie.trim().length > 5)
-    )
+  const isAnyLoggedIn = useUserAccountStore(
+    (state) => state.neteaseUser.loggedIn || state.qqUser.loggedIn
   );
 
   const resolved = resolveLibraryHubTab(activeHubTab || initialTab);

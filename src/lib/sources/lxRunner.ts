@@ -1,3 +1,4 @@
+import { isClip, isPlaceholderUrl, totalBytesOf } from "@/lib/audio/clipCheck";
 import type { Song } from "@/types/song";
 import type { LXCustomScript } from "@/types/sourceConfig";
 import { buildLxMusicInfo, planLxQualities } from "./lx/musicInfo";
@@ -73,8 +74,15 @@ function readUrl(result: unknown): string | null {
   return /^https?:\/\//i.test(url) && url.length <= 4096 ? url : null;
 }
 
+const ONLY_CLIP = "给的只是一小段提示音或试听，不是整首歌";
+
 /** 链接能给出来不等于能听，读两个字节看看对方是不是真的在给音频 */
-async function probeAudio(url: string, signal?: AbortSignal): Promise<string | null> {
+async function probeAudio(
+  url: string,
+  seconds: number,
+  signal?: AbortSignal
+): Promise<string | null> {
+  if (isPlaceholderUrl(url)) return ONLY_CLIP;
   const timeout = AbortSignal.timeout(12_000);
   try {
     const response = await fetch(`/api/audio/proxy?url=${encodeURIComponent(url)}`, {
@@ -85,6 +93,7 @@ async function probeAudio(url: string, signal?: AbortSignal): Promise<string | n
     await response.body?.cancel().catch(() => {});
     if (!response.ok) return `给了链接，但打不开（${response.status}）`;
     if (/text\/|json|image\//i.test(type)) return "给了链接，但不是音频";
+    if (isClip(totalBytesOf(response), seconds)) return ONLY_CLIP;
     return null;
   } catch {
     return "给了链接，但打不开";
@@ -178,7 +187,7 @@ export class LXRunner {
         );
         const url = readUrl(result);
         if (!url) continue;
-        const problem = await probeAudio(url, signal);
+        const problem = await probeAudio(url, song.duration, signal);
         if (!problem) return { url, quality: type };
         lastError = new Error(problem);
       } catch (error) {

@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { DrawnRing } from "@/components/paper/Waiting";
 import { useSlow } from "@/hooks/useSlow";
 import { useUserAccountStore } from "@/store/userAccountStore";
-import { useSourceConfigStore } from "@/store/sourceConfigStore";
+import { usePanelStore } from "@/store/panelStore";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
 import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
@@ -31,7 +31,8 @@ export const CloudAssetsTab: React.FC = () => {
   const fetchUserPlaylists = useUserAccountStore((state) => state.fetchUserPlaylists);
   const _fetchPlaylistTracks = useUserAccountStore((state) => state.fetchPlaylistTracks);
   const fetchAllPlaylistTracks = useUserAccountStore((state) => state.fetchAllPlaylistTracks);
-  const openManagementModal = useSourceConfigStore((state) => state.openManagementModal);
+  const openPanel = usePanelStore((state) => state.openPanel);
+  const playlistsError = useUserAccountStore((state) => state.playlistsError);
   const songs = usePlaylistStore(selectSongs);
   const addBatchDownloads = useOfflineDownloadStore((state) => state.addBatchDownloads);
   const addDownload = useOfflineDownloadStore((state) => state.addDownload);
@@ -71,7 +72,7 @@ export const CloudAssetsTab: React.FC = () => {
       playCount: pl.playCount || 0,
       trackCount: pl.trackCount || 0,
       source: pl.source || "netease",
-      description: pl.description || "多平台已授权同步云歌单，包含完整母带音频解析与离线缓存支持",
+      description: pl.description || "",
     });
     setIsDrawerOpen(true);
   };
@@ -109,19 +110,10 @@ export const CloudAssetsTab: React.FC = () => {
 
   const handleSyncAllCloud = async () => {
     setIsSyncing(true);
-    setSyncFeedback("正在从已登录云端平台拉取最新歌单与曲库...");
-    try {
-      if (fetchUserPlaylists) {
-        await fetchUserPlaylists();
-      }
-      setSyncFeedback("云端歌单与曲库同步完成");
-      setTimeout(() => setSyncFeedback(null), 3500);
-    } catch {
-      setSyncFeedback("部分平台同步超时，已保留本地缓存");
-      setTimeout(() => setSyncFeedback(null), 4000);
-    } finally {
-      setIsSyncing(false);
-    }
+    setSyncFeedback("正在取账号里的歌单");
+    await fetchUserPlaylists();
+    setIsSyncing(false);
+    setSyncFeedback(null);
   };
 
   // Filter songs
@@ -141,7 +133,7 @@ export const CloudAssetsTab: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <p className="text-subhead text-fg-tertiary">
-            登录网易云、QQ 音乐、酷狗或汽水后，自建歌单和红心收藏会出现在这里
+            登录网易云或 QQ 音乐后，自建和收藏的歌单会出现在这里
           </p>
         </div>
 
@@ -158,14 +150,20 @@ export const CloudAssetsTab: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => openManagementModal()}
+            onClick={() => openPanel("accountCenter")}
             className="flex items-center gap-1.5 px-3.5 py-2 bg-ink text-paper font-semibold hover:bg-ink/85 text-caption transition-all cursor-pointer"
           >
             <KeyRound className="w-3.5 h-3.5" />
-            <span>账号与鉴权管理</span>
+            <span>账号</span>
           </button>
         </div>
       </div>
+
+      {playlistsError && (
+        <p role="alert" className="whitespace-pre-line text-body text-danger">
+          {playlistsError}
+        </p>
+      )}
 
       {syncFeedback && (
         <div className="p-3 bg-ink/[0.07] border border-line text-caption text-fg text-center font-medium animate-fade-in">
@@ -176,7 +174,7 @@ export const CloudAssetsTab: React.FC = () => {
       {/* 4 大平台账号卡片 Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {platforms.map((p) => {
-          const isAuthed = Boolean(p.user && (p.user.nickname || p.user.userId));
+          const isAuthed = Boolean(p.user?.loggedIn);
           return (
             <div
               key={p.id}
@@ -214,20 +212,24 @@ export const CloudAssetsTab: React.FC = () => {
                       {p.user?.nickname || "已登录用户"}
                     </p>
                     <p className="text-caption text-fg-tertiary truncate tabular-nums mt-0.5">
-                      {p.user?.vipType ? "VIP 会员" : "普通用户"}，ID: {p.user?.userId || "Active"}
+                      {p.user?.vipLabel || "已登录"}
                     </p>
                   </div>
                 </div>
               ) : (
                 <div className="py-2.5 text-center text-fg-tertiary text-caption">
-                  未配置 Cookie 或扫码凭证
+                  {p.id === "qishui"
+                    ? "还接不上"
+                    : p.user?.hasCookie
+                      ? p.user.vipLabel
+                      : "还没登录"}
                 </div>
               )}
 
               <div className="mt-3 pt-2.5 border-t border-line flex items-center justify-between">
                 <button
                   type="button"
-                  onClick={() => openManagementModal()}
+                  onClick={() => openPanel("accountCenter")}
                   className="text-caption text-fg-secondary hover:text-fg flex items-center gap-1 font-medium transition-colors cursor-pointer"
                 >
                   <QrCode className="w-3 h-3 text-fg-tertiary" />
@@ -301,16 +303,7 @@ export const CloudAssetsTab: React.FC = () => {
                       onClick={async (e) => {
                         e.stopPropagation();
                         setSyncFeedback(`正在获取「${pl.name}」曲目列表...`);
-                        let tracks = await fetchAllPlaylistTracks(pl.id, pl.source);
-                        if (!tracks || tracks.length === 0) {
-                          const res = await fetch(
-                            `/api/playlist/tracks?id=${encodeURIComponent(pl.id)}&limit=500`
-                          );
-                          if (res.ok) {
-                            const d = await res.json();
-                            tracks = d.songs || [];
-                          }
-                        }
+                        const tracks = await fetchAllPlaylistTracks(pl.id, pl.source);
                         if (tracks && tracks.length > 0) {
                           addBatchDownloads(tracks);
                           setSyncFeedback(
@@ -330,16 +323,7 @@ export const CloudAssetsTab: React.FC = () => {
                       onClick={async (e) => {
                         e.stopPropagation();
                         setSyncFeedback(`正在加载「${pl.name}」曲目...`);
-                        let tracks = await fetchAllPlaylistTracks(pl.id, pl.source);
-                        if (!tracks || tracks.length === 0) {
-                          const res = await fetch(
-                            `/api/playlist/tracks?id=${encodeURIComponent(pl.id)}&limit=500`
-                          );
-                          if (res.ok) {
-                            const d = await res.json();
-                            tracks = d.songs || [];
-                          }
-                        }
+                        const tracks = await fetchAllPlaylistTracks(pl.id, pl.source);
                         if (tracks && tracks.length > 0) {
                           playQueue(tracks, 0);
                           setSyncFeedback(`正在播放歌单《${pl.name}》（${tracks.length} 首）`);
@@ -358,7 +342,7 @@ export const CloudAssetsTab: React.FC = () => {
           </div>
         ) : (
           <div className="py-10 text-center text-fg-tertiary text-caption">
-            暂无已同步的云端歌单，点击上方「账号与鉴权管理」登录网易云/QQ音乐即可一键拉取。
+            暂无已同步的云端歌单，点上方「账号」登录网易云或 QQ 音乐后会自动取来。
           </div>
         )}
       </div>

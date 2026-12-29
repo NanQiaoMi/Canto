@@ -8,11 +8,21 @@ import { useAudioStore } from "@/store/audioStore";
 import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
 import { showUndo } from "@/store/actions/undoActions";
 import {
+  LIBRARY_PLAYLIST_ID,
+  readSavedPlaylists,
+  withLibraryPlaylist,
+  writeSavedPlaylists,
+} from "@/lib/library/savedPlaylists";
+import { resyncPlaylist } from "@/store/actions/playlistImportActions";
+import { useUserAccountStore } from "@/store/userAccountStore";
+import { PlaylistImportSheet } from "./PlaylistImportSheet";
+import {
   PLAYLISTS_RESTORED,
   putPlaylistBack,
   putSongsBack,
   restorePlaylists,
 } from "@/lib/library/playlistUndo";
+import { PLAYLIST_PLATFORM_NAMES, type PlaylistPlatform } from "@/lib/playlists/platforms";
 import { Playlist, Song } from "@/types/song";
 import {
   Plus,
@@ -27,11 +37,12 @@ import {
 } from "lucide-react";
 
 const NO_SONGS: Song[] = [];
-const STORAGE_KEY = "vibe_custom_playlists_v1";
 
 export const PlaylistHubTab: React.FC = () => {
   const librarySongs = usePlaylistStore(selectSongs);
   const playSong = useAudioStore((state) => state.playSong);
+  const playQueue = useAudioStore((state) => state.playQueue);
+  const accountPlaylists = useUserAccountStore((state) => state.userPlaylists);
   const addBatchDownloads = useOfflineDownloadStore((state) => state.addBatchDownloads);
   const isSongOffline = useOfflineDownloadStore((state) => state.isSongOffline);
   const offlineRecords = useOfflineDownloadStore((state) => state.offlineRecords);
@@ -57,27 +68,17 @@ export const PlaylistHubTab: React.FC = () => {
     }));
   }, [offlineRecords]);
 
-  const [playlists, setPlaylists] = useState<Playlist[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // Fallback
-    }
-    return [
-      {
-        id: "default-favorites",
-        title: "全部曲库 (默认)",
-        cover: "/default-cover.svg",
-        songs: librarySongs,
-        createdAt: Date.now(),
-      },
-    ];
-  });
+  const [playlists, setPlaylists] = useState<Playlist[]>(() =>
+    withLibraryPlaylist(readSavedPlaylists())
+  );
 
   const allPlaylists = useMemo<Playlist[]>(() => {
-    const list: Playlist[] = [...playlists];
+    // 「全部曲库」跟着曲库走；以前存的是一份旧副本，导入新歌后还停在示例歌上
+    const list: Playlist[] = playlists.map((item) =>
+      item.id === LIBRARY_PLAYLIST_ID
+        ? { ...item, songs: librarySongs, cover: librarySongs[0]?.cover || item.cover }
+        : item
+    );
     if (offlineSongs.length > 0) {
       const exists = list.some((p) => p.id === "offline-downloads-vault");
       if (!exists) {
@@ -96,82 +97,52 @@ export const PlaylistHubTab: React.FC = () => {
       }
     }
     return list;
-  }, [playlists, offlineSongs]);
+  }, [playlists, offlineSongs, librarySongs]);
 
   const [activePlaylistId, setActivePlaylistId] = useState<string>(
     playlists[0]?.id || "default-favorites"
   );
   const [newPlaylistName, setNewPlaylistName] = useState("");
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showImport, setShowImport] = useState(false);
+  const [isResyncing, setIsResyncing] = useState(false);
   const [selectedSongIds, setSelectedSongIds] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState("");
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
 
-  // 挂载时重新同步 localStorage 最新的歌单列表
+  // 导入、撤销都直接改存着的那份，听到后重读
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          // 挂载时从 localStorage 恢复歌单——同步外部存储本就是 effect 的职责
-          // eslint-disable-next-line react-hooks/set-state-in-effect
-          setPlaylists(parsed);
-          setActivePlaylistId((prev) =>
-            parsed.some((p: Playlist) => p.id === prev) ? prev : parsed[0].id
-          );
-        }
-      }
-    } catch {
-      // 单条歌单项处理失败不影响整页
-    }
-  }, []);
-
-  // 撤销之后重读存着的歌单
-  useEffect(() => {
-    const reload = () => {
-      try {
-        const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
-        if (Array.isArray(parsed)) setPlaylists(parsed as Playlist[]);
-      } catch {
-        // 读不出来就维持现在的样子
-      }
-    };
+    const reload = () => setPlaylists(withLibraryPlaylist(readSavedPlaylists()));
     window.addEventListener(PLAYLISTS_RESTORED, reload);
     return () => window.removeEventListener(PLAYLISTS_RESTORED, reload);
   }, []);
 
-  // Sync library songs into default playlist if empty
-  useEffect(() => {
-    if (
-      playlists.length === 1 &&
-      playlists[0].id === "default-favorites" &&
-      playlists[0].songs.length === 0 &&
-      librarySongs.length > 0
-    ) {
-      // 挂载时从 localStorage 恢复歌单——同步外部存储本就是 effect 的职责
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setPlaylists([
-        {
-          id: "default-favorites",
-          title: "全部曲库 (默认)",
-          cover: librarySongs[0]?.cover || "/default-cover.svg",
-          songs: librarySongs,
-          createdAt: Date.now(),
-        },
-      ]);
+  // 登录后在账号里发现、但还没导入的歌单
+  const waiting = accountPlaylists.filter(
+    (found) =>
+      !playlists.some(({ origin }) => origin?.platform === found.source && origin.id === found.id)
+  );
+
+  const handleResync = async (origin: NonNullable<Playlist["origin"]>) => {
+    setIsResyncing(true);
+    try {
+      const { title, saved } = await resyncPlaylist(origin);
+      setActionFeedback(`「${title}」更新好了，现在 ${saved} 首`);
+    } catch (error) {
+      setActionFeedback(`没更新成：${error instanceof Error ? error.message : "网络不通"}`);
     }
-  }, [librarySongs, playlists]);
+    setIsResyncing(false);
+    setTimeout(() => setActionFeedback(null), 4000);
+  };
 
   // Persist playlists to localStorage
   const savePlaylists = (newLists: Playlist[]) => {
     const persistable = newLists.filter((p) => p.id !== "offline-downloads-vault");
     setPlaylists(persistable);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(persistable));
-    } catch {
-      // Ignore
-    }
+    const saved = writeSavedPlaylists(
+      persistable.map((p) => (p.id === LIBRARY_PLAYLIST_ID ? { ...p, songs: [] } : p))
+    );
+    if (!saved) setActionFeedback("浏览器里存不下了，这次的改动刷新后会丢，先删掉几张不用的歌单");
   };
 
   const createPlaylist = (name: string) => {
@@ -204,7 +175,7 @@ export const PlaylistHubTab: React.FC = () => {
   };
 
   const removeSongFromPlaylist = (playlistId: string, songId: string) => {
-    if (playlistId === "offline-downloads-vault") return;
+    if (playlistId === "offline-downloads-vault" || playlistId === LIBRARY_PLAYLIST_ID) return;
     const next = playlists.map((p: Playlist) => {
       if (p.id !== playlistId) return p;
       return {
@@ -328,18 +299,29 @@ export const PlaylistHubTab: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <p className="text-subhead text-fg-tertiary">
-            自建歌单和云端同步的歌单，可以批量去重、导出
+            {waiting.length > 0
+              ? `账号里有 ${waiting.length} 张歌单还没导入`
+              : "自己建的歌单，和从账号或分享链接导入的歌单"}
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowCreateModal(true)}
-          className="flex items-center gap-1.5 px-3.5 py-2 bg-ink text-paper font-semibold hover:bg-ink/85 text-caption transition-all cursor-pointer self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>新建自建歌单</span>
-        </button>
+        <div className="flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            onClick={() => setShowCreateModal(true)}
+            className="flex min-h-[44px] items-center gap-1.5 border-2 border-ink px-4 text-body font-bold text-ink transition-colors hover:bg-ink/[0.06]"
+          >
+            <Plus className="h-4 w-4" />
+            新建歌单
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowImport(true)}
+            className="min-h-[44px] bg-ink px-5 text-body font-bold text-paper transition-colors hover:bg-ink/85"
+          >
+            导入歌单
+          </button>
+        </div>
       </div>
 
       {actionFeedback && (
@@ -442,7 +424,9 @@ export const PlaylistHubTab: React.FC = () => {
                       {activePlaylist.title}
                     </h4>
                     <p className="text-caption text-fg-tertiary truncate mt-1">
-                      共 {playlistSongs.length} 首歌曲，支持多选与全量离线缓存
+                      {playlistSongs.length} 首
+                      {activePlaylist.origin &&
+                        `，来自${PLAYLIST_PLATFORM_NAMES[activePlaylist.origin.platform as PlaylistPlatform] ?? "平台"}`}
                     </p>
                   </div>
                 </div>
@@ -452,7 +436,7 @@ export const PlaylistHubTab: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      if (playlistSongs.length > 0) playSong(playlistSongs[0]);
+                      if (playlistSongs.length > 0) playQueue(playlistSongs, 0);
                     }}
                     className="flex items-center gap-1.5 px-3.5 py-1.5 bg-ink text-paper font-bold text-caption hover:bg-ink/85 transition-all cursor-pointer"
                   >
@@ -475,6 +459,17 @@ export const PlaylistHubTab: React.FC = () => {
                     <Download className="w-3.5 h-3.5" />
                     <span>整单离线</span>
                   </button>
+
+                  {activePlaylist.origin && (
+                    <button
+                      type="button"
+                      disabled={isResyncing}
+                      onClick={() => activePlaylist.origin && handleResync(activePlaylist.origin)}
+                      className="border border-ink px-3.5 py-1.5 text-caption font-semibold text-fg transition-colors hover:bg-ink/[0.06] disabled:opacity-50"
+                    >
+                      {isResyncing ? "正在更新" : "更新"}
+                    </button>
+                  )}
 
                   {/* 导出菜单 */}
                   <button
@@ -537,6 +532,7 @@ export const PlaylistHubTab: React.FC = () => {
                       <div
                         key={song.id || idx}
                         data-list-row
+                        style={{ contentVisibility: "auto", containIntrinsicSize: "auto 58px" }}
                         className={`flex items-center justify-between p-2.5 border transition-all ${
                           isSelected
                             ? "bg-info/10 border-info/40"
@@ -574,7 +570,7 @@ export const PlaylistHubTab: React.FC = () => {
                               )}
                             </p>
                             <p className="text-caption text-fg-tertiary truncate mt-0.5">
-                              {song.artist}，{song.album || "Unknown Album"}
+                              {song.artist}，{song.album || "没有专辑名"}
                             </p>
                           </div>
                         </div>
@@ -584,20 +580,22 @@ export const PlaylistHubTab: React.FC = () => {
                             type="button"
                             data-row-main
                             onClick={() => playSong(song)}
-                            className="p-1.5 hover:bg-ink/[0.06] text-fg-secondary hover:text-fg transition-colors cursor-pointer"
+                            className="grid min-h-[44px] min-w-[44px] place-items-center text-fg-secondary transition-colors hover:bg-ink/[0.06] hover:text-fg"
                             title="试听"
                           >
                             <Play className="w-3.5 h-3.5 fill-current" />
                           </button>
 
-                          <button
-                            type="button"
-                            onClick={() => removeSongFromPlaylist(activePlaylist.id, song.id)}
-                            className="p-1.5 hover:bg-danger/10 text-fg-tertiary hover:text-danger transition-colors cursor-pointer"
-                            title="从歌单移除"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {activePlaylist.id !== LIBRARY_PLAYLIST_ID && (
+                            <button
+                              type="button"
+                              onClick={() => removeSongFromPlaylist(activePlaylist.id, song.id)}
+                              className="p-1.5 hover:bg-danger/10 text-fg-tertiary hover:text-danger transition-colors cursor-pointer"
+                              title="从歌单移除"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </div>
                     );
@@ -643,6 +641,15 @@ export const PlaylistHubTab: React.FC = () => {
           )}
         </div>
       </div>
+
+      <PlaylistImportSheet
+        isOpen={showImport}
+        onClose={() => setShowImport(false)}
+        saved={playlists}
+        onImported={setActivePlaylistId}
+      />
+      {/* 开着导入页时按 Esc 只关这一页 */}
+      {showImport && <span data-library-layer hidden />}
 
       {/* 新建歌单 Modal 弹窗 */}
       {showCreateModal && (

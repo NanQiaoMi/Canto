@@ -1,8 +1,8 @@
 import type { Playlist, Song } from "@/types/song";
+import { PLAYLISTS_KEY as STORAGE_KEY, PLAYLISTS_RESTORED } from "./savedPlaylists";
 
-const STORAGE_KEY = "vibe_custom_playlists_v1";
-/** 撤销时歌单页可能已经关掉又打开过，所以只改存着的那份，再告诉页面重读 */
-export const PLAYLISTS_RESTORED = "canto:playlists-restored";
+// 撤销时歌单页可能已经关掉又打开过，所以只改存着的那份，再告诉页面重读
+export { PLAYLISTS_RESTORED };
 
 export interface RemovedSong {
   song: Song;

@@ -15,7 +15,8 @@ import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import { useQueueStore } from "@/store/queueStore";
 import { usePlaylistGroupStore } from "@/store/playlistGroupStore";
 import { useFavoritesStore } from "@/store/favoritesStore";
-import { useUserAccountStore } from "@/store/userAccountStore";
+import { useUserAccountStore, type PlatformType } from "@/store/userAccountStore";
+import { loadAccountTracks } from "@/store/actions/playlistImportActions";
 import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
 import { useIntegratedAudioPipeline } from "@/lib/audio/useIntegratedAudioPipeline";
 import { cancelRaf, requestRaf } from "@/lib/perf/rafScheduler";
@@ -92,13 +93,6 @@ const WHEEL_STEP = 60;
 
 function clampIndex(index: number, count: number): number {
   return Math.max(0, Math.min(count - 1, index));
-}
-
-async function fetchCloudTracks(cloudId: string): Promise<Song[]> {
-  const res = await fetch(`/api/playlist/tracks?id=${encodeURIComponent(cloudId)}&limit=500`);
-  const data = res.ok ? await res.json() : null;
-  if (!Array.isArray(data?.songs)) throw new Error("云端歌单读取失败");
-  return data.songs;
 }
 
 function shuffleSongs(songs: Song[]): Song[] {
@@ -959,9 +953,13 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
     [setQueue, playTrackWithPipeline]
   );
 
-  const loadCloudTracks = useCallback(async (cloudId: string): Promise<Song[] | null> => {
+  const loadCloudTracks = useCallback(async (item: ShelfItem): Promise<Song[] | null> => {
+    const cloudId = item.cloudId ?? "";
     try {
-      const songs = await fetchCloudTracks(cloudId);
+      const songs = await loadAccountTracks({
+        id: cloudId,
+        source: (item.cloudSource ?? "netease") as PlatformType,
+      });
       setCloudTracks((prev) => ({ ...prev, [cloudId]: songs }));
       return songs;
     } catch {
@@ -991,7 +989,7 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
         return;
       }
       const cached = cloudTracks[cur.cloudId];
-      const songs = Array.isArray(cached) ? cached : await loadCloudTracks(cur.cloudId);
+      const songs = Array.isArray(cached) ? cached : await loadCloudTracks(cur);
       if (songs?.length) playFrom(songs, songs[0]);
       else toast.error(songs ? "这个歌单里没有歌曲" : "歌单没有读取出来，请稍后重试");
     },
@@ -1019,15 +1017,15 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
   }, [onClose, closePanel]);
 
   // 列表开着时翻到云端歌单，停稳后再取曲目
-  const pendingCloudId =
+  const pendingCloudItem =
     showDetailPanel && currentItem?.cloudId && !cloudTracks[currentItem.cloudId]
-      ? currentItem.cloudId
+      ? currentItem
       : null;
   useEffect(() => {
-    if (!pendingCloudId) return;
-    const timer = setTimeout(() => void loadCloudTracks(pendingCloudId), 250);
+    if (!pendingCloudItem) return;
+    const timer = setTimeout(() => void loadCloudTracks(pendingCloudItem), 250);
     return () => clearTimeout(timer);
-  }, [pendingCloudId, loadCloudTracks]);
+  }, [pendingCloudItem, loadCloudTracks]);
 
   // WebGL Pointer Events: capture keeps drags coherent outside the canvas; HUD is a sibling
   // above the canvas and is also explicitly excluded if event routing changes in the future.
@@ -1457,7 +1455,7 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
             toast.success(`${songs.length} 首歌加到了「接着放」`);
           }}
           onRetry={() => {
-            if (currentItem?.cloudId) void loadCloudTracks(currentItem.cloudId);
+            if (currentItem?.cloudId) void loadCloudTracks(currentItem);
           }}
           onClose={handleCloseDetail}
         />

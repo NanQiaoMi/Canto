@@ -39,6 +39,7 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
   const qishuiUser = useUserAccountStore((state) => state.qishuiUser);
   const userPlaylists = useUserAccountStore((state) => state.userPlaylists);
   const isLoadingPlaylists = useUserAccountStore((state) => state.isLoadingPlaylists);
+  const playlistsError = useUserAccountStore((state) => state.playlistsError);
   const qrImg = useUserAccountStore((state) => state.qrImg);
   const qrStatus = useUserAccountStore((state) => state.qrStatus);
   const qrCountdown = useUserAccountStore((state) => state.qrCountdown);
@@ -130,14 +131,14 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
     setCookieSubmitting(true);
     setCookieError(null);
 
-    const success = await loginWithCookie(activePlatform, cookieInput.trim());
+    const problem = await loginWithCookie(activePlatform, cookieInput.trim());
     setCookieSubmitting(false);
 
-    if (success) {
+    if (!problem) {
       setCookieInput("");
       setShowCookieDrawer(false);
     } else {
-      setCookieError("Cookie 无效或已过期，请检查后重试");
+      setCookieError(problem);
     }
   };
 
@@ -186,8 +187,12 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
   const user = users[activePlatform];
   const platform = PLATFORMS[activePlatform];
   const isNetease = activePlatform === "netease";
+  const myPlaylists = userPlaylists.filter((playlist) => playlist.source === activePlatform);
+  // 酷狗、酷我的 Cookie 没有公开的办法核对，只能存着用
+  const isUnverified = activePlatform === "kugou" || activePlatform === "kuwo";
   // 除了网易云，别的平台只能粘贴 Cookie，直接把输入框摆出来
-  const showCookieForm = !user.loggedIn && (showCookieDrawer || !isNetease);
+  const showCookieForm =
+    activePlatform !== "qishui" && !user.loggedIn && (showCookieDrawer || !isNetease);
 
   return (
     <SideSheet
@@ -237,12 +242,17 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
               </div>
             </div>
             <h3 className={sheetStyles.group}>我的歌单</h3>
-            {userPlaylists.length === 0 ? (
+            {playlistsError && (
+              <p role="alert" className="whitespace-pre-line py-2 text-danger">
+                {playlistsError}
+              </p>
+            )}
+            {myPlaylists.length === 0 ? (
               <p className="py-3 text-soft">
                 {isLoadingPlaylists ? "正在取歌单。" : "还没取到歌单，点「刷新歌单」再试一次。"}
               </p>
             ) : (
-              userPlaylists.map((playlist) => (
+              myPlaylists.map((playlist) => (
                 <SongRow
                   key={playlist.id}
                   title={playlist.name}
@@ -292,7 +302,13 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
               )}
               <div className={styles.text}>
                 <b className={sheetStyles.big}>
-                  {isNetease ? "用网易云音乐扫一扫" : "粘贴 Cookie 登录"}
+                  {isNetease
+                    ? "用网易云音乐扫一扫"
+                    : activePlatform === "qishui"
+                      ? "还接不上"
+                      : isUnverified
+                        ? "保存 Cookie"
+                        : "粘贴 Cookie 登录"}
                 </b>
                 {isNetease ? (
                   <>
@@ -310,13 +326,39 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
                     )}
                   </>
                 ) : (
-                  <p>在{platform.name}网页版登录后，把 Cookie 粘贴到下面。</p>
+                  <p>
+                    {activePlatform === "qishui"
+                      ? "汽水音乐没有公开的登录和取歌方式，做不到就不装作能用。"
+                      : `在${platform.name}网页版登录后，把 Cookie 粘贴到下面。`}
+                  </p>
                 )}
               </div>
             </div>
 
-            <h3 className={sheetStyles.group}>登录后可以</h3>
-            <p>把自己的歌单同步过来，用会员的无损音质播放。</p>
+            {isUnverified ? (
+              <>
+                <h3 className={sheetStyles.group}>
+                  {user.hasCookie ? "已经保存了一份" : "能做什么"}
+                </h3>
+                <p>
+                  {platform.short}没有公开的办法核对
+                  Cookie，也读不到账号里的歌单，保存后只用来搜歌和取播放链接。
+                  要导入歌单，把歌单的分享链接粘贴到「曲库」的「歌单」里。
+                </p>
+                {user.hasCookie && (
+                  <p className="mt-3">
+                    <Word onClick={() => logout(activePlatform)}>删掉保存的 Cookie</Word>
+                  </p>
+                )}
+              </>
+            ) : (
+              activePlatform !== "qishui" && (
+                <>
+                  <h3 className={sheetStyles.group}>登录后可以</h3>
+                  <p>把自己的歌单同步过来，用账号本来的音质播放。</p>
+                </>
+              )
+            )}
 
             {isNetease && (
               <div className={`${sheetStyles.row} mt-6`}>
@@ -354,7 +396,7 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
                   disabled={cookieSubmitting || !cookieInput.trim()}
                   className={sheetStyles.solid}
                 >
-                  {cookieSubmitting ? "正在验证" : "登录"}
+                  {cookieSubmitting ? "正在验证" : isUnverified ? "保存" : "登录"}
                 </button>
               </form>
             )}

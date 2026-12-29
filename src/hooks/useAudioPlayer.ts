@@ -534,6 +534,7 @@ const attachListeners = (
             title: currentSong.title,
             artist: currentSong.artist,
             album: currentSong.album,
+            duration: currentSong.duration,
             source: currentSong.source,
           },
           { bypassCache: true, signal: rescueSignal }
@@ -893,6 +894,7 @@ const attachListeners = (
             title: currentSong.title,
             artist: currentSong.artist,
             album: currentSong.album,
+            duration: currentSong.duration,
           },
           { bypassCache: true, signal: rescueSignal }
         );
@@ -1101,6 +1103,7 @@ export const useAudioPlayer = () => {
               title: currentSong.title,
               artist: currentSong.artist,
               album: currentSong.album,
+              duration: currentSong.duration,
             },
             true
           );
@@ -1518,6 +1521,7 @@ export const useAudioPlayer = () => {
                     title: currentSong.title,
                     artist: currentSong.artist,
                     album: currentSong.album,
+                    duration: currentSong.duration,
                     source: currentSong.source,
                   },
                   { signal }

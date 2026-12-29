@@ -4,25 +4,23 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { createSafeStorage } from "@/lib/storage/safeStorage";
-import type { PlatformType, UserAccountState } from "./userAccount/types";
+import type { CloudPlaylist, PlatformType, UserAccountState } from "./userAccount/types";
 import {
   API_BASE,
   createInitialUserAccountState,
-  createKuwoUser,
   defaultUserProfile,
   getCookieForPlatform,
   getSessionExpiredPatch,
   isLoggedInForPlatform,
   mapCloudPlaylists,
-  mapKugouUser,
   mapNeteaseUser,
   mapPlaylistSongs,
   mapQqUser,
-  mapQishuiUser,
   normalizePlatform,
   resolveLoginCookieUrl,
-  resolveLogoutUrl,
   resolvePlaylistTracksUrl,
+  savedCookieUser,
+  withoutFakeLogins,
 } from "./userAccount/helpers";
 
 export type { CloudPlaylist, PlatformType, UserProfile } from "./userAccount/types";
@@ -49,7 +47,7 @@ export const useUserAccountStore = create<UserAccountState>()(
       },
 
       fetchLoginStatus: async () => {
-        const { neteaseCookie, qqCookie, kugouCookie, kuwoCookie } = get();
+        const { neteaseCookie, qqCookie } = get();
 
         try {
           // 1. 网易云状态
@@ -72,29 +70,9 @@ export const useUserAccountStore = create<UserAccountState>()(
             }
           }
 
-          // 3. 酷狗音乐状态
-          if (kugouCookie) {
-            const kugouRes = await fetch(`${API_BASE}/api/kugou/login/status`, {
-              headers: { "x-kugou-cookie": kugouCookie },
-            });
-            if (kugouRes.ok) {
-              set({ kugouUser: mapKugouUser(await kugouRes.json()) });
-            }
-          }
-
-          // 4. 酷我音乐状态
-          if (kuwoCookie) {
-            set({ kuwoUser: createKuwoUser() });
-          }
-
-          // 5. 汽水音乐状态
-          const qishuiRes = await fetch(`${API_BASE}/api/qishui/status`);
-          if (qishuiRes.ok) {
-            set({ qishuiUser: mapQishuiUser(await qishuiRes.json()) });
-          }
-
           // 如果已登录，自动拉取歌单
-          if (get().neteaseUser.loggedIn && get().userPlaylists.length === 0) {
+          const { neteaseUser, qqUser, userPlaylists } = get();
+          if ((neteaseUser.loggedIn || qqUser.loggedIn) && userPlaylists.length === 0) {
             get().fetchUserPlaylists();
           }
         } catch (e) {
@@ -181,93 +159,98 @@ export const useUserAccountStore = create<UserAccountState>()(
         set({ isPollingQr: false });
       },
 
-      loginWithCookie: async (platform, cookie) => {
-        if (!cookie.trim()) return false;
+      loginWithCookie: async (platform, rawCookie) => {
+        const cookie = rawCookie.trim();
+        if (!cookie) return "先粘贴 Cookie";
+        if (platform === "kugou") {
+          set({ kugouCookie: cookie, kugouUser: savedCookieUser(cookie) });
+          return null;
+        }
+        if (platform === "kuwo") {
+          set({ kuwoCookie: cookie, kuwoUser: savedCookieUser(cookie) });
+          return null;
+        }
+        if (platform === "qishui") return "汽水音乐还接不上";
 
         try {
-          if (platform === "kuwo") {
-            set({
-              kuwoCookie: cookie.trim(),
-              kuwoUser: createKuwoUser(),
-            });
-            return true;
-          }
-
           const res = await fetch(resolveLoginCookieUrl(platform), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ cookie: cookie.trim() }),
+            body: JSON.stringify({ cookie }),
           });
-
-          if (!res.ok) return false;
-          const data = await res.json();
-
-          if (data.loggedIn || data.status === "ok") {
-            if (platform === "netease") set({ neteaseCookie: cookie.trim() });
-            else if (platform === "qq") set({ qqCookie: cookie.trim() });
-            else if (platform === "kugou") set({ kugouCookie: cookie.trim() });
-
-            await get().fetchLoginStatus();
-            if (platform === "netease") {
-              await get().fetchUserPlaylists();
-            }
-            return true;
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.loggedIn) return data.message || "没有登录成功，过一会儿再试";
+          if (platform === "netease") {
+            set({ neteaseCookie: cookie, neteaseUser: mapNeteaseUser(data) });
+          } else {
+            set({ qqCookie: cookie, qqUser: mapQqUser(data) });
           }
-          return false;
+          await get().fetchUserPlaylists();
+          return null;
         } catch (e) {
           console.warn(`[userAccountStore] loginWithCookie for ${platform} error:`, e);
-          return false;
+          return "网络不通，过一会儿再试";
         }
       },
 
       logout: async (platform) => {
-        try {
-          await fetch(resolveLogoutUrl(platform), { method: "POST" }).catch(() => {});
-        } catch {
-          // 登录态上报失败不影响本地会话
-        }
-
+        const userPlaylists = get().userPlaylists.filter((pl) => pl.source !== platform);
         if (platform === "netease")
-          set({ neteaseCookie: "", neteaseUser: defaultUserProfile, userPlaylists: [] });
-        else if (platform === "qq") set({ qqCookie: "", qqUser: defaultUserProfile });
+          set({ neteaseCookie: "", neteaseUser: defaultUserProfile, userPlaylists });
+        else if (platform === "qq")
+          set({ qqCookie: "", qqUser: defaultUserProfile, userPlaylists });
         else if (platform === "kugou") set({ kugouCookie: "", kugouUser: defaultUserProfile });
         else if (platform === "kuwo") set({ kuwoCookie: "", kuwoUser: defaultUserProfile });
         else if (platform === "qishui") set({ qishuiCookie: "", qishuiUser: defaultUserProfile });
       },
 
       fetchUserPlaylists: async () => {
-        const { neteaseCookie, neteaseUser } = get();
-        set({ isLoadingPlaylists: true });
-
-        try {
-          const res = await fetch(`${API_BASE}/api/user/playlists`, {
-            headers: {
-              "x-netease-cookie": neteaseCookie,
-              "x-user-id": neteaseUser.userId || "",
-            },
-          });
-
-          if (!res.ok) {
-            set({ isLoadingPlaylists: false });
-            return;
-          }
-          const data = await res.json();
-          set({ userPlaylists: mapCloudPlaylists(data), isLoadingPlaylists: false });
-        } catch (e) {
-          console.warn("[userAccountStore] fetchUserPlaylists error:", e);
-          set({ isLoadingPlaylists: false });
+        const { neteaseCookie, neteaseUser, qqCookie, qqUser } = get();
+        set({ isLoadingPlaylists: true, playlistsError: null });
+        const load = async (source: PlatformType, path: string, headers: HeadersInit) => {
+          const res = await fetch(`${API_BASE}${path}`, { headers });
+          const data = await res.json().catch(() => ({}));
+          // 网易云没登录时也回 200，真正的结果写在 code 里
+          if (!res.ok || (data.code && data.code !== 200)) throw new Error(data.message);
+          return mapCloudPlaylists(data, source);
+        };
+        const jobs: [PlatformType, string, Promise<CloudPlaylist[]>][] = [];
+        if (neteaseUser.loggedIn) {
+          const headers = {
+            "x-netease-cookie": neteaseCookie,
+            "x-user-id": neteaseUser.userId || "",
+          };
+          jobs.push(["netease", "网易云", load("netease", "/api/user/playlists", headers)]);
         }
+        if (qqUser.loggedIn) {
+          const headers = { "x-qq-cookie": qqCookie };
+          jobs.push(["qq", "QQ 音乐", load("qq", "/api/qq/user/playlists", headers)]);
+        }
+        const results = await Promise.allSettled(jobs.map(([, , job]) => job));
+        // 哪家没取到就留着它上次的歌单，不当成被清空
+        const previous = get().userPlaylists;
+        const errors: string[] = [];
+        const userPlaylists = results.flatMap((result, index) => {
+          if (result.status === "fulfilled") return result.value;
+          const [source, name] = jobs[index];
+          errors.push(`${name}的歌单没取到：${(result.reason as Error).message || "网络不通"}`);
+          return previous.filter((pl) => pl.source === source);
+        });
+        set({
+          userPlaylists,
+          isLoadingPlaylists: false,
+          playlistsError: errors.join("\n") || null,
+        });
       },
 
       fetchPlaylistTracks: async (playlistId, source = "netease", offset = 0, limit = 100) => {
-        const { neteaseCookie } = get();
+        const { neteaseCookie, qqCookie } = get();
         set({ isLoadingTracks: true });
 
         try {
           const res = await fetch(resolvePlaylistTracksUrl(playlistId, source, offset, limit), {
-            headers: {
-              "x-netease-cookie": neteaseCookie,
-            },
+            headers:
+              source === "qq" ? { "x-qq-cookie": qqCookie } : { "x-netease-cookie": neteaseCookie },
           });
 
           if (!res.ok) {
@@ -337,6 +320,8 @@ export const useUserAccountStore = create<UserAccountState>()(
       skipHydration: true,
       name: "mimi-user-account-storage",
       storage: createJSONStorage(() => createSafeStorage("mimi-user-account-storage")),
+      merge: (saved, current) =>
+        withoutFakeLogins({ ...current, ...(saved as Partial<UserAccountState>) }),
       partialize: (state) => ({
         neteaseCookie: state.neteaseCookie,
         qqCookie: state.qqCookie,
@@ -348,7 +333,7 @@ export const useUserAccountStore = create<UserAccountState>()(
         kugouUser: state.kugouUser,
         kuwoUser: state.kuwoUser,
         qishuiUser: state.qishuiUser,
-        userPlaylists: Array.isArray(state.userPlaylists) ? state.userPlaylists.slice(0, 50) : [],
+        userPlaylists: Array.isArray(state.userPlaylists) ? state.userPlaylists.slice(0, 300) : [],
       }),
     }
   )

@@ -16,6 +16,7 @@ export interface ShelfItem {
   song?: Song;
   /** 云端歌单的平台 id，曲目要打开时再取 */
   cloudId?: string;
+  cloudSource?: string;
 }
 
 export interface CloudPlaylist {
@@ -157,6 +158,7 @@ export function buildPlaylistItems(sources: ShelfSources): ShelfItem[] {
       covers: isRealCover(playlist.coverImgUrl) ? [playlist.coverImgUrl] : [],
       songs: [],
       cloudId: String(playlist.id),
+      cloudSource: playlist.source,
     });
   });
   return items;

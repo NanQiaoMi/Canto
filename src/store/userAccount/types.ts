@@ -53,6 +53,8 @@ export interface UserAccountState {
   // 云端歌单
   userPlaylists: CloudPlaylist[];
   isLoadingPlaylists: boolean;
+  /** 上次取歌单失败的原因，按平台分行 */
+  playlistsError: string | null;
   activePlaylistSongs: Song[];
   isLoadingTracks: boolean;
   hasMoreTracks: boolean;
@@ -78,7 +80,8 @@ export interface UserAccountState {
   generateNeteaseQr: () => Promise<void>;
   checkNeteaseQr: () => Promise<{ code: number; message: string }>;
   stopQrPolling: () => void;
-  loginWithCookie: (platform: PlatformType, cookie: string) => Promise<boolean>;
+  /** 成功返回 null，失败返回原因 */
+  loginWithCookie: (platform: PlatformType, cookie: string) => Promise<string | null>;
   logout: (platform: PlatformType) => Promise<void>;
   fetchUserPlaylists: () => Promise<void>;
   fetchPlaylistTracks: (
@@ -89,35 +92,4 @@ export interface UserAccountState {
   ) => Promise<Song[]>;
   fetchAllPlaylistTracks: (playlistId: string, source?: PlatformType) => Promise<Song[]>;
   loadMorePlaylistTracks: () => Promise<Song[]>;
-}
-
-/** 云歌单接口的原始返回项（外部 JSON，字段可选） */
-export interface RawCloudPlaylist {
-  id?: string | number;
-  name?: string;
-  coverImgUrl?: string;
-  cover?: string;
-  trackCount?: number;
-  songCount?: number;
-  playCount?: number;
-  specialType?: number;
-  description?: string;
-}
-
-/** 歌单曲目接口的原始返回项（外部 JSON，字段可选） */
-export interface RawPlaylistSong {
-  id?: string | number;
-  songmid?: string;
-  hash?: string;
-  name?: string;
-  title?: string;
-  artist?: string;
-  artists?: { name?: string }[];
-  album?: string;
-  albumName?: string;
-  duration?: number;
-  cover?: string;
-  picUrl?: string;
-  albumPic?: string;
-  url?: string;
 }

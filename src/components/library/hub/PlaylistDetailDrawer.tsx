@@ -141,11 +141,12 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
     setLoadingProgress("正在连接云端解析接口...");
 
     try {
-      // 方式 A: 优先调用本地 API Proxy (支持超大歌单分批与公共免密代理)
-      const res = await fetch(
-        `/api/playlist/tracks?id=${encodeURIComponent(playlistId)}&limit=1000`
-      );
-      if (res.ok) {
+      // 方式 A: 网易云歌单直接取；这个接口只认网易云的编号
+      const res =
+        (playlistSource || "netease") === "netease"
+          ? await fetch(`/api/playlist/tracks?id=${encodeURIComponent(playlistId)}&limit=1000`)
+          : null;
+      if (res?.ok) {
         const data = await res.json();
         if (Array.isArray(data.songs) && data.songs.length > 0) {
           setTracks(data.songs);

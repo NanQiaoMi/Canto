@@ -2,14 +2,8 @@
 // URL 构造。store 仅保留状态与 action 编排，公共标识符仍由 store re-export。
 
 import type { Song } from "@/types/song";
-import type {
-  CloudPlaylist,
-  PlatformType,
-  RawCloudPlaylist,
-  RawPlaylistSong,
-  UserAccountState,
-  UserProfile,
-} from "./types";
+import type { CloudPlaylist, PlatformType, UserAccountState, UserProfile } from "./types";
+import type { RawCloudPlaylist, RawPlaylistSong } from "./raw";
 
 export const API_BASE = "";
 
@@ -41,6 +35,7 @@ export function createInitialUserAccountState() {
 
     userPlaylists: [] as CloudPlaylist[],
     isLoadingPlaylists: false,
+    playlistsError: null as string | null,
     activePlaylistSongs: [] as Song[],
     isLoadingTracks: false,
     hasMoreTracks: false,
@@ -88,12 +83,10 @@ export function isLoggedInForPlatform(state: AccountGateState, platform?: string
   if (norm === "lx_custom" || norm === "lx") return true; // 洛雪扩展源由自身独立脚本开关控制
 
   if (norm === "netease") {
-    return Boolean(
-      state.neteaseUser?.loggedIn || (state.neteaseCookie && state.neteaseCookie.trim().length > 10)
-    );
+    return Boolean(state.neteaseUser?.loggedIn);
   }
   if (norm === "qq") {
-    return Boolean(state.qqUser?.loggedIn || (state.qqCookie && state.qqCookie.trim().length > 5));
+    return Boolean(state.qqUser?.loggedIn);
   }
   if (norm === "kugou") {
     return Boolean(
@@ -106,9 +99,7 @@ export function isLoggedInForPlatform(state: AccountGateState, platform?: string
     );
   }
   if (norm === "qishui") {
-    return Boolean(
-      state.qishuiUser?.loggedIn || (state.qishuiCookie && state.qishuiCookie.trim().length > 5)
-    );
+    return Boolean(state.qishuiUser?.loggedIn);
   }
   return false;
 }
@@ -160,7 +151,6 @@ export interface RawLoginStatus {
   isVip?: boolean;
   isSvip?: boolean;
   vipLabel?: string;
-  configured?: boolean;
 }
 
 export function mapNeteaseUser(data: RawLoginStatus): UserProfile {
@@ -179,47 +169,44 @@ export function mapNeteaseUser(data: RawLoginStatus): UserProfile {
 }
 
 export function mapQqUser(data: RawLoginStatus): UserProfile {
-  return {
-    loggedIn: Boolean(data.loggedIn),
-    nickname: data.nickname || (data.loggedIn ? "QQ 音乐绿钻用户" : undefined),
-    avatarUrl: data.avatar || undefined,
-    isVip: Boolean(data.isVip),
-    vipLabel: data.vipLabel || "豪华绿钻",
-    hasCookie: true,
-  };
-}
-
-export function mapKugouUser(data: RawLoginStatus): UserProfile {
-  return {
-    loggedIn: Boolean(data.loggedIn),
-    nickname: data.nickname || (data.loggedIn ? "酷狗 VIP 用户" : undefined),
-    avatarUrl: data.avatar || undefined,
-    isVip: Boolean(data.isVip),
-    vipLabel: data.vipLabel || "豪华 VIP",
-    hasCookie: true,
-  };
-}
-
-/** 酷我 cookie 登录视为母带会员（本地固定态，无远端校验）。 */
-export function createKuwoUser(): UserProfile {
+  if (!data.loggedIn) return defaultUserProfile;
   return {
     loggedIn: true,
-    nickname: "酷我母带会员",
-    isVip: true,
-    vipLabel: "白金 VIP",
+    userId: data.userId ? String(data.userId) : undefined,
+    nickname: data.nickname,
+    avatarUrl: data.avatarUrl || undefined,
     hasCookie: true,
   };
 }
 
-export function mapQishuiUser(data: RawLoginStatus): UserProfile {
+/** 酷狗、酷我没有能核对 Cookie 的公开接口：存着用来搜歌和取链接，但不说成已登录。 */
+export const UNVERIFIED_LABEL = "已保存 Cookie，没法核对";
+
+export function savedCookieUser(cookie: string): UserProfile {
+  return cookie.trim()
+    ? { ...defaultUserProfile, hasCookie: true, vipLabel: UNVERIFIED_LABEL }
+    : defaultUserProfile;
+}
+
+/** 旧版本把随便填的内容也记成「已登录、豪华 VIP」，读存档时改回来 */
+export function withoutFakeLogins<
+  T extends Pick<
+    UserAccountState,
+    "kugouCookie" | "kuwoCookie" | "kugouUser" | "kuwoUser" | "qishuiUser"
+  >,
+>(state: T): T {
   return {
-    loggedIn: Boolean(data.configured || data.loggedIn),
-    nickname: data.nickname || "汽水会员",
-    vipLabel: data.configured ? "SpadeKey 已激活" : "未激活",
+    ...state,
+    kugouUser: savedCookieUser(state.kugouCookie ?? ""),
+    kuwoUser: savedCookieUser(state.kuwoCookie ?? ""),
+    qishuiUser: defaultUserProfile,
   };
 }
 
-export function mapCloudPlaylists(data: { playlists?: RawCloudPlaylist[] }): CloudPlaylist[] {
+export function mapCloudPlaylists(
+  data: { playlists?: RawCloudPlaylist[] },
+  source: PlatformType = "netease"
+): CloudPlaylist[] {
   const list: CloudPlaylist[] = [];
   if (Array.isArray(data.playlists)) {
     data.playlists.forEach((pl, idx) => {
@@ -229,8 +216,11 @@ export function mapCloudPlaylists(data: { playlists?: RawCloudPlaylist[] }): Clo
         coverImgUrl: pl.coverImgUrl || pl.cover || "/default-cover.svg",
         trackCount: pl.trackCount || pl.songCount || 0,
         playCount: pl.playCount || 0,
-        isHeart: idx === 0 || pl.name?.includes("喜欢的音乐") || pl.specialType === 5,
-        source: "netease",
+        isHeart:
+          source === "netease"
+            ? idx === 0 || Boolean(pl.name?.includes("喜欢的音乐")) || pl.specialType === 5
+            : Boolean(pl.isHeart),
+        source,
         description: pl.description || "",
       });
     });
@@ -261,7 +251,11 @@ export function mapPlaylistSongs(rawList: RawPlaylistSong[], source: PlatformTyp
             : 240,
           cover: s.cover || s.picUrl || s.albumPic || "/default-cover.svg",
           source,
-          audioUrl: s.url || `https://music.163.com/song/media/outer/url?id=${songId}.mp3`,
+          audioUrl:
+            s.url ||
+            (source === "netease"
+              ? `https://music.163.com/song/media/outer/url?id=${songId}.mp3`
+              : ""),
           format: "mp3",
         });
       }
@@ -270,17 +264,8 @@ export function mapPlaylistSongs(rawList: RawPlaylistSong[], source: PlatformTyp
   return songs;
 }
 
-export function resolveLoginCookieUrl(platform: PlatformType): string {
-  if (platform === "qq") return `${API_BASE}/api/qq/login/cookie`;
-  if (platform === "kugou") return `${API_BASE}/api/kugou/login/cookie`;
-  return `${API_BASE}/api/login/cookie`;
-}
-
-export function resolveLogoutUrl(platform: PlatformType): string {
-  if (platform === "qq") return `${API_BASE}/api/qq/logout`;
-  if (platform === "kugou") return `${API_BASE}/api/kugou/logout`;
-  if (platform === "qishui") return `${API_BASE}/api/qishui/logout`;
-  return `${API_BASE}/api/logout`;
+export function resolveLoginCookieUrl(platform: "netease" | "qq"): string {
+  return platform === "qq" ? `${API_BASE}/api/qq/login/cookie` : `${API_BASE}/api/login/cookie`;
 }
 
 export function resolvePlaylistTracksUrl(
@@ -291,7 +276,5 @@ export function resolvePlaylistTracksUrl(
 ): string {
   const query = `id=${encodeURIComponent(playlistId)}&offset=${offset}&limit=${limit}`;
   if (source === "qq") return `${API_BASE}/api/qq/playlist/tracks?${query}`;
-  if (source === "kugou") return `${API_BASE}/api/kugou/playlist/tracks?${query}`;
-  if (source === "qishui") return `${API_BASE}/api/qishui/playlist/tracks?${query}`;
   return `${API_BASE}/api/playlist/tracks?${query}`;
 }

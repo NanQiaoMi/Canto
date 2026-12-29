@@ -34,6 +34,8 @@ export interface Playlist {
   description?: string;
   createdAt?: number;
   updatedAt?: number;
+  /** 从平台导入的歌单记着出处，之后可以更新 */
+  origin?: { platform: string; id: string; via: "account" | "link" };
 }
 
 export type HealthIssueType =
