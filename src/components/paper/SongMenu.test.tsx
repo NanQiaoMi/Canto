@@ -125,11 +125,11 @@ describe("SongMenu", () => {
   });
 
   it("Esc 只关菜单，不关下面的面板", async () => {
-    usePanelStore.getState().openPanel("statsAchievements");
+    usePanelStore.getState().openPanel("dnaJournal");
     await open();
     await act(async () => void dismissTopPanel());
     expect(items()).toHaveLength(0);
-    expect(usePanelStore.getState().panels.statsAchievements).toBe(true);
+    expect(usePanelStore.getState().panels.dnaJournal).toBe(true);
   });
 
   it("手机上长按打开，抬手不会点中；一滑就不算", async () => {

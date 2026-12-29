@@ -1,17 +1,18 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Song } from "@/types/song";
 import { usePlaylistStore } from "@/store/playlistStore";
-import { selectSongs, selectUpdateSong } from "@/store/selectors/playlistSelectors";
+import { selectSongs } from "@/store/selectors/playlistSelectors";
 import { removeFromLibrary } from "@/store/actions/libraryActions";
 import { useAudioStore } from "@/store/audioStore";
 import { useQueueStore } from "@/store/queueStore";
 import { EngravedDisc } from "@/components/paper/EngravedDisc";
 import { isLocalSong } from "@/lib/search/onlineSearch";
 import type { SongsSubView } from "@/lib/library/hubTabs";
-import { SongEditForm } from "@/components/library/SongEditForm";
+import { editSong } from "@/store/actions/songEditActions";
+import { SongEditDialog } from "./SongEditDialog";
 import { usePlayerStore } from "@/store/playerStore";
 import { useGradualCount } from "@/hooks/useGradualCount";
 import { LibrarySongRow } from "./LibrarySongRow";
@@ -39,7 +40,6 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
   onGoToImport,
 }) => {
   const songs = usePlaylistStore(selectSongs);
-  const updateSong = usePlaylistStore(selectUpdateSong);
   const playQueue = useAudioStore((state) => state.playQueue);
   const currentSong = usePlayerStore((state) => state.currentSong);
   const currentSongId = currentSong?.id;
@@ -51,14 +51,7 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
   const [editingSong, setEditingSong] = useState<Song | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!editingSong) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setEditingSong(null);
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [editingSong]);
+  const stopEditing = useCallback(() => setEditingSong(null), []);
 
   const filteredSongs = useMemo(() => {
     const q = filterText.trim().toLowerCase();
@@ -119,14 +112,11 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
     return song ? [song] : [];
   });
 
-  const handleSaveEdit = useCallback(
-    (updated: Song) => {
-      updateSong(updated.id, updated);
-      setEditingSong(null);
-      setFeedback(`已更新《${updated.title}》信息`);
-    },
-    [updateSong]
-  );
+  const handleSaveEdit = useCallback((updated: Song) => {
+    void editSong(updated.id, updated);
+    setEditingSong(null);
+    setFeedback(`已更新《${updated.title}》信息`);
+  }, []);
 
   // 正在播的那张从右边切进来；窄屏由样式收起
   const showRecord = currentSong !== null && layout === "list" && filteredSongs.length > 0;
@@ -286,21 +276,7 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
       )}
 
       {editingSong && (
-        <div
-          data-library-layer=""
-          role="dialog"
-          aria-modal="true"
-          aria-label="编辑歌曲信息"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-        >
-          <div className="w-full max-w-xl">
-            <SongEditForm
-              song={editingSong}
-              onSave={handleSaveEdit}
-              onCancel={() => setEditingSong(null)}
-            />
-          </div>
-        </div>
+        <SongEditDialog song={editingSong} onSave={handleSaveEdit} onClose={stopEditing} />
       )}
     </div>
   );

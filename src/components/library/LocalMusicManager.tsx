@@ -4,17 +4,11 @@ import React, { useState, useRef, useCallback, useContext, useEffect } from "rea
 import { motion, AnimatePresence } from "framer-motion";
 import { DrawnRing, Waiting } from "@/components/paper/Waiting";
 import { usePlaylistStore } from "@/store/playlistStore";
-import {
-  selectImportSongs,
-  selectRemoveSong,
-  selectSongs,
-} from "@/store/selectors/playlistSelectors";
+import { selectImportSongs, selectSongs } from "@/store/selectors/playlistSelectors";
 import { Song } from "@/types/song";
 import { generateSongId } from "@/utils/songValidation";
 import {
   saveMusicFile,
-  deleteStoredMusic,
-  clearAllStoredMusic,
   type StoredMusic,
   type StoredMusicInfo,
 } from "@/services/localMusicStorage";
@@ -26,6 +20,10 @@ import { Trash2 } from "lucide-react";
 
 import type { MediaTagResult } from "jsmediatags";
 import { EmptyNote } from "@/components/paper/EmptyArt";
+import { AskFirst } from "@/components/paper/AskFirst";
+import { songKey } from "@/lib/library/songSwaps";
+import { changeLibrary, removeFromLibrary } from "@/store/actions/libraryActions";
+import { canCache } from "@/hooks/useOfflineCache";
 import { DIRECTORY_INPUT_PROPS } from "./directoryInputProps";
 import { readAudioDuration } from "@/utils/audioDuration";
 import { createPlaceholderCover } from "@/utils/placeholderCover";
@@ -61,7 +59,6 @@ export const LocalMusicManager = React.memo(function LocalMusicManager({
   onDropHandled,
 }: LocalMusicManagerProps) {
   const isShown = useContext(PageShown);
-  const removeSong = usePlaylistStore(selectRemoveSong);
   const importSongs = usePlaylistStore(selectImportSongs);
   const playlistSongs = usePlaylistStore(selectSongs);
   const [localSongs, setLocalSongs] = useState<Song[]>([]);
@@ -84,7 +81,9 @@ export const LocalMusicManager = React.memo(function LocalMusicManager({
       const stored = await readLibraryInfos();
       const songList: Song[] = stored.map(storedMusicToSong);
 
-      setLocalSongs(songList);
+      // 网上的歌存下的文件也在同一处，归「存储」里的「离线」管，不算导入的
+      const online = new Set(playlistSongs.filter(canCache).map(({ id }) => id));
+      setLocalSongs(songList.filter(({ id }) => !online.has(id)));
 
       // Also add to playlist store if not already there
       const existingIds = new Set(playlistSongs.map((s) => s.id));
@@ -438,28 +437,12 @@ export const LocalMusicManager = React.memo(function LocalMusicManager({
     if (folderInputRef.current) folderInputRef.current.value = "";
   };
 
-  const handleDelete = async (songId: string) => {
-    if (confirm("确定要删除这首本地音乐吗？")) {
-      try {
-        await deleteStoredMusic(songId);
-        removeSong(songId);
-        await loadStoredMusic();
-      } catch (error) {
-        console.error("Error deleting music:", error);
-      }
-    }
-  };
-
-  const handleClearAll = async () => {
-    if (confirm(`确定要清空所有 ${localSongs.length} 首本地音乐吗？`)) {
-      try {
-        await clearAllStoredMusic();
-        localSongs.forEach((song) => removeSong(song.id));
-        setLocalSongs([]);
-      } catch (error) {
-        console.error("Error clearing music:", error);
-      }
-    }
+  // 拿掉以后曲库变了，清单会自己重读；撤销也一样
+  const handleClearAll = () => {
+    changeLibrary(
+      new Map(localSongs.map((song) => [songKey(song), null])),
+      `已从曲库拿掉 ${localSongs.length} 首`
+    );
   };
 
   return (
@@ -595,12 +578,12 @@ export const LocalMusicManager = React.memo(function LocalMusicManager({
           本地音乐库: <span className="text-fg font-medium">{localSongs.length}</span> 首
         </div>
         {localSongs.length > 0 && (
-          <button
-            onClick={handleClearAll}
-            className="text-danger hover:text-danger text-body transition-colors"
-          >
-            清空全部
-          </button>
+          <AskFirst
+            label="清空全部"
+            question={`会从曲库拿掉导入的 ${localSongs.length} 首，歌单和喜欢的歌里的也一起拿掉。电脑上的原文件不动，想要时再导入。`}
+            yes={`拿掉 ${localSongs.length} 首`}
+            onYes={handleClearAll}
+          />
         )}
       </div>
 
@@ -634,7 +617,7 @@ export const LocalMusicManager = React.memo(function LocalMusicManager({
                 type="button"
                 aria-label={`删除 ${song.title}`}
                 title="删除"
-                onClick={() => handleDelete(song.id)}
+                onClick={() => removeFromLibrary(song)}
                 className="p-2 text-fg-tertiary hover:text-danger"
               >
                 <Trash2 className="h-4 w-4" />

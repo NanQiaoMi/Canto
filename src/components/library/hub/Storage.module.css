@@ -311,3 +311,29 @@
     grid-column: 2;
   }
 }
+
+/* 缺东西的歌：一组一行，点开才列出是哪些 */
+.gaps {
+  margin: 18px 0 8px;
+}
+.gaps > ul {
+  padding-left: 24px;
+}
+@media (max-width: 759px) {
+  .gaps > ul {
+    padding-left: 0;
+  }
+}
+
+/* 从别处跳到的一段：焦点跟过来只为接着按 Tab，不画框 */
+[data-place].place:focus {
+  outline: none;
+}
+.place {
+  scroll-margin-top: 20px;
+}
+/* 开头那段：连着标题和分页一起露出来 */
+.place[data-place="offline"],
+.place[data-place="tidy"] {
+  scroll-margin-top: 260px;
+}

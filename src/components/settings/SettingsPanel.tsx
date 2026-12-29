@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import { BarSlider, SideSheet, SwitchRow, Word, sheetStyles } from "@/components/paper/SideSheet";
+import { pauseWhenAway, setPauseWhenAway } from "@/lib/playback/pauseWhenAway";
+import { showToast } from "@/store/actions/uiActions";
 import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { usePanelStore, type PanelName } from "@/store/panelStore";
@@ -15,6 +17,7 @@ interface SettingsPanelProps {
   onOpenVisualSettings?: () => void;
 }
 
+const PAUSE_NOTE = "切到别的标签页或最小化就停下，回来接着放";
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
 interface Setting {
@@ -72,6 +75,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     (state) => state.setOnlineSupplementEnabled
   );
   const [search, setSearch] = useState("");
+  const pausesWhenAway = pauseWhenAway.use();
 
   const effect = (
     label: string,
@@ -178,21 +182,22 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     {
       title: "播放",
       settings: [
-        // 这两项从前就只有开关、没接到播放上；接好之前不让人以为已经生效
-        ...["切歌淡入淡出", "离开页面时暂停"].map((label) => ({
-          label,
-          note: "还没做好，暂时打不开",
-          keywords: "淡入淡出 失焦 自动暂停 fade pause",
+        {
+          label: "离开页面时暂停",
+          note: PAUSE_NOTE,
+          keywords: "失焦 自动暂停 切走 最小化 pause",
           render: () => (
             <SwitchRow
-              label={label}
-              note="还没做好，暂时打不开"
-              checked={false}
-              disabled
-              onChange={() => undefined}
+              label="离开页面时暂停"
+              note={PAUSE_NOTE}
+              checked={pausesWhenAway}
+              onChange={(isOn) => {
+                if (!setPauseWhenAway(isOn))
+                  showToast("这次有效，但没记下来，浏览器给的空间满了", "error");
+              }}
             />
           ),
-        })),
+        },
         {
           label: "每日推荐联网补充",
           note: "从账号的每日推荐、公开榜单和同歌手里找；关掉后只用曲库和歌单里的歌",

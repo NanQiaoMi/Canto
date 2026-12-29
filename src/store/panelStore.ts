@@ -33,21 +33,18 @@ export type PanelName =
   | "listeningJournal"
   | "dailyRecommendation"
   | "lyricsImport"
-  | "offlineCache"
   | "share"
   | "playerSkins"
   | "lyricsSearch"
   | "lyricsCoverEditor"
   | "smartPlaylist"
   | "backupRestore"
-  | "statsAchievements"
   | "professionalMode"
   | "formatConverter"
   | "dsdConverter"
   | "trackCutter"
   | "crossfadeMixer"
   | "fingerprintScanner"
-  | "libraryHealth"
   | "professionalTools"
   | "smartMixSession"
   | "emotionMatrix"
@@ -74,21 +71,18 @@ export const PANEL_NAMES: readonly PanelName[] = [
   "listeningJournal",
   "dailyRecommendation",
   "lyricsImport",
-  "offlineCache",
   "share",
   "playerSkins",
   "lyricsSearch",
   "lyricsCoverEditor",
   "smartPlaylist",
   "backupRestore",
-  "statsAchievements",
   "professionalMode",
   "formatConverter",
   "dsdConverter",
   "trackCutter",
   "crossfadeMixer",
   "fingerprintScanner",
-  "libraryHealth",
   "professionalTools",
   "smartMixSession",
   "emotionMatrix",
@@ -112,7 +106,6 @@ export const FULLSCREEN_PANELS: readonly PanelName[] = [
   "crossfadeMixer",
   "professionalMode",
   "share",
-  "statsAchievements",
   "dnaJournal",
   "recordClock",
 ];

@@ -2,16 +2,11 @@
 
 import React, { useMemo, useState } from "react";
 import { TextTabs } from "@/components/library/hub/TextTabs";
-import {
-  ProgressLine,
-  SideSheet,
-  Word,
-  formatArtist,
-  sheetStyles,
-} from "@/components/paper/SideSheet";
+import { ProgressLine, Word, formatArtist, sheetStyles } from "@/components/paper/SideSheet";
 import { AwardDisc } from "@/components/paper/AwardDisc";
 import { EmptyNote } from "@/components/paper/EmptyArt";
-import { ListeningClock, StatBars, StatColumns } from "@/components/stats/StatsVisuals";
+import styles from "./StatsViews.module.css";
+import { ListeningClock, StatBars, StatColumns } from "./StatsVisuals";
 import { useListeningJournalStore } from "@/store/listeningJournalStore";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { aggregateListeningStats } from "@/store/statsAchievements/statsHelpers";
@@ -33,18 +28,6 @@ import {
   getTopTimeWindow,
   summarizeListeningStats,
 } from "@/utils/listeningInsights";
-
-interface StatsAchievementsPanelProps {
-  isOpen: boolean;
-  onClose: () => void;
-}
-
-const TABS = [
-  ["overview", "总览"],
-  ["insights", "细看"],
-  ["achievements", "成就"],
-  ["history", "每天"],
-] as const;
 
 const CATEGORIES: readonly (readonly [Achievement["category"], string])[] = [
   ["listening", "听歌"],
@@ -78,6 +61,8 @@ const MOOD_NAMES: Record<string, string> = {
 
 const formatMinutes = (minutes: number) =>
   minutes >= 60 ? `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分钟` : `${minutes} 分钟`;
+/** 「每天」先列这么多，再多要点一下 */
+const FEW_DAYS = 14;
 /** 2026-05-08 → 5/8 */
 const shortDay = (date: string) => date.slice(5).split("-").map(Number).join("/");
 const toItems = (counts: Record<string, number> | undefined, names: Record<string, string>) =>
@@ -85,31 +70,33 @@ const toItems = (counts: Record<string, number> | undefined, names: Record<strin
     .sort((a, b) => b[1] - a[1])
     .map(([key, value]) => ({ label: names[key] || key.toUpperCase(), value }));
 
-export const StatsAchievementsPanel: React.FC<StatsAchievementsPanelProps> = ({
-  isOpen,
-  onClose,
-}) => {
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>("overview");
+/** 细看：从前「统计」里的总览、分布和每天 */
+export function StatsDetail() {
   const stats = useStatsAchievementsStore((state) => state.listeningStats);
+  return (
+    <div className={styles.columns}>
+      <section>
+        <Overview stats={stats} />
+      </section>
+      <section>
+        <Insights stats={stats} />
+        <h3 className={sheetStyles.group}>每天</h3>
+        <History stats={stats} />
+      </section>
+    </div>
+  );
+}
+
+/** 成就：拿到的刻成唱片，没拿到的写明还差多少 */
+export function StatsAwards() {
   const achievements = useStatsAchievementsStore((state) => state.achievements);
   const unlockAchievement = useStatsAchievementsStore((state) => state.unlockAchievement);
-
   return (
-    <SideSheet isOpen={isOpen} onClose={onClose} title="统计" width={680}>
-      <div className="mt-4 shrink-0">
-        <TextTabs label="看哪一页" value={tab} options={TABS} onChange={setTab} />
-      </div>
-      <div className={`${sheetStyles.body} mt-4 pb-8`}>
-        {tab === "overview" && <Overview stats={stats} />}
-        {tab === "insights" && <Insights stats={stats} />}
-        {tab === "achievements" && (
-          <Achievements achievements={achievements} onUnlock={unlockAchievement} />
-        )}
-        {tab === "history" && <History stats={stats} />}
-      </div>
-    </SideSheet>
+    <div className={styles.awards}>
+      <Achievements achievements={achievements} onUnlock={unlockAchievement} />
+    </div>
   );
-};
+}
 
 function Row({ label, note, value }: { label: string; note?: string; value: React.ReactNode }) {
   return (
@@ -295,46 +282,59 @@ function Achievements({
       {unlockedRecently.length > 0 && (
         <>
           <h3 className={sheetStyles.group}>刚拿到的</h3>
-          {unlockedRecently.map((item) => (
-            <AchievementRow key={item.id} item={item} />
-          ))}
+          <div className={styles.pair}>
+            {unlockedRecently.map((item) => (
+              <AchievementRow key={item.id} item={item} />
+            ))}
+          </div>
         </>
       )}
       {next.length > 0 && (
         <>
           <h3 className={sheetStyles.group}>快拿到的</h3>
-          {next.map((item) => (
-            <AchievementRow key={item.id} item={item} />
-          ))}
+          <div className={styles.pair}>
+            {next.map((item) => (
+              <AchievementRow key={item.id} item={item} />
+            ))}
+          </div>
         </>
       )}
       <h3 className={sheetStyles.group}>全部</h3>
       <div className="shrink-0 pb-3">
         <TextTabs label="哪一类成就" value={category} options={CATEGORIES} onChange={setCategory} />
       </div>
-      {achievements
-        .filter((item) => item.category === category)
-        .map((item) => (
-          <AchievementRow key={item.id} item={item} onUnlock={() => onUnlock(item.id)} />
-        ))}
+      <div className={styles.pair}>
+        {achievements
+          .filter((item) => item.category === category)
+          .map((item) => (
+            <AchievementRow key={item.id} item={item} onUnlock={() => onUnlock(item.id)} />
+          ))}
+      </div>
     </>
   );
 }
 
 function History({ stats }: { stats: ListeningStats }) {
+  const [isAll, setAll] = useState(false);
   const days = buildDailyHistory(stats);
+  const shown = isAll ? days : days.slice(0, FEW_DAYS);
   if (days.length === 0) {
     return <EmptyNote art="rings" title="还没有记录" hint="放一首歌，这里就会从那天记起。" />;
   }
   return (
     <>
-      {days.map((day) => (
+      {shown.map((day) => (
         <Row
           key={day.date}
           label={day.date}
           value={`${day.playCount} 次，${formatMinutes(day.listenMinutes)}`}
         />
       ))}
+      {shown.length < days.length && (
+        <Word className="mt-4 self-start" onClick={() => setAll(true)}>
+          再看前面 {days.length - shown.length} 天
+        </Word>
+      )}
     </>
   );
 }

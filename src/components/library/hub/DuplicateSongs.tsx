@@ -7,16 +7,18 @@ import { Waiting } from "@/components/paper/Waiting";
 import { formatSearchDuration, getSearchSourceLabel } from "@/components/search/SearchResultsList";
 import { useGradualCount } from "@/hooks/useGradualCount";
 import { findDuplicates, qualityOf } from "@/lib/library/duplicates";
+import { duplicateId, isKeptWhole } from "@/lib/library/healthReport";
 import { songKey } from "@/lib/library/songSwaps";
 import { isLocalSong } from "@/lib/search/onlineSearch";
 import { changeLibrary } from "@/store/actions/libraryActions";
+import { ignoreIssues, listAgain } from "@/store/actions/libraryHealthActions";
+import { useLibraryHealthStore } from "@/store/libraryHealthStore";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
 import { formatStorageBytes, useStorageAnalyticsStore } from "@/store/useStorageAnalyticsStore";
 import type { Song } from "@/types/song";
 import styles from "./Storage.module.css";
 
-const SKIP = "";
 const FEW = 5;
 
 /** 同一首歌有几份：每组选一份留下，看清楚了再拿掉 */
@@ -27,33 +29,33 @@ export function DuplicateSongs() {
     ({ lastUpdated, isAnalyzing }) => lastUpdated === 0 && isAnalyzing
   );
   const refresh = useStorageAnalyticsStore((state) => state.refreshAnalytics);
-  /** 每组改选了哪一份；没改过的留建议的那份，SKIP 是这组不动 */
+  const ignored = useLibraryHealthStore((state) => state.ignoredIssueIds);
+  /** 每组改选了哪一份；没改过的留建议的那份 */
   const [choices, setChoices] = useState<ReadonlyMap<string, string>>(new Map());
 
-  const groups = useMemo(
-    () =>
-      findDuplicates(songs, (id) => fileBytes.get(id)).map((copies) => ({
-        id: copies.map(songKey).sort().join("|"),
-        copies,
-      })),
-    [songs, fileBytes]
-  );
+  const [groups, keptWhole] = useMemo(() => {
+    const marked = new Set(ignored);
+    const all = findDuplicates(songs, (id) => fileBytes.get(id));
+    return [
+      all
+        .filter((copies) => !isKeptWhole(copies, marked))
+        .map((copies) => ({ id: copies.map(songKey).sort().join("|"), copies })),
+      all.filter((copies) => isKeptWhole(copies, marked)),
+    ];
+  }, [songs, fileBytes, ignored]);
   const [isAll, setAll] = useState(false);
   const gradual = useGradualCount(isAll ? groups.length : FEW);
   const shown = Math.min(gradual, groups.length);
   const hidden = isAll ? 0 : groups.length - shown;
   const choose = (id: string, key: string) => setChoices((now) => new Map(now).set(id, key));
 
-  const keptOf = ({ id, copies }: (typeof groups)[number]): Song | null => {
-    const choice = choices.get(id);
-    if (choice === SKIP) return null;
-    return copies.find((song) => songKey(song) === choice) ?? copies[0];
-  };
+  const keptOf = ({ id, copies }: (typeof groups)[number]): Song =>
+    copies.find((song) => songKey(song) === choices.get(id)) ?? copies[0];
+  const idsOf = (copies: Song[]) => copies.map(({ id }) => duplicateId(id));
   const swaps = new Map<string, Song>();
   let bytes = 0;
   for (const group of groups) {
     const kept = keptOf(group);
-    if (!kept) continue;
     for (const song of group.copies) {
       if (song === kept) continue;
       swaps.set(songKey(song), kept);
@@ -106,14 +108,15 @@ export function DuplicateSongs() {
               const kept = keptOf(group);
               const { id, copies } = group;
               return (
-                <li key={id} data-skipped={kept ? undefined : ""}>
+                <li key={id}>
                   <div className={styles.groupHead}>
                     <b>{copies[0].title}</b>
                     <span>{copies[0].artist}</span>
                     <Word
-                      aria-pressed={!kept}
                       aria-label={`《${copies[0].title}》都留着`}
-                      onClick={() => choose(id, kept ? SKIP : songKey(copies[0]))}
+                      onClick={() =>
+                        ignoreIssues(idsOf(copies), `《${copies[0].title}》都留着，不再列在这里`)
+                      }
                     >
                       都留着
                     </Word>
@@ -128,7 +131,7 @@ export function DuplicateSongs() {
                           onChange={() => choose(id, songKey(song))}
                         />
                         <span>{describe(song)}</span>
-                        <em>{!kept || song === kept ? "留下" : "拿掉"}</em>
+                        <em>{song === kept ? "留下" : "拿掉"}</em>
                       </label>
                     ))}
                   </div>
@@ -142,6 +145,13 @@ export function DuplicateSongs() {
             </div>
           )}
         </>
+      )}
+      {keptWhole.length > 0 && (
+        <div className={styles.act}>
+          <Word onClick={() => listAgain(keptWhole.flatMap(idsOf))}>
+            重新列出都留着的 {keptWhole.length} 首
+          </Word>
+        </div>
       )}
     </section>
   );

@@ -2,20 +2,19 @@
 
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { TextTabs } from "@/components/library/hub/TextTabs";
-import { SideSheet, sheetStyles } from "@/components/paper/SideSheet";
+import { SideSheet, Word, sheetStyles } from "@/components/paper/SideSheet";
+import { openStorage } from "@/store/actions/storageActions";
 import { useSourceConfigStore } from "@/store/sourceConfigStore";
 import { checkLxScripts } from "@/hooks/useLxScriptChecks";
 import { SourceMatrixTab } from "./tabs/SourceMatrixTab";
 import { LxScriptsTab } from "./tabs/LxScriptsTab";
 import { DiagnosticsTab } from "./tabs/DiagnosticsTab";
 import { BackupTab } from "./tabs/BackupTab";
-import { OfflineCacheTab } from "./tabs/OfflineCacheTab";
 
 const TABS = [
   ["matrix", "音源"],
   ["lx_scripts", "洛雪脚本"],
   ["diagnostics", "测速"],
-  ["offline_cache", "离线缓存"],
   ["backup", "方案和备份"],
 ] as const;
 
@@ -105,6 +104,8 @@ export function SourceManagementModal() {
       onClose={closeManagementModal}
       title="音源管理"
       width={760}
+      // 听过的歌存在曲库的「存储」里，这里只留一个门
+      actions={<Word onClick={() => openStorage("autosaved")}>听过自动存下的歌</Word>}
     >
       <div className="mt-4 shrink-0">
         <TextTabs
@@ -145,8 +146,6 @@ export function SourceManagementModal() {
         {activeManagementTab === "backup" && (
           <BackupTab loading={sourcesLoading} error={sourcesError} onRetry={runSourceSync} />
         )}
-
-        {activeManagementTab === "offline_cache" && <OfflineCacheTab />}
       </div>
     </SideSheet>
   );

@@ -55,7 +55,7 @@ const STORE_COPY: Record<string, string> = {
   "hires-store-v5": "高清音频设置",
   "keyboard-shortcuts-store-v1": "键盘快捷键",
   "mimi-knowledge-storage-v3": "歌曲知识",
-  "library-health-store-v5": "曲库体检",
+  "library-health-store-v5": "整理曲库",
   "library-manager-store-v4": "曲库规则",
   "mimi-liner-notes-store": "歌曲笔记",
   "journal-store-v1": "听歌日记",

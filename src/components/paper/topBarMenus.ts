@@ -1,9 +1,11 @@
+import type { StoragePlace } from "@/store/actions/storageActions";
 import type { PanelName } from "@/store/panelStore";
 
 /** 菜单项要做的事：打开面板、切换页面，或打开音源管理。 */
 export type MenuTarget =
   | { panel: PanelName }
   | { sources: true }
+  | { storage: StoragePlace }
   | { run: "fullscreen" | "gesture" | "dayNight" };
 
 export interface MenuEntry {
@@ -31,7 +33,7 @@ export const TOOLS_MENU: MenuEntry[] = [
   { label: "唱片钟", desc: "唱片当钟面，铺满整屏", target: { panel: "recordClock" } },
   { label: "格式转换", desc: "音频格式转码", target: { panel: "formatConverter" } },
   { label: "整轨切割", desc: "按 CUE 拆分并导出", target: { panel: "trackCutter" } },
-  { label: "离线缓存", desc: "本地缓存管理", target: { panel: "offlineCache" } },
+  { label: "离线缓存", desc: "没有网也能放的歌都在这里", target: { storage: "offline" } },
   { label: "备份恢复", desc: "导出与恢复配置", target: { panel: "backupRestore" } },
   { label: "专业工具", desc: "指纹、DSD 与曲库检查", target: { panel: "professionalTools" } },
 ];

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { openStorage } from "@/store/actions/storageActions";
 import { usePanelStore } from "@/store/panelStore";
 import { useUiShellStore } from "@/store/uiShellStore";
 import { useSourceConfigStore } from "@/store/sourceConfigStore";
@@ -69,6 +70,7 @@ export function TopBar({ page }: TopBarProps) {
     setMenu(null);
     if ("panel" in target) openPanel(target.panel);
     else if ("sources" in target) openManagementModal("matrix");
+    else if ("storage" in target) openStorage(target.storage);
     else if (target.run === "fullscreen") void toggleFullscreen();
     else if (target.run === "gesture") toggleGesture();
     else toggleDayNight();

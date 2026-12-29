@@ -67,8 +67,8 @@ export function ProfessionalToolsPanel({
       title: "照看曲库",
       tools: [
         {
-          name: "曲库体检",
-          note: "找出放不了、缺信息和重复的歌",
+          name: "整理曲库",
+          note: "重复的、缺封面歌词的、放不了的，在「存储」里",
           open: onOpenLibraryHealth,
           feature: "health-check",
         },

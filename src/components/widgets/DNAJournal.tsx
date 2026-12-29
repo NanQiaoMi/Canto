@@ -6,6 +6,7 @@ import { EmptyNote } from "@/components/paper/EmptyArt";
 import { SideSheet, Word, sheetStyles } from "@/components/paper/SideSheet";
 import { ReportBooklet } from "@/components/stats/report/ReportBooklet";
 import { WritingText } from "@/components/stats/report/ReportPages";
+import { StatsAwards, StatsDetail } from "@/components/stats/StatsViews";
 import { useReport } from "@/components/stats/report/useReport";
 import { REPORT_SPANS, reportText, type ReportSpan } from "@/lib/stats/report";
 import { usePanelStore } from "@/store/panelStore";
@@ -33,7 +34,15 @@ export const DNAJournalPanel: React.FC<DNAJournalPanelProps> = ({ isOpen, onClos
   </SideSheet>
 );
 
+type ReportView = "booklet" | "detail" | "awards";
+const VIEWS = [
+  ["booklet", "小册子"],
+  ["detail", "细看"],
+  ["awards", "成就"],
+] as const;
+
 function ReportContent({ onClose }: { onClose: () => void }) {
+  const [view, setView] = useState<ReportView>("booklet");
   const [span, setSpan] = useState<ReportSpan>("all");
   const [isPrinting, setIsPrinting] = useState(false);
   const report = useReport(span);
@@ -131,22 +140,32 @@ function ReportContent({ onClose }: { onClose: () => void }) {
           听歌报告
         </h2>
         <div className={`${sheetStyles.acts} items-center`}>
-          <div className="max-[759px]:mb-2 max-[759px]:w-full">
-            <TextTabs label="哪段时间" value={span} options={REPORT_SPANS} onChange={setSpan} />
+          <div className="max-[759px]:w-full">
+            <TextTabs label="看哪一页" value={view} options={VIEWS} onChange={setView} />
           </div>
-          {report && (
-            <Word disabled={isPrinting} onClick={() => setIsPrinting(true)}>
-              {isPrinting ? "正在画" : "存成长图"}
-            </Word>
+          {view === "booklet" && (
+            <>
+              <div className="border-l border-line pl-[22px] max-[759px]:mb-2 max-[759px]:w-full max-[759px]:border-0 max-[759px]:pl-0">
+                <TextTabs label="哪段时间" value={span} options={REPORT_SPANS} onChange={setSpan} />
+              </div>
+              {report && (
+                <Word disabled={isPrinting} onClick={() => setIsPrinting(true)}>
+                  {isPrinting ? "正在画" : "存成长图"}
+                </Word>
+              )}
+              {(report || dnaJournal) && <Word onClick={() => void copy()}>复制</Word>}
+            </>
           )}
-          {(report || dnaJournal) && <Word onClick={() => void copy()}>复制</Word>}
-          <Word onClick={() => openPanel("statsAchievements")}>统计和成就</Word>
         </div>
         <Word title="关闭（Esc）" className={sheetStyles.close} onClick={onClose}>
           关闭
         </Word>
       </div>
-      {report ? (
+      {view !== "booklet" ? (
+        <div className={`${sheetStyles.body} custom-scrollbar mt-6`}>
+          {view === "detail" ? <StatsDetail /> : <StatsAwards />}
+        </div>
+      ) : report ? (
         <ReportBooklet
           report={report}
           writing={dnaJournal}

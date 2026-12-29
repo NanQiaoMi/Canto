@@ -8,10 +8,13 @@ import { useCoverInk } from "@/hooks/useCoverInk";
 import { useDynamicTheme } from "@/hooks/useDynamicTheme";
 import { useElectron } from "@/hooks/useElectron";
 import { useTabSong } from "@/hooks/useTabSong";
+import { usePauseWhenAway } from "@/hooks/usePauseWhenAway";
+import { useStorageDoor } from "@/hooks/useStorageDoor";
 import { useStorageDegradedToast } from "@/hooks/useStorageDegradedToast";
 import { bootstrapApp } from "@/lib/bootstrap";
 import { hydrateStores } from "@/lib/bootstrapStores";
 import { runDueBackup } from "@/store/actions/backupActions";
+import { watchLibrary } from "@/store/actions/libraryHealthActions";
 import { compactExistingStorage } from "@/lib/storage/safeStorage";
 
 import { GestureController } from "@/components/interaction/GestureController";
@@ -28,8 +31,12 @@ export function GlobalClientComponents() {
   // 若抢在恢复之前，默认值（无当前歌曲、默认音量）会覆盖用户上次的播放状态。
   useLayoutEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopWatching: (() => void) | undefined;
+    let isGone = false;
     void hydrateStores().then(
       () => {
+        if (isGone) return;
+        stopWatching = watchLibrary();
         // 到期的自动备份：等开屏和首页忙完再做
         timer = setTimeout(() => void runDueBackup(), 15_000);
       },
@@ -37,12 +44,18 @@ export function GlobalClientComponents() {
         console.error("[Bootstrap] Persisted store hydration failed; keeping default UI.", error);
       }
     );
-    return () => clearTimeout(timer);
+    return () => {
+      isGone = true;
+      clearTimeout(timer);
+      stopWatching?.();
+    };
   }, []);
   useAudioPlayer();
   useMediaSession();
   useTabSong();
   useElectron();
+  useStorageDoor();
+  usePauseWhenAway();
   useStorageDegradedToast();
   // 白天 / 夜间对曲库同样生效，所以主题在根布局应用
   useDynamicTheme();

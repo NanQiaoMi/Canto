@@ -21,12 +21,15 @@ import { whenScreenSettled } from "@/lib/theme/screenChange";
 import { DataDashboardTab } from "./hub/DataDashboardTab";
 import { PageShown } from "@/hooks/useGradualCount";
 import { LibrarySongsTab } from "./hub/LibrarySongsTab";
+import { AutoSavedSongs } from "./hub/AutoSavedSongs";
 import { CloudAssetsTab } from "./hub/CloudAssetsTab";
 import { OfflineDownloadsTab } from "./hub/OfflineDownloadsTab";
 import { hasLibraryLayer } from "@/lib/library/layers";
 import { PlaylistHubTab } from "./hub/PlaylistHubTab";
+import { SavedOnlineSongs } from "./hub/SavedOnlineSongs";
 import { SavedMixPlaylistsSection } from "./hub/SavedMixPlaylistsSection";
 import { HealthStorageTab } from "./hub/HealthStorageTab";
+import { StorageSection } from "./hub/StorageSection";
 import { TextTabs } from "./hub/TextTabs";
 import { LocalMusicManager } from "./LocalMusicManager";
 import styles from "./LibraryHub.module.css";
@@ -314,7 +317,7 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
                 options={
                   [
                     ["overview", "总览"],
-                    ["downloads", "离线下载"],
+                    ["downloads", "离线"],
                     ["health", "整理"],
                   ] as const
                 }
@@ -327,7 +330,15 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
                   onChangeSubView={persistStorageSubView}
                 />
               )}
-              {storageSubView === "downloads" && <OfflineDownloadsTab />}
+              {storageSubView === "downloads" && (
+                <div>
+                  <StorageSection place="offline">
+                    <OfflineDownloadsTab />
+                  </StorageSection>
+                  <SavedOnlineSongs />
+                  <AutoSavedSongs />
+                </div>
+              )}
               {storageSubView === "health" && <HealthStorageTab />}
             </div>
           </PageShown.Provider>

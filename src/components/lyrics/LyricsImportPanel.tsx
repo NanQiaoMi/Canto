@@ -4,9 +4,10 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { SideSheet, SongRow, Word, formatArtist, sheetStyles } from "@/components/paper/SideSheet";
 import { VirtualList } from "@/components/shared/Glass/VirtualList";
 import { useKnownCovers } from "@/hooks/useMissingCovers";
+import { editSong } from "@/store/actions/songEditActions";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { usePlayerStore } from "@/store/playerStore";
-import { selectSongs, selectUpdateSong } from "@/store/selectors/playlistSelectors";
+import { selectSongs } from "@/store/selectors/playlistSelectors";
 import { useLyricsSearchStore } from "@/store/lyricsSearchStore";
 import { formatLyricsForDisplay, isValidLRCFormat } from "@/services/lyricsService";
 
@@ -17,7 +18,6 @@ interface LyricsImportPanelProps {
 
 export const LyricsImportPanel: React.FC<LyricsImportPanelProps> = ({ isOpen, onClose }) => {
   const songs = usePlaylistStore(selectSongs);
-  const updateSong = usePlaylistStore(selectUpdateSong);
   const currentSong = usePlayerStore((state) => state.currentSong);
   const importManualLyrics = useLyricsSearchStore((state) => state.importManualLyrics);
   const setCurrentSongId = useLyricsSearchStore((state) => state.setCurrentSongId);
@@ -66,7 +66,9 @@ export const LyricsImportPanel: React.FC<LyricsImportPanelProps> = ({ isOpen, on
 
     const trimmedLyrics = lyrics.trim();
     const song = songs.find((item) => item.id === selectedSongId);
-    updateSong(selectedSongId, { lyrics: trimmedLyrics });
+    void editSong(selectedSongId, { lyrics: trimmedLyrics }).then((isSaved) =>
+      setMessage(isSaved ? (trimmedLyrics ? "歌词已保存" : "歌词已清空") : null)
+    );
 
     if (trimmedLyrics) {
       importManualLyrics(trimmedLyrics, {
@@ -75,8 +77,6 @@ export const LyricsImportPanel: React.FC<LyricsImportPanelProps> = ({ isOpen, on
         album: song?.album || currentSong?.album,
       });
     }
-
-    setMessage(trimmedLyrics ? "歌词已保存" : "歌词已清空");
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {

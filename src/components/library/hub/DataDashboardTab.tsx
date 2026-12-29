@@ -8,6 +8,7 @@ import { useSlow } from "@/hooks/useSlow";
 import { shareText } from "@/lib/disc/storageRings";
 import { libraryFacts } from "@/lib/library/libraryFacts";
 import type { StorageSubView } from "@/lib/library/hubTabs";
+import { openStorage } from "@/store/actions/storageActions";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
 import { useStorageAnalyticsStore, formatStorageBytes } from "@/store/useStorageAnalyticsStore";
@@ -79,7 +80,7 @@ export function DataDashboardTab({ onNavigateTab, onChangeSubView }: DataDashboa
       name: "听过自动存下的",
       bytes: details.cacheBytes,
       count: details.cacheCount,
-      open: () => onChangeSubView("health"),
+      open: () => openStorage("autosaved"),
     },
     { id: "art", name: "封面", bytes: details.coversBytes },
     { id: "lyrics", name: "歌词", bytes: details.lyricsBytes },

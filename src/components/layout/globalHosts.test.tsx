@@ -21,6 +21,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => mocks.pathname }));
 vi.mock("next/dynamic", () => ({ default: () => () => null }));
 vi.mock("@/hooks/useAudioPlayer", () => ({ useAudioPlayer: vi.fn() }));
 vi.mock("@/hooks/useMediaSession", () => ({ useMediaSession: vi.fn() }));
+vi.mock("@/hooks/useStorageDoor", () => ({ useStorageDoor: vi.fn() }));
 vi.mock("@/hooks/useElectron", () => ({ useElectron: vi.fn() }));
 vi.mock("@/lib/bootstrap", () => ({ bootstrapApp: vi.fn().mockResolvedValue(true) }));
 vi.mock("@/lib/bootstrapStores", () => ({ hydrateStores: vi.fn().mockResolvedValue(undefined) }));

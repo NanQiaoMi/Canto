@@ -34,14 +34,12 @@ const TOOL_FEATURES: ProfessionalFeature[] = [
 ];
 /** 名字和「专业工具」那一页对上 */
 const TOOL_COPY: Partial<Record<ProfessionalFeature, { name: string; description: string }>> = {
-  "health-check": { name: "曲库体检", description: "找出放不了、缺信息和重复的歌" },
+  "health-check": { name: "整理曲库", description: "重复的、缺封面歌词的、放不了的" },
   "format-converter": { name: "格式转换", description: "MP3、FLAC、WAV、AAC、OGG 互相转" },
   "cue-cutter": { name: "整轨切割", description: "把一整张专辑按 CUE 分割表切成单曲" },
   fingerprint: { name: "音频指纹", description: "靠声音认出重复的歌，还没做好" },
 };
-const OTHER_FEATURES = (Object.keys(PROFESSIONAL_FEATURE_INFO) as ProfessionalFeature[]).filter(
-  (feature) => !TOOL_FEATURES.includes(feature)
-);
+// PROFESSIONAL_FEATURE_INFO 里其余几项还没接到界面上：不显示开关，存过的设置留着，接好了再加进来
 
 interface ProfessionalModePanelProps {
   isOpen: boolean;
@@ -89,9 +87,6 @@ export const ProfessionalModePanel: React.FC<ProfessionalModePanelProps> = ({
         />
         <h3 className={sheetStyles.group}>「专业工具」里有哪些</h3>
         {TOOL_FEATURES.map(renderSwitch)}
-        <h3 className={sheetStyles.group}>还没接到界面上</h3>
-        <p className="pb-3 text-soft">这几项现在只会记住开关，打开也看不到变化。</p>
-        {OTHER_FEATURES.map(renderSwitch)}
       </div>
     </SideSheet>
   );

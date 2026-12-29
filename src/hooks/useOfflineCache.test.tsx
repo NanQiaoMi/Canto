@@ -41,4 +41,38 @@ describe("离线缓存", () => {
     expect([...(await getStoredMusicIds())]).toEqual(["mine"]);
     await act(async () => root.unmount());
   });
+
+  it("一口气存几首，每一首都记得；没有网上地址的不去存", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.includes("bad")
+          ? new Response(null, { status: 404 })
+          : new Response(new ArrayBuffer(10), { headers: { "Content-Type": "audio/mpeg" } })
+      )
+    );
+    usePlaylistStore.setState({
+      songs: [
+        song("one", "https://x.test/1.mp3"),
+        song("two", "https://x.test/2.mp3"),
+        song("bad", "https://x.test/bad.mp3"),
+        song("later", ""),
+        song("offline", "offline://offline"),
+      ],
+    });
+    let cache!: ReturnType<typeof useOfflineCache>;
+    const Probe = () => {
+      cache = useOfflineCache();
+      return null;
+    };
+    const root = createRoot(document.createElement("div"));
+    await act(async () => root.render(<Probe />));
+    await act(async () => {
+      expect(await cache.cacheAllSongs()).toEqual({ success: 2, failed: 1 });
+    });
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(cache.getCacheStats().cachedSongs.sort()).toEqual(["one", "two"]);
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  });
 });

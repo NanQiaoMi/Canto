@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
+import { openStorage } from "@/store/actions/storageActions";
 import { PANEL_NAMES, usePanelStore } from "@/store/panelStore";
 import type { PanelName } from "@/store/panelStore";
 import { useStoreWithEqualityFn } from "zustand/traditional";
@@ -47,10 +48,6 @@ const FACTORIES = {
     import("@/components/library/SmartPlaylistPanel").then((m) => ({
       default: m.SmartPlaylistPanel,
     })),
-  offlineCache: () =>
-    import("@/components/library/OfflineCachePanel").then((m) => ({
-      default: m.OfflineCachePanel,
-    })),
   share: () => import("@/components/social/SharePanel").then((m) => ({ default: m.SharePanel })),
   playerSkins: () =>
     import("@/components/player/PlayerSkinsPanel").then((m) => ({ default: m.PlayerSkinsPanel })),
@@ -65,10 +62,6 @@ const FACTORIES = {
   backupRestore: () =>
     import("@/components/library/BackupRestorePanel").then((m) => ({
       default: m.BackupRestorePanel,
-    })),
-  statsAchievements: () =>
-    import("@/components/widgets/StatsAchievementsPanel").then((m) => ({
-      default: m.StatsAchievementsPanel,
     })),
   professionalMode: () =>
     import("@/components/widgets/ProfessionalModeToggle").then((m) => ({
@@ -85,10 +78,6 @@ const FACTORIES = {
   fingerprintScanner: () =>
     import("@/components/interaction/FingerprintScannerPanel").then((m) => ({
       default: m.FingerprintScannerPanel,
-    })),
-  libraryHealth: () =>
-    import("@/components/library/LibraryHealthPanel").then((m) => ({
-      default: m.LibraryHealthPanel,
     })),
   smartMixSession: () =>
     import("@/components/widgets/SmartMixSessionPanel").then((m) => ({
@@ -136,13 +125,11 @@ export const KEEPALIVE_CONFIG = {
   listeningJournal: "lru",
   dailyRecommendation: "lru",
   smartPlaylist: "lru",
-  offlineCache: "lru",
   share: "lru",
   playerSkins: "lru",
   keyboardShortcuts: "lru",
   gestureSettings: "lru",
   backupRestore: "lru",
-  statsAchievements: "lru",
   professionalMode: "lru",
   professionalTools: "lru",
   formatConverter: "never",
@@ -150,7 +137,6 @@ export const KEEPALIVE_CONFIG = {
   trackCutter: "never",
   crossfadeMixer: "never",
   fingerprintScanner: "never",
-  libraryHealth: "never",
   smartMixSession: "lru",
   dnaJournal: "lru",
   artist: "lru",
@@ -362,12 +348,6 @@ export function PanelOrchestrator() {
 
         {/* Sharing and customization */}
         <LazyPanel
-          name="offlineCache"
-          isOpen={panels.offlineCache}
-          onClose={() => closePanel("offlineCache")}
-          component={PANEL_COMPONENTS.offlineCache}
-        />
-        <LazyPanel
           name="share"
           isOpen={panels.share}
           onClose={() => closePanel("share")}
@@ -399,12 +379,6 @@ export function PanelOrchestrator() {
           onClose={() => closePanel("backupRestore")}
           component={PANEL_COMPONENTS.backupRestore}
         />
-        <LazyPanel
-          name="statsAchievements"
-          isOpen={panels.statsAchievements}
-          onClose={() => closePanel("statsAchievements")}
-          component={PANEL_COMPONENTS.statsAchievements}
-        />
 
         {/* Professional tools */}
         <LazyPanel
@@ -424,7 +398,7 @@ export function PanelOrchestrator() {
             onOpenFingerprintScanner: () => openPanel("fingerprintScanner"),
             onOpenDSDConverter: () => openPanel("dsdConverter"),
             onOpenCrossfadeMixer: () => openPanel("crossfadeMixer"),
-            onOpenLibraryHealth: () => openPanel("libraryHealth"),
+            onOpenLibraryHealth: () => openStorage("tidy"),
           }}
         />
         <LazyPanel
@@ -461,13 +435,6 @@ export function PanelOrchestrator() {
           onClose={() => closePanel("fingerprintScanner")}
           component={PANEL_COMPONENTS.fingerprintScanner}
           keepAlive={KEEPALIVE_CONFIG.fingerprintScanner}
-        />
-        <LazyPanel
-          name="libraryHealth"
-          isOpen={panels.libraryHealth}
-          onClose={() => closePanel("libraryHealth")}
-          component={PANEL_COMPONENTS.libraryHealth}
-          keepAlive={KEEPALIVE_CONFIG.libraryHealth}
         />
 
         {/* Mix and intelligence */}

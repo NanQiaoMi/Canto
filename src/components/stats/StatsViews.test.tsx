@@ -51,15 +51,13 @@ vi.mock("@/store/statsAchievementsStore", () => ({
   },
 }));
 
-describe("StatsAchievementsPanel", () => {
+describe("听歌报告里的细看", () => {
   it("renders weekly momentum and streak summary on the overview tab", async () => {
-    const { StatsAchievementsPanel } = await import("./StatsAchievementsPanel");
+    const { StatsDetail } = await import("./StatsViews");
 
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 4, 20, 12));
-    const html = renderToStaticMarkup(
-      <StatsAchievementsPanel isOpen={true} onClose={() => undefined} />
-    );
+    const html = renderToStaticMarkup(<StatsDetail />);
 
     vi.useRealTimers();
     expect(html).toContain("最近 7 天");
@@ -69,14 +67,10 @@ describe("StatsAchievementsPanel", () => {
   });
 
   it("没有流派记录时如实说没有，不拿示例数据充数", async () => {
-    const { StatsAchievementsPanel } = await import("./StatsAchievementsPanel");
+    const { StatsDetail } = await import("./StatsViews");
     const container = document.createElement("div");
     const root = createRoot(container);
-    await act(async () => root.render(<StatsAchievementsPanel isOpen onClose={() => undefined} />));
-    const tab = Array.from(container.querySelectorAll("button")).find(
-      (button) => button.textContent === "细看"
-    );
-    await act(async () => tab?.click());
+    await act(async () => root.render(<StatsDetail />));
     expect(container.textContent).toContain("流派还没有记录");
     expect(container.textContent).not.toContain("Electronic");
     await act(async () => root.unmount());

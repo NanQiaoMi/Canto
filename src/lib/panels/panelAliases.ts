@@ -12,6 +12,10 @@ export const LEGACY_PANEL_ALIASES = {
   smartRandom: "smartMixSession",
   libraryManager: "dataManager",
   cloudMusic: "dataManager",
+  // 2026-12-29：缓存和体检并进曲库的「存储」，统计和成就并进听歌报告
+  offlineCache: "dataManager",
+  libraryHealth: "dataManager",
+  statsAchievements: "dnaJournal",
 } as const satisfies Record<string, PanelName>;
 
 export type LegacyPanelName = keyof typeof LEGACY_PANEL_ALIASES;

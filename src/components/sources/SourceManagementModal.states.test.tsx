@@ -50,7 +50,7 @@ describe("SourceManagementModal 三态接线", () => {
 });
 
 describe("SourceManagementModal 纸页", () => {
-  it("是一张有名字、能关掉的纸，五个页签都在", async () => {
+  it("是一张有名字、能关掉的纸，四个页签都在，听过的歌有门过去", async () => {
     vi.spyOn(useSourceConfigStore.getState(), "syncBuiltinDesktopSources").mockResolvedValue(
       undefined
     );
@@ -59,13 +59,9 @@ describe("SourceManagementModal 纸页", () => {
     const sheet = container.querySelector('[role="dialog"][aria-label="音源管理"]');
     expect(sheet?.classList.contains("paper")).toBe(true);
     const tabs = [...container.querySelectorAll('[role="group"][aria-label="音源管理"] button')];
-    expect(tabs.map((tab) => tab.textContent)).toEqual([
-      "音源",
-      "洛雪脚本",
-      "测速",
-      "离线缓存",
-      "方案和备份",
-    ]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["音源", "洛雪脚本", "测速", "方案和备份"]);
+
+    expect(container.textContent).toContain("听过自动存下的歌");
 
     const close = [...container.querySelectorAll("button")].find(
       (button) => button.textContent === "关闭"

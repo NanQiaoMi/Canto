@@ -1,6 +1,7 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useLibraryHealthStore } from "@/store/libraryHealthStore";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { useStorageAnalyticsStore } from "@/store/useStorageAnalyticsStore";
 import type { Song } from "@/types/song";
@@ -28,6 +29,7 @@ const asked = () =>
 
 beforeEach(async () => {
   changeLibrary.mockClear();
+  useLibraryHealthStore.setState({ ignoredIssueIds: [] });
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
   const songs = [song("a1", "甲歌"), song("a2", "甲歌"), song("b1", "乙歌"), song("b2", "乙歌")];
@@ -68,6 +70,23 @@ describe("重复的歌", () => {
     act(() => button("拿掉多出来的 1 份").click());
     act(() => button("拿掉 1 份").click());
     expect(asked()).toEqual([["local:a2", "a1"]]);
+  });
+
+  it("说过都留着的不再列出来，下次打开也一样；能重新列出", () => {
+    act(() => container.querySelector<HTMLElement>('[aria-label="《乙歌》都留着"]')!.click());
+    expect(useLibraryHealthStore.getState().ignoredIssueIds).toEqual([
+      "duplicate-b1",
+      "duplicate-b2",
+    ]);
+    expect(container.textContent).not.toContain("乙歌");
+    act(() => button("重新列出都留着的 1 首").click());
+    expect(container.textContent).toContain("乙歌");
+  });
+
+  it("以前在曲库体检里点过「不用管」的那份照样算数", () => {
+    act(() => useLibraryHealthStore.setState({ ignoredIssueIds: ["duplicate-a2"] }));
+    expect(container.textContent).not.toContain("甲歌");
+    expect(container.textContent).toContain("1 首歌有重复的");
   });
 
   it("按 Esc 收起问话，什么都不动", () => {

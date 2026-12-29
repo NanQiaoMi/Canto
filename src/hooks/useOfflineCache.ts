@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
+import { createSignal } from "@/lib/state/signal";
 import { Song } from "@/types/song";
 import {
   saveMusicFile,
@@ -13,6 +14,13 @@ import {
 import { readLibraryInfos } from "@/services/pendingRemovals";
 
 const CACHE_STATUS_KEY = "offline_cache_status";
+
+/** 一口气全存时存到第几首；离开这一页再回来也接得上。null 是没在存 */
+export const savingAll = createSignal<{ done: number; total: number } | null>(null);
+
+/** 有网上地址、能存到这台电脑的 */
+export const canCache = ({ audioUrl }: Song): boolean =>
+  Boolean(audioUrl && !/^(stored|offline|cached):/.test(audioUrl));
 
 export interface CacheStatus {
   songId: string;
@@ -65,13 +73,16 @@ export const useOfflineCache = () => {
     }
   }, []);
 
+  // 全部存完时再读一遍：中途离开过这一页的，存好的也要认得出来
+  const isSavingAll = savingAll.use() !== null;
   useEffect(() => {
+    if (isSavingAll) return;
     const timeout = window.setTimeout(() => {
       void loadCacheStatus();
     }, 0);
 
     return () => window.clearTimeout(timeout);
-  }, [loadCacheStatus]);
+  }, [loadCacheStatus, isSavingAll]);
 
   const saveCacheStatus = useCallback((status: Record<string, CacheStatus>) => {
     try {
@@ -80,6 +91,17 @@ export const useOfflineCache = () => {
       console.error("Error saving cache status:", error);
     }
   }, []);
+
+  /** 从最新的那份改起：连着存几首时，前面存好的不能被后面的盖掉 */
+  const changeCacheStatus = useCallback(
+    (change: (now: Record<string, CacheStatus>) => Record<string, CacheStatus>) =>
+      setCacheStatus((now) => {
+        const next = change(now);
+        saveCacheStatus(next);
+        return next;
+      }),
+    [saveCacheStatus]
+  );
 
   const cacheSong = useCallback(
     async (song: Song): Promise<boolean> => {
@@ -113,18 +135,13 @@ export const useOfflineCache = () => {
 
         await saveMusicFile(storedMusic);
 
-        const newStatus: Record<string, CacheStatus> = {
-          ...cacheStatus,
-          [song.id]: {
-            songId: song.id,
-            cached: true,
-            cachedAt: Date.now(),
-            size: arrayBuffer.byteLength,
-          },
+        const saved = {
+          songId: song.id,
+          cached: true,
+          cachedAt: Date.now(),
+          size: arrayBuffer.byteLength,
         };
-
-        setCacheStatus(newStatus);
-        saveCacheStatus(newStatus);
+        changeCacheStatus((now) => ({ ...now, [song.id]: saved }));
 
         return true;
       } catch (error) {
@@ -134,7 +151,7 @@ export const useOfflineCache = () => {
         setIsCaching(null);
       }
     },
-    [cacheStatus, saveCacheStatus]
+    [changeCacheStatus]
   );
 
   const removeCachedSong = useCallback(
@@ -143,11 +160,7 @@ export const useOfflineCache = () => {
       try {
         await deleteStoredMusic(songId);
 
-        const newStatus = { ...cacheStatus };
-        delete newStatus[songId];
-
-        setCacheStatus(newStatus);
-        saveCacheStatus(newStatus);
+        changeCacheStatus(({ [songId]: _gone, ...rest }) => rest);
 
         return true;
       } catch (error) {
@@ -155,7 +168,7 @@ export const useOfflineCache = () => {
         return false;
       }
     },
-    [cacheStatus, onlineIds, saveCacheStatus]
+    [changeCacheStatus, onlineIds]
   );
 
   const isSongCached = useCallback(
@@ -205,15 +218,15 @@ export const useOfflineCache = () => {
   }, [getCacheStats, saveCacheStatus]);
 
   const cacheAllSongs = useCallback(async (): Promise<{ success: number; failed: number }> => {
+    if (savingAll.get()) return { success: 0, failed: 0 };
     setIsLoading(true);
     let success = 0;
     let failed = 0;
 
-    const songsToCache = songs.filter(
-      (song) => song.audioUrl && !song.audioUrl.startsWith("stored://") && !isSongCached(song.id)
-    );
+    const songsToCache = songs.filter((song) => canCache(song) && !isSongCached(song.id));
 
-    for (const song of songsToCache) {
+    for (const [done, song] of songsToCache.entries()) {
+      savingAll.set({ done, total: songsToCache.length });
       const result = await cacheSong(song);
       if (result) {
         success++;
@@ -222,6 +235,7 @@ export const useOfflineCache = () => {
       }
     }
 
+    savingAll.set(null);
     setIsLoading(false);
 
     return { success, failed };

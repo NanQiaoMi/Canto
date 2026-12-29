@@ -173,7 +173,7 @@ export interface SourceConfigState {
   activePreset: string | null;
   resolutionMode: ResolutionMode;
   isManagementModalOpen: boolean;
-  activeManagementTab: "matrix" | "lx_scripts" | "diagnostics" | "backup" | "offline_cache";
+  activeManagementTab: "matrix" | "lx_scripts" | "diagnostics" | "backup";
 
   // Actions
   setResolutionMode: (mode: ResolutionMode) => void;
@@ -200,13 +200,9 @@ export interface SourceConfigState {
   resetToDefaults: () => void;
 
   // UI Modal
-  openManagementModal: (
-    initialTab?: "matrix" | "lx_scripts" | "diagnostics" | "backup" | "offline_cache"
-  ) => void;
+  openManagementModal: (initialTab?: "matrix" | "lx_scripts" | "diagnostics" | "backup") => void;
   closeManagementModal: () => void;
-  setActiveManagementTab: (
-    tab: "matrix" | "lx_scripts" | "diagnostics" | "backup" | "offline_cache"
-  ) => void;
+  setActiveManagementTab: (tab: "matrix" | "lx_scripts" | "diagnostics" | "backup") => void;
 }
 
 export const DEFAULT_BUILTIN_LX_SCRIPTS: LXCustomScript[] = [
