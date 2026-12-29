@@ -128,6 +128,7 @@ async function setup() {
     stats: () => useStatsAchievementsStore.getState().listeningStats,
     achievement: (id: string) =>
       useStatsAchievementsStore.getState().achievements.find((item) => item.id === id)!,
+    journalDays: () => useListeningJournalStore.getState().days,
     events: () => Object.values(useListeningJournalStore.getState().eventsByDate).flat(),
     start: async (queue: Song[], index = 0) => {
       act(() => useAudioStore.getState().playQueue(queue, index));
@@ -175,6 +176,7 @@ afterEach(() => {
   act(() => root?.unmount());
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 const A = song("a", "歌手甲", "专辑一");
@@ -249,6 +251,18 @@ describe("不开面板时的播放记录", () => {
     await player.play(120);
     expect(player.achievement("morning-coffee").progress).toBe(1);
     expect(player.stats().totalListenTime).toBeGreaterThan(90);
+  });
+
+  it("凌晨听的歌，统计和日记记在同一天，后续时长也加在那天", async () => {
+    vi.stubEnv("TZ", "Asia/Shanghai");
+    vi.setSystemTime(new Date(2026, 11, 23, 0, 30));
+    const player = await setup();
+    await player.start([A, B]);
+    await player.play(60);
+    await player.toggle();
+    expect(player.stats().dailyPlayData.map((day) => day.date)).toEqual(["2026-12-23"]);
+    expect(Object.keys(player.journalDays())).toEqual(["2026-12-23"]);
+    expect(player.events()[0].listenSeconds).toBe(player.stats().totalListenTime);
   });
 
   it("播放中歌词、封面回填不会重新计时或重复计数", async () => {

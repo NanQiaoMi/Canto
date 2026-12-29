@@ -6,6 +6,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { writeWithPolicy } from "@/lib/storage/quotaPolicy";
+import { extendStreak, readStreak } from "@/lib/stats/listeningStreak";
 import { reportStorageDegraded } from "@/lib/storage/degradedNotifier";
 import { useToastStore } from "@/store/toastStore";
 import type { Achievement, StatsAchievementsState } from "./statsAchievements/types";
@@ -70,9 +71,6 @@ export const useStatsAchievementsStore = create<StatsAchievementsState>()(
                 },
               ];
 
-          // Keep only the last 90 days of daily data
-          const prunedDailyData = newDailyData.slice(-90);
-
           const newHourlyDist = { ...stats.hourlyDistribution };
           newHourlyDist[hour] = (newHourlyDist[hour] || 0) + 1;
 
@@ -87,7 +85,9 @@ export const useStatsAchievementsStore = create<StatsAchievementsState>()(
               ...stats,
               totalPlayCount: stats.totalPlayCount + 1,
               totalListenTime: stats.totalListenTime + duration,
-              dailyPlayData: prunedDailyData,
+              // 明细只留 90 天，连续天数另记
+              dailyPlayData: newDailyData.slice(-90),
+              listeningStreak: extendStreak(readStreak(stats), today),
               hourlyDistribution: newHourlyDist,
               dayOfWeekDistribution: newDayOfWeekDist,
               audioQualityDistribution: newQualityDist,

@@ -1,5 +1,6 @@
 // S6-12r: 成就域纯逻辑 —— 特殊成就目录（纯数据构造）+ 进度评估（纯函数）。
 // 不含任何 store 状态读写；解锁/落库仍由 store 本体负责。
+import { readStreak } from "@/lib/stats/listeningStreak";
 import type { Achievement, ListeningStats } from "./types";
 
 /** 非阶梯类特殊成就：时间场景 / 技术 / 探索。按拆前 generateAchievements 的原始顺序插入。 */
@@ -186,7 +187,7 @@ export function computeAchievementProgress(
       progress = Math.min(stats.totalListenTime, achievement.total);
       break;
     case "streak":
-      progress = Math.min(stats.dailyPlayData.length, achievement.total);
+      progress = Math.min(readStreak(stats)?.current ?? 0, achievement.total);
       break;
     case "special":
       if (achievement.id === "night-owl" && currentHour >= 2 && currentHour < 5) {
@@ -222,8 +223,6 @@ export function computeAchievementProgress(
     case "completion":
       progress = Math.min(stats.completedSongsCount, achievement.total);
       break;
-    default:
-      progress = 0;
   }
 
   return progress;

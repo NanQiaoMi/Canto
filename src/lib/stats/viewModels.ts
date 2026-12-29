@@ -1,3 +1,4 @@
+import { readStreak } from "@/lib/stats/listeningStreak";
 import type { ListeningStats } from "@/store/statsAchievementsStore";
 
 export type MetricTone = "amber" | "emerald" | "violet" | "blue" | "pink" | "indigo";
@@ -133,44 +134,12 @@ export function buildWeeklyMomentum(stats: Partial<ListeningStats>): WeeklyMomen
 }
 
 export function buildListeningStreak(stats: Partial<ListeningStats>): ListeningStreakModel {
-  const activeDays = [...(stats.dailyPlayData || [])]
-    .filter((row) => (row.playCount || 0) > 0)
-    .sort((a, b) => a.date.localeCompare(b.date));
-
-  if (activeDays.length === 0) {
-    return {
-      currentDays: 0,
-      bestDays: 0,
-      lastActiveDate: null,
-      label: "还没有连着听",
-    };
-  }
-
-  let bestDays = 1;
-  let runLength = 1;
-
-  for (let index = 1; index < activeDays.length; index += 1) {
-    const previous = activeDays[index - 1];
-    const current = activeDays[index];
-    runLength = daysBetween(previous.date, current.date) === 1 ? runLength + 1 : 1;
-    bestDays = Math.max(bestDays, runLength);
-  }
-
-  let currentDays = 1;
-  for (let index = activeDays.length - 1; index > 0; index -= 1) {
-    const current = activeDays[index];
-    const previous = activeDays[index - 1];
-    if (daysBetween(previous.date, current.date) !== 1) break;
-    currentDays += 1;
-  }
-
-  const lastActiveDate = activeDays.at(-1)?.date || null;
-
+  const streak = readStreak(stats);
   return {
-    currentDays,
-    bestDays,
-    lastActiveDate,
-    label: `连着 ${currentDays} 天`,
+    currentDays: streak?.current ?? 0,
+    bestDays: streak?.best ?? 0,
+    lastActiveDate: streak?.lastDate ?? null,
+    label: streak ? `连着 ${streak.current} 天` : "还没有连着听",
   };
 }
 
@@ -180,11 +149,4 @@ function completionRate(stats: Partial<ListeningStats>): number {
   const total = completed + skipped;
   if (total === 0) return 0;
   return Math.round((completed / total) * 100);
-}
-
-function daysBetween(left: string, right: string): number {
-  const leftTime = Date.parse(`${left}T00:00:00.000Z`);
-  const rightTime = Date.parse(`${right}T00:00:00.000Z`);
-  if (!Number.isFinite(leftTime) || !Number.isFinite(rightTime)) return 0;
-  return Math.round((rightTime - leftTime) / 86_400_000);
 }

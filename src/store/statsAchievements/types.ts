@@ -1,10 +1,11 @@
 // S6-12r: stats/achievements store 的类型层（仅 import type，无运行时依赖）。
 // store 本体仍 re-export 公共类型，导入方无需改动。
+import type { StreakRecord } from "@/lib/stats/listeningStreak";
 import type { Song } from "@/types/song";
 
 export type TimeRange = "day" | "week" | "month" | "year" | "all";
 
-export interface ListeningStats {
+export interface ListeningStats extends StreakRecord {
   totalPlayCount: number;
   totalListenTime: number;
   uniqueArtists: number;
@@ -19,7 +20,6 @@ export interface ListeningStats {
   genreDistribution: { genre: string; count: number }[];
   dailyPlayData: { date: string; playCount: number; listenTime: number }[];
 
-  // New detailed stats
   hourlyDistribution: Record<number, number>; // 0-23
   dayOfWeekDistribution: Record<number, number>; // 0-6
   audioQualityDistribution: Record<string, number>; // "standard", "hi-res", "dsd", "lossless"

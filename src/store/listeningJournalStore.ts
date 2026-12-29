@@ -30,7 +30,7 @@ function emptyDay(date: string): JournalDay {
 }
 
 function getWeekDates(anchorDate: string): string[] {
-  const anchor = new Date(`${anchorDate}T00:00:00.000Z`);
+  const anchor = new Date(`${anchorDate}T12:00:00`);
   return Array.from({ length: 7 }, (_, index) => getIsoDate(index - 6, anchor));
 }
 
