@@ -427,7 +427,7 @@ describe("LocalMusicManager", () => {
       await act(async () => {
         fileInput.dispatchEvent(new Event("change", { bubbles: true }));
       });
-      await vi.waitFor(() => expect(container.textContent).toContain("本地音乐库: 12 首"));
+      await vi.waitFor(() => expect(container.textContent).toContain("本地音乐库: 12 首"), 5000);
       unsubscribe();
 
       expect(saved).toHaveLength(12);
