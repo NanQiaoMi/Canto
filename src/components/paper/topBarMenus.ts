@@ -18,7 +18,7 @@ export const DISCOVER_MENU: MenuEntry[] = [
   { label: "智能混音", desc: "按种子或随机生成", target: { panel: "smartMixSession" } },
   { label: "AI 找歌", desc: "说一句话来找歌", target: { panel: "aiAgent" } },
   { label: "情感矩阵", desc: "按心情摆开曲库，圈一片就是歌单", target: { panel: "emotionMatrix" } },
-  { label: "听歌报告", desc: "听歌统计与口味", target: { panel: "dnaJournal" } },
+  { label: "听歌报告", desc: "翻一本听歌的小册子", target: { panel: "dnaJournal" } },
   { label: "听歌记录", desc: "最近播放与排行", target: { panel: "listeningHistory" } },
   { label: "音源管理", desc: "解析通道与降级切换", target: { sources: true } },
   { label: "唱片架", desc: "按书脊翻歌单和歌曲", target: { panel: "shelf3D" } },

@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from "react";
 import { QrCode } from "lucide-react";
 import { gapFor } from "@/lib/disc/engrave";
 import { engraveDisc, type DiscSong } from "@/services/discEngraver";
+import type { Rgb } from "@/lib/theme/coverInk";
 import type { Song } from "@/types/song";
 import { isMissingCover } from "@/utils/placeholderCover";
 import { DEFAULT_POSTER_CONFIG, type PosterConfig } from "@/utils/posterWorkshop";
@@ -41,11 +42,25 @@ function toPicture(bitmap: ImageBitmap): Promise<string> {
   return picture;
 }
 
-/** 刻好的唱片，data: 地址；刻不出来是 null */
-export async function engravePosterDisc(song: DiscSong): Promise<string | null> {
-  const disc = await engraveDisc(song, DISC);
-  return disc && toPicture(disc.bitmap).catch(() => null);
+export interface DiscPicture {
+  /** data: 地址 */
+  picture: string;
+  /** 这张封面自己的色块颜色 */
+  field: Rgb;
 }
+
+/** 刻好的唱片和它的颜色；刻不出来是 null */
+export async function engraveDiscPicture(song: DiscSong): Promise<DiscPicture | null> {
+  const disc = await engraveDisc(song, DISC);
+  if (!disc) return null;
+  return toPicture(disc.bitmap).then(
+    (picture) => ({ picture, field: disc.field }),
+    () => null
+  );
+}
+
+export const engravePosterDisc = async (song: DiscSong): Promise<string | null> =>
+  (await engraveDiscPicture(song))?.picture ?? null;
 
 /** 把封面刻成唱片；没有封面的歌刻它自己的花样 */
 function Disc({ song, size }: { song: Song; size: number }) {

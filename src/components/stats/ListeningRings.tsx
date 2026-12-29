@@ -7,7 +7,14 @@ import { EmptyNote } from "@/components/paper/EmptyArt";
 import { SongRow, Word, formatArtist, sheetStyles } from "@/components/paper/SideSheet";
 import { useGlassToast } from "@/components/shared/GlassToast";
 import { buildJournalSongRows } from "@/lib/journal/listeningJournal";
-import { RINGS_SIZE, buildRings, drawRingsPicture, ringAt, type RingDay } from "@/lib/stats/rings";
+import {
+  RINGS_SIZE,
+  buildRings,
+  drawRingsPicture,
+  ringAt,
+  type Ring,
+  type RingDay,
+} from "@/lib/stats/rings";
 import { fillRecentDays, localDay } from "@/lib/stats/viewModels";
 import { useListeningJournalStore } from "@/store/listeningJournalStore";
 import { usePlaylistStore } from "@/store/playlistStore";
@@ -37,6 +44,22 @@ const listened = (plays: number, seconds: number) => {
 };
 const dayText = (day: RingDay) =>
   day.playCount > 0 ? listened(day.playCount, day.listenTime) : "这天没有听歌";
+
+/** 一圈一圈的线，画在 RINGS_SIZE 见方的 svg 里 */
+export function RingMarks({ rings, picked }: { rings: Ring[]; picked?: number }) {
+  return rings.map(({ day: { date }, radius, width, lines }, index) => (
+    <circle
+      key={date}
+      cx={MIDDLE}
+      cy={MIDDLE}
+      r={radius}
+      strokeWidth={lines ? width : 0.6}
+      strokeDasharray={lines ? `1.1 ${(radius * Math.PI * 2) / lines - 1.1}` : undefined}
+      transform={`rotate(-90 ${MIDDLE} ${MIDDLE})`}
+      className={index === picked ? "stroke-field-on" : lines ? "stroke-ink" : "stroke-ink/30"}
+    />
+  ));
+}
 
 /** 年轮：一圈是一天。点一圈看那天，左右键一天一天走 */
 export function ListeningRings() {
@@ -135,7 +158,7 @@ export function ListeningRings() {
           // 手指要能从这里往下滚，所以只有鼠标能按住拖
           if (event.pointerType === "mouse" && event.buttons === 1) pickAt(event);
         }}
-        className="mx-auto mt-4 block w-full max-w-[440px] cursor-pointer select-none rounded-full"
+        className="mx-auto mt-4 block w-full max-w-[var(--rings-size,440px)] cursor-pointer select-none rounded-full"
         fill="none"
       >
         <circle
@@ -145,18 +168,7 @@ export function ListeningRings() {
           strokeWidth={Math.max(rings[index].width + 1.5, 5)}
           className="stroke-field"
         />
-        {rings.map(({ day: { date: key }, radius, width, lines }, ring) => (
-          <circle
-            key={key}
-            cx={MIDDLE}
-            cy={MIDDLE}
-            r={radius}
-            strokeWidth={lines ? width : 0.6}
-            strokeDasharray={lines ? `1.1 ${(radius * Math.PI * 2) / lines - 1.1}` : undefined}
-            transform={`rotate(-90 ${MIDDLE} ${MIDDLE})`}
-            className={ring === index ? "stroke-field-on" : lines ? "stroke-ink" : "stroke-ink/30"}
-          />
-        ))}
+        <RingMarks rings={rings} picked={index} />
         <circle cx={MIDDLE} cy={MIDDLE} r={54} className="fill-field" />
         <text
           x={MIDDLE}

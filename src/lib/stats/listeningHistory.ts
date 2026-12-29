@@ -50,6 +50,9 @@ const MAX_ARTIST_STATS = 50; // Reduced from 100
 /** 没有标签的歌会带占位名，不能算成一位歌手或一张专辑。 */
 const PLACEHOLDER_NAME = /^(未知(专辑|歌手|艺术家|艺人)|unknown( (artist|album))?)$/i;
 
+export const isKnownName = (name: string | undefined): name is string =>
+  Boolean(name) && !PLACEHOLDER_NAME.test(name!);
+
 /** 本周从周一零点算起。 */
 export function startOfWeek(now: number): number {
   const date = new Date(now);
@@ -85,6 +88,12 @@ function writeJson(key: string, candidates: unknown[]): void {
 
 export function readListeningHistory(): ListeningHistoryMap {
   return readJson<ListeningHistoryMap>(HISTORY_KEY) ?? {};
+}
+
+/** 每位歌手一共放了几次（最多记 50 位） */
+export function readArtistPlays(): { artist: string; playCount: number }[] {
+  const stats = readJson<Record<string, StoredArtistStats>>(ARTIST_STATS_KEY) ?? {};
+  return Object.entries(stats).map(([artist, { playCount }]) => ({ artist, playCount }));
 }
 
 let cachedRaw: string | null = null;
@@ -196,8 +205,8 @@ export function recordSeen(song: Song, getEarlierSongs: () => Song[]): UniqueCou
   const before = songs.size + artists.size + albums.size;
   const add = (item: Song) => {
     if (item.id) songs.add(item.id);
-    if (item.artist && !PLACEHOLDER_NAME.test(item.artist)) artists.add(item.artist);
-    if (item.album && !PLACEHOLDER_NAME.test(item.album)) albums.add(item.album);
+    if (isKnownName(item.artist)) artists.add(item.artist);
+    if (isKnownName(item.album)) albums.add(item.album);
   };
 
   if (!stored) {

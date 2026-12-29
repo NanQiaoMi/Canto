@@ -90,12 +90,13 @@ export function followFinger(element: HTMLElement, options: FollowFingerOptions)
 }
 
 /**
- * 手指落下的地方自己要用这个方向：滑块、可拖的曲线、还没滚到头的列表。
+ * 手指落下的地方自己要用这个方向：滑块、可拖的曲线、能翻页的册子、还没滚到头的列表。
  * 往上一直查到 root 为止。
  */
 export function isTakenByContent(target: Element, root: Element, way: "right" | "down"): boolean {
   for (let node: Element | null = target; node; node = node.parentElement) {
     if (node.matches('input[type="range"], [contenteditable="true"]')) return true;
+    if (way === "right" && node.matches("[data-turns-sideways]")) return true;
     if (getComputedStyle(node).touchAction === "none") return true;
     if ((way === "down" ? node.scrollTop : node.scrollLeft) > 0) return true;
     if (node === root) return false;
