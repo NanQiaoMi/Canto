@@ -27,9 +27,12 @@ import {
   getPosterExportMeta,
   getPosterQualityChecks,
   getTemplateMeta,
+  isPaperTemplate,
+  withTemplate,
 } from "@/utils/posterWorkshop";
 import type { PosterConfig } from "@/utils/posterWorkshop";
 import { PosterPreview, parseLyrics } from "./PosterTemplates";
+import { engravePosterDisc } from "./PaperPosters";
 import { ColorInput, ControlGroup, Swatches } from "./PosterControls";
 import { PosterSheet } from "./PosterSheet";
 import dynamic from "next/dynamic";
@@ -102,6 +105,11 @@ export const SharePanel: React.FC<SharePanelProps> = ({ isOpen, onClose }) => {
     return () => window.removeEventListener("resize", updateScale);
   }, [renderHeight, isOpen]);
 
+  const posterSong = useMemo(
+    () => currentSong && { ...currentSong, artist: formatArtist(currentSong.artist) },
+    [currentSong]
+  );
+
   const parsedLyrics = useMemo(() => {
     return currentSong?.lyrics ? parseLyrics(currentSong.lyrics) : [];
   }, [currentSong]);
@@ -171,17 +179,22 @@ export const SharePanel: React.FC<SharePanelProps> = ({ isOpen, onClose }) => {
     setConfig((prev) => applyPosterPreset(prev, presetId));
   }, []);
 
+  const drawPoster = async (poster: HTMLElement) => {
+    // 唱片在后台刻，没刻好就存会是空的
+    if (posterSong && isPaperTemplate(config.template)) await engravePosterDisc(posterSong);
+    return toPng(poster, {
+      cacheBust: true,
+      quality: 1.0,
+      // 预览是用 CSS 缩小的，节点本身是 800 宽，按倍数导出就是清楚的
+      pixelRatio: resolution,
+    });
+  };
+
   const handleSaveImage = async () => {
     if (!posterRef.current || !currentSong) return;
     setIsGenerating(true);
     try {
-      const dataUrl = await toPng(posterRef.current, {
-        cacheBust: true,
-        quality: 1.0,
-        pixelRatio: resolution,
-        // Since we scale the container via CSS transform, the actual DOM node remains unscaled (800xH).
-        // html-to-image captures the unscaled node, achieving high quality!
-      });
+      const dataUrl = await drawPoster(posterRef.current);
       const link = document.createElement("a");
       link.download = createPosterFileName(currentSong.title, config.template);
       link.href = dataUrl;
@@ -212,11 +225,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({ isOpen, onClose }) => {
   const handleCopyImage = async () => {
     if (!posterRef.current || !currentSong) return;
     try {
-      const dataUrl = await toPng(posterRef.current, {
-        cacheBust: true,
-        quality: 1.0,
-        pixelRatio: resolution,
-      });
+      const dataUrl = await drawPoster(posterRef.current);
       const blob = await (await fetch(dataUrl)).blob();
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
       setCopied(true);
@@ -295,7 +304,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({ isOpen, onClose }) => {
             }}
           >
             <PosterPreview
-              song={{ ...currentSong, artist: formatArtist(currentSong.artist) }}
+              song={posterSong ?? currentSong}
               lyric={displayLyric}
               config={config}
               posterRef={posterRef}
@@ -343,7 +352,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({ isOpen, onClose }) => {
           label="样子"
           value={config.template}
           options={POSTER_TEMPLATE_META.map((item) => [item.id, item.nameZh] as const)}
-          onChange={(id) => updateConfig("template", id)}
+          onChange={(id) => setConfig((prev) => withTemplate(prev, id))}
         />
         <p className="mt-2 text-body text-soft">{template.descriptionZh}</p>
         {template.supportsThemeColor && (

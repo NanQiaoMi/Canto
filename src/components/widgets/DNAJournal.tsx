@@ -1,8 +1,8 @@
 "use client";
 
 import React from "react";
-import { EmptyArt } from "@/components/paper/EmptyArt";
 import { SideSheet, Word, sheetStyles } from "@/components/paper/SideSheet";
+import { ListeningRings } from "@/components/stats/ListeningRings";
 import { usePanelStore } from "@/store/panelStore";
 import { useKnowledgeStore } from "@/store/knowledgeStore";
 import { useEmotionStore } from "@/store/emotionStore";
@@ -105,6 +105,8 @@ export const DNAJournalPanel: React.FC<{ isOpen: boolean; onClose: () => void }>
       }
     >
       <div className={`${sheetStyles.body} mt-5`}>
+        <ListeningRings />
+        <h3 className={sheetStyles.group}>AI 写的一段</h3>
         {dnaJournal ? (
           <>
             <div className={sheetStyles.now}>
@@ -126,7 +128,6 @@ export const DNAJournalPanel: React.FC<{ isOpen: boolean; onClose: () => void }>
           </>
         ) : (
           <div className="py-4 text-soft">
-            <EmptyArt kind="rings" />
             <p>还没有写过。</p>
             {points.length === 0 && (
               <p className="mt-2">

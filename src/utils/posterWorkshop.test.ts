@@ -63,14 +63,14 @@ describe("posterWorkshop", () => {
     }
   });
 
-  it("exports 8 template metadata entries with required fields", () => {
-    expect(POSTER_TEMPLATE_META).toHaveLength(8);
+  it("exports 10 template metadata entries with required fields", () => {
+    expect(POSTER_TEMPLATE_META).toHaveLength(10);
     for (const meta of POSTER_TEMPLATE_META) {
       expect(meta.id).toBeTruthy();
       expect(meta.name).toBeTruthy();
       expect(meta.nameZh).toBeTruthy();
       expect(meta.icon).toBeTruthy();
-      expect(meta.gradient).toBeTruthy();
+      expect(meta.descriptionZh).toBeTruthy();
       expect(typeof meta.supportsThemeColor).toBe("boolean");
     }
   });

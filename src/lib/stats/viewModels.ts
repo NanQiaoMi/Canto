@@ -88,6 +88,12 @@ export function buildDailyHistory(stats: Partial<ListeningStats>): DailyHistoryR
     }));
 }
 
+/** 本地时间的那一天：2026-05-08 */
+export const localDay = (day: Date): string =>
+  [day.getFullYear(), day.getMonth() + 1, day.getDate()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join("-");
+
 /** 截到今天的连续 count 天，没听歌的那天补 0，这样「最近 7 天」真的是 7 天 */
 export function fillRecentDays(
   rows: ListeningStats["dailyPlayData"] | undefined,
@@ -97,9 +103,7 @@ export function fillRecentDays(
   return Array.from({ length: count }, (_, index) => {
     const day = new Date();
     day.setDate(day.getDate() - (count - 1 - index));
-    const date = [day.getFullYear(), day.getMonth() + 1, day.getDate()]
-      .map((part) => String(part).padStart(2, "0"))
-      .join("-");
+    const date = localDay(day);
     return byDate.get(date) || { date, playCount: 0, listenTime: 0 };
   });
 }

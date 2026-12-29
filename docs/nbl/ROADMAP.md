@@ -8,7 +8,7 @@ Record: `docs/nbl/plans/2026-12-28-canto-paper-and-ink-redesign.md`; rules: `doc
 
 - All 8 steps are done on local branch `feat/paper-redesign` (not pushed, no PR yet). Every mounted page and panel uses the paper look by day and by night; only the visualizer stays black.
 - `npm run design:audit` reports 0 for mounted UI in every metric except the gradients inside exported lyric posters.
-- Next round (motion, craft, small features): steps 1–7 done (home / player / fullscreen lyrics / library travel, turntable, visualizer iris, playlist cover zoom, touch and keyboard feel, queue reordering, undo, lyric preview, tab icon, sleep countdown, new-record engraving, name-based patterns, empty-page drawings, day/night page turn, lyric picking, disc scrubbing, song menu); step 8 awaits confirmation: `docs/nbl/plans/2026-12-28-canto-motion-and-craft.md`.
+- Next round (motion, craft, small features): steps 1–8 done (home / player / fullscreen lyrics / library travel, turntable, visualizer iris, playlist cover zoom, touch and keyboard feel, queue reordering, undo, lyric preview, tab icon, sleep countdown, new-record engraving, name-based patterns, empty-page drawings, day/night page turn, lyric picking, disc scrubbing, song menu, engraved achievements, listening rings, two paper posters); step 9 awaits confirmation: `docs/nbl/plans/2026-12-28-canto-motion-and-craft.md`.
 - 44 retired components are kept unmounted and listed in `eslint-rules/surface-allowlist.json`; deleting them needs a separate decision.
 
 ---

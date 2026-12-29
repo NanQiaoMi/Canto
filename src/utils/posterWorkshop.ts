@@ -1,4 +1,6 @@
 export type PosterTemplate =
+  | "paper"
+  | "disc"
   | "apple"
   | "spotify"
   | "vinyl"
@@ -63,6 +65,26 @@ export interface PosterTemplateMeta {
 }
 
 export const POSTER_TEMPLATE_META: PosterTemplateMeta[] = [
+  {
+    id: "paper",
+    name: "Paper",
+    nameZh: "纸面",
+    icon: "sparkle",
+    gradient: "",
+    description: "Paper and one spot colour cut on the slant.",
+    descriptionZh: "和播放页一样：一张纸，一块封面的颜色。",
+    supportsThemeColor: false,
+  },
+  {
+    id: "disc",
+    name: "Engraved Disc",
+    nameZh: "刻纹唱片",
+    icon: "disc",
+    gradient: "",
+    description: "The cover engraved as one line on a record.",
+    descriptionZh: "整张印封面的颜色，封面刻成一张大唱片。",
+    supportsThemeColor: false,
+  },
   {
     id: "apple",
     name: "Apple Glass",
@@ -144,6 +166,35 @@ export const POSTER_TEMPLATE_META: PosterTemplateMeta[] = [
     supportsThemeColor: true,
   },
 ];
+
+/** 跟应用同一套样子的两款：直角、不加颗粒和阴影，字靠左 */
+const PAPER_LOOK: Partial<PosterConfig> = {
+  artistOpacity: 1,
+  coverRadius: 0,
+  noiseOpacity: 0,
+  showWaveform: false,
+  showQRCode: false,
+  lyricAlignment: "left",
+  lineSpacing: 1.3,
+  textEffect: "none",
+};
+
+export const isPaperTemplate = (template: PosterTemplate) =>
+  template === "paper" || template === "disc";
+
+/** 换一款样子：没改过的设置跟着新样子走，自己改过的留着 */
+export function withTemplate(config: PosterConfig, template: PosterTemplate): PosterConfig {
+  const next: PosterConfig = { ...config, template };
+  if (isPaperTemplate(template) === isPaperTemplate(config.template)) return next;
+  const standard: Partial<PosterConfig> = Object.fromEntries(
+    Object.keys(PAPER_LOOK).map((key) => [key, DEFAULT_POSTER_CONFIG[key as keyof PosterConfig]])
+  );
+  const [from, to] = isPaperTemplate(template) ? [standard, PAPER_LOOK] : [PAPER_LOOK, standard];
+  const untouched = Object.entries(to).filter(
+    ([key]) => config[key as keyof PosterConfig] === from[key as keyof PosterConfig]
+  );
+  return { ...next, ...Object.fromEntries(untouched) };
+}
 
 export const DEFAULT_POSTER_CONFIG: PosterConfig = {
   template: "apple",
@@ -272,7 +323,8 @@ export function applyPosterPreset(
   presetId: PosterPreset["id"]
 ): PosterConfig {
   const preset = POSTER_QUICK_PRESETS.find((item) => item.id === presetId);
-  return preset ? { ...config, ...preset.config } : config;
+  if (!preset) return config;
+  return { ...withTemplate(config, preset.config.template ?? config.template), ...preset.config };
 }
 
 export function getPosterExportMeta(config: PosterConfig, resolution: number, renderWidth = 800) {
@@ -287,6 +339,9 @@ export function getPosterExportMeta(config: PosterConfig, resolution: number, re
     label: `${width} x ${height}`,
   };
 }
+
+/** 字直接印在纯色上的样子，不加效果也看得清 */
+const isPlain = (template: PosterTemplate) => template === "minimal" || isPaperTemplate(template);
 
 export function getPosterQualityChecks({
   config,
@@ -352,21 +407,24 @@ export function getPosterQualityChecks({
       label: "Contrast",
       labelZh: "好不好认",
       detail:
-        config.textEffect === "none" && config.template !== "minimal"
+        config.textEffect === "none" && !isPlain(config.template)
           ? "Consider shadow or glow for busy artwork."
           : "Text treatment should remain readable.",
       detailZh:
-        config.textEffect === "none" && config.template !== "minimal"
+        config.textEffect === "none" && !isPlain(config.template)
           ? "封面花的话，给字加点阴影会好认。"
           : "字能看清。",
-      passed: config.textEffect !== "none" || config.template === "minimal",
+      passed: config.textEffect !== "none" || isPlain(config.template),
       severity: "info",
     },
   ];
 }
 
 export function getTemplateMeta(id: PosterTemplate): PosterTemplateMeta {
-  return POSTER_TEMPLATE_META.find((t) => t.id === id) ?? POSTER_TEMPLATE_META[0];
+  return (
+    POSTER_TEMPLATE_META.find((t) => t.id === id) ??
+    POSTER_TEMPLATE_META.find((t) => t.id === DEFAULT_POSTER_CONFIG.template)!
+  );
 }
 
 export function createPosterFileName(title: string, template: PosterTemplate): string {

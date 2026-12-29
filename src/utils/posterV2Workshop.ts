@@ -12,7 +12,8 @@ export interface TemplateV2Preset {
   blurIntensity: number;
 }
 
-const defaultPresets: Record<PosterTemplate, TemplateV2Preset> = {
+/** 「自由摆放」没有单独排过的样子，按 apple 的位置来 */
+const defaultPresets = {
   apple: {
     coverTransform: { x: 100, y: 150, scaleX: 1, scaleY: 1, angle: 0, opacity: 1, visible: true },
     titleTransform: { x: 100, y: 580, scaleX: 1, scaleY: 1, angle: 0, opacity: 1, visible: true },
@@ -213,8 +214,9 @@ const defaultPresets: Record<PosterTemplate, TemplateV2Preset> = {
     primaryColor: "#f43f5e",
     blurIntensity: 0,
   },
-};
+} satisfies Partial<Record<PosterTemplate, TemplateV2Preset>>;
 
 export const getTemplatePreset = (template: PosterTemplate): TemplateV2Preset => {
-  return defaultPresets[template] || defaultPresets.apple;
+  const presets: Partial<Record<PosterTemplate, TemplateV2Preset>> = defaultPresets;
+  return presets[template] ?? defaultPresets.apple;
 };

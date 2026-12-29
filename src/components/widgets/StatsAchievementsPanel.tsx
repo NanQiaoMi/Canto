@@ -9,6 +9,7 @@ import {
   formatArtist,
   sheetStyles,
 } from "@/components/paper/SideSheet";
+import { AwardDisc } from "@/components/paper/AwardDisc";
 import { EmptyNote } from "@/components/paper/EmptyArt";
 import { ListeningClock, StatBars, StatColumns } from "@/components/stats/StatsVisuals";
 import { useListeningJournalStore } from "@/store/listeningJournalStore";
@@ -252,26 +253,23 @@ function Insights({ stats }: { stats: ListeningStats }) {
 }
 
 function AchievementRow({ item, onUnlock }: { item: Achievement; onUnlock?: () => void }) {
-  const percent = item.total > 0 ? (item.progress / item.total) * 100 : 0;
   return (
-    <div className="shrink-0 border-t border-line py-3">
-      <div className="flex items-baseline gap-4">
-        <b className={`${sheetStyles.name} flex-1`}>{item.name}</b>
-        <span className={item.unlocked ? "font-bold text-spot" : "tabular-nums text-soft"}>
-          {item.unlocked ? "拿到了" : `${item.progress} / ${item.total}`}
-        </span>
-      </div>
-      <span className={sheetStyles.note}>{item.description}</span>
-      {!item.unlocked && item.progress > 0 && (
-        <div aria-hidden="true" className="mt-2 h-1.5 bg-ink/15">
-          <div className="h-full bg-spot" style={{ width: `${Math.min(100, percent)}%` }} />
+    <div className="flex shrink-0 items-center gap-4 border-t border-line py-3">
+      <AwardDisc award={item} />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline gap-4">
+          <b className={`${sheetStyles.name} flex-1`}>{item.name}</b>
+          <span className={item.unlocked ? "font-bold text-spot" : "tabular-nums text-soft"}>
+            {item.unlocked ? "拿到了" : `${item.progress} / ${item.total}`}
+          </span>
         </div>
-      )}
-      {!item.unlocked && onUnlock && process.env.NODE_ENV === "development" && (
-        <Word className="mt-2" onClick={onUnlock}>
-          直接解锁（只在开发时有）
-        </Word>
-      )}
+        <span className={sheetStyles.note}>{item.description}</span>
+        {!item.unlocked && onUnlock && process.env.NODE_ENV === "development" && (
+          <Word className="mt-2" onClick={onUnlock}>
+            直接解锁（只在开发时有）
+          </Word>
+        )}
+      </div>
     </div>
   );
 }
