@@ -237,6 +237,27 @@ describe("aiAgentTools - Complete Player Tools Suite", () => {
     });
   });
 
+  describe("换可视化画面", () => {
+    it.each([
+      ["唱片纹", "vinylGroove"],
+      ["粒子场", "cyberpunkParticles"],
+      ["星轨", "nebulaField"],
+      ["spectrum", "spectrumRing"],
+    ])("「%s」换到真有的画面", async (name, id) => {
+      const res = await executeTool("switch_visualizer", { effect: name });
+      expect(res).toMatchObject({ success: true, data: { effect: id } });
+      expect(useVisualizationStore.getState().setCurrentEffect).toHaveBeenLastCalledWith(id);
+    });
+
+    it("没有的画面说没有，不动现在的", async () => {
+      const { setCurrentEffect } = useVisualizationStore.getState();
+      vi.mocked(setCurrentEffect).mockClear();
+      const res = await executeTool("switch_visualizer", { effect: "烟花" });
+      expect(res.success).toBe(false);
+      expect(setCurrentEffect).not.toHaveBeenCalled();
+    });
+  });
+
   describe("executeTool - play_song", () => {
     it("should play a cached song when songId exists", async () => {
       const ports = createFakePorts();

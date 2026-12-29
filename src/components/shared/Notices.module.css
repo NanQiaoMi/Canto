@@ -87,3 +87,14 @@
   bottom: auto;
   margin-bottom: 0;
 }
+/* 可视化页下面是歌名和胶片，按钮在右上角：挪到左上角的空处 */
+:global(body:has([data-stage-on]):not(:has([aria-modal="true"]))) .place {
+  inset: 24px auto auto 2.6vw;
+  justify-content: flex-start;
+  margin-bottom: 0;
+}
+@media (max-width: 759px) {
+  :global(body:has([data-stage-on]):not(:has([aria-modal="true"]))) .place {
+    inset: 68px auto auto 12px;
+  }
+}

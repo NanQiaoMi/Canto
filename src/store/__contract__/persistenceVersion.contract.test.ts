@@ -1,4 +1,4 @@
-// S6-11 persistence-version contract: 5 of the 43 persist configs declare a zustand version
+// S6-11 persistence-version contract: 6 of the 44 persist configs declare a zustand version
 // today. The 38 unversioned owners are an explicit ratchet: adding (or dropping)
 // version/migrate must update this table, otherwise the v0->v1 fixture migration plan stays
 // impossible (no migrate hook runs without a declared version).
@@ -24,6 +24,7 @@ const DECLARED_VERSIONS = {
   gestureSettingsStore: { version: 1, hasMigrate: false }, // sanitize/merge handles old shape
   lyricSettingsStore: { version: 1, hasMigrate: true }, // v0 sans-serif rendered as serif
   uiStore: { version: 2, hasMigrate: false }, // v2 partialize, unknown legacy keys dropped
+  visualizationStore: { version: 1, hasMigrate: false }, // merge fills missing params, drops unknown effects
 } as const;
 const UNWIRED_VERSIONS = STORAGE_REGISTRY.filter(
   (entry) => !(entry.owner in DECLARED_VERSIONS)
@@ -35,7 +36,7 @@ afterEach(() => {
 });
 
 describe("persistence version contract (S6-11)", () => {
-  it("documents the 5 declared versions and ratchets the other 38", () => {
+  it("documents the 6 declared versions and ratchets the other 38", () => {
     expect(UNWIRED_VERSIONS).toHaveLength(38);
     expect(new Set([...Object.keys(DECLARED_VERSIONS), ...UNWIRED_VERSIONS]).size).toBe(
       STORAGE_REGISTRY.length

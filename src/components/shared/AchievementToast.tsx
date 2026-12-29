@@ -75,7 +75,7 @@ export const AchievementToastContainer: React.FC = () => {
   return (
     <div
       data-fly="award"
-      className="pointer-events-none fixed bottom-[68px] left-5 z-[9999] sm:left-[6vw] [body:has([data-fly=playbar])_&]:bottom-[142px] min-[760px]:!bottom-[104px]"
+      className="pointer-events-none fixed bottom-[68px] left-5 z-[9999] sm:left-[6vw] [body:has([data-fly=playbar])_&]:bottom-[142px] min-[760px]:!bottom-[104px] [body:has([data-stage-on]):not(:has([aria-modal=true]))_&]:!bottom-auto [body:has([data-stage-on]):not(:has([aria-modal=true]))_&]:top-[136px]"
     >
       <AnimatePresence>{won.length > 0 && <AwardSlip toasts={won} />}</AnimatePresence>
     </div>

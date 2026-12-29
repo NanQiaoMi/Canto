@@ -1,0 +1,54 @@
+.choice {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  align-items: baseline;
+  gap: 18px;
+  padding: 10px 0;
+}
+.preset {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.preset:hover,
+.preset[aria-pressed="true"] {
+  color: rgb(var(--c-spot));
+}
+.save {
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+  margin-top: 18px;
+}
+
+/* 正在拖：整张纸让开，只留手里那一条，底下垫黑保证看得清 */
+.tuner[data-tuning] [role="dialog"] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.tuner[data-tuning] [role="dialog"] * {
+  visibility: hidden;
+}
+.tuner[data-tuning] [data-tuned] {
+  padding-inline: 14px;
+  margin-inline: -14px;
+  background: rgb(var(--c-paper));
+}
+.tuner[data-tuning] [data-tuned],
+.tuner[data-tuning] [data-tuned] * {
+  visibility: visible;
+}
+
+@media (max-width: 759px) {
+  .choice {
+    grid-template-columns: 96px 1fr;
+    gap: 12px;
+  }
+}

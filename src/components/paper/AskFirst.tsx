@@ -33,14 +33,15 @@ export function AskFirst({
   useEffect(() => {
     if (!isAsking) return;
     noRef.current?.focus();
+    // 捕获阶段截住：外面那张纸也在等 Esc，这一下只收问话
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
-      event.stopPropagation();
+      event.stopImmediatePropagation();
       setAsking(false);
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => window.removeEventListener("keydown", handleKeyDown, true);
   }, [isAsking]);
 
   if (!isAsking) {

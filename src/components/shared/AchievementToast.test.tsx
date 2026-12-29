@@ -49,10 +49,13 @@ describe("成就提示", () => {
     expect(left.map((toast) => toast.message)).toEqual(["别的提示"]);
   });
 
-  it("放在左下角", () => {
-    const box = host.querySelector('[data-fly="award"]')!;
-    expect(box.className).toMatch(/\bleft-5\b/);
-    expect(box.className).toMatch(/\bbottom-/);
-    expect(box.className).not.toMatch(/\b(right|top)-/);
+  it("放在左下角；只有可视化页下面摆着歌名和胶片，才挪到上面", () => {
+    const names = host.querySelector('[data-fly="award"]')!.className.split(/\s+/);
+    const onStage = names.filter((name) => name.includes("data-stage-on"));
+    const usual = names.filter((name) => !onStage.includes(name)).join(" ");
+    expect(usual).toMatch(/\bleft-5\b/);
+    expect(usual).toMatch(/\bbottom-/);
+    expect(usual).not.toMatch(/\b(right|top)-/);
+    expect(onStage.join(" ")).toMatch(/top-/);
   });
 });

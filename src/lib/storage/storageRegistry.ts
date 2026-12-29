@@ -369,6 +369,14 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     quotaPolicy: "prune-then-memory",
   },
   {
+    key: "visualization-store-v1",
+    owner: "visualizationStore",
+    version: 1,
+    group: "settings",
+    backup: true,
+    quotaPolicy: "prune-then-memory",
+  },
+  {
     key: "waveform-store-v5",
     owner: "waveformStore",
     version: 1,

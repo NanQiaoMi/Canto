@@ -1,34 +1,26 @@
 import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+import { DEFAULT_EFFECT_SETTINGS, DEFAULT_PRESETS } from "@/lib/visualization/effectDefaults";
+import {
+  isEffect,
+  type EffectSettings,
+  type NumericEffectSettings,
+  type VisualizationEffect,
+  type VisualizationPreset,
+} from "@/lib/visualization/effects";
+import { createSafeStorage } from "@/lib/storage/safeStorage";
 
-export type VisualizationEffect =
-  | "cinematicOrientalInk"
-  | "spatialMesh"
-  | "cyberpunkParticles"
-  | "organicFluid"
-  | "auroraWave"
-  | "spectrumRing"
-  | "nebulaField"
-  | "vinylGroove"
-  | "cyberMatrix"
-  | "gravitationalField"
-  | "prismPulse"
-  | "cinematicSilkAurora"
-  | "orientalLandscape"
-  | "cinematicLyricDrift";
-
-export type NumericEffectSettings = Record<string, number>;
-export type EffectSettings = Record<VisualizationEffect, NumericEffectSettings>;
-
-export interface VisualizationPreset {
-  id: string;
-  name: string;
-  effect: VisualizationEffect;
-  settings: NumericEffectSettings;
-}
+export type {
+  EffectSettings,
+  NumericEffectSettings,
+  VisualizationEffect,
+  VisualizationPreset,
+} from "@/lib/visualization/effects";
 
 interface VisualizationState {
   currentEffect: VisualizationEffect;
   presets: VisualizationPreset[];
+  /** 画面现在正好是哪份存下来的样子；动过一项就不是了 */
   currentPresetId: string | null;
   showSongInfo: boolean;
   reactToMusic: boolean;
@@ -41,216 +33,119 @@ interface VisualizationState {
   savePreset: (name: string) => void;
   loadPreset: (presetId: string) => void;
   deletePreset: (presetId: string) => void;
+  /** 撤销删除：放回原来的位置 */
+  restorePreset: (preset: VisualizationPreset, index: number) => void;
   updateEffectSettings: (
     effect: VisualizationEffect,
     settings: Partial<NumericEffectSettings>
   ) => void;
 }
 
-const defaultEffectSettings: EffectSettings = {
-  cinematicOrientalInk: {
-    godraysIntensity: 1.2,
-    particleCount: 450,
-    inkFlowSpeed: 1.0,
-    showPoetry: 1,
-    filmVignette: 0.65,
-    colorScheme: 0,
-  },
-  spatialMesh: { blurIntensity: 120, speed: 1.0, colorIntensity: 0.8 },
-  cyberpunkParticles: {
-    particleCount: 240,
-    particleSize: 1.2,
-    speed: 1.0,
-    glowIntensity: 1.0,
-    gravityLens: 1.0,
-    pulseSpeed: 1.0,
-    accretionSpin: 1.0,
-    bokehAmount: 0.6,
-  },
-  organicFluid: { complexity: 1.0, speed: 1.0, colorShift: 0.5 },
-  auroraWave: {
-    speed: 1.0,
-    colorIntensity: 1.0,
-    coreComplexity: 1.0,
-    flareAmount: 1.0,
-    hudDetail: 1.0,
-  },
-  spectrumRing: {
-    ringCount: 3,
-    rotationSpeed: 0.5,
-    barWidth: 3.0,
-    colorMode: 0,
-    glowIntensity: 1.0,
-    haloStyle: 0,
-    flareAmount: 1.0,
-    chromaticIntensity: 1.0,
-    hudDetail: 1.0,
-  },
-  nebulaField: {
-    starCount: 800,
-    nebulaIntensity: 1.0,
-    speed: 0.5,
-    depth: 1.0,
-    flareAmount: 1.0,
-    hudDetail: 1.0,
-  },
-  vinylGroove: {
-    spinSpeed: 1.0,
-    grooveIntensity: 1.0,
-    glowAmount: 1.0,
-    opticalComplexity: 1.0,
-    chromaticIntensity: 1.0,
-  },
-  cyberMatrix: { speed: 1.0, density: 1.0 },
-  gravitationalField: { speed: 1.0, sensitivity: 1.0, coreIntensity: 1.0 },
-  prismPulse: { complexity: 6, refraction: 1.0, drift: 0.5, speed: 1.0 },
-  cinematicSilkAurora: {
-    silkCount: 6,
-    flowSpeed: 0.85,
-    glowIntensity: 1.05,
-    bokehDensity: 0.9,
-    firefliesCount: 24,
-    godRaysIntensity: 0.65,
-    spatialDepth: 1.15,
-    anamorphicFlare: 0.75,
-  },
-  orientalLandscape: {
-    lightRays: 1.0,
-    mountainBreath: 1.0,
-    waterRipple: 1.0,
-    goldGlow: 1.2,
-    filmVignette: 0.65,
-  },
-  cinematicLyricDrift: {
-    fontStyle: 0,
-    colorScheme: 0,
-    heroFontSize: 54,
-    shimmerFeather: 50,
-    fluidSpeed: 0.8,
-    ambientGlowIntensity: 0.9,
-    filmGrain: 0.15,
-    vignetteStrength: 0.65,
-  },
-};
+type SavedVisualization = Pick<
+  VisualizationState,
+  "currentEffect" | "presets" | "currentPresetId" | "effectSettings"
+>;
 
-const defaultPresets: VisualizationPreset[] = [
-  {
-    id: "preset-astro-blackhole",
-    name: "深空黑洞 (Sagittarius A*)",
-    effect: "cyberpunkParticles",
-    settings: {
-      particleCount: 1200,
-      particleSize: 2.2,
-      speed: 1.8,
-      glowIntensity: 1.2,
-      gravityLens: 1.8,
-      pulseSpeed: 1.5,
-      accretionSpin: 1.6,
-      bokehAmount: 1.2,
-    },
-  },
-  {
-    id: "preset-astro-supernova",
-    name: "超新星遗迹 (Supernova Remnant)",
-    effect: "cyberpunkParticles",
-    settings: {
-      particleCount: 1500,
-      particleSize: 2.6,
-      speed: 2.0,
-      glowIntensity: 2.2,
-      gravityLens: 1.2,
-      pulseSpeed: 2.0,
-      accretionSpin: 1.2,
-      bokehAmount: 1.8,
-    },
-  },
-  {
-    id: "preset-astro-synapse",
-    name: "粒子网",
-    effect: "cyberpunkParticles",
-    settings: {
-      particleCount: 800,
-      particleSize: 1.8,
-      speed: 1.4,
-      glowIntensity: 1.0,
-      gravityLens: 0.8,
-      pulseSpeed: 2.4,
-      accretionSpin: 0.8,
-      bokehAmount: 0.6,
-    },
-  },
-  {
-    id: "preset-astro-aurora",
-    name: "电离极光纤维 (Ionized Lattice)",
-    effect: "cyberpunkParticles",
-    settings: {
-      particleCount: 1000,
-      particleSize: 2.0,
-      speed: 1.0,
-      glowIntensity: 1.6,
-      gravityLens: 0.6,
-      pulseSpeed: 1.0,
-      accretionSpin: 0.9,
-      bokehAmount: 0.9,
-    },
-  },
-];
+export const useVisualizationStore = create<VisualizationState>()(
+  persist(
+    (set, get) => ({
+      currentEffect: "cinematicOrientalInk",
+      presets: DEFAULT_PRESETS,
+      currentPresetId: null,
+      showSongInfo: true,
+      reactToMusic: true,
+      effectSettings: DEFAULT_EFFECT_SETTINGS,
 
-export const useVisualizationStore = create<VisualizationState>((set, get) => ({
-  currentEffect: "cinematicOrientalInk",
-  presets: defaultPresets,
-  currentPresetId: "preset-astro-blackhole",
-  showSongInfo: true,
-  reactToMusic: true,
-  effectSettings: defaultEffectSettings,
+      setCurrentEffect: (effect) => set({ currentEffect: effect }),
+      toggleSongInfo: () => set((state) => ({ showSongInfo: !state.showSongInfo })),
+      toggleReactToMusic: () => set((state) => ({ reactToMusic: !state.reactToMusic })),
 
-  setCurrentEffect: (effect) => set({ currentEffect: effect }),
-  toggleSongInfo: () => set((state) => ({ showSongInfo: !state.showSongInfo })),
-  toggleReactToMusic: () => set((state) => ({ reactToMusic: !state.reactToMusic })),
-
-  savePreset: (name) => {
-    const state = get();
-    const newPreset: VisualizationPreset = {
-      id: `preset-${Date.now()}`,
-      name,
-      effect: state.currentEffect,
-      settings: { ...state.effectSettings[state.currentEffect] },
-    };
-    set({
-      presets: [...state.presets, newPreset],
-      currentPresetId: newPreset.id,
-    });
-  },
-
-  loadPreset: (presetId) => {
-    const state = get();
-    const preset = state.presets.find((p) => p.id === presetId);
-    if (preset) {
-      set({
-        currentEffect: preset.effect,
-        currentPresetId: presetId,
-        effectSettings: {
-          ...state.effectSettings,
-          [preset.effect]: { ...preset.settings },
-        },
-      });
-    }
-  },
-
-  deletePreset: (presetId) => {
-    const state = get();
-    set({
-      presets: state.presets.filter((p) => p.id !== presetId),
-      currentPresetId: state.currentPresetId === presetId ? null : state.currentPresetId,
-    });
-  },
-
-  updateEffectSettings: (effect, settings) => {
-    set((state) => ({
-      effectSettings: {
-        ...state.effectSettings,
-        [effect]: { ...state.effectSettings[effect], ...settings },
+      savePreset: (name) => {
+        const state = get();
+        const newPreset: VisualizationPreset = {
+          id: `preset-${Date.now()}`,
+          name,
+          effect: state.currentEffect,
+          settings: { ...state.effectSettings[state.currentEffect] },
+        };
+        set({
+          presets: [...state.presets, newPreset],
+          currentPresetId: newPreset.id,
+        });
       },
-    }));
-  },
-}));
+
+      loadPreset: (presetId) => {
+        const state = get();
+        const preset = state.presets.find((p) => p.id === presetId);
+        if (preset) {
+          set({
+            currentEffect: preset.effect,
+            currentPresetId: presetId,
+            effectSettings: {
+              ...state.effectSettings,
+              [preset.effect]: { ...preset.settings },
+            },
+          });
+        }
+      },
+
+      deletePreset: (presetId) => {
+        const state = get();
+        set({
+          presets: state.presets.filter((p) => p.id !== presetId),
+          currentPresetId: state.currentPresetId === presetId ? null : state.currentPresetId,
+        });
+      },
+
+      restorePreset: (preset, index) =>
+        set((state) => {
+          if (state.presets.some((p) => p.id === preset.id)) return state;
+          const presets = [...state.presets];
+          presets.splice(index, 0, preset);
+          return { presets };
+        }),
+
+      updateEffectSettings: (effect, settings) => {
+        set((state) => ({
+          currentPresetId:
+            state.presets.find((p) => p.id === state.currentPresetId)?.effect === effect
+              ? null
+              : state.currentPresetId,
+          effectSettings: {
+            ...state.effectSettings,
+            [effect]: { ...state.effectSettings[effect], ...settings },
+          } as EffectSettings,
+        }));
+      },
+    }),
+    {
+      name: "visualization-store-v1",
+      version: 1,
+      storage: createJSONStorage<SavedVisualization>(() =>
+        createSafeStorage("visualization-store-v1")
+      ),
+      skipHydration: true,
+      partialize: ({ currentEffect, presets, currentPresetId, effectSettings }) => ({
+        currentEffect,
+        presets,
+        currentPresetId,
+        effectSettings,
+      }),
+      // 画面和参数以后可能增减：认不出的画面不要，少了的参数用出厂的补上
+      merge: (saved, current) => {
+        const from = (saved ?? {}) as Partial<SavedVisualization>;
+        const effectSettings = { ...current.effectSettings };
+        for (const [id, settings] of Object.entries(from.effectSettings ?? {})) {
+          if (isEffect(id)) effectSettings[id] = { ...effectSettings[id], ...settings };
+        }
+        return {
+          ...current,
+          currentEffect: isEffect(from.currentEffect) ? from.currentEffect : current.currentEffect,
+          presets: from.presets?.filter((preset) => isEffect(preset.effect)) ?? current.presets,
+          currentPresetId: from.currentPresetId ?? null,
+          effectSettings,
+        };
+      },
+    }
+  )
+);

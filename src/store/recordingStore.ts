@@ -13,7 +13,8 @@ interface RecordingState {
   setRecordingTime: (time: number | ((prev: number) => number)) => void;
   setVideoBlob: (blob: Blob | null) => void;
   clearRecording: () => void;
-  downloadRecording: () => void;
+  /** 存成文件，名字不带后缀 */
+  downloadRecording: (name?: string) => void;
 }
 
 export const useRecordingStore = create<RecordingState>((set, get) => ({
@@ -32,10 +33,7 @@ export const useRecordingStore = create<RecordingState>((set, get) => ({
     })),
 
   setVideoBlob: (blob) => {
-    let videoUrl = null;
-    if (blob) {
-      videoUrl = URL.createObjectURL(blob);
-    }
+    const videoUrl = blob ? URL.createObjectURL(blob) : null;
     set({ videoBlob: blob, videoUrl, status: blob ? "ready" : "idle" });
   },
 
@@ -47,13 +45,13 @@ export const useRecordingStore = create<RecordingState>((set, get) => ({
     set({ status: "idle", recordingTime: 0, videoBlob: null, videoUrl: null });
   },
 
-  downloadRecording: () => {
+  downloadRecording: (name = "可视化录像") => {
     const { videoBlob } = get();
     if (videoBlob) {
       const url = URL.createObjectURL(videoBlob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `vibe-recording-${Date.now()}.webm`;
+      a.download = `${name}.webm`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);

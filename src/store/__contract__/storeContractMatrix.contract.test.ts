@@ -44,6 +44,7 @@ const VERSIONED_OWNERS = [
   "gestureSettingsStore",
   "lyricSettingsStore",
   "uiStore",
+  "visualizationStore",
 ];
 /** Known gaps: unpartialized stores that still persist a runtime flag (S6-2 whole-store backlog). */
 const VOLATILE_FIELD_EXCEPTIONS: Readonly<Record<string, readonly string[]>> = {
@@ -60,7 +61,7 @@ afterAll(() => restoreLocalStorage());
 
 describe("persisted store contract matrix (S6-11)", () => {
   it("generates one row per registry entry, covers it, and ratchets known gaps", () => {
-    expect(STORAGE_REGISTRY).toHaveLength(43);
+    expect(STORAGE_REGISTRY).toHaveLength(44);
     expect(MATRIX).toHaveLength(STORAGE_REGISTRY.length);
     expect(Object.keys(bindings).sort()).toEqual(MATRIX.map((row) => row.owner).sort());
     expect(HYDRATION_PLAN).toHaveLength(STORAGE_REGISTRY.length);

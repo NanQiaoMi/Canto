@@ -87,6 +87,8 @@ const STORE_LOADERS: Readonly<Record<string, StoreLoader>> = {
     (await import("@/store/statsAchievementsStore")).useStatsAchievementsStore,
   "track-cutting-store-v5": async () =>
     (await import("@/store/trackCuttingStore")).useTrackCuttingStore,
+  "visualization-store-v1": async () =>
+    (await import("@/store/visualizationStore")).useVisualizationStore,
   "waveform-store-v5": async () => (await import("@/store/waveformStore")).useWaveformStore,
 };
 

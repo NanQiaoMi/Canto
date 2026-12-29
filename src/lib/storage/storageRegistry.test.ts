@@ -75,10 +75,10 @@ function collectPersistKeys(): string[] {
 }
 
 describe("storageRegistry", () => {
-  it("registers every persisted key exactly once (43 keys)", () => {
+  it("registers every persisted key exactly once (44 keys)", () => {
     const actual = collectPersistKeys().sort();
-    expect(actual).toHaveLength(43);
-    expect(new Set(actual).size).toBe(43);
+    expect(actual).toHaveLength(44);
+    expect(new Set(actual).size).toBe(44);
     expect([...STORAGE_KEYS].sort()).toEqual(actual);
   });
 
@@ -87,7 +87,7 @@ describe("storageRegistry", () => {
       (p) => /\.(ts|tsx)$/.test(p) && !p.includes(".test.") && !p.includes(".spec.")
     );
     const persistFiles = files.filter((p) => fs.readFileSync(p, "utf8").includes("persist("));
-    expect(persistFiles).toHaveLength(43);
+    expect(persistFiles).toHaveLength(44);
     for (const file of persistFiles) {
       expect(fs.readFileSync(file, "utf8"), path.relative(ROOT, file)).toContain(
         "skipHydration: true"
@@ -104,7 +104,7 @@ describe("storageRegistry", () => {
   });
 
   it("backs up user data but never secrets or the backup index", () => {
-    expect(BACKUP_KEYS).toHaveLength(35);
+    expect(BACKUP_KEYS).toHaveLength(36);
     for (const key of [
       "backup-restore-store-v4",
       "mimi-ai-store",
