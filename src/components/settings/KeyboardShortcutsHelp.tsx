@@ -22,11 +22,11 @@ export const KeyboardShortcutsHelp: React.FC<KeyboardShortcutsHelpProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title="快捷键"
-      width={620}
+      width={760}
       actions={hasChanges && <Word onClick={resetAll}>全部恢复默认</Word>}
     >
       <p className={sheetStyles.sub}>
-        {"点右边的按键就能改。调进度和音量时按住 Shift，一次调得更多。" +
+        {"点一行右边的按键就能改，不想要也在那里去掉。调进度和音量时按住 Shift，一次调得更多。" +
           "在歌曲列表里，上下键选歌，回车播放；「接着放」里按 Alt+上下键能挪位置。"}
       </p>
       <KeyboardShortcutsSettings />

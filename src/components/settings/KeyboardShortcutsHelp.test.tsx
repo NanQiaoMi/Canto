@@ -50,4 +50,28 @@ describe("KeyboardShortcutsHelp customization", () => {
     expect(button("就用它")?.disabled).toBe(true);
     expect(document.body.textContent).toContain("快捷键重了");
   });
+
+  it("「不要」只在点到的那一行出现", async () => {
+    const drops = () => document.body.querySelectorAll('[aria-label^="不要"]');
+    expect(drops()).toHaveLength(0);
+    await startRecording("Ctrl+K");
+    expect(drops()).toHaveLength(1);
+    await act(async () => (drops()[0] as HTMLElement).click());
+    expect(useKeyboardShortcutsStore.getState().getBinding("open-search")).toEqual([]);
+    expect(document.body.textContent).toContain("没有设");
+  });
+
+  it("点键盘上的键，选中下面那一行；一个键有几条就轮着来", async () => {
+    const key = document.body.querySelector<HTMLElement>('[aria-label^="F："]')!;
+    expect(key.dataset.use).toBe("alone");
+    const selected = () =>
+      document.body.querySelector('[aria-current="true"]')?.getAttribute("data-binding");
+    await act(async () => key.click());
+    expect(selected()).toBe("fullscreen");
+    await act(async () => key.click());
+    expect(selected()).toBe("fullscreen-lyrics");
+    // 只是选中，没有开始录，随手按键不会改掉
+    await press({ key: "x" });
+    expect(useKeyboardShortcutsStore.getState().overrides).toEqual([]);
+  });
 });
