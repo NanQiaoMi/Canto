@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
           ? s.singer.map((a: any) => decodeEntities(a.name)).join("/")
           : decodeEntities(s.singer?.[0]?.name || "未知歌手");
         const title = decodeEntities(s.songname || s.title || "未知曲目");
-        const album = decodeEntities(s.albumname || "精选专辑");
+        const album = decodeEntities(s.albumname || "");
         const cover = s.albummid
           ? `https://y.gtimg.cn/music/photo_new/T002R300x300M000${s.albummid}.jpg`
           : "/default-cover.svg";
@@ -84,7 +84,7 @@ export async function GET(request: NextRequest) {
           title,
           artist,
           album,
-          duration: s.interval ? Math.round(s.interval) : 240,
+          duration: s.interval ? Math.round(s.interval) : 0,
           cover,
           source: "qq",
           audioUrl: "",

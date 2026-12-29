@@ -58,8 +58,8 @@ export async function GET(request: NextRequest) {
         const rid = String(s.DC_TARGETID || s.MUSICRID || "").replace("MUSIC_", "");
         const title = decodeEntities(s.SONGNAME || s.NAME || "未知曲目");
         const artist = decodeEntities(s.ARTIST || s.AARTIST || "未知歌手");
-        const album = decodeEntities(s.ALBUM || "精选专辑");
-        const duration = s.DURATION ? parseInt(s.DURATION, 10) : 240;
+        const album = decodeEntities(s.ALBUM || "");
+        const duration = s.DURATION ? parseInt(s.DURATION, 10) : 0;
 
         let cover = "/default-cover.svg";
         if (

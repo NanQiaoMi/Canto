@@ -10,6 +10,8 @@ export interface SettingRowProps {
   badge?: string;
   status?: StatusKind;
   latencyMs?: number;
+  /** 代替默认的状态文字（「要登录」） */
+  statusLabel?: string;
   /** 右侧控件（开关、下拉），渲染在整行按钮之外 */
   control?: React.ReactNode;
   /** 右侧纯文本/链接 */
@@ -30,6 +32,7 @@ export function SettingRow({
   badge,
   status,
   latencyMs,
+  statusLabel,
   control,
   trailing,
   expandable,
@@ -65,7 +68,7 @@ export function SettingRow({
         )}
       </span>
 
-      {dotStatus && <StatusDot status={dotStatus} latencyMs={latencyMs} />}
+      {dotStatus && <StatusDot status={dotStatus} latencyMs={latencyMs} label={statusLabel} />}
       {trailing}
 
       {expandable && (

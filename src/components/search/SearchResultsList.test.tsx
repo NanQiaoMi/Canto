@@ -70,7 +70,6 @@ describe("SearchResultsList", () => {
       root.render(
         <SearchResultsList
           songs={[primarySong]}
-          variant="compact"
           onPlay={onPlay}
           onAddNext={onAddNext}
           onAddToQueue={onAddToQueue}
@@ -110,76 +109,6 @@ describe("SearchResultsList", () => {
       altPlayBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
     expect(onPlay).toHaveBeenCalledWith(altSong);
-  });
-
-  it("renders table variant with sort, selection, download, artist filter, and alternate sources", async () => {
-    const onPlay = vi.fn();
-    const onAddNext = vi.fn();
-    const onAddToQueue = vi.fn();
-    const onDownload = vi.fn();
-    const onArtistClick = vi.fn();
-    const onContextMenu = vi.fn();
-    const onToggleSelect = vi.fn();
-    const onToggleSelectAll = vi.fn();
-    const onSortToggle = vi.fn();
-
-    const altSong = makeSong({ id: "qq-2", source: "qq" });
-    const song = makeSong({ id: "kuwo-1", source: "kuwo", alternateSources: [altSong] });
-
-    await act(async () => {
-      root.render(
-        <SearchResultsList
-          songs={[song]}
-          variant="table"
-          onPlay={onPlay}
-          onAddNext={onAddNext}
-          onAddToQueue={onAddToQueue}
-          onDownload={onDownload}
-          isSongOffline={() => false}
-          onArtistClick={onArtistClick}
-          onContextMenu={onContextMenu}
-          selectedIds={new Set()}
-          onToggleSelect={onToggleSelect}
-          onToggleSelectAll={onToggleSelectAll}
-          sort={{ field: "index", order: "asc", onToggle: onSortToggle }}
-          showQualityBadge
-        />
-      );
-    });
-
-    const selectAllBtn = container.querySelector('button[title="全选"]');
-    await act(async () => {
-      selectAllBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
-    expect(onToggleSelectAll).toHaveBeenCalledTimes(1);
-
-    const titleHeader = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.includes("歌曲名")
-    );
-    await act(async () => {
-      titleHeader?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
-    expect(onSortToggle).toHaveBeenCalledWith("title");
-
-    const artistBtn = Array.from(container.querySelectorAll("button")).find(
-      (b) => b.textContent === "周杰伦"
-    );
-    await act(async () => {
-      artistBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
-    expect(onArtistClick).toHaveBeenCalledWith("周杰伦");
-
-    const queueBtn = container.querySelector('button[title="加到接着放的最后"]');
-    const downloadBtn = container.querySelector('button[title="离线下载"]');
-    const moreBtn = container.querySelector('button[title="更多操作"]');
-    await act(async () => {
-      queueBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      downloadBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      moreBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
-    expect(onAddToQueue).toHaveBeenCalledWith(song);
-    expect(onDownload).toHaveBeenCalledWith(song);
-    expect(onContextMenu).toHaveBeenCalledTimes(1);
   });
 
   it("renders SearchProviderStatusBar states and triggers Retry and Config actions", async () => {

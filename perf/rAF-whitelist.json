@@ -35,12 +35,6 @@
       "reason": "手势会话的检测帧循环，按 session 生命周期启停，不是渲染循环（S5-3c 未覆盖）。"
     },
     {
-      "file": "src/components/library/hub/PlaylistDetailDrawer.tsx",
-      "line": 85,
-      "category": "other",
-      "reason": "抽屉打开后一次性布局/滚动测量，单帧触发，无持续循环。"
-    },
-    {
       "file": "src/components/ai-agent/AIAgentPanel.tsx",
       "line": 74,
       "category": "other",

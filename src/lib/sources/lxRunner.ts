@@ -15,6 +15,8 @@ import { makeLxSongId, parseLxSongRef } from "./lx/songId";
 const SCRIPT_DOWNLOAD_TIMEOUT_MS = 15_000;
 const ACTION_TIMEOUT_MS = 20_000;
 const SEARCH_TIMEOUT_MS = 10_000;
+/** 搜歌最多等脚本这么久；没等到就先搜全部平台，脚本接着准备，下次用得上 */
+const SEARCH_SCRIPT_WAIT_MS = 2_500;
 
 export interface LxMusicUrl {
   url: string;
@@ -254,10 +256,9 @@ export class LXRunner {
     if (!script.enabled || !keyword.trim()) return [];
     let platforms: string[] = [];
     try {
-      const code = await this.ensureScriptContent(script);
-      if (code) {
-        const host = getLxScriptHost(script.id, code);
-        const info = await host.ready;
+      const prepared = await this.waitForSearch(script);
+      if (prepared) {
+        const { host, info } = prepared;
         if (info.exportNames.includes("search")) {
           const args = [keyword, page, limit];
           const found = await host.callExport("search", args, SEARCH_TIMEOUT_MS);
@@ -269,6 +270,24 @@ export class LXRunner {
       console.warn(`[LXRunner] ${script.name} 没准备好，先按全部平台搜:`, errorText(error));
     }
     return this.searchPublic(keyword, platforms, limit, signal);
+  }
+
+  private static async waitForSearch(script: LXCustomScript) {
+    const prepare = async () => {
+      const code = await this.ensureScriptContent(script);
+      if (!code) return null;
+      const host = getLxScriptHost(script.id, code);
+      return { host, info: await host.ready };
+    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tooSlow = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("脚本准备得太慢")), SEARCH_SCRIPT_WAIT_MS);
+    });
+    try {
+      return await Promise.race([prepare(), tooSlow]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private static async searchPublic(

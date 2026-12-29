@@ -33,7 +33,7 @@ Completed record: `docs/nbl/plans/2026-12-05-canto-honesty-and-restraint-redesig
   - High-saturation utility colors: 803 → 516 (-287 / -36%)
   - UI emojis: 70 → 0 (-100%); pseudo-tech buzzwords: 31 → 0 (-100%)
   - `eslint-rules/surface-allowlist.json`: 144 → 112 files (-32)
-- Remaining follow-up: Manual multi-device acceptance checklist (§5 of the redesign plan) on the target machine, plus incremental allowlist burn-down for secondary/legacy panels (`PlaylistDetailDrawer`, `Shelf3DView`, `SharePanel`, audio converters).
+- Remaining follow-up: Manual multi-device acceptance checklist (§5 of the redesign plan) on the target machine, plus incremental allowlist burn-down for secondary/legacy panels (`Shelf3DView`, `SharePanel`, audio converters).
 
 ---
 

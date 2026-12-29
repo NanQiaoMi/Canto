@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EmotionPoint } from "@/types/emotion";
 import {
+  coveredShare,
   areaAt,
   areaCentre,
   calmFirst,
@@ -99,5 +100,23 @@ describe("情感地图", () => {
     expect(neighbour(points[0], { x: 1, y: 0 }, points)?.id).toBe("右");
     expect(neighbour(points[0], { x: 0, y: 1 }, points)?.id).toBe("上");
     expect(neighbour(points[0], { x: -1, y: 0 }, points)).toBeNull();
+  });
+});
+
+describe("区名被封面盖住多少", () => {
+  const box = { x: 0, y: 0, width: 100, height: 20 };
+  it("没碰到是 0，盖住一半是一半，全盖住是 1", () => {
+    expect(coveredShare(box, [{ x: 200, y: 10 }], 50)).toBe(0);
+    expect(coveredShare(box, [{ x: 25, y: 10 }], 50)).toBeCloseTo(0.5);
+    expect(
+      coveredShare(
+        box,
+        [
+          { x: 25, y: 10 },
+          { x: 75, y: 10 },
+        ],
+        50
+      )
+    ).toBeCloseTo(1);
   });
 });

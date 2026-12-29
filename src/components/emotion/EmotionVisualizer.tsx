@@ -5,6 +5,7 @@ import { formatArtist } from "@/components/paper/SideSheet";
 import { useAreaNames } from "@/lib/emotion/areaNames";
 import {
   areaCentre,
+  coveredShare,
   keepInside,
   MOOD_AREAS,
   neighbour,
@@ -90,8 +91,8 @@ interface EmotionVisualizerProps {
 
 /** 走这么远才算拖动，和全站的手势一样 */
 const DRAG_PX = 8;
-/** 露出这么多张封面，大字就看不清了 */
-const TAGS_FROM = 12;
+/** 大字被盖住这么多就认不出来了 */
+const COVERED = 0.35;
 const WAYS: Record<string, Spot> = {
   ArrowLeft: { x: -1, y: 0 },
   ArrowRight: { x: 1, y: 0 },
@@ -220,47 +221,6 @@ const EmotionVisualizer: React.FC<EmotionVisualizerProps> = (props) => {
         });
       }
 
-      const cell = (bottomRight.x - topLeft.x) / 3;
-      const letter = Math.min(120, Math.max(24, cell * 0.24));
-      ctx.font = `900 ${letter}px ${css.fontFamily}`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = color("--c-ink", isHeat ? 1 : 0.13);
-      namesRef.current = MOOD_AREAS.map((area) => {
-        const { x, y } = at(areaCentre(area));
-        const name = nameOf(area);
-        ctx.fillText(name, x, y, cell * 0.94);
-        const wide = Math.min(cell * 0.94, ctx.measureText(name).width);
-        return {
-          id: area.id,
-          x: x - wide / 2,
-          y: y - letter / 2,
-          width: wide,
-          height: letter,
-          isTag: false,
-        };
-      });
-
-      // 圈和线：留在图上的，和正在画的
-      const drawing = pathRef.current;
-      const shape = drawing.length > 1 ? { spots: drawing, isClosed: tool === "circle" } : trail;
-      if (shape && shape.spots.length > 1) {
-        ctx.beginPath();
-        shape.spots.forEach((spot, index) => {
-          const { x, y } = at(spot);
-          if (index === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        });
-        if (shape.isClosed) {
-          ctx.closePath();
-          ctx.fillStyle = color("--c-spot", 0.1);
-          ctx.fill();
-        }
-        ctx.strokeStyle = color("--c-spot");
-        ctx.lineWidth = shape.isClosed ? 2 : 4;
-        ctx.stroke();
-      }
-
       // 谁露出封面：正在放的、挑出来的、搜到的先占位置
       const side = (width < 600 ? 34 : 44) * Math.min(2, 1 + (view.zoom - 1) * 0.12);
       const order = new Map(picked.map((id, index) => [id, index]));
@@ -292,6 +252,50 @@ const EmotionVisualizer: React.FC<EmotionVisualizerProps> = (props) => {
       const covers = seen.filter((spot) => winners.has(spot));
       const dots = seen.filter((spot) => !winners.has(spot));
       shownRef.current = { covers, dots, side };
+
+      const cell = (bottomRight.x - topLeft.x) / 3;
+      const letter = Math.min(120, Math.max(24, cell * 0.24));
+      ctx.font = `900 ${letter}px ${css.fontFamily}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = color("--c-ink", isHeat ? 1 : 0.13);
+      const names = MOOD_AREAS.map((area): NameBox => {
+        const { x, y } = at(areaCentre(area));
+        const name = nameOf(area);
+        const wide = Math.min(cell * 0.94, ctx.measureText(name).width);
+        const box = {
+          id: area.id,
+          x: x - wide / 2,
+          y: y - letter / 2,
+          width: wide,
+          height: letter,
+          isTag: false,
+        };
+        // 大字被封面盖住了就不写，改在这一片左上角放小名牌。窄屏太挤，下面的九宫格已经写着
+        const isTag = cell > 150 && coveredShare(box, covers, side) > COVERED;
+        if (!isTag) ctx.fillText(name, x, y, cell * 0.94);
+        return { ...box, isTag };
+      });
+
+      // 圈和线：留在图上的，和正在画的
+      const drawing = pathRef.current;
+      const shape = drawing.length > 1 ? { spots: drawing, isClosed: tool === "circle" } : trail;
+      if (shape && shape.spots.length > 1) {
+        ctx.beginPath();
+        shape.spots.forEach((spot, index) => {
+          const { x, y } = at(spot);
+          if (index === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        if (shape.isClosed) {
+          ctx.closePath();
+          ctx.fillStyle = color("--c-spot", 0.1);
+          ctx.fill();
+        }
+        ctx.strokeStyle = color("--c-spot");
+        ctx.lineWidth = shape.isClosed ? 2 : 4;
+        ctx.stroke();
+      }
 
       for (const spot of dots) {
         const isOn = isMarked(spot);
@@ -331,23 +335,22 @@ const EmotionVisualizer: React.FC<EmotionVisualizerProps> = (props) => {
         }
       }
 
-      // 封面一多就盖住大字：每片左上角补一个小名牌。窄屏太挤，下面的九宫格已经写着
-      if (covers.length >= TAGS_FROM && cell > 150) {
-        ctx.font = `700 15px ${css.fontFamily}`;
-        ctx.textAlign = "left";
-        ctx.textBaseline = "middle";
-        namesRef.current = MOOD_AREAS.map((area) => {
-          const centre = areaCentre(area);
-          const { x, y } = at({ x: centre.x - 1 / 3, y: centre.y + 1 / 3 });
-          const name = nameOf(area);
-          const wide = ctx.measureText(name).width + 14;
-          ctx.fillStyle = color("--c-ink");
-          ctx.fillRect(x, y, wide, 24);
-          ctx.fillStyle = color("--c-paper");
-          ctx.fillText(name, x + 7, y + 13);
-          return { id: area.id, x, y, width: wide, height: 24, isTag: true };
-        });
-      }
+      ctx.font = `700 15px ${css.fontFamily}`;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      namesRef.current = names.map((box, index) => {
+        if (!box.isTag) return box;
+        const area = MOOD_AREAS[index];
+        const centre = areaCentre(area);
+        const { x, y } = at({ x: centre.x - 1 / 3, y: centre.y + 1 / 3 });
+        const name = nameOf(area);
+        const wide = ctx.measureText(name).width + 14;
+        ctx.fillStyle = color("--c-ink");
+        ctx.fillRect(x, y, wide, 24);
+        ctx.fillStyle = color("--c-paper");
+        ctx.fillText(name, x + 7, y + 13);
+        return { id: area.id, x, y, width: wide, height: 24, isTag: true };
+      });
     }
   );
 

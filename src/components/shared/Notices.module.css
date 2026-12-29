@@ -1,0 +1,89 @@
+/* 通知固定在右下、播放条上方。标题、搜索框和分类都在上面，面板的按钮都在最下面，这里两头不碰 */
+.place {
+  position: fixed;
+  right: 6vw;
+  bottom: 104px;
+  z-index: 999999;
+  display: flex;
+  justify-content: flex-end;
+  width: min(28rem, 100vw - 40px);
+  pointer-events: none;
+}
+.slip {
+  display: flex;
+  align-items: flex-start;
+  max-width: 100%;
+  color: rgb(var(--c-ink));
+  font-size: 16px;
+  line-height: 1.4;
+  background: rgb(var(--c-sheet));
+  pointer-events: auto;
+}
+.rows {
+  min-width: 0;
+}
+/* 几条写在同一张纸上，左边的色线各管各的 */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0 12px 16px;
+  border-left: 4px solid rgb(var(--c-ink));
+}
+.row + .row {
+  border-top: 1px solid rgb(var(--c-ink) / 0.16);
+}
+.success {
+  border-left-color: rgb(var(--c-spot));
+}
+.warning {
+  border-left-color: rgb(var(--c-field));
+}
+.error {
+  border-left-color: rgb(var(--c-danger));
+}
+.text {
+  min-width: 0;
+  flex: 1;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.text span {
+  margin-left: 12px;
+  color: rgb(var(--c-soft));
+  font-weight: 400;
+}
+.close {
+  flex: none;
+  padding: 14px 12px;
+  color: rgb(var(--c-soft));
+}
+.close:hover {
+  color: rgb(var(--c-ink));
+}
+
+/* 窄的时候成就纸条也在下面一排，通知往上让开它 */
+@media (max-width: 999px) {
+  :global(body:has([data-fly="award"] [role="status"])) .place {
+    margin-bottom: 116px;
+  }
+}
+/* 手机：在底部导航上面；有播放条就在播放条上面，开着面板就让开面板底下的按钮 */
+@media (max-width: 759px) {
+  .place {
+    right: 20px;
+    bottom: 68px;
+  }
+  :global(body:has([aria-modal="true"])) .place {
+    bottom: 88px;
+  }
+  :global(body:has([data-fly="playbar"])) .place {
+    bottom: 142px;
+  }
+}
+/* 首页下面摆着「接着放」和播放键：挪到顶栏下面的空处。开着面板时还在下面，不挡面板标题 */
+:global(body:has([data-fly="home-clock"]):not(:has([aria-modal="true"]))) .place {
+  top: 76px;
+  bottom: auto;
+  margin-bottom: 0;
+}

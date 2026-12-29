@@ -60,7 +60,7 @@ export const useDataManagerStore = create<DataManagerState>()(
       activeHubTab: "songs",
       setActiveHubTab: (tab) => set({ activeHubTab: tab }),
 
-      keyword: "周杰伦",
+      keyword: "",
       setKeyword: (keyword) => set({ keyword }),
       activeSourceTab: "all",
       setActiveSourceTab: (tab) => set({ activeSourceTab: tab }),

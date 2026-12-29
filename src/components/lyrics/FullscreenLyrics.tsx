@@ -212,7 +212,8 @@ export function FullscreenLyrics({ onClose }: { onClose: () => void }) {
                     </button>
                   )}
                 </div>
-                {showHint && <p>点歌词跳转，点空白处退出</p>}
+                {/* 没有歌词时，正中间那句已经写着怎么退出 */}
+                {showHint && hasLyrics && <p>点歌词跳转，点空白处退出</p>}
                 <button
                   type="button"
                   aria-label="退出全屏歌词"

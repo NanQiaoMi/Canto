@@ -375,12 +375,12 @@ function stopForMissingAudioSource(audio: HTMLAudioElement): void {
       isLoading: false,
       error: {
         type: "load",
-        message: `【${platformLabel}】链路未连接，请先登录账号以获取专属母带音频流。`,
+        message: `要先登录${platformLabel}才能放这首歌。`,
         timestamp: Date.now(),
       },
     });
     showToast(
-      `🔒 无法播放: 《${currentSong?.title || "此歌曲"}》来自【${platformLabel}】，未登录账号。请先登录以开启链路`,
+      `《${currentSong?.title || "这首歌"}》放不了：要先登录${platformLabel}`,
       "warning",
       4000
     );
@@ -393,7 +393,7 @@ function stopForMissingAudioSource(audio: HTMLAudioElement): void {
       error: { type: "load", message: MISSING_AUDIO_SOURCE_MESSAGE, timestamp: Date.now() },
     });
     showToast(
-      `⚠️ 无法播放: 《${currentSong?.title || "该歌曲"}》没有可用音频直链，请导入本地文件或切换音源`,
+      `《${currentSong?.title || "这首歌"}》放不了：没找到能用的音频，换个音源或导入本地文件`,
       "warning",
       4000
     );
@@ -1173,7 +1173,7 @@ export const useAudioPlayer = () => {
         if (songKey && lastToastSongIdRef.current !== `error-${songKey}`) {
           lastToastSongIdRef.current = `error-${songKey}`;
           showToast(
-            `⚠️ 无法播放: 《${currentSong?.title || "该歌曲"}》没有可用音频直链，请导入本地文件或切换音源`,
+            `《${currentSong?.title || "这首歌"}》放不了：没找到能用的音频，换个音源或导入本地文件`,
             "warning",
             4000
           );

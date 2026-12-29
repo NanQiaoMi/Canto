@@ -21,6 +21,7 @@ import { executeSearchCommand } from "@/lib/search/commandExecutor";
 import { abortOnlineSearchRequest } from "@/lib/search/onlineSearch";
 import { SearchProviderStatusBar, SearchResultsList } from "@/components/search/SearchResultsList";
 import { EmptyArt } from "@/components/paper/EmptyArt";
+import { SearchStart } from "@/components/search/SearchStart";
 import styles from "./SearchPanel.module.css";
 
 interface SpeechRecognitionLike {
@@ -71,7 +72,6 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
   const activeSourceTab = useSearchStore((state) => state.activeSourceTab);
   const results = useSearchStore((state) => state.results);
   const segmentedResults = useSearchStore((state) => state.segmentedResults);
-  const recentSearches = useSearchStore((state) => state.recentSearches);
   const isSearching = useSearchStore((state) => state.isSearching);
   const page = useSearchStore((state) => state.page);
   const pageSize = useSearchStore((state) => state.pageSize);
@@ -86,8 +86,7 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
   const setActiveSourceTab = useSearchStore((state) => state.setActiveSourceTab);
   const search = useSearchStore((state) => state.search);
   const clearSearch = useSearchStore((state) => state.clearSearch);
-  const removeRecentSearch = useSearchStore((state) => state.removeRecentSearch);
-  const clearRecentSearches = useSearchStore((state) => state.clearRecentSearches);
+  const addRecentSearch = useSearchStore((state) => state.addRecentSearch);
   const setIsVoiceSearch = useSearchStore((state) => state.setIsVoiceSearch);
   const setPage = useSearchStore((state) => state.setPage);
   const setFilterType = useSearchStore((state) => state.setFilterType);
@@ -157,7 +156,10 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
   }, [enabledSources, segmentedResults, totalResults]);
 
   useEffect(() => {
-    if (isOpen) inputRef.current?.focus();
+    if (!isOpen) return;
+    inputRef.current?.focus();
+    // 上次搜的还在：整段选中，直接打字就换掉
+    inputRef.current?.select();
   }, [isOpen]);
 
   // Debounced search (不依赖 songs，避免后台封面回填反复触发在线搜索)
@@ -197,6 +199,7 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
 
     recognition.onresult = (event) => {
       const transcript = event.results[0][0].transcript;
+      addRecentSearch(transcript);
       setQuery(transcript);
       search(songsRef.current);
       setVoiceFeedback(null);
@@ -222,17 +225,19 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
       setIsListening(false);
       setIsVoiceSearch(false);
     }
-  }, [search, setIsVoiceSearch, setQuery]);
+  }, [addRecentSearch, search, setIsVoiceSearch, setQuery]);
 
   const handlePlayAllResults = useCallback(() => {
     if (results.length > 0) {
+      addRecentSearch(query);
       playQueue(results, 0);
       onClose();
     }
-  }, [results, playQueue, onClose]);
+  }, [results, query, addRecentSearch, playQueue, onClose]);
 
   const handlePlaySong = useCallback(
     (song: Song) => {
+      addRecentSearch(query);
       const currentList = results.length > 0 ? results : [song];
       const idx = currentList.findIndex((s) => s.id === song.id);
       if (idx >= 0) {
@@ -242,15 +247,17 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
       }
       onClose();
     },
-    [results, playQueue, onClose]
+    [results, query, addRecentSearch, playQueue, onClose]
   );
 
-  const handleRecentSearchClick = useCallback(
+  const handleSearchAgain = useCallback(
     (searchQuery: string) => {
+      addRecentSearch(searchQuery);
       setQuery(searchQuery);
       search(songsRef.current);
+      inputRef.current?.focus();
     },
-    [search, setQuery]
+    [addRecentSearch, search, setQuery]
   );
 
   // A new result set starts at the top; the handle is null when the flag is off.
@@ -359,6 +366,8 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                 e.preventDefault();
+                // 按了回车才算搜过；边打边搜的半个词不记
+                if (!query.trim().startsWith("/")) addRecentSearch(query);
                 runCommand(query);
               }
             }}
@@ -528,7 +537,6 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
 
         {results.length > 0 && (
           <SearchResultsList
-            variant="compact"
             virtualized={featureFlags.virtualListSearch}
             listRef={resultListRef}
             songs={results}
@@ -538,30 +546,8 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
           />
         )}
 
-        {!hasQuery && recentSearches.length > 0 && (
-          <>
-            <div className="flex items-baseline justify-between">
-              <h3 className={sheetStyles.group}>最近搜过</h3>
-              <Word onClick={clearRecentSearches}>清空记录</Word>
-            </div>
-            <div className={`${styles.recent} mt-2`}>
-              {recentSearches.map((term) => (
-                <span key={term}>
-                  <Word className={styles.term} onClick={() => handleRecentSearchClick(term)}>
-                    {term}
-                  </Word>
-                  <button
-                    type="button"
-                    aria-label={`移除搜索记录 ${term}`}
-                    onClick={() => removeRecentSearch(term)}
-                    className={styles.remove}
-                  >
-                    移除
-                  </button>
-                </span>
-              ))}
-            </div>
-          </>
+        {!hasQuery && (
+          <SearchStart onSearch={handleSearchAgain} onPlay={handlePlaySong} onClose={onClose} />
         )}
       </div>
     </SideSheet>
