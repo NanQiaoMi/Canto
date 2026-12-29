@@ -122,6 +122,20 @@ describe("LXRunner.search", () => {
     expect(String(fetchMock.mock.calls[0][0])).toContain("platforms=kw");
   });
 
+  it("脚本迟迟没准备好，就先搜全部平台", async () => {
+    vi.useFakeTimers();
+    try {
+      host.ready = new Promise(() => {});
+      fetchMock.mockResolvedValue(Response.json({ results: { kw: [song] } }));
+      const found = LXRunner.search(script, "晴天");
+      await vi.advanceTimersByTimeAsync(2_500);
+      expect(await found).toEqual([song]);
+      expect(String(fetchMock.mock.calls[0][0])).not.toContain("platforms=");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("搜索整体失败时抛出，不假装没有结果", async () => {
     fetchMock.mockResolvedValue(json({}, 502));
     await expect(LXRunner.search(script, "晴天")).rejects.toThrow("502");

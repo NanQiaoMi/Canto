@@ -65,6 +65,7 @@ import { MusicLibrarySyncProvider } from "@/components/library/MusicLibrarySyncP
 import { CloudAssetsTab } from "@/components/library/hub/CloudAssetsTab";
 import { SearchPanel } from "@/components/player/SearchPanel";
 import { usePlaylistStore } from "@/store/playlistStore";
+import { useUserAccountStore } from "@/store/userAccountStore";
 
 const initialPlaylistState = usePlaylistStore.getInitialState();
 const song: Song = { id: "s3-8", title: "Selector", artist: "S3", duration: 200, source: "local" };
@@ -96,6 +97,20 @@ describe("playlistStore narrow subscriptions", () => {
 
   beforeEach(() => {
     usePlaylistStore.setState(initialPlaylistState, true);
+    // 云端页登录后才列「账号里的歌」，那时才用得上曲库
+    useUserAccountStore.setState({
+      userPlaylists: [
+        {
+          id: "p1",
+          name: "歌单",
+          coverImgUrl: "",
+          trackCount: 1,
+          playCount: 0,
+          isHeart: false,
+          source: "netease",
+        },
+      ],
+    });
     counter.reset();
     container = document.createElement("div");
     document.body.appendChild(container);

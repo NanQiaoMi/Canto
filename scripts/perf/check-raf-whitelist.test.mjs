@@ -41,7 +41,7 @@ describe("check-raf-whitelist", () => {
     const result = run([]);
     expect(result.status, result.stdout + result.stderr).toBe(0);
     expect(result.stdout).toContain("PASS");
-    expect(result.stdout).toContain("usages=13");
+    expect(result.stdout).toContain("usages=12");
     expect(result.stdout).not.toContain("player3d-pending");
   });
 

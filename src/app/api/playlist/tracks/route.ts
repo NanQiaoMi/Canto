@@ -92,13 +92,13 @@ export async function GET(request: NextRequest) {
         ? Math.round(t.dt / 1000)
         : t.duration
           ? Math.round(t.duration / 1000)
-          : 240;
+          : 0;
 
       return {
         id: songId,
         title: t.name || "未知曲目",
         artist,
-        album: t.al?.name || t.album?.name || "未知专辑",
+        album: t.al?.name || t.album?.name || "",
         duration,
         cover,
         source: "netease",

@@ -934,10 +934,10 @@ export class MultiSourceResolver {
               id: songId,
               title: songName,
               artist: artistName,
-              album: s.album || s.albumName || "精选大碟",
+              album: s.album || s.albumName || "",
               duration: s.duration
                 ? Math.round(s.duration > 1000 ? s.duration / 1000 : s.duration)
-                : 240,
+                : 0,
               cover: s.cover || s.picUrl || s.albumPic || "/default-cover.svg",
               source: key as any,
               audioUrl: s.audioUrl || s.url || "",
@@ -1141,7 +1141,7 @@ export class MultiSourceResolver {
       // 时长合理性 (大于 90s 且小于 600s 为标准歌曲长度)
       if (s.duration >= 90 && s.duration <= 600) {
         score += 10;
-      } else if (s.duration < 60) {
+      } else if (s.duration > 0 && s.duration < 60) {
         score -= 30; // 纯片段或短视频铃声扣分
       }
 

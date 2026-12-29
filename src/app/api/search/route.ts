@@ -56,11 +56,7 @@ export async function GET(request: NextRequest) {
           title: s.name || "未知曲目",
           artist,
           album: s.al?.name || s.album?.name || "精选大碟",
-          duration: s.dt
-            ? Math.round(s.dt / 1000)
-            : s.duration
-              ? Math.round(s.duration / 1000)
-              : 240,
+          duration: s.dt ? Math.round(s.dt / 1000) : s.duration ? Math.round(s.duration / 1000) : 0,
           cover: cover || "/default-cover.svg",
           source: "netease",
           audioUrl: `https://music.163.com/song/media/outer/url?id=${songId}.mp3`,

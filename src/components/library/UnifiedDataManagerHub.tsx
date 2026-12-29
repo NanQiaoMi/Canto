@@ -22,6 +22,7 @@ import { DataDashboardTab } from "./hub/DataDashboardTab";
 import { LibrarySongsTab } from "./hub/LibrarySongsTab";
 import { CloudAssetsTab } from "./hub/CloudAssetsTab";
 import { OfflineDownloadsTab } from "./hub/OfflineDownloadsTab";
+import { hasLibraryLayer } from "@/lib/library/layers";
 import { PlaylistHubTab } from "./hub/PlaylistHubTab";
 import { SavedMixPlaylistsSection } from "./hub/SavedMixPlaylistsSection";
 import { HealthStorageTab } from "./hub/HealthStorageTab";
@@ -163,7 +164,7 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
       if (e.key === "Escape") {
         // 曲库页上还开着别的面板（队列、唱片架……）时，这次 Esc 只关那个面板
         // 曲库自己的弹层（歌单详情、编辑歌曲、新建歌单）开着时也一样
-        if (document.querySelector("[data-library-layer]")) return;
+        if (hasLibraryLayer()) return;
         if (isStandalonePage && anyPanelOpen) return;
         if (onClose) onClose();
         else if (isStandalonePage) setCurrentView("home");

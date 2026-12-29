@@ -7,6 +7,7 @@ import {
   type PlaylistOrigin,
 } from "@/lib/library/savedPlaylists";
 import type { FetchedPlaylist } from "@/lib/playlists/platforms";
+import { createSignal } from "@/lib/state/signal";
 import type { Song } from "@/types/song";
 import {
   getCookieForPlatform,
@@ -39,6 +40,22 @@ export async function loadAccountTracks(
     songs.push(...page);
     if (!data.hasMore || page.length === 0) return songs;
   }
+}
+
+/** 这次打开后读过的歌单，不落盘：再点开不用重新取，云端页也靠它列出账号里的歌 */
+export const seenPlaylists = createSignal<ReadonlyMap<string, Song[]>>(new Map());
+export const playlistKey = ({ id, source }: AccountPlaylistRef): string => `${source}:${id}`;
+
+export async function readPlaylistTracks(
+  playlist: AccountPlaylistRef,
+  signal?: AbortSignal
+): Promise<Song[]> {
+  const key = playlistKey(playlist);
+  const known = seenPlaylists.get().get(key);
+  if (known) return known;
+  const songs = await loadAccountTracks(playlist, signal);
+  seenPlaylists.set(new Map(seenPlaylists.get()).set(key, songs));
+  return songs;
 }
 
 export async function loadSharedPlaylist(link: string): Promise<FetchedPlaylist> {
@@ -79,6 +96,15 @@ function save(
   window.dispatchEvent(new Event(PLAYLISTS_RESTORED));
   const playlistId = next.find((item) => sameOrigin(item.origin, origin))?.id ?? "";
   return { playlistId, title, saved: songs.length, total: Math.max(total, songs.length) };
+}
+
+/** 把已经读出来的一张存进「歌单」，不再取第二遍 */
+export function saveReadPlaylist(
+  { id, source, name, coverImgUrl, trackCount }: Omit<CloudPlaylist, "playCount" | "isHeart">,
+  songs: Song[],
+  via: PlaylistOrigin["via"]
+): ImportResult {
+  return save(name, coverImgUrl, trackCount, songs, { platform: source, id, via });
 }
 
 export async function importAccountPlaylist(playlist: CloudPlaylist): Promise<ImportResult> {

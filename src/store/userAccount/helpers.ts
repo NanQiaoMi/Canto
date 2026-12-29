@@ -245,10 +245,8 @@ export function mapPlaylistSongs(rawList: RawPlaylistSong[], source: PlatformTyp
           id: songId,
           title: songName,
           artist: artistName,
-          album: s.album || s.albumName || "精选专辑",
-          duration: s.duration
-            ? Math.round(s.duration > 1000 ? s.duration / 1000 : s.duration)
-            : 240,
+          album: s.album || s.albumName || "",
+          duration: s.duration ? Math.round(s.duration > 1000 ? s.duration / 1000 : s.duration) : 0,
           cover: s.cover || s.picUrl || s.albumPic || "/default-cover.svg",
           source,
           audioUrl:

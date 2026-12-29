@@ -528,7 +528,6 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
 
         {results.length > 0 && (
           <SearchResultsList
-            variant="compact"
             virtualized={featureFlags.virtualListSearch}
             listRef={resultListRef}
             songs={results}

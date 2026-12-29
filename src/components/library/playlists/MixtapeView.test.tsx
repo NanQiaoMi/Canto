@@ -128,6 +128,8 @@ describe("混音带", () => {
   });
 
   it("鼠标拖过 8 像素才算拿起，松手才改顺序，也不会顺带点歌", async () => {
+    // 浏览器里点击紧跟着松手；这里把时钟停住，电脑忙时也一样
+    vi.useFakeTimers();
     await show();
     layRows();
     await pointer(main(0), "pointerdown", 20);
@@ -142,6 +144,7 @@ describe("混音带", () => {
     expect(on.move).toHaveBeenCalledWith(0, 2);
     await act(async () => main(2).click());
     expect(on.play).not.toHaveBeenCalled();
+    vi.runOnlyPendingTimers();
   });
 
   it("拖到一半按 Esc 只放弃拖动，再按一次才离开", async () => {

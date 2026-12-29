@@ -1,7 +1,6 @@
 "use client";
 
 import React, { memo } from "react";
-import { Download, ListPlus, MoreHorizontal, Play, Plus, RotateCw } from "lucide-react";
 import { Song } from "@/types/song";
 import { SongRow, Word, formatArtist, sheetStyles } from "@/components/paper/SideSheet";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
@@ -40,24 +39,6 @@ export function formatSearchDuration(seconds: number): string {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
-export function SearchSourceBadge({ source }: { source?: string }) {
-  if (!source) return null;
-  return (
-    <span className="shrink-0 rounded-control border border-line bg-surface-content px-1.5 py-0.5 text-caption text-fg-secondary">
-      {getSearchSourceLabel(source)}
-    </span>
-  );
-}
-
-export function SearchQualityBadge({ song }: { song: Song }) {
-  const isHiRes = song.title.includes("24bit") || song.format === "flac";
-  return (
-    <span className="shrink-0 rounded-control border border-line bg-surface-content px-1.5 py-0.5 text-caption text-fg-secondary">
-      {isHiRes ? "高解析" : "无损"}
-    </span>
-  );
-}
-
 export interface SearchProviderStatusBarProps {
   providerStatuses: SearchProviderStatus[];
   errorMessage?: string | null;
@@ -83,9 +64,9 @@ export function SearchProviderStatusBar({
   return (
     <div
       data-testid="search-provider-status"
-      className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-line bg-surface-content px-2.5 py-1.5 text-caption text-fg-secondary"
+      className="flex flex-wrap items-baseline gap-x-6 gap-y-2 pb-4 text-[15px] text-soft"
     >
-      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         {attempted.map((p) => (
           <span
             key={p.source}
@@ -94,7 +75,7 @@ export function SearchProviderStatusBar({
                 ? "text-danger"
                 : p.state === "timeout"
                   ? "text-warning"
-                  : "text-fg"
+                  : undefined
             }
           >
             {p.label} {p.state === "ok" ? `${p.count} 条` : p.state === "timeout" ? "超时" : "失败"}
@@ -110,26 +91,11 @@ export function SearchProviderStatusBar({
           <span className="text-fg-tertiary">未配置 {unconfiguredCount} 个</span>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-baseline gap-5 text-ink">
         {attempted.length === 0 && unconfiguredCount > 0 && onOpenSourceConfig && (
-          <button
-            type="button"
-            onClick={onOpenSourceConfig}
-            className="rounded-control border border-line px-2 py-0.5 text-caption text-fg hover:bg-fg/[0.06]"
-          >
-            配置音源
-          </button>
+          <Word onClick={onOpenSourceConfig}>配置音源</Word>
         )}
-        {hasFailure && onRetry && (
-          <button
-            type="button"
-            onClick={onRetry}
-            className="inline-flex items-center gap-1 rounded-control border border-line px-2 py-0.5 text-caption text-fg hover:bg-fg/[0.06]"
-          >
-            <RotateCw className="h-3 w-3" />
-            <span>重试</span>
-          </button>
-        )}
+        {hasFailure && onRetry && <Word onClick={onRetry}>重试</Word>}
       </div>
     </div>
   );
@@ -170,81 +136,6 @@ export function SearchAlternateSourcesDrawer({
       >
         收起
       </button>
-    </div>
-  );
-}
-
-export function SearchRowActions({
-  song,
-  isDownloaded,
-  onPlay,
-  onAddNext,
-  onAddToQueue,
-  onDownload,
-  onContextMenu,
-}: {
-  song: Song;
-  isDownloaded: boolean;
-  onPlay: (song: Song) => void;
-  onAddNext: (song: Song) => void;
-  onAddToQueue: (song: Song) => void;
-  onDownload?: (song: Song) => void;
-  onContextMenu?: (e: React.MouseEvent, song: Song) => void;
-}) {
-  const stop = (e: React.MouseEvent, fn: () => void) => {
-    e.stopPropagation();
-    fn();
-  };
-  const btnCls =
-    "flex h-7 w-7 items-center justify-center rounded-control bg-fg/[0.08] text-fg-secondary transition-colors hover:bg-fg/[0.16] hover:text-fg";
-
-  return (
-    <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-      <button
-        type="button"
-        onClick={(e) => stop(e, () => onPlay(song))}
-        className={btnCls}
-        title="立即播放"
-      >
-        <Play className="h-3.5 w-3.5 fill-current" />
-      </button>
-      <button
-        type="button"
-        onClick={(e) => stop(e, () => onAddNext(song))}
-        className={btnCls}
-        title="下一首放"
-      >
-        <ListPlus className="h-3.5 w-3.5" />
-      </button>
-      <button
-        type="button"
-        onClick={(e) => stop(e, () => onAddToQueue(song))}
-        className={btnCls}
-        title="加到接着放的最后"
-      >
-        <Plus className="h-3.5 w-3.5" />
-      </button>
-      {onDownload && (
-        <button
-          type="button"
-          disabled={isDownloaded}
-          onClick={(e) => stop(e, () => onDownload(song))}
-          className={`${btnCls} disabled:opacity-40`}
-          title={isDownloaded ? "已离线" : "离线下载"}
-        >
-          <Download className="h-3.5 w-3.5" />
-        </button>
-      )}
-      {onContextMenu && (
-        <button
-          type="button"
-          onClick={(e) => stop(e, () => onContextMenu(e, song))}
-          className={btnCls}
-          title="更多操作"
-        >
-          <MoreHorizontal className="h-3.5 w-3.5" />
-        </button>
-      )}
     </div>
   );
 }

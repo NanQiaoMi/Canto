@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Check, Ellipsis, ListPlus, Pencil, Play, Trash2 } from "lucide-react";
+import { Check, Download, Ellipsis, ListPlus, Pencil, Play, Trash2 } from "lucide-react";
 import { Song } from "@/types/song";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
 import { formatSearchDuration, getSearchSourceLabel } from "@/components/search/SearchResultsList";
@@ -28,7 +28,11 @@ export interface LibrarySongRowProps {
   note?: string;
   /** 正在挑歌：点歌名是选上，不是播放。不传就不在挑 */
   isPicked?: boolean;
-  onPick?: (song: Song) => void;
+  /** 按住 Shift 点是选中间一段 */
+  onPick?: (song: Song, isRange: boolean) => void;
+  onDownload?: (song: Song) => void;
+  /** 菜单里这一处才有的几项 */
+  moreItems?: (song: Song) => SongMenuItem[];
 }
 
 /** 单独记住每一行：后面的行一批批补上时，画过的不用重算 */
@@ -44,10 +48,13 @@ export const LibrarySongRow = React.memo(function LibrarySongRow({
   note,
   isPicked,
   onPick,
+  onDownload,
+  moreItems,
 }: LibrarySongRowProps) {
   const isPicking = isPicked !== undefined;
-  const after: SongMenuItem[] = [];
+  const after: SongMenuItem[] = [...(moreItems?.(song) ?? [])];
   if (onEdit) after.push({ label: "编辑", run: () => onEdit(song) });
+  if (onDownload) after.push({ label: "下载到本机", run: () => onDownload(song) });
   if (onRemove) after.push({ label: removeLabel, run: () => onRemove(song) });
   const menu: SongMenuOptions = { after };
   return (
@@ -72,7 +79,7 @@ export const LibrarySongRow = React.memo(function LibrarySongRow({
           type="button"
           data-row-main
           aria-pressed={isPicked}
-          onClick={() => (isPicking ? onPick?.(song) : onPlay(index))}
+          onClick={(event) => (isPicking ? onPick?.(song, event.shiftKey) : onPlay(index))}
           className={`${styles.name} ${isPicking ? styles.wholeRow : ""}`}
         >
           <span className="word-line">{song.title}</span>
@@ -115,6 +122,17 @@ export const LibrarySongRow = React.memo(function LibrarySongRow({
             >
               <ListPlus className="h-4 w-4" />
             </button>
+            {onDownload && (
+              <button
+                type="button"
+                onClick={() => onDownload(song)}
+                className={styles.action}
+                aria-label={`下载 ${song.title}`}
+                title="下载到本机"
+              >
+                <Download className="h-4 w-4" />
+              </button>
+            )}
             {onEdit && (
               <button
                 type="button"
