@@ -134,6 +134,9 @@
     display: none;
   }
   /* 字不变大，手指能按到的地方变大 */
+  .head button {
+    position: relative;
+  }
   .head button::before {
     content: "";
     position: absolute;
