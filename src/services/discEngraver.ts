@@ -259,6 +259,9 @@ export function listenForDisc(songId: string): Promise<boolean> {
   return job;
 }
 
+/** 听过的响度（0 到 255）；没听过或本机没有音频是 null */
+export const peekLoudness = (songId: string): Uint8Array | null => loudness.get(songId) ?? null;
+
 /** 眼前那张大唱片的尺寸，换歌前按它提前刻好；全屏歌词盖在播放页上时，以后来的为准 */
 const stages = new Map<symbol, DiscSize>();
 export function registerStageDisc(size: DiscSize): () => void {

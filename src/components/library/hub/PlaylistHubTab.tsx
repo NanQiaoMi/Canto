@@ -230,6 +230,11 @@ export const PlaylistHubTab: React.FC = () => {
     [playlists, savePlaylists]
   );
 
+  const changePlaylist = (id: string, change: Partial<Playlist>) => {
+    if (kindOf(id) !== "own") return;
+    savePlaylists(playlists.map((item) => (item.id === id ? { ...item, ...change } : item)));
+  };
+
   const resync = async (origin: NonNullable<Playlist["origin"]>) => {
     setIsResyncing(true);
     try {
@@ -273,6 +278,7 @@ export const PlaylistHubTab: React.FC = () => {
         onResync={(origin) => void resync(origin)}
         onDelete={deletePlaylist}
         onRemoveSong={removeSong}
+        onChange={changePlaylist}
         onSay={setSaid}
       />
 

@@ -172,6 +172,12 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+.note {
+  max-width: 34em;
+  overflow-wrap: anywhere;
+  font-size: 17px;
+  line-height: 1.5;
+}
 .soft {
   color: rgb(var(--c-soft));
 }

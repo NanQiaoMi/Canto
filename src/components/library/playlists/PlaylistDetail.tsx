@@ -1,11 +1,17 @@
 "use client";
 
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { EmptyNote } from "@/components/paper/EmptyArt";
 import { sheetStyles, Word } from "@/components/paper/SideSheet";
 import { useGradualCount } from "@/hooks/useGradualCount";
-import { useKnownCovers } from "@/hooks/useMissingCovers";
+import { useSongSounds } from "@/hooks/useSongSounds";
+import { artKindOf, drawnSongs } from "@/lib/library/playlistArt";
+import { restorePlaylists } from "@/lib/library/playlistUndo";
+import { showUndo } from "@/store/actions/undoActions";
+import { hasCover, useKnownCovers } from "@/hooks/useMissingCovers";
+import { DEFAULT_COVER_SRC } from "@/components/shared/ui/CoverImage";
+import { moveSong } from "@/lib/library/mixtape";
 import { downloadPlaylist } from "@/lib/library/playlistExport";
 import { PLAYLIST_PLATFORM_NAMES, type PlaylistPlatform } from "@/lib/playlists/platforms";
 import { useAudioStore } from "@/store/audioStore";
@@ -14,7 +20,9 @@ import { useQueueStore } from "@/store/queueStore";
 import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
 import type { Playlist, Song } from "@/types/song";
 import { LibrarySongRow } from "../hub/LibrarySongRow";
+import { MixtapeView } from "./MixtapeView";
 import { PlaylistCover, playlistCovers } from "./PlaylistCover";
+import { PlaylistCoverPicker } from "./PlaylistCoverPicker";
 import styles from "./Playlists.module.css";
 
 /** library 全部歌曲，downloads 下载好的歌：都是现取的，不能删也不能改 */
@@ -27,9 +35,11 @@ interface PlaylistDetailProps {
   onResync: (origin: NonNullable<Playlist["origin"]>) => void;
   onDelete: (id: string) => void;
   onRemoveSong: (playlistId: string, songId: string) => void;
+  onChange: (id: string, change: Partial<Playlist>) => void;
   onSay: (text: string) => void;
 }
 
+const NO_SONGS: Song[] = [];
 const EMPTY_HINT: Record<PlaylistKind, string> = {
   library: "点「导入音乐」，电脑里的歌就会排在这里。",
   downloads: "下载好的歌会排在这里。",
@@ -44,6 +54,7 @@ export function PlaylistDetail({
   onResync,
   onDelete,
   onRemoveSong,
+  onChange,
   onSay,
 }: PlaylistDetailProps) {
   const { id, title, origin } = playlist;
@@ -66,6 +77,10 @@ export function PlaylistDetail({
 
   const [query, setQuery] = useState("");
   const [isExporting, setExporting] = useState(false);
+  const [isPickingCover, setPickingCover] = useState(false);
+  const tapeWordRef = useRef<HTMLButtonElement>(null);
+  /** 排成两面之前的顺序；null 是没在排 */
+  const [tapeFrom, setTapeFrom] = useState<Song[] | null>(null);
   /** null 是没在挑歌 */
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
 
@@ -134,6 +149,28 @@ export function PlaylistDetail({
       return next;
     });
 
+  const collage = useMemo(() => playlistCovers({ songs }), [songs]);
+  const heard = useMemo(
+    () => (isPickingCover ? drawnSongs("lines", songs).map((index) => songs[index]) : NO_SONGS),
+    [isPickingCover, songs]
+  );
+  const sounds = useSongSounds(heard);
+  const closePicker = useCallback(() => setPickingCover(false), []);
+  const changeCover = (cover: string | null) => {
+    const before = playlist.cover;
+    onChange(id, { cover: cover ?? DEFAULT_COVER_SRC });
+    // 平台带来的封面这里挑不回来，要能反悔
+    if (hasCover(before) && !artKindOf(before)) {
+      showUndo("换掉了原来的封面", () => {
+        restorePlaylists((lists) =>
+          lists.map((item) => (item.id === id ? { ...item, cover: before } : item))
+        );
+      });
+    }
+  };
+
+  const isReordered = tapeFrom?.some(({ id: was }, index) => was !== playlist.songs[index]?.id);
+
   const from =
     origin && (PLAYLIST_PLATFORM_NAMES[origin.platform as PlaylistPlatform] ?? origin.platform);
   const hasSongs = songs.length > 0;
@@ -149,6 +186,9 @@ export function PlaylistDetail({
           <p className={styles.soft}>
             {songs.length} 首{from && `，来自${from}`}
           </p>
+          {playlist.description && !tapeFrom && (
+            <p className={styles.note}>{playlist.description}</p>
+          )}
           <div className={styles.words}>
             {hasSongs && (
               <button
@@ -170,9 +210,32 @@ export function PlaylistDetail({
             {hasSongs && kind !== "downloads" && (
               <Word
                 aria-pressed={picked !== null}
-                onClick={() => setPicked((current) => (current ? null : new Set()))}
+                onClick={() => {
+                  setTapeFrom(null);
+                  setPicked((current) => (current ? null : new Set()));
+                }}
               >
                 选几首
+              </Word>
+            )}
+            {hasSongs && (
+              <Word
+                ref={tapeWordRef}
+                aria-pressed={tapeFrom !== null}
+                onClick={() => {
+                  setPicked(null);
+                  setTapeFrom((current) => (current ? null : playlist.songs));
+                }}
+              >
+                排成两面
+              </Word>
+            )}
+            {kind === "own" && (
+              <Word
+                aria-expanded={isPickingCover}
+                onClick={() => setPickingCover((value) => !value)}
+              >
+                换封面
               </Word>
             )}
             {origin && (
@@ -191,7 +254,18 @@ export function PlaylistDetail({
         </div>
       </header>
 
-      {hasSongs && (
+      {isPickingCover && (
+        <PlaylistCoverPicker
+          playlist={playlist}
+          songs={songs}
+          covers={collage}
+          sounds={sounds}
+          onPick={changeCover}
+          onClose={closePicker}
+        />
+      )}
+
+      {hasSongs && !tapeFrom && (
         <label className={styles.filter}>
           <Search className="h-4 w-4 shrink-0" />
           <input
@@ -228,6 +302,28 @@ export function PlaylistDetail({
           <b>{kind === "library" ? "曲库还是空的" : "这张歌单还没有歌"}</b>
           <span className={styles.soft}>{EMPTY_HINT[kind]}</span>
         </p>
+      ) : tapeFrom ? (
+        <>
+          {isReordered && (
+            <p className={styles.picking}>
+              <span>顺序改过了</span>
+              <Word onClick={() => onChange(id, { songs: tapeFrom })}>恢复原来的顺序</Word>
+            </p>
+          )}
+          <MixtapeView
+            playlist={playlist}
+            songs={songs}
+            currentSongId={currentSongId}
+            canEdit={kind === "own"}
+            onPlay={(index) => playQueue(songs, index)}
+            onMove={(moved, to) => onChange(id, { songs: moveSong(playlist.songs, moved, to) })}
+            onSaveNote={(description) => onChange(id, { description })}
+            onClose={() => {
+              setTapeFrom(null);
+              tapeWordRef.current?.focus();
+            }}
+          />
+        </>
       ) : visible.length === 0 ? (
         <EmptyNote art="lens" title="这张歌单里没有找到" hint="换个词试试。">
           <Word onClick={() => setQuery("")}>看全部</Word>

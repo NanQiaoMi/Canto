@@ -1,0 +1,91 @@
+.picker {
+  container-type: inline-size;
+  min-width: 0;
+  max-width: 920px;
+  margin-top: 28px;
+  padding: 18px 0;
+  border-block: 1px solid rgb(var(--c-ink) / 0.16);
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 22px clamp(14px, 3cqw, 28px);
+}
+@container (max-width: 559px) {
+  .choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-top: 12px;
+  text-align: left;
+}
+/* 选中的那张上面压一道粗线，跟顶栏当前页一个意思 */
+.choice::after {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 5px;
+  content: "";
+  background: rgb(var(--c-spot));
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--touch) ease-out;
+}
+.choice[aria-pressed="true"]::after {
+  transform: none;
+}
+@media (hover: hover) {
+  .choice:hover::after {
+    transform: scaleX(0.3);
+  }
+  .choice[aria-pressed="true"]:hover::after {
+    transform: none;
+  }
+}
+.choice:focus-visible {
+  outline: 3px solid rgb(var(--c-ink));
+  outline-offset: 4px;
+}
+.art {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+.choice b {
+  margin-top: 10px;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.25;
+}
+.note {
+  margin-top: 2px;
+  color: rgb(var(--c-soft));
+  font-size: 13px;
+  line-height: 20px;
+}
+.end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 14px;
+}
+.end p {
+  flex: 1 1 200px;
+  min-width: 0;
+  color: rgb(var(--c-soft));
+}
+@media (prefers-reduced-motion: reduce) {
+  .choice::after {
+    transition: none;
+  }
+}

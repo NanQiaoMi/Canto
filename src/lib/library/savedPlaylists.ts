@@ -1,4 +1,5 @@
 import type { Playlist, Song } from "@/types/song";
+import { artKindOf } from "./playlistArt";
 
 export const PLAYLISTS_KEY = "vibe_custom_playlists_v1";
 /** 存着的歌单被别处改过，歌单页听到后重读 */
@@ -50,6 +51,10 @@ export type PlaylistOrigin = NonNullable<Playlist["origin"]>;
 export const sameOrigin = (a: PlaylistOrigin | undefined, b: PlaylistOrigin): boolean =>
   a?.platform === b.platform && a.id === b.id;
 
+/** 自己做的封面，更新歌单时不能被平台的换掉 */
+const keptCover = (item: Playlist, incoming: string) =>
+  artKindOf(item.cover) ? item.cover : incoming;
+
 /** 同一个平台歌单再导入一次就是更新：换掉歌曲，保留用户改过的名字和位置 */
 export function putImportedPlaylist(
   lists: Playlist[],
@@ -60,7 +65,13 @@ export function putImportedPlaylist(
   if (lists.some((item) => sameOrigin(item.origin, incoming.origin))) {
     return lists.map((item) =>
       sameOrigin(item.origin, incoming.origin)
-        ? { ...item, songs, cover: incoming.cover, origin: incoming.origin, updatedAt: now }
+        ? {
+            ...item,
+            songs,
+            cover: keptCover(item, incoming.cover),
+            origin: incoming.origin,
+            updatedAt: now,
+          }
         : item
     );
   }
