@@ -94,7 +94,7 @@ describe("onlineSupplement", () => {
     expect(candidates.map((c) => c.song.id)).toEqual(["wy-1", "qq-1"]);
     expect(candidates[0].sourceLabel).toBe("网易云");
     expect(candidates[1].sourceLabel).toBe("QQ 音乐");
-    expect(candidates[0].reasonLabel).toContain("同歌手补充");
+    expect(candidates[0].reasonLabel).toMatch(/^也是 .+ 的歌$/);
   });
 
   it("does not query online sources when disabled by toggle", async () => {

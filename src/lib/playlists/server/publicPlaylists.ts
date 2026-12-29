@@ -50,7 +50,11 @@ async function readPages(
   return songs;
 }
 
-export async function readNetease(id: string, cookie = ""): Promise<RawPlaylist> {
+export async function readNetease(
+  id: string,
+  cookie = "",
+  limit = MAX_PLAYLIST_SONGS
+): Promise<RawPlaylist> {
   const detail = await neteaseWeApiRequest(
     "/api/v6/playlist/detail",
     { id, n: 0, s: 0 },
@@ -58,7 +62,9 @@ export async function readNetease(id: string, cookie = ""): Promise<RawPlaylist>
   );
   const playlist = detail.body?.playlist as Json | undefined;
   if (!playlist) throw new PlaylistError("网易云没有给出这个歌单，可能是私密的或已删除");
-  const ids = list(playlist.trackIds).map((track) => text(track.id));
+  const ids = list(playlist.trackIds)
+    .slice(0, limit)
+    .map((track) => text(track.id));
   const songs = await readPages(ids.length, 400, async (offset) => {
     const c = JSON.stringify(
       ids

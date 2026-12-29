@@ -50,6 +50,22 @@ vi.mock("@/store/playlistStore", () => ({
   usePlaylistStore: (selector: (state: { songs: Song[] }) => unknown) => selector({ songs }),
 }));
 
+vi.mock("@/store/actions/candidateActions", () => ({
+  getRecentSongIds: () => [],
+  getSongFeel: () => ({}),
+  collectCandidates: async () => ({
+    candidates: songs.map((song) => ({ song, kind: "library", reason: "" })),
+    problems: [],
+  }),
+  rankMix: async ({ seed }: { seed: Song }) => ({
+    candidates: songs
+      .filter(({ id }) => id !== seed.id)
+      .map((song) => ({ song, kind: "library", reason: "" })),
+    problems: [],
+    reasons: {},
+  }),
+}));
+
 vi.mock("@/store/audioStore", () => ({
   useAudioStore: (selector: (state: { playQueue: typeof mocks.playQueue }) => unknown) =>
     selector({ playQueue: mocks.playQueue }),

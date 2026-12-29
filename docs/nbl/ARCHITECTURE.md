@@ -141,6 +141,13 @@ src/
 - 放歌时开着的脚本错开启动、谁先给出能听的链接用谁；原平台 2 秒没结果就同时换平台找歌名歌手都一致的同一首。
 - 用户导入的脚本（`src/data/lx_sources/import_*`）常带作者密钥，只留在本机，不提交。
 
+### 账号、歌单导入与推荐
+
+- 登录只有一个标准：平台真的认这份凭证（`/api/login/*`、`/api/qq/login/*`）。酷狗、酷我没有能核对的公开接口，只保存 Cookie；汽水未接。连不上平台时不当成登录失效。
+- 公开歌单、榜单在 `src/lib/playlists/server/` 读；分享短链接每一跳都必须还在这几个平台的域名里。导入的歌单存在 `vibe_custom_playlists_v1`，多一个可选的 `origin`，再导入就是更新。
+- 每日推荐和智能混音共用 `src/store/actions/candidateActions.ts` 收集的候选（曲库、账号每日推荐、收藏、听歌记录、歌单、榜单），示例歌不参加；拿给用户前由 `src/services/playability.ts` 逐首试过。
+- 「能放」要排除片段：酷我对收费歌一律返回同一个 11 秒提示音，见 `src/lib/audio/clipCheck.ts`。
+
 ## 4. Store 架构
 
 ### 4.1 Store 分类

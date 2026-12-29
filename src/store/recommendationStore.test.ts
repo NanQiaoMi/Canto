@@ -212,7 +212,7 @@ describe("recommendationStore", () => {
     const onlineItem = result.find((item) => item.song.id === "online-netease-1");
     expect(onlineItem).toBeDefined();
     expect(onlineItem?.song.source).toBe("netease");
-    expect(onlineItem?.reasons[0]?.label).toContain("同歌手补充");
+    expect(onlineItem?.reasons[0]?.label).toContain("也是 Artist A 的歌");
   });
 
   it("skips online candidate supplementation when toggle is turned off", async () => {

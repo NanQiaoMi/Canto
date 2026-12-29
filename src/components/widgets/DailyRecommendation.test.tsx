@@ -35,15 +35,16 @@ vi.mock("@/hooks/useDailyRecommendation", () => ({
     recommendation: [recommendedSong, onlineSubSong],
     isLoading: false,
     refreshRecommendation: vi.fn(),
-    hasRecommendation: true,
-    recommendationGroups: [],
+    failedCount: 2,
+    problems: ["酷狗 TOP500"],
+    switchMode: vi.fn(),
     recommendationMode: {
       id: "morning",
       title: "Morning focus",
       description: "Fresh picks for this part of the day.",
     },
     onlineReasons: {
-      "online-wy-2": "同歌手补充 · M83",
+      "online-wy-2": "也是 M83 的歌",
     },
   }),
 }));
@@ -120,6 +121,8 @@ describe("DailyRecommendation", () => {
 
     expect(html).toContain('data-testid="recommendation-batch-composition"');
     expect(html).toContain("近期没听过");
+    expect(html).toContain("放不了的 2 首没有拿出来");
+    expect(html).toContain("这次没连上的有酷狗 TOP500");
     expect(html).not.toContain("Calibrated");
     expect(html).not.toContain("Anti-Monopoly");
     expect(html).not.toContain("声学能量");
@@ -137,7 +140,7 @@ describe("DailyRecommendation", () => {
     expect(html).toContain('data-testid="recommendation-reason-song-1"');
     expect(html).toContain("常听的歌手");
     expect(html).toContain('data-testid="recommendation-reason-online-wy-2"');
-    expect(html).toContain("同歌手补充 · M83");
+    expect(html).toContain("也是 M83 的歌");
     expect(html).toContain('data-testid="recommendation-source-online-wy-2"');
     expect(html).toContain("，来自网易云");
     expect(html).toContain('aria-label="联网补充"');

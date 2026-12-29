@@ -195,12 +195,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         })),
         {
           label: "每日推荐联网补充",
-          note: "曲库少于 20 首时，从开着的音源补充同歌手或同专辑的歌",
+          note: "从账号的每日推荐、公开榜单和同歌手里找；关掉后只用曲库和歌单里的歌",
           keywords: "在线 recommendation online",
           render: () => (
             <SwitchRow
               label="每日推荐联网补充"
-              note="曲库少于 20 首时，从开着的音源补充同歌手或同专辑的歌"
+              note="从账号的每日推荐、公开榜单和同歌手里找；关掉后只用曲库和歌单里的歌"
               checked={onlineSupplementEnabled}
               onChange={setOnlineSupplementEnabled}
             />

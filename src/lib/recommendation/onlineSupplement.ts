@@ -1,5 +1,7 @@
 import type { Song } from "@/types/song";
 import { SEARCH_PROVIDER_LABELS, isLocalSong, normalizeTrackKey } from "@/lib/search/onlineSearch";
+import { LX_PLATFORM_LABELS } from "@/lib/sources/lx/protocol";
+import { parseLxSongRef } from "@/lib/sources/lx/songId";
 import { isLowQualityOrNoiseTrack } from "@/utils/recommendationLogic";
 import { multiSourceResolver } from "@/services/MultiSourceResolver";
 
@@ -45,6 +47,12 @@ function cleanMeta(value?: string): string {
 export function isOnlineRecommendationSong(song: Pick<Song, "source">): boolean {
   const src = (song.source || "").trim().toLowerCase();
   return src.length > 0 && src !== "local" && src !== "upload" && src !== "recommendation";
+}
+
+/** 洛雪接口取的歌，编号里写着原来是哪个平台的 */
+export function getSongSourceLabel(song: Pick<Song, "id" | "source">): string | null {
+  const platform = parseLxSongRef(song.id, song.source)?.platform;
+  return platform ? LX_PLATFORM_LABELS[platform] : getRecommendationSourceLabel(song.source);
 }
 
 export function getRecommendationSourceLabel(source?: string): string | null {
@@ -186,7 +194,7 @@ export async function fetchOnlineSupplementCandidates(
 
       const sourceLabel = getRecommendationSourceLabel(song.source) ?? song.source;
       const reasonLabel =
-        seed.kind === "artist" ? `同歌手补充 · ${seed.label}` : `同专辑补充 · ${seed.label}`;
+        seed.kind === "artist" ? `也是 ${seed.label} 的歌` : `和《${seed.label}》同一张专辑`;
 
       seenIds.add(song.id);
       seenTrackKeys.add(trackKey);

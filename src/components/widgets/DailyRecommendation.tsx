@@ -15,7 +15,7 @@ import {
 } from "@/components/paper/SideSheet";
 import { useKnownCovers, useMissingCovers } from "@/hooks/useMissingCovers";
 import { buildRecommendationReasonDisplay } from "@/lib/recommendation/reasonDisplay";
-import { getRecommendationSourceLabel } from "@/lib/recommendation/onlineSupplement";
+import { getSongSourceLabel } from "@/lib/recommendation/onlineSupplement";
 import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { usePlaybackClock } from "@/hooks/usePlaybackClock";
@@ -84,11 +84,11 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
     isLoading,
     refreshRecommendation,
     switchMode,
-    hasRecommendation,
-    recommendationGroups,
     recommendationMode,
-    onlineReasons = {},
-  } = useDailyRecommendation();
+    onlineReasons,
+    failedCount,
+    problems,
+  } = useDailyRecommendation(isOpen);
 
   const addToQueue = useQueueStore((state) => state.addToQueue);
   const insertNext = useQueueStore((state) => state.insertNext);
@@ -116,22 +116,14 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
   const isFavorite = (songId: string) => favorites.some((song) => song.id === songId);
   const toggleFavorite = useFavoritesStore((state) => state.toggleFavorite);
 
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const [dismissedSongIds, setDismissedSongIds] = useState<Set<string>>(new Set());
-  const [activeCategory, _setActiveCategory] = useState<string>("all");
   const [pinnedExplanationId, setPinnedExplanationId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
 
-  const visibleRecommendation = useMemo(() => {
-    const filtered = recommendation.filter((song) => !dismissedSongIds.has(song.id));
-    if (activeCategory === "all") return filtered;
-
-    const group = recommendationGroups.find((item) => item.category === activeCategory);
-    if (!group) return filtered;
-
-    const groupIds = new Set(group.songs.map((song) => song.id));
-    return filtered.filter((song) => groupIds.has(song.id));
-  }, [activeCategory, dismissedSongIds, recommendation, recommendationGroups]);
+  const visibleRecommendation = useMemo(
+    () => recommendation.filter((song) => !dismissedSongIds.has(song.id)),
+    [dismissedSongIds, recommendation]
+  );
 
   // 行内实时检索过滤
   const recommendedSongs = useKnownCovers(visibleRecommendation);
@@ -236,20 +228,16 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
   // Sub-tracks (Rank 02 onwards)
   const subTracks = displayedSongs.slice(1);
 
-  const handleRefresh = useCallback(async () => {
-    setIsRefreshing(true);
+  const handleRefresh = useCallback(() => {
     setDismissedSongIds(new Set());
     setPinnedExplanationId(null);
     refreshRecommendation();
-    showToast("已刷新推荐曲目", "success", 2000);
-    setTimeout(() => setIsRefreshing(false), 800);
-  }, [refreshRecommendation, showToast]);
+  }, [refreshRecommendation]);
 
   const handleModeChange = (name: string) => {
     const mode = MODES.find((item) => item.name === name);
     if (!mode) return;
-    switchMode?.(mode);
-    showToast(`已切换到「${mode.name}」模式`, "success", 2000);
+    switchMode(mode);
   };
 
   const handlePlayAll = () => {
@@ -293,7 +281,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
     const now = new Date();
     const dateStr = `${now.getMonth() + 1}月${now.getDate()}日`;
     const modeStr = recommendationMode?.name || "精选";
-    const playlistTitle = `${dateStr} · 每日专属推荐 (${modeStr})`;
+    const playlistTitle = `${dateStr}的每日推荐，${modeStr}`;
 
     try {
       const STORAGE_KEY = "vibe_custom_playlists_v1";
@@ -355,13 +343,17 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
           <span title="这一条给它加的分">{reason.weightLabel}</span>
         </li>
       ))}
-      {!recommendationReasons.get(songId)?.length && <li>联网补充进来的，没有更多理由。</li>}
+      {!recommendationReasons.get(songId)?.length && (
+        <li>{onlineReasons[songId] ?? "没有更多理由。"}</li>
+      )}
     </ul>
   );
 
   const renderSource = (song: Song) => {
-    const label = getRecommendationSourceLabel(song.source);
-    return label && <span data-testid={`recommendation-source-${song.id}`}>，来自{label}</span>;
+    const label = getSongSourceLabel(song);
+    // 理由里已经写了平台（例如「网易云热歌榜」）就不再说一遍
+    if (!label || primaryReasonLabels.get(song.id)?.includes(label)) return null;
+    return <span data-testid={`recommendation-source-${song.id}`}>，来自{label}</span>;
   };
 
   const renderWords = (song: Song) => (
@@ -395,7 +387,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
       full
       actions={
         <>
-          <Word title="换一批（R）" disabled={isRefreshing} onClick={handleRefresh}>
+          <Word title="换一批（R）" disabled={isLoading} onClick={handleRefresh}>
             换一批
           </Word>
           <Word disabled={displayedSongs.length === 0} onClick={handleSaveAsPlaylist}>
@@ -414,13 +406,23 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
       </div>
 
       <div className={`${styles.page} custom-scrollbar`}>
-        {isLoading ? (
-          <Waiting className="text-soft">正在挑今天的歌</Waiting>
-        ) : !hasRecommendation || (!heroSong && !searchQuery) ? (
+        {isLoading && !heroSong && !searchQuery ? (
+          <Waiting className="text-soft">
+            {failedCount > 0 ? `正在挑今天的歌，试过 ${failedCount} 首放不了的` : "正在挑今天的歌"}
+          </Waiting>
+        ) : !heroSong && !searchQuery ? (
           <>
             <EmptyArt kind="record" />
-            <b className={sheetStyles.big}>曲库里还没有歌</b>
-            <p className="mb-5 mt-3 text-soft">导入音乐后，这里会按时段和你常听的歌挑一批。</p>
+            <b className={sheetStyles.big}>
+              {onlineSupplementEnabled ? "没找到能放的歌" : "曲库里还没有歌"}
+            </b>
+            <p className="mb-5 mt-3 text-soft">
+              {!onlineSupplementEnabled
+                ? "导入音乐或歌单，或者在设置里打开「每日推荐联网补充」。"
+                : failedCount > 0
+                  ? `试了 ${failedCount} 首都取不到播放链接。登录账号，或者在「全网搜歌」的音源管理里打开一个洛雪脚本，会好很多。`
+                  : "没连上各平台的榜单，看看网络再试。"}
+            </p>
             <Word onClick={handleRefresh}>再试一次</Word>
           </>
         ) : (
@@ -524,7 +526,12 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
               {subTracks.length === 0 && searchQuery && !heroSong && (
                 <EmptyArt kind="lens" className="mb-2 mt-4 block h-24 w-auto shrink-0" />
               )}
-              {subTracks.length === 0 && (
+              {isLoading && (
+                <Waiting className="py-4 text-soft">
+                  找到 {recommendation.length} 首能放的，还在试别的
+                </Waiting>
+              )}
+              {subTracks.length === 0 && !isLoading && (
                 <p className="py-4 text-soft">
                   {!searchQuery
                     ? "这一批只有一首。"
@@ -538,11 +545,13 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
               <p data-testid="recommendation-batch-composition" className="mb-4 text-soft">
                 共 {displayedSongs.length} 首，约 {Math.round(totalDuration / 60)} 分钟，来自{" "}
                 {batchComposition.artistCount} 位歌手，近期没听过的有{" "}
-                {batchComposition.unplayedCount} 首。
+                {batchComposition.unplayedCount} 首。每一首都先试过能放
+                {failedCount > 0 && `，放不了的 ${failedCount} 首没有拿出来`}。
+                {problems.length > 0 && `这次没连上的有${problems.join("、")}。`}
               </p>
               <SwitchRow
                 label="联网补充"
-                note="曲库少于 20 首时，补充同歌手或同专辑的歌"
+                note="从账号的每日推荐、公开榜单和同歌手里找；关掉后只用曲库和歌单里的歌"
                 checked={onlineSupplementEnabled}
                 onChange={(next) => {
                   setOnlineSupplementEnabled?.(next);
