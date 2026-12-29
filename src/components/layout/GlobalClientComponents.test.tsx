@@ -73,9 +73,6 @@ vi.mock("@/components/shared/AchievementToast", () => ({
 }));
 vi.mock("@/components/interaction/GestureController", () => ({ GestureController: () => null }));
 vi.mock("@/components/interaction/GestureFeedback", () => ({ GestureFeedback: () => null }));
-vi.mock("@/components/widgets/AILinerNotes", () => ({
-  AILinerNotes: () => <div data-testid="ai-liner-notes" />,
-}));
 vi.mock("@/components/layout/TopEdgeSearchTrigger", () => ({ TopEdgeSearchTrigger: () => null }));
 vi.mock("@/components/sources/SourceManagementModal", () => ({
   SourceManagementModal: () => null,
@@ -124,18 +121,6 @@ describe("GlobalClientComponents player routing", () => {
       expect(mocks.audioPlayerUnmounts).toBe(0);
     }
   );
-
-  it("hides the note in the visualizer without touching the audio owner", async () => {
-    mocks.currentView = "visualization";
-    await renderRoot();
-    expect(container.querySelector('[data-testid="ai-liner-notes"]')).toBeNull();
-
-    mocks.currentView = "home";
-    await act(async () => root?.render(<GlobalClientComponents />));
-    expect(container.querySelector('[data-testid="ai-liner-notes"]')).not.toBeNull();
-    expect(mocks.audioPlayerMounts).toBe(1);
-    expect(mocks.audioPlayerUnmounts).toBe(0);
-  });
 
   // 直接打开 /data-manager 时，播放器 effect 若先写默认值，会清掉上次的歌曲和音量。
   it("hydrates persisted stores before any audio player effect can write defaults", async () => {

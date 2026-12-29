@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useLayoutEffect } from "react";
-import { usePathname } from "next/navigation";
 import { AchievementToastContainer } from "@/components/shared/AchievementToast";
 import { useAudioPlayer } from "@/hooks/useAudioPlayer";
 import { useMediaSession } from "@/hooks/useMediaSession";
@@ -13,11 +12,9 @@ import { useStorageDegradedToast } from "@/hooks/useStorageDegradedToast";
 import { bootstrapApp } from "@/lib/bootstrap";
 import { hydrateStores } from "@/lib/bootstrapStores";
 import { compactExistingStorage } from "@/lib/storage/safeStorage";
-import { useUiShellStore } from "@/store/uiShellStore";
 
 import { GestureController } from "@/components/interaction/GestureController";
 import { GestureFeedback } from "@/components/interaction/GestureFeedback";
-import { AILinerNotes } from "@/components/widgets/AILinerNotes";
 import { TopEdgeSearchTrigger } from "@/components/layout/TopEdgeSearchTrigger";
 import { CantoSplashScreen } from "@/components/layout/splash/CantoSplashScreen";
 import { PanelErrorBoundary } from "@/components/shared/PanelErrorBoundary";
@@ -41,13 +38,6 @@ export function GlobalClientComponents() {
   // 白天 / 夜间对曲库同样生效，所以主题在根布局应用
   useDynamicTheme();
   useCoverInk();
-  const pathname = usePathname();
-  const currentView = useUiShellStore((state) => state.currentView);
-  const isDataManagerRoute =
-    pathname === "/data-manager" ||
-    pathname === "/data-manager/" ||
-    pathname?.startsWith("/data-manager/");
-  const isImmersiveVisualization = !isDataManagerRoute && currentView === "visualization";
 
   // 应用初始化时自动自愈清理历史膨胀存储
   useEffect(() => {
@@ -73,7 +63,6 @@ export function GlobalClientComponents() {
       </PanelErrorBoundary>
       <GestureController />
       <GestureFeedback />
-      {!isImmersiveVisualization && <AILinerNotes />}
       {/* 全局唯一音源管理宿主：开合由 sourceConfigStore.isManagementModalOpen 守护。 */}
       <div data-global-host="source-modal">
         <SourceManagementModal />

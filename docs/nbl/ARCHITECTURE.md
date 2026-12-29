@@ -78,7 +78,7 @@ src/
 │   ├── features-v7/           # 特性开关面板：ABLoop, AudioEffects, HealthCheck, Recording, ProfessionalTools
 │   ├── interaction/           # 手势/语音/视觉：GestureController, FingerprintScanner, SpeechSynthesis
 │   ├── audio/                 # 音频控制组件：Equalizer, CrossfadeMixer, SpectrumAnalyzer, TrackCutter
-│   ├── widgets/               # 小部件：AI LinerNotes, 听歌报告(DNAJournal), SleepTimer, 智能混音(SmartMixSessionPanel), GlassRadar
+│   ├── widgets/               # 小部件：听歌报告(DNAJournal), SleepTimer, 智能混音(SmartMixSessionPanel), GlassRadar
 │   ├── shared/                # 共享组件
 │   │   ├── Glass/             # 只有 VirtualList, EmptyState, LoadingSkeleton 在用；Glass* 已停用
 │   │   ├── GlassButton.tsx     # 已停用

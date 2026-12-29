@@ -28,7 +28,6 @@ vi.mock("@/lib/storage/safeStorage", () => ({ compactExistingStorage: vi.fn() })
 vi.mock("@/components/shared/AchievementToast", () => ({ AchievementToastContainer: () => null }));
 vi.mock("@/components/interaction/GestureController", () => ({ GestureController: () => null }));
 vi.mock("@/components/interaction/GestureFeedback", () => ({ GestureFeedback: () => null }));
-vi.mock("@/components/widgets/AILinerNotes", () => ({ AILinerNotes: () => null }));
 vi.mock("@/components/layout/TopEdgeSearchTrigger", () => ({ TopEdgeSearchTrigger: () => null }));
 
 // PanelOrchestrator 只负责面板懒加载；这里只关心它不再挂载宿主。
