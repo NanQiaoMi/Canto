@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { Heart, Play, Plus, Search, Shuffle, X } from "lucide-react";
+import { Play, Plus, Search, Shuffle, X } from "lucide-react";
+import { Waiting } from "@/components/paper/Waiting";
+import { HeartMark } from "@/components/paper/HeartMark";
 import { Button, ListRow, surfaceClassName } from "@/components/ui/base";
 import type { Song } from "@/types/song";
 
@@ -67,6 +69,7 @@ export function Shelf3DTrackPanel({
       )}
       <section
         aria-label={`${title}的曲目`}
+        data-list
         className={`${surfaceClassName("float")} shelf-hud-interactive absolute z-40 flex flex-col p-4 ${
           sidePanel ? "bottom-4 right-4" : "inset-x-0 bottom-0 h-[68dvh] rounded-b-none"
         }`}
@@ -124,7 +127,9 @@ export function Shelf3DTrackPanel({
 
         <div className="custom-scrollbar mt-2 min-h-0 flex-1 overflow-y-auto">
           {status === "loading" ? (
-            <p className="py-12 text-center text-body text-fg-tertiary">正在读取曲目…</p>
+            <Waiting className="justify-center py-12 text-body text-fg-tertiary">
+              正在读取曲目
+            </Waiting>
           ) : status === "error" ? (
             <div className="flex flex-col items-center gap-3 py-12">
               <p className="text-body text-fg-tertiary">曲目没有读取出来</p>
@@ -165,11 +170,9 @@ export function Shelf3DTrackPanel({
                         aria-label={favorite ? `取消收藏 ${song.title}` : `收藏 ${song.title}`}
                         aria-pressed={favorite}
                         onClick={() => onToggleFavorite(song)}
-                        className={`rounded-control p-2 transition-colors hover:bg-fg/[0.06] ${
-                          favorite ? "text-danger" : "text-fg-tertiary hover:text-fg"
-                        }`}
+                        className="rounded-control p-2 text-ink hover:bg-fg/[0.06]"
                       >
-                        <Heart className={`h-4 w-4 ${favorite ? "fill-current" : ""}`} />
+                        <HeartMark isOn={favorite} size={16} />
                       </button>
                     </span>
                   }

@@ -5,6 +5,7 @@ import { UnifiedDataManagerHub } from "@/components/library/UnifiedDataManagerHu
 import { PanelOrchestrator } from "@/components/layout/PanelOrchestrator";
 import { PlayBar } from "@/components/paper/PlayBar";
 import { TopBar } from "@/components/paper/TopBar";
+import { useListKeys } from "@/hooks/useListKeys";
 import { useMissingCovers } from "@/hooks/useMissingCovers";
 import { useRouteArrival, useRouteTravel } from "@/hooks/useRouteTravel";
 import { useRestoreAfterHydration } from "@/hooks/useRestoreAfterHydration";
@@ -14,6 +15,7 @@ import { useUiShellStore } from "@/store/uiShellStore";
 export default function DataManagerPage() {
   const travel = useRouteTravel();
   useRouteArrival("/data-manager");
+  useListKeys(true);
   const [isRestored, setIsRestored] = useState(false);
   useRestoreAfterHydration(useCallback(() => setIsRestored(true), []));
 

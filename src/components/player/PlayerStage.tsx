@@ -1,14 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { EngravedDisc } from "@/components/paper/EngravedDisc";
+import { HeartMark } from "@/components/paper/HeartMark";
 import { PaperLyrics } from "@/components/paper/PaperLyrics";
 import { AppleAudioSourceIndicator } from "@/components/player/AppleAudioSourceIndicator";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
 import { PanelErrorBoundary } from "@/components/shared/PanelErrorBoundary";
 import { GlassRadarWidget } from "@/components/widgets/GlassRadarWidget";
 import { MusicBackstory } from "@/components/widgets/MusicBackstory";
+import { useCoverSwipe } from "@/hooks/useCoverSwipe";
 import { useLoopMode } from "@/hooks/useLoopMode";
 import { useShownSong } from "@/hooks/useShownSong";
 import { useViewportSize } from "@/hooks/useViewportSize";
@@ -31,11 +33,11 @@ function PlaybackErrorStrip() {
     <div role="alert" className={styles.error}>
       <p>{describePlaybackError(error)}</p>
       {error.type === "network" && (
-        <button type="button" onClick={() => window.location.reload()}>
+        <button type="button" onClick={() => window.location.reload()} className="word-line">
           重试
         </button>
       )}
-      <button type="button" onClick={clearError}>
+      <button type="button" onClick={clearError} className="word-line">
         关闭
       </button>
     </div>
@@ -55,6 +57,8 @@ export function PlayerStage() {
   );
   const toggleFavorite = useFavoritesStore((state) => state.toggleFavorite);
   const loop = useLoopMode();
+  const coverRef = useRef<HTMLSpanElement>(null);
+  useCoverSwipe(coverRef, song?.id);
   const [showMore, setShowMore] = useState(false);
 
   const currentSize = (width < PHONE_WIDTH ? 28 : 34) * (lyricSize / DEFAULT_LYRIC_SIZE);
@@ -76,7 +80,7 @@ export function PlayerStage() {
 
       <div data-fly="player-side" className={styles.meta}>
         {song && (
-          <span data-fly="cover" className={styles.cover}>
+          <span key={song.id} ref={coverRef} data-fly="cover" className={styles.cover}>
             <CoverImage
               src={song.cover}
               alt={song.title}
@@ -95,7 +99,7 @@ export function PlayerStage() {
               <AppleAudioSourceIndicator className={styles.quality} />
             </>
           ) : (
-            <Link href="/data-manager" className={styles.pick}>
+            <Link href="/data-manager" className={`word-line ${styles.pick}`}>
               去曲库选一首
             </Link>
           )}
@@ -103,35 +107,50 @@ export function PlayerStage() {
 
         {song && (
           <div className={styles.actions} data-more={showMore || undefined}>
-            <button type="button" aria-pressed={isFavorite} onClick={() => toggleFavorite(song)}>
+            <button
+              type="button"
+              aria-pressed={isFavorite}
+              onClick={() => toggleFavorite(song)}
+              className={`word-line ${styles.like}`}
+            >
+              <HeartMark key={song.id} isOn={isFavorite} size={14} />
               {isFavorite ? "已喜欢" : "喜欢"}
             </button>
-            <button type="button" onClick={() => setFullscreenLyrics(true)}>
+            <button type="button" onClick={() => setFullscreenLyrics(true)} className="word-line">
               全屏歌词
             </button>
-            <button type="button" onClick={() => setCurrentView("visualization")}>
+            <button
+              type="button"
+              onClick={() => setCurrentView("visualization")}
+              className="word-line"
+            >
               可视化
             </button>
-            <button type="button" onClick={() => openPanel("eq")}>
+            <button type="button" onClick={() => openPanel("eq")} className="word-line">
               均衡器
             </button>
             <button
               type="button"
               aria-expanded={showMore}
+              className="word-line"
               onClick={() => setShowMore((open) => !open)}
             >
               {showMore ? "收起" : "更多"}
             </button>
             {showMore && (
               <div className={styles.more}>
-                <button type="button" onClick={() => openPanel("share")}>
+                <button type="button" onClick={() => openPanel("share")} className="word-line">
                   歌词海报
                 </button>
                 <PanelErrorBoundary panelName="Player Widgets" silent>
                   <GlassRadarWidget />
                   <MusicBackstory />
                 </PanelErrorBoundary>
-                <button type="button" onClick={loop.cycle} className={styles.phoneOnly}>
+                <button
+                  type="button"
+                  onClick={loop.cycle}
+                  className={`word-line ${styles.phoneOnly}`}
+                >
                   {loop.label}
                 </button>
               </div>

@@ -11,7 +11,6 @@ import {
   CheckSquare,
   Square,
   Music,
-  Loader2,
   Headphones,
   Search,
   Heart,
@@ -24,6 +23,8 @@ import {
   Flame,
   Zap,
 } from "lucide-react";
+import { Waiting } from "@/components/paper/Waiting";
+import { HeartMark } from "@/components/paper/HeartMark";
 import type { Song } from "@/types/song";
 import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -709,12 +710,9 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
 
                 {/* 列表内容 */}
                 {isLoading ? (
-                  <div className="py-20 flex flex-col items-center justify-center text-fg-tertiary gap-3">
-                    <Loader2 className="w-8 h-8 animate-spin text-success" />
-                    <p className="text-caption font-semibold">
-                      {loadingProgress || "正在拉取全量母带曲目..."}
-                    </p>
-                  </div>
+                  <Waiting className="justify-center py-20 text-body text-fg-tertiary">
+                    {loadingProgress || "正在读取歌单里的歌"}
+                  </Waiting>
                 ) : filteredTracks.length === 0 ? (
                   <div className="py-20 flex flex-col items-center justify-center text-fg-tertiary gap-3">
                     <Music className="w-10 h-10 opacity-25" />
@@ -746,6 +744,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                       return (
                         <div
                           key={`${song.id}-${idx}`}
+                          data-list-row
                           onDoubleClick={() => handlePlaySongAtIndex(song, idx)}
                           onClick={(e) => {
                             if (isMultiSelectMode) {
@@ -822,13 +821,21 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
 
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5">
-                                <span
-                                  className={`text-caption font-semibold truncate ${
+                                {/* 鼠标仍是双击整行播放；这里只接键盘的回车 */}
+                                <button
+                                  type="button"
+                                  data-row-main
+                                  onClick={(e) => {
+                                    if (e.detail !== 0) return;
+                                    e.stopPropagation();
+                                    handlePlaySongAtIndex(song, idx);
+                                  }}
+                                  className={`text-left text-caption font-semibold truncate ${
                                     isCurrent ? "text-success font-bold" : "text-fg"
                                   }`}
                                 >
                                   {song.title}
-                                </span>
+                                </button>
 
                                 <span className="px-1.5 py-0.2 text-caption tabular-nums bg-success/10 text-success border border-success/40 font-bold shrink-0">
                                   SQ
@@ -860,12 +867,10 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                                 e.stopPropagation();
                                 toggleFavorite(song);
                               }}
-                              className={`p-1.5 transition-colors cursor-pointer ${
-                                isFav ? "text-danger" : "text-fg-tertiary hover:text-fg-secondary"
-                              }`}
+                              className="cursor-pointer p-1.5 text-ink"
                               title={isFav ? "取消收藏" : "加入收藏"}
                             >
-                              <Heart className={`w-4 h-4 ${isFav ? "fill-danger" : ""}`} />
+                              <HeartMark isOn={isFav} size={16} />
                             </button>
 
                             {/* 悬停快捷按钮 */}

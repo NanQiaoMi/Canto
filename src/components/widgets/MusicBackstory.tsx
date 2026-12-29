@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { X, RotateCcw } from "lucide-react";
+import { Waiting } from "@/components/paper/Waiting";
 import { useKnowledgeStore } from "@/store/knowledgeStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { useLyricsCoverStore } from "@/store/lyricsCoverStore";
@@ -80,6 +81,7 @@ export const MusicBackstory: React.FC = () => {
       <button
         type="button"
         aria-expanded={isVisible}
+        className="word-line"
         onClick={(e) => {
           const button = e.currentTarget;
           setAnchor((prev) => (prev ? null : button));
@@ -129,7 +131,7 @@ export const MusicBackstory: React.FC = () => {
 
         <div className="flex min-h-[140px] flex-col justify-center py-4">
           {isLoading ? (
-            <p className="text-center text-body text-fg-tertiary">正在生成…</p>
+            <Waiting className="justify-center text-body text-fg-tertiary">正在生成</Waiting>
           ) : activeTab === "backstory" ? (
             <p
               className={

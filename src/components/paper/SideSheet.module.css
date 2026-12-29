@@ -68,6 +68,7 @@
   margin-inline: -40px;
   padding-inline: 40px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-color: rgb(var(--c-ink) / 0.35) transparent;
   scrollbar-width: thin;
 }
@@ -81,8 +82,9 @@
   padding: 18px 0 24px;
 }
 
-/* 动作就是词：粗体加一条横线 */
+/* 动作就是词：粗体加一条横线，悬停时再画一条粗的（app/touch.css） */
 .word {
+  composes: word-line from global;
   flex: none;
   padding: 2px 0;
   font-weight: 700;
@@ -96,8 +98,6 @@
 }
 .now .word:hover {
   color: inherit;
-  border-bottom-width: 4px;
-  margin-bottom: -2px;
 }
 .word:disabled {
   opacity: 0.45;
@@ -210,6 +210,8 @@
 
 /* 每张纸最多一块色块，铺到纸边 */
 .now {
+  /* 专色压在色块上看不清，焦点框用墨色 */
+  --row-line: rgb(var(--c-on-field));
   display: flex;
   flex: none;
   align-items: center;
@@ -251,6 +253,13 @@
 .song {
   height: 70px;
   cursor: pointer;
+}
+/* 用键盘走到这行：内容往里让一点，不压住框线 */
+.song:has(.name:focus-visible) {
+  padding-inline: 12px;
+}
+.song:has(.name:focus-visible) .tools {
+  right: 12px;
 }
 .still {
   cursor: default;

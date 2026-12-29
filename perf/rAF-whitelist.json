@@ -36,13 +36,13 @@
     },
     {
       "file": "src/components/library/hub/PlaylistDetailDrawer.tsx",
-      "line": 83,
+      "line": 84,
       "category": "other",
       "reason": "抽屉打开后一次性布局/滚动测量，单帧触发，无持续循环。"
     },
     {
       "file": "src/components/ai-agent/AIAgentPanel.tsx",
-      "line": 73,
+      "line": 74,
       "category": "other",
       "reason": "面板滚动/高度同步的事件节流，单帧后结束，不产生持续 rAF 链。"
     },

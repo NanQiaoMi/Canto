@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { Waiting } from "@/components/paper/Waiting";
 import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
 import { useAudioStore } from "@/store/audioStore";
 import { formatStorageBytes } from "@/store/useStorageAnalyticsStore";
@@ -329,7 +330,7 @@ export const OfflineDownloadsTab: React.FC = () => {
 
         {/* 已离线列表 */}
         {filteredOffline.length > 0 ? (
-          <div className="max-h-96 overflow-y-auto space-y-1.5 pr-2 custom-scrollbar">
+          <div data-list className="max-h-96 overflow-y-auto space-y-1.5 pr-2 custom-scrollbar">
             {filteredOffline.map((record, idx) => {
               const songItem: Song = {
                 id: record.songId,
@@ -347,6 +348,7 @@ export const OfflineDownloadsTab: React.FC = () => {
               return (
                 <div
                   key={record.songId || idx}
+                  data-list-row
                   className="flex items-center justify-between p-2.5 bg-surface-content hover:bg-ink/[0.06] border border-line hover:border-line transition-all group"
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -399,6 +401,7 @@ export const OfflineDownloadsTab: React.FC = () => {
 
                     <button
                       type="button"
+                      data-row-main
                       onClick={() => playSong(songItem)}
                       className="p-1.5 bg-ink/[0.07] hover:bg-ink hover:text-paper text-fg transition-all cursor-pointer"
                       title="离线秒播"
@@ -421,9 +424,11 @@ export const OfflineDownloadsTab: React.FC = () => {
           </div>
         ) : (
           <div className="py-12 text-center text-fg-tertiary text-caption">
-            {isLoadingRecords
-              ? "正在加载离线曲库..."
-              : "暂无已下载离线的歌曲，在云端歌单或单曲中点击「离线下载」即可高速存入本地。"}
+            {isLoadingRecords ? (
+              <Waiting className="justify-center">正在读取离线的歌</Waiting>
+            ) : (
+              "暂无已下载离线的歌曲，在云端歌单或单曲中点击「离线下载」即可高速存入本地。"
+            )}
           </div>
         )}
       </div>

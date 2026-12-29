@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
+import { Waiting } from "@/components/paper/Waiting";
 import { SideSheet, Word, sheetStyles } from "@/components/paper/SideSheet";
 import { useAIAgentStore } from "@/store/useAIAgentStore";
 import { useAIStore } from "@/store/aiStore";
@@ -190,7 +191,7 @@ export const AIAgentPanel: React.FC<AIAgentPanelProps> = ({ isOpen, onClose }) =
 
       <div ref={scrollContainerRef} onScroll={handleScroll} className={sheetStyles.body}>
         {isSessionLoading ? (
-          <p className="py-6 text-soft">正在打开这段对话……</p>
+          <Waiting className="py-6 text-soft">正在打开这段对话</Waiting>
         ) : (
           messages.map((msg) => (
             <AgentMessageItem

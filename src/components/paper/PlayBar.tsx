@@ -10,8 +10,10 @@ import { useUiShellStore } from "@/store/uiShellStore";
 import { useFavoritesStore } from "@/store/favoritesStore";
 import { useLoopMode } from "@/hooks/useLoopMode";
 import { useABLoopStore } from "@/store/abLoopStore";
+import { useSlow } from "@/hooks/useSlow";
 import { usePlaybackControls } from "@/hooks/usePlaybackControls";
 import { FloatingSpeedControl } from "@/components/player/floating/FloatingSpeedControl";
+import { HeartMark } from "./HeartMark";
 import { PaperIcon } from "./icons";
 import { PaperProgress, PaperTime } from "./PaperProgress";
 import styles from "./PlayBar.module.css";
@@ -101,12 +103,14 @@ export function PlayBar() {
   const isAbLoop = useABLoopStore((state) => state.isEnabled);
   const pointA = useABLoopStore((state) => state.pointA);
   const pointB = useABLoopStore((state) => state.pointB);
+  // 起播很快时不闪「正在加载」，歌手名一直在
+  const isSlow = useSlow(isLoading);
   const travel = useRouteTravel();
   const pathname = usePathname();
 
   if (!currentSong) return null;
 
-  const status = errorMessage ? `播放错误：${errorMessage}` : isLoading ? "正在加载" : null;
+  const status = errorMessage ? `播放错误：${errorMessage}` : isSlow ? "正在加载" : null;
 
   return (
     <aside
@@ -160,9 +164,9 @@ export function PlayBar() {
             aria-label={isFavorite ? "取消喜欢" : "喜欢"}
             title={isFavorite ? "取消喜欢" : "喜欢"}
             onClick={() => toggleFavorite(currentSong)}
-            className={`${styles.icon} ${isFavorite ? "text-spot" : "text-ink/40 hover:text-ink"}`}
+            className={`${styles.icon} text-ink`}
           >
-            <PaperIcon name="heart" />
+            <HeartMark key={currentSong.id} isOn={isFavorite} />
           </button>
           <button
             type="button"

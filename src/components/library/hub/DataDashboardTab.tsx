@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect } from "react";
+import { DrawnRing } from "@/components/paper/Waiting";
+import { useSlow } from "@/hooks/useSlow";
 import { useStorageAnalyticsStore, formatStorageBytes } from "@/store/useStorageAnalyticsStore";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
@@ -37,6 +39,7 @@ export const DataDashboardTab: React.FC<DataDashboardTabProps> = ({
   const healthRadar = useStorageAnalyticsStore((state) => state.healthRadar);
   const diagnostics = useStorageAnalyticsStore((state) => state.diagnostics);
   const isAnalyzing = useStorageAnalyticsStore((state) => state.isAnalyzing);
+  const isSlow = useSlow(isAnalyzing);
   const refreshAnalytics = useStorageAnalyticsStore((state) => state.refreshAnalytics);
   const activeCount = useOfflineDownloadStore((state) => state.activeCount);
   const totalSpeedFormatted = useOfflineDownloadStore((state) => state.totalSpeedFormatted);
@@ -136,8 +139,8 @@ export const DataDashboardTab: React.FC<DataDashboardTabProps> = ({
           disabled={isAnalyzing}
           className="flex shrink-0 items-center gap-1.5 px-3 py-1.5 bg-ink/[0.07] hover:bg-ink/[0.06] text-fg text-caption font-semibold border border-line transition-all disabled:opacity-50 cursor-pointer"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${isAnalyzing ? "animate-spin text-fg" : ""}`} />
-          <span>{isAnalyzing ? "正在诊断..." : "重新体检"}</span>
+          {isSlow ? <DrawnRing size={14} /> : <RefreshCw className="w-3.5 h-3.5" />}
+          <span>{isSlow ? "正在诊断..." : "重新体检"}</span>
         </button>
       </div>
 

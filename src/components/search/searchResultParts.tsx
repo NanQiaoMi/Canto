@@ -324,6 +324,7 @@ export function BestSearchResult({ index, onPlay, ...actions }: CompactRowProps)
   return (
     <div
       data-search-index={index}
+      data-list-row
       onClick={() => onPlay(song)}
       className={`${sheetStyles.now} cursor-pointer`}
     >
@@ -331,7 +332,9 @@ export function BestSearchResult({ index, onPlay, ...actions }: CompactRowProps)
         <CoverImage src={song.cover} alt={song.title} sizes="112px" className="object-cover" />
       </div>
       <div className="min-w-0 flex-1">
-        <b className={sheetStyles.big}>{song.title}</b>
+        <button type="button" data-row-main className={sheetStyles.big}>
+          {song.title}
+        </button>
         <div className="mt-1 truncate">
           {describeSong(song)}，{formatSearchDuration(song.duration)}
         </div>
@@ -339,7 +342,7 @@ export function BestSearchResult({ index, onPlay, ...actions }: CompactRowProps)
           <CompactActions {...actions} />
         </div>
       </div>
-      <button type="button" className={`${sheetStyles.solid} max-md:hidden`}>
+      <button type="button" tabIndex={-1} className={`${sheetStyles.solid} max-md:hidden`}>
         播放
       </button>
     </div>

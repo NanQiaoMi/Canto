@@ -17,10 +17,8 @@ export function TextTabs<T extends string>({ label, value, options, onChange }: 
           type="button"
           aria-pressed={value === id}
           onClick={() => onChange(id)}
-          className={`border-b-[3px] py-1 text-subhead transition-colors ${
-            value === id
-              ? "border-spot font-bold text-ink"
-              : "border-transparent text-soft hover:text-ink"
+          className={`word-line pb-[7px] pt-1 text-subhead transition-colors [--line-at:0px] [--line-color:rgb(var(--c-spot))] ${
+            value === id ? "font-bold text-ink" : "text-soft hover:text-ink"
           }`}
         >
           {text}

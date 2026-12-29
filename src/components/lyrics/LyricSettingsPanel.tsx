@@ -299,7 +299,7 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
                   type="button"
                   aria-pressed={fontFamily === value}
                   onClick={() => setFontFamily(value)}
-                  className={`${styles.font} ${lyricFontClass(value)}`}
+                  className={`word-line ${styles.font} ${lyricFontClass(value)}`}
                 >
                   {label}
                 </button>

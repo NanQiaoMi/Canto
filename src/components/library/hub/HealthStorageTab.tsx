@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import { DrawnRing } from "@/components/paper/Waiting";
+import { useSlow } from "@/hooks/useSlow";
 import { useStorageAnalyticsStore, formatStorageBytes } from "@/store/useStorageAnalyticsStore";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectRemoveSong, selectSongs } from "@/store/selectors/playlistSelectors";
@@ -32,6 +34,7 @@ export const HealthStorageTab: React.FC = () => {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [dedupGroups, setDedupGroups] = useState<Array<{ key: string; songs: Song[] }>>([]);
   const [isScanningDedup, setIsScanningDedup] = useState(false);
+  const isSlow = useSlow(isScanningDedup);
   const [isAutoHealing, setIsAutoHealing] = useState(false);
 
   // 1. 扫描重复曲目
@@ -200,7 +203,7 @@ export const HealthStorageTab: React.FC = () => {
               disabled={isScanningDedup}
               className="flex items-center gap-1 text-caption px-2.5 py-1 bg-ink/[0.07] text-fg border border-line font-semibold hover:bg-ink/[0.06] hover:text-fg transition-all cursor-pointer"
             >
-              <RefreshCw className={`w-3 h-3 ${isScanningDedup ? "animate-spin" : ""}`} />
+              {isSlow ? <DrawnRing size={12} /> : <RefreshCw className="w-3 h-3" />}
               <span>扫描重复曲目</span>
             </button>
           </div>

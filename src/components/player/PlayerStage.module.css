@@ -25,6 +25,8 @@
 }
 .cover {
   position: absolute;
+  z-index: 1;
+  touch-action: pan-y;
   width: 72px;
   height: 72px;
 }
@@ -68,12 +70,15 @@
 .names .quality {
   margin-top: 4px;
 }
-.quality:hover,
-.pick {
+.quality:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.pick {
+.names .pick {
+  width: fit-content;
+  padding-bottom: 2px;
+  overflow: visible;
+  border-bottom: 2px solid;
   font-size: 17px;
   font-weight: 700;
 }
@@ -96,11 +101,14 @@
   font-weight: 700;
   white-space: nowrap;
 }
-.actions button:hover,
-.actions button[aria-pressed="true"],
-.actions button[aria-expanded="true"] {
-  border-bottom-width: 5px;
-  padding-bottom: 0;
+.actions button {
+  --line-height: 5px;
+  --heart: currentColor;
+}
+.like {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 .meta button:focus-visible,
 .meta a:focus-visible {
@@ -110,14 +118,15 @@
   display: none;
 }
 .lyricSettings {
+  composes: word-line from global;
+  --line-height: 3px;
   position: absolute;
   right: 6vw;
   top: 92px;
   z-index: 1;
   color: rgb(var(--c-soft));
   font-size: 14px;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  border-bottom: 1px solid;
 }
 .lyricSettings:hover {
   color: rgb(var(--c-ink));
@@ -251,5 +260,11 @@
     left: 20px;
     right: 20px;
     bottom: 138px;
+  }
+}
+/* 最窄的手机放不下心形，只留字和线 */
+@media (max-width: 359px) {
+  .like > span {
+    display: none;
   }
 }

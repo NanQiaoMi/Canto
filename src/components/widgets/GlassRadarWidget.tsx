@@ -78,6 +78,7 @@ export const GlassRadarWidget: React.FC = () => {
       <button
         type="button"
         aria-expanded={anchor !== null}
+        className="word-line"
         onClick={(e) => {
           const button = e.currentTarget;
           setAnchor((prev) => (prev ? null : button));

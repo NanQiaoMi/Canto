@@ -119,6 +119,8 @@ describe("PlayBar player store identity", () => {
 
     expect(mocks.audioState.currentSong).toBeNull();
     expect(container.textContent).toContain("Player Store Track");
+    // 慢于 0.3 秒才提示
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 320)));
     expect(container.textContent).toContain("正在加载");
     expect(container.querySelector<HTMLInputElement>('[aria-label="播放进度"]')?.value).toBe("42");
     expect(container.querySelector<HTMLButtonElement>('[aria-label="暂停"]')).not.toBeNull();

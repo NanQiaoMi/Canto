@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import { DrawnRing } from "@/components/paper/Waiting";
+import { useSlow } from "@/hooks/useSlow";
 import { useUserAccountStore } from "@/store/userAccountStore";
 import { useSourceConfigStore } from "@/store/sourceConfigStore";
 import { usePlaylistStore } from "@/store/playlistStore";
@@ -39,6 +41,7 @@ export const CloudAssetsTab: React.FC = () => {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [isSyncing, setIsSyncing] = useState(false);
+  const isSlow = useSlow(isSyncing);
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
 
   const [selectedDrawerPlaylist, setSelectedDrawerPlaylist] = useState<DrawerPlaylistInfo | null>(
@@ -149,8 +152,8 @@ export const CloudAssetsTab: React.FC = () => {
             disabled={isSyncing}
             className="flex items-center gap-1.5 px-3.5 py-2 bg-ink/[0.07] hover:bg-ink/[0.06] text-fg text-caption font-semibold border border-line transition-all disabled:opacity-50 cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin text-fg" : ""}`} />
-            <span>{isSyncing ? "全量同步中..." : "一键同步全部云端歌单"}</span>
+            {isSlow ? <DrawnRing size={14} /> : <RefreshCw className="w-3.5 h-3.5" />}
+            <span>{isSlow ? "全量同步中..." : "一键同步全部云端歌单"}</span>
           </button>
 
           <button
@@ -383,12 +386,13 @@ export const CloudAssetsTab: React.FC = () => {
         </div>
 
         {/* 歌曲列表 */}
-        <div className="max-h-80 overflow-y-auto space-y-1.5 pr-2 custom-scrollbar">
+        <div data-list className="max-h-80 overflow-y-auto space-y-1.5 pr-2 custom-scrollbar">
           {filteredSongs.slice(0, 1000).map((song, idx) => {
             const isOffline = isSongOffline(song.id);
             return (
               <div
                 key={song.id || idx}
+                data-list-row
                 className="flex items-center justify-between p-2.5 bg-surface-content hover:bg-ink/[0.06] border border-line hover:border-line transition-all group"
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -434,6 +438,7 @@ export const CloudAssetsTab: React.FC = () => {
 
                   <button
                     type="button"
+                    data-row-main
                     onClick={() => playSong(song)}
                     className="p-1.5 bg-ink/[0.07] hover:bg-ink hover:text-paper text-fg transition-all cursor-pointer"
                     title="立即试听"

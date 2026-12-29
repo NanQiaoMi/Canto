@@ -12,11 +12,13 @@ interface RecordWallProps {
 /** 曲库的另一种看法：每首歌一张印着自己颜色的唱片，点一下就放 */
 export function RecordWall({ songs, currentSongId, onPlay }: RecordWallProps) {
   return (
-    <ul className={styles.wall}>
+    <ul data-list-wall className={styles.wall}>
       {songs.map((song, index) => (
         <li key={song.id}>
           <button
             type="button"
+            data-list-row
+            data-row-main
             aria-label={`播放 ${song.title}`}
             aria-current={song.id === currentSongId ? "true" : undefined}
             title={`${song.title} - ${song.artist}`}

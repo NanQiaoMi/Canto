@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useMemo } from "react";
+import { Waiting } from "@/components/paper/Waiting";
 import { useNetworkAudioCache } from "@/hooks/useNetworkAudioCache";
 import { getAllCachedAudioMeta, CachedNetworkAudioMeta } from "@/services/networkAudioCache";
 import { useAudioStore } from "@/store/audioStore";
@@ -125,7 +126,7 @@ export function OfflineCacheTab() {
         {errorBanner}
         <div className="border-t border-line">
           {isLoading ? (
-            <p className="py-6 text-subhead text-fg-tertiary">正在读取缓存</p>
+            <Waiting className="py-6 text-subhead text-fg-tertiary">正在读取缓存</Waiting>
           ) : cachedSongs.length === 0 && loadError ? (
             // 读失败时不再冒充「还没有缓存」——那是把故障说成了空库。
             <div className="py-6 text-subhead text-fg-tertiary">

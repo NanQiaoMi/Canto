@@ -202,6 +202,7 @@ export function SearchResultsList({
               <div
                 key={getSearchResultKey(song, idx)}
                 data-search-index={idx}
+                data-list-row
                 onClick={() => onPlay(song)}
                 onDoubleClick={() => onPlay(song)}
                 onContextMenu={(e) => onContextMenu?.(e, song)}
@@ -244,7 +245,13 @@ export function SearchResultsList({
                       className="object-cover"
                     />
                   </div>
-                  <span className="truncate text-body font-medium text-fg">{song.title}</span>
+                  <button
+                    type="button"
+                    data-row-main
+                    className="truncate text-left text-body font-medium text-fg"
+                  >
+                    {song.title}
+                  </button>
                   <div className="flex shrink-0 items-center gap-1.5">
                     {showQualityBadge && <SearchQualityBadge song={song} />}
                     <SearchSourceBadge source={song.source} />
@@ -280,7 +287,7 @@ export function SearchResultsList({
                         e.stopPropagation();
                         onArtistClick(song.artist);
                       }}
-                      className="truncate text-left text-caption text-fg-secondary transition-colors hover:text-fg hover:underline"
+                      className="word-line max-w-full truncate pb-0.5 text-left text-caption text-fg-secondary transition-colors [--line-at:0px] [--line-height:2px] hover:text-fg"
                     >
                       {song.artist}
                     </button>

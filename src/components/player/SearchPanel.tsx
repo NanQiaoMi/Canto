@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { Waiting } from "@/components/paper/Waiting";
 import { TextTabs } from "@/components/library/hub/TextTabs";
 import { SideSheet, Word, sheetStyles } from "@/components/paper/SideSheet";
 import { useSearchStore, SearchType, FilterType, SourceTabType } from "@/store/searchStore";
@@ -514,9 +515,7 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
 
       <div className={`${sheetStyles.body} mt-[18px]`}>
         {isSearching && results.length === 0 && (
-          <p role="status" className="py-6 text-soft">
-            正在找
-          </p>
+          <Waiting className="py-6 text-soft">正在找</Waiting>
         )}
 
         {hasQuery && !isSearching && results.length === 0 && (

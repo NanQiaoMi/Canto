@@ -23,12 +23,9 @@ export function LoadingSkeleton({
   };
 
   return (
-    <div className={`space-y-3 ${className}`} role="status" aria-label="加载中">
+    <div className={`late space-y-3 ${className}`} role="status" aria-label="加载中">
       {items.map((i) => (
-        <div
-          key={i}
-          className={`animate-pulse bg-fg/[0.08] motion-reduce:animate-none ${variantStyles[variant]}`}
-        />
+        <div key={i} className={`bg-fg/[0.08] ${variantStyles[variant]}`} />
       ))}
     </div>
   );

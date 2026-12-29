@@ -60,7 +60,7 @@ function ClockLine() {
           minute: "2-digit",
         })}
       </time>
-      <button type="button" onClick={toggle}>
+      <button type="button" onClick={toggle} className="word-line">
         {isNight ? "切到白天" : "切到夜间"}
       </button>
     </div>

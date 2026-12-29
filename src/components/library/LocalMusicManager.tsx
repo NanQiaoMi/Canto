@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { DrawnRing, Waiting } from "@/components/paper/Waiting";
 import { usePlaylistStore } from "@/store/playlistStore";
 import {
   selectImportSongs,
@@ -588,7 +589,6 @@ export const LocalMusicManager: React.FC<LocalMusicManagerProps> = ({
       <div className="flex justify-between items-center">
         <div className="text-fg-secondary">
           本地音乐库: <span className="text-fg font-medium">{localSongs.length}</span> 首
-          {isLoading && <span className="text-fg-tertiary ml-2">(加载中...)</span>}
         </div>
         {localSongs.length > 0 && (
           <button
@@ -603,10 +603,7 @@ export const LocalMusicManager: React.FC<LocalMusicManagerProps> = ({
       {/* Song List */}
       <div>
         {isLoading ? (
-          <div className="text-center py-12 text-fg-tertiary">
-            <div className="w-8 h-8 border-2 border-line-strong border-t-ink rounded-full animate-spin mx-auto mb-4" />
-            <p>正在加载本地音乐...</p>
-          </div>
+          <Waiting className="justify-center py-12 text-fg-tertiary">正在读取本地音乐</Waiting>
         ) : (
           localSongs.slice(0, rowCount).map((song) => (
             <div
@@ -674,9 +671,7 @@ export const LocalMusicManager: React.FC<LocalMusicManagerProps> = ({
                     {pf.status === "pending" && (
                       <div className="w-5 h-5 rounded-full border-2 border-line" />
                     )}
-                    {pf.status === "processing" && (
-                      <div className="w-5 h-5 border-2 border-line-strong border-t-transparent rounded-full animate-spin" />
-                    )}
+                    {pf.status === "processing" && <DrawnRing size={20} />}
                     {pf.status === "done" && (
                       <svg
                         className="w-5 h-5 text-success"

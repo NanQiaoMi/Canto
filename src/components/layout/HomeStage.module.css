@@ -91,6 +91,7 @@
   font-size: 18px;
 }
 .lyrics {
+  composes: word-line from global;
   flex: none;
   padding: 6px 0;
   border-bottom: 2px solid;
@@ -165,11 +166,8 @@
   font-size: 14px;
 }
 .clock button {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.clock button:hover {
-  text-decoration-thickness: 3px;
+  --line-height: 3px;
+  border-bottom: 1px solid;
 }
 @media (max-height: 599px) {
   .next {

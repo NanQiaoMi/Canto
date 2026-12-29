@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { isPhoneSheet, useSheetSwipe } from "@/hooks/useSheetSwipe";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
 import styles from "./SideSheet.module.css";
 
@@ -28,8 +29,19 @@ interface SideSheetProps extends FrameProps {
   width?: number;
 }
 
-function Frame({ title, onClose, actions, header, footer, testId, full, children }: FrameProps) {
+function Frame({
+  title,
+  onClose,
+  actions,
+  header,
+  footer,
+  testId,
+  full,
+  children,
+  isOpenRef,
+}: FrameProps & { isOpenRef: React.RefObject<boolean> }) {
   const ref = useRef<HTMLDivElement>(null);
+  useSheetSwipe(ref, isOpenRef, onClose);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -95,8 +107,13 @@ function Frame({ title, onClose, actions, header, footer, testId, full, children
   );
 }
 
-/** 常用面板共用的纸：从右边滑进来，点旁边或按 Esc 收回，手机上占满整屏 */
+/** 常用面板共用的纸：从右边滑进来，点旁边、按 Esc 或用手指划走都能收回；手机上从下面升起，占满整屏 */
 export function SideSheet({ isOpen, width = 560, ...frame }: SideSheetProps) {
+  const isOpenRef = useRef(isOpen);
+  useEffect(() => {
+    isOpenRef.current = isOpen;
+  }, [isOpen]);
+  const away = isPhoneSheet() ? { x: 0, y: "105%" } : { x: "105%", y: 0 };
   const isStill =
     typeof window !== "undefined" &&
     Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
@@ -109,12 +126,12 @@ export function SideSheet({ isOpen, width = 560, ...frame }: SideSheetProps) {
           <motion.div
             className={styles.slot}
             style={{ "--sheet-width": frame.full ? "100vw" : `${width}px` } as React.CSSProperties}
-            initial={{ x: "105%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "105%" }}
+            initial={away}
+            animate={{ x: 0, y: 0 }}
+            exit={away}
             transition={isStill ? { duration: 0 } : { duration: 0.32, ease: [0.2, 0.8, 0.2, 1] }}
           >
-            <Frame {...frame} />
+            <Frame {...frame} isOpenRef={isOpenRef} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -222,6 +239,7 @@ export function SongRow({
   return (
     <div
       {...rest}
+      data-list-row={rest.onClick ? "" : undefined}
       aria-current={current || undefined}
       className={`${styles.row} ${styles.song} ${rest.onClick ? "" : styles.still}`}
     >
@@ -239,7 +257,7 @@ export function SongRow({
       )}
       <div className={styles.text}>
         {rest.onClick ? (
-          <button type="button" className={styles.name} title={title}>
+          <button type="button" data-row-main className={styles.name} title={title}>
             {title}
           </button>
         ) : (

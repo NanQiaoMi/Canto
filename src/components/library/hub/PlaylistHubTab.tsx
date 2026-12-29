@@ -488,7 +488,7 @@ export const PlaylistHubTab: React.FC = () => {
               </div>
 
               {/* 曲目列表 */}
-              <div className="max-h-80 overflow-y-auto space-y-1.5 pr-2 custom-scrollbar">
+              <div data-list className="max-h-80 overflow-y-auto space-y-1.5 pr-2 custom-scrollbar">
                 {filteredSongs.length > 0 ? (
                   filteredSongs.map((song: Song, idx: number) => {
                     const isSelected = selectedSongIds.has(String(song.id));
@@ -497,6 +497,7 @@ export const PlaylistHubTab: React.FC = () => {
                     return (
                       <div
                         key={song.id || idx}
+                        data-list-row
                         className={`flex items-center justify-between p-2.5 border transition-all ${
                           isSelected
                             ? "bg-info/10 border-info/40"
@@ -542,6 +543,7 @@ export const PlaylistHubTab: React.FC = () => {
                         <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
+                            data-row-main
                             onClick={() => playSong(song)}
                             className="p-1.5 hover:bg-ink/[0.06] text-fg-secondary hover:text-fg transition-colors cursor-pointer"
                             title="试听"

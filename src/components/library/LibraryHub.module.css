@@ -46,8 +46,12 @@
   font-weight: 700;
   color: rgb(var(--c-ink));
 }
-.entry[aria-current] > :first-child {
-  box-shadow: 0 4px 0 rgb(var(--c-spot));
+.entry > :first-child {
+  --line-at: -4px;
+  --line-color: rgb(var(--c-spot));
+}
+.entry[aria-current] > :first-child::after {
+  transform: none;
 }
 .count {
   font-size: 14px;
@@ -102,6 +106,7 @@
 
 /* 歌曲行 */
 .row {
+  --row-outline: 0px;
   display: grid;
   grid-template-columns: 56px minmax(0, 1.5fr) minmax(0, 1fr) 48px auto;
   gap: 18px;
@@ -117,6 +122,8 @@
   background: rgb(var(--c-ink) / 0.06);
 }
 .row[aria-current] {
+  --row-line: #191715;
+  --row-outline: -3px;
   color: rgb(var(--c-on-field));
   background: rgb(var(--c-field));
 }
@@ -156,10 +163,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.name:hover {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
+.name > span {
+  --line-at: 0;
+  --line-height: 3px;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  padding-bottom: 3px;
+  text-overflow: ellipsis;
 }
 .time {
   text-align: right;

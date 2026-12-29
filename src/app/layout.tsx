@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./screenChange.css";
+import "./touch.css";
 import { GlobalClientComponents } from "@/components/layout/GlobalClientComponents";
 import { ThemeBootScript } from "@/components/layout/ThemeBootScript";
 import { CantoSplashBootScript } from "@/components/layout/splash/splashBoot";

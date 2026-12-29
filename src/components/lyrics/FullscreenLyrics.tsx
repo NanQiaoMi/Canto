@@ -118,11 +118,11 @@ export function FullscreenLyrics({ onClose }: { onClose: () => void }) {
             data-fly="lyrics-head"
             className={`${styles.head} ${styles.controls}`}
           >
-            <button type="button" onClick={() => setShowSettings(true)}>
+            <button type="button" onClick={() => setShowSettings(true)} className="word-line">
               歌词设置
             </button>
             {showHint && <p>点歌词跳转，点空白处退出</p>}
-            <button type="button" aria-label="退出全屏歌词" onClick={onClose}>
+            <button type="button" aria-label="退出全屏歌词" onClick={onClose} className="word-line">
               退出
             </button>
           </div>

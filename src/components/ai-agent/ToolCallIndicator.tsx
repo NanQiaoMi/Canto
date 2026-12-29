@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { Waiting } from "@/components/paper/Waiting";
 
 export interface ToolCallIndicatorProps {
   toolName?: string | null;
@@ -23,7 +24,5 @@ const STEPS: Record<string, string> = {
 
 /** AI 现在做到哪一步，用一句话说 */
 export const ToolCallIndicator: React.FC<ToolCallIndicatorProps> = ({ toolName }) => (
-  <p role="status" aria-live="polite" className="shrink-0 py-3 text-soft">
-    {(toolName && STEPS[toolName]) || "正在想"}……
-  </p>
+  <Waiting className="shrink-0 py-3 text-soft">{(toolName && STEPS[toolName]) || "正在想"}</Waiting>
 );

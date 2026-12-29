@@ -1,0 +1,61 @@
+/* 应手：全站能点的东西，悬停和按下是同一种反应（docs/nbl/DESIGN.md） */
+
+/* 能点的字：下划线从左画到右，选中和展开时留住。
+   粗细、颜色、位置可以用 --line-height、--line-color、--line-at 调 */
+:where(.word-line) {
+  position: relative;
+}
+.word-line::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 var(--line-at, -2px);
+  height: var(--line-height, 4px);
+  background: var(--line-color, currentColor);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--touch) ease-out;
+  pointer-events: none;
+}
+.word-line:is([aria-pressed="true"], [aria-expanded="true"])::after {
+  transform: none;
+}
+/* 手指没有悬停，点过之后线不能留在那里 */
+@media (hover: hover) {
+  .word-line:hover::after,
+  button:hover > .word-line::after {
+    transform: none;
+  }
+}
+
+/* 按下时沉 1 像素。用 translate 不用 transform，不会冲掉元素自己的位移 */
+:where(button:not(:disabled), a[href]):active {
+  translate: 0 1px;
+}
+
+/* 等得久才出现的提示：0.3 秒内做完就什么都不闪 */
+.late {
+  animation: late 0.12s linear 0.3s backwards;
+}
+@keyframes late {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 用键盘走到的一行：整行框出来，不只框歌名 */
+[data-list-row] {
+  scroll-margin-block: 12px;
+}
+[data-list-row]:has([data-row-main]:focus-visible) {
+  outline: 3px solid var(--row-line, rgb(var(--c-spot)));
+  outline-offset: var(--row-outline, -3px);
+}
+[data-list-row] [data-row-main]:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .word-line::after {
+    transition: none;
+  }
+}

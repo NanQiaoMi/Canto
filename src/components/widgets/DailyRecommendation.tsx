@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState, useEffect, useCallback, useLayoutEffect, useRef } from "react";
+import { Waiting } from "@/components/paper/Waiting";
 import { TextTabs } from "@/components/library/hub/TextTabs";
 import { EngravedDisc } from "@/components/paper/EngravedDisc";
 import { fitTitle } from "@/components/paper/fitTitle";
@@ -413,7 +414,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
 
       <div className={`${styles.page} custom-scrollbar`}>
         {isLoading ? (
-          <p className="text-soft">正在挑今天的歌。</p>
+          <Waiting className="text-soft">正在挑今天的歌</Waiting>
         ) : !hasRecommendation || (!heroSong && !searchQuery) ? (
           <>
             <b className={sheetStyles.big}>曲库里还没有歌</b>

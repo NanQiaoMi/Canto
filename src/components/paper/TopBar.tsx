@@ -193,7 +193,7 @@ export function TopBar({ page }: TopBarProps) {
               onClick={() => open(entry.target)}
               className={styles.entry}
             >
-              <b>{entry.label}</b>
+              <b className="word-line">{entry.label}</b>
               <span>{entry.desc}</span>
             </button>
           ))}

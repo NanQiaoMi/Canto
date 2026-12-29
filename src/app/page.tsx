@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useUiShellStore } from "@/store/uiShellStore";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
+import { useListKeys } from "@/hooks/useListKeys";
 import { useRestoreAfterHydration } from "@/hooks/useRestoreAfterHydration";
 import { useAmbientMotionGate } from "@/hooks/useAmbientMotionGate";
 import { useRestoreLocalSongDetails } from "@/hooks/useRestoreLocalSongDetails";
@@ -65,6 +66,7 @@ export default function Home() {
 
   // Initialize Global Services & Hooks
   useKeyboardShortcuts();
+  useListKeys();
   useAmbientMotionGate();
   useRestoreLocalSongDetails();
 

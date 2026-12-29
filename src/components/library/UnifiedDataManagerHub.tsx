@@ -234,7 +234,7 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
             onClick={handleClose}
             className={styles.entry}
           >
-            <span>关闭</span>
+            <span className="word-line">关闭</span>
           </button>
         )}
         {LIBRARY_HUB_TAB_DEFS.filter((tab) => tab.id !== "local").map((tab) => (
@@ -245,12 +245,12 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
             onClick={() => handleSelectTab(tab.id)}
             className={styles.entry}
           >
-            <span>{tab.label}</span>
+            <span className="word-line">{tab.label}</span>
             {badges[tab.id] && <span className={styles.count}>{badges[tab.id]}</span>}
           </button>
         ))}
         <button type="button" onClick={() => openPanel("shelf3D")} className={styles.entry}>
-          <span>唱片架</span>
+          <span className="word-line">唱片架</span>
         </button>
         <button
           type="button"

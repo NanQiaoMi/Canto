@@ -146,7 +146,7 @@ export const FloatingSpeedControl: React.FC<FloatingSpeedControlProps> = ({
                 type="button"
                 data-testid="speed-reset-button"
                 onClick={handleReset}
-                className="text-body text-fg-secondary underline underline-offset-4 hover:text-fg"
+                className="word-line border-b text-body text-fg-secondary [--line-height:3px] hover:text-fg"
                 title="恢复为 1.00x 原速"
               >
                 {playbackRate.toFixed(2)}x，恢复原速

@@ -56,6 +56,7 @@ const SongRow = React.memo(function SongRow({
   return (
     <div
       data-library-song-id={song.id}
+      data-list-row
       aria-current={isCurrent ? "true" : undefined}
       className={styles.row}
     >
@@ -63,8 +64,8 @@ const SongRow = React.memo(function SongRow({
         <CoverImage src={song.cover} alt="" fill size="sm" sizes="52px" className="object-cover" />
       </div>
       <div className="min-w-0">
-        <button type="button" onClick={() => onPlay(index)} className={styles.name}>
-          {song.title}
+        <button type="button" data-row-main onClick={() => onPlay(index)} className={styles.name}>
+          <span className="word-line">{song.title}</span>
         </button>
         <p className={styles.soft}>
           {song.artist}

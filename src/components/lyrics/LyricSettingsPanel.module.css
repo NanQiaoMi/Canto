@@ -24,15 +24,15 @@
 }
 .choices button {
   padding-bottom: 2px;
+  --line-at: -4px;
+  --line-color: rgb(var(--c-spot));
   color: rgb(var(--c-soft));
-  border-bottom: 4px solid transparent;
 }
 .choices button:hover {
   color: rgb(var(--c-ink));
 }
 .choices button[aria-pressed="true"] {
   color: rgb(var(--c-ink));
-  border-color: rgb(var(--c-spot));
 }
 .font {
   font-size: 32px;

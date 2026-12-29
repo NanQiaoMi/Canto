@@ -106,10 +106,10 @@ export function PaperLyrics({ song, fontSize, emptyHint }: PaperLyricsProps) {
         <p>{song ? "这首歌还没有歌词" : "还没有播放歌曲"}</p>
         {song && (
           <div>
-            <button type="button" onClick={() => openPanel("lyricsSearch")}>
+            <button type="button" onClick={() => openPanel("lyricsSearch")} className="word-line">
               搜索歌词
             </button>
-            <button type="button" onClick={() => openPanel("lyricsImport")}>
+            <button type="button" onClick={() => openPanel("lyricsImport")} className="word-line">
               手动导入
             </button>
           </div>

@@ -110,7 +110,9 @@
   text-align: left;
 }
 .entry b {
+  --line-at: 0;
   display: block;
+  width: fit-content;
   font-size: 22px;
   font-weight: 900;
   line-height: 1.4;

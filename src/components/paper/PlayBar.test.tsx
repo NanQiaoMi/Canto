@@ -473,6 +473,8 @@ describe("PlayBar", () => {
       const setIsPlaying = vi.spyOn(useAudioStore.getState(), "setIsPlaying");
 
       root = await renderDock(container);
+      // 慢于 0.3 秒才提示
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 320)));
 
       expect(container.textContent).toContain(status);
       expect(useAudioStore.getState().currentSong?.id).toBe(firstSong.id);

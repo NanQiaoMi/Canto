@@ -14,13 +14,14 @@ import {
   CheckSquare,
   Music2,
   FolderHeart,
-  Loader2,
   RefreshCw,
   Flame,
   SlidersHorizontal,
   Lock,
   KeyRound,
 } from "lucide-react";
+import { DrawnRing } from "@/components/paper/Waiting";
+import { useSlow } from "@/hooks/useSlow";
 import type { Song } from "@/types/song";
 import { useAudioStore } from "@/store/audioStore";
 import { useQueueStore } from "@/store/queueStore";
@@ -153,6 +154,7 @@ export const LxMusicSearchTab: React.FC = () => {
   const setSelectedScriptId = useDataManagerStore((state) => state.setSelectedScriptId);
 
   const [isSearching, setIsSearching] = useState(false);
+  const isSlow = useSlow(isSearching);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [providerStatuses, setProviderStatuses] = useState<SearchProviderStatus[]>([]);
   const searchRequestSequence = useRef(0);
@@ -775,8 +777,8 @@ export const LxMusicSearchTab: React.FC = () => {
                     : "bg-ink text-paper font-semibold hover:bg-ink/85 disabled:opacity-50"
                 }`}
               >
-                {isSearching ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-paper" />
+                {isSlow ? (
+                  <DrawnRing size={14} />
                 ) : isCurrentTabLocked ? (
                   <>
                     <Lock className="w-3 h-3" />
@@ -997,10 +999,10 @@ export const LxMusicSearchTab: React.FC = () => {
             data-state="loading"
             role="status"
             aria-live="polite"
-            className="min-h-80 flex flex-col items-center justify-center text-fg-tertiary gap-3 p-6"
+            className="late min-h-80 flex flex-col items-center justify-center text-fg-tertiary gap-3 p-6"
           >
-            <Loader2 className="w-10 h-10 animate-spin text-success" />
-            <p className="text-body font-medium">正在全网检索高保真母带音频资源...</p>
+            <DrawnRing size={36} />
+            <p className="text-body font-medium">正在各个平台找</p>
           </div>
         ) : isCurrentTabLocked ? (
           renderLockedSourceState()

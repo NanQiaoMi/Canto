@@ -1,5 +1,6 @@
 import React from "react";
-import { Activity, Loader2 } from "lucide-react";
+import { Activity } from "lucide-react";
+import { DrawnRing } from "@/components/paper/Waiting";
 import { StatusDot, StatusKind } from "./StatusDot";
 
 export interface HealthRow {
@@ -35,8 +36,8 @@ export function SourceHealthSummary({
           <span className="font-bold text-fg">能不能连上</span>
           {probed === 0 && !isDiagnosing && <span className="text-fg-tertiary">尚未测速</span>}
           {isDiagnosing && (
-            <span className="inline-flex items-center gap-1.5 text-fg-secondary">
-              <Loader2 className="w-3 h-3 animate-spin" />
+            <span className="late inline-flex items-center gap-1.5 text-fg-secondary">
+              <DrawnRing size={14} />
               测速中
             </span>
           )}
