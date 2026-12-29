@@ -71,9 +71,9 @@ src/
 │   ├── paper/                 # 新界面共用件：TopBar, PlayBar, PaperProgress, PaperLyrics, EngravedDisc
 │   ├── player/                # 播放器UI：QueuePanel, SearchPanel, PlayerStage
 │   ├── visualization/         # 当前挂载的 V7 可视化（14 effects）
-│   ├── emotion/               # 情感矩阵：EmotionMatrixView, EmotionVisualizer
+│   ├── emotion/               # 情感矩阵：EmotionMatrixView, EmotionVisualizer（算法在 lib/emotion）
 │   ├── lyrics/                # 歌词系统：FullscreenLyrics, LyricSettingsPanel, 搜索/导入/封面编辑
-│   ├── library/               # 音乐库管理：UnifiedDataManagerHub, SmartPlaylistPanel, BackupRestorePanel, 等
+│   ├── library/               # 音乐库管理：UnifiedDataManagerHub, SmartPlaylistPanel, BackupRestorePanel, shelf/ 唱片架, 等
 │   ├── settings/              # 设置面板：SettingsPanel, AISettingsPanel, KeyboardShortcutsHelp, VisualSettings
 │   ├── features-v7/           # 特性开关面板：ABLoop, AudioEffects, HealthCheck, Recording, ProfessionalTools
 │   ├── interaction/           # 手势/语音/视觉：GestureController, FingerprintScanner, SpeechSynthesis
@@ -86,7 +86,7 @@ src/
 │   │   ├── GlobalPlayerBar.tsx # 已停用，播放条在 paper/PlayBar
 │   │   └── LazyPanel.tsx
 │   ├── social/                # 分享面板
-│   └── stats/                 # 统计数据可视化
+│   └── stats/                 # 年轮、听歌报告小册子（report/，数由 lib/stats/report.ts 算）
 │
 ├── store/                     # 62 个 Zustand Store（见下节）
 ├── lib/

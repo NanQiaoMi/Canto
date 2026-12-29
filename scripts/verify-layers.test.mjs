@@ -12,17 +12,22 @@ const config = require("../config/dependency-cruiser.cjs");
 const CLI = path.join(root, "node_modules", "dependency-cruiser", "bin", "dependency-cruiser.mjs");
 
 function cruise(...args) {
-  return spawnSync(process.execPath, [CLI, "src", "--config", "config/dependency-cruiser.cjs", ...args], {
-    cwd: root,
-    encoding: "utf8",
-  });
+  return spawnSync(
+    process.execPath,
+    [CLI, "src", "--config", "config/dependency-cruiser.cjs", ...args],
+    {
+      cwd: root,
+      encoding: "utf8",
+    }
+  );
 }
 
 describe("dependency-cruiser layering gate (S6-12a)", () => {
   it("passes with 0 errors (npm run verify:layers)", () => {
     const result = cruise("--output-type", "err");
     expect(result.status, result.stdout + result.stderr).toBe(0);
-  }, 120000);
+    // 单独跑约 40 秒；和全量测试一起跑时电脑忙，要给够时间
+  }, 300000);
 
   it("keeps no-circular enforced as an error", () => {
     const circular = config.forbidden.find((rule) => rule.name === "no-circular");
