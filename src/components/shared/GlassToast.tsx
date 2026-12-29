@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { usePathname } from "next/navigation";
 import { Word } from "@/components/paper/SideSheet";
 import { useUiShellStore } from "@/store/uiShellStore";
+import { usePanelStore } from "@/store/panelStore";
 import { useToastStore, type ToastMessage } from "@/store/toastStore";
 import { parseToastMessage, type ToastKind } from "@/lib/toast/toastFormat";
 import { X } from "lucide-react";
@@ -64,10 +65,11 @@ const ToastItem: React.FC<{ toast: ToastMessage }> = ({ toast }) => {
 export const GlassToastContainer: React.FC = () => {
   const toasts = useToastStore((state) => state.toasts);
   // S6-8b：成就 toast 由 AchievementToast 按 variant 渲染；同一队列只由一个宿主展示。
-  // 首页和播放页换歌时整个画面都会换成新歌，不必再弹「正在播放」。
+  // 首页、播放页和唱片钟换歌时整个画面都会换成新歌，不必再弹「正在播放」。
   const isMainPage = usePathname() === "/";
   const isVisualizer = useUiShellStore((state) => state.currentView === "visualization");
-  const isSongOnScreen = isMainPage && !isVisualizer;
+  const isClock = usePanelStore((state) => state.panels.recordClock);
+  const isSongOnScreen = isClock || (isMainPage && !isVisualizer);
   const regularToasts = toasts.filter(
     (toast) =>
       toast.variant !== "achievement" &&

@@ -28,6 +28,7 @@ export const TOOLS_MENU: MenuEntry[] = [
   { label: "均衡器", desc: "10 段频段调节", target: { panel: "eq" } },
   { label: "交叉淡入", desc: "切歌过渡与节拍", target: { panel: "crossfadeMixer" } },
   { label: "睡眠定时", desc: "定时停止播放", target: { panel: "sleepTimer" } },
+  { label: "唱片钟", desc: "唱片当钟面，铺满整屏", target: { panel: "recordClock" } },
   { label: "格式转换", desc: "音频格式转码", target: { panel: "formatConverter" } },
   { label: "整轨切割", desc: "按 CUE 拆分并导出", target: { panel: "trackCutter" } },
   { label: "离线缓存", desc: "本地缓存管理", target: { panel: "offlineCache" } },

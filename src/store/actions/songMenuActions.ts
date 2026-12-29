@@ -1,5 +1,6 @@
 /** 歌曲菜单里的几件事。歌单还是存在曲库「歌单」页用的那一份里，格式不变。 */
 import { sanitizeSongForStorage } from "@/lib/storage/safeStorage";
+import { shownArtist } from "@/lib/library/artistSheet";
 import { PLAYLISTS_RESTORED } from "@/lib/library/playlistUndo";
 import { usePanelStore } from "@/store/panelStore";
 import { usePlaylistStore } from "@/store/playlistStore";
@@ -21,8 +22,15 @@ export function queueLast(song: Song): void {
   showToast(`《${song.title}》加到最后了`, "success");
 }
 
-/** 去搜索面板看这位歌手的歌：曲库里的和网上的都在那里 */
+/** 打开这位歌手的那一页：曲库里的歌都在上面 */
 export function showArtist(name: string): void {
+  shownArtist.set(name);
+  usePanelStore.getState().openPanel("artist");
+}
+
+/** 去搜索面板找这位歌手：网上的歌在那里 */
+export function searchArtist(name: string): void {
+  usePanelStore.getState().closePanel("artist");
   useSearchStore.setState({ query: name, searchType: "artist", page: 1 });
   usePanelStore.getState().openPanel("search");
 }
@@ -48,16 +56,31 @@ function save(lists: Playlist[]): boolean {
 }
 
 export function addToPlaylist(playlistId: string, song: Song): void {
+  addSongsToPlaylist(playlistId, [song]);
+}
+
+/** 一次放进几首；已经在里面的跳过，并说明跳过了几首 */
+export function addSongsToPlaylist(playlistId: string, songs: Song[]): void {
   const lists = readPlaylists();
   const playlist = lists.find((item) => item.id === playlistId);
-  if (!playlist || playlist.songs.some((item) => item.id === song.id)) return;
-  const added = { ...playlist, songs: [...playlist.songs, sanitizeSongForStorage(song)] };
+  if (!playlist) return;
+  const has = new Set(playlist.songs.map(({ id }) => id));
+  const fresh = songs.filter(({ id }) => !has.has(id) && has.add(id));
+  const skipped = songs.length - fresh.length;
+  if (fresh.length === 0) {
+    showToast(`「${playlist.title}」里已经有了`, "info");
+    return;
+  }
+  const added = { ...playlist, songs: [...playlist.songs, ...fresh.map(sanitizeSongForStorage)] };
   if (!save(lists.map((item) => (item === playlist ? added : item)))) return;
-  showUndo(`已加进「${playlist.title}」`, () => {
+  const count = songs.length > 1 ? ` ${fresh.length} 首` : "";
+  const note = skipped > 0 ? `，${skipped} 首本来就在里面` : "";
+  const freshIds = new Set(fresh.map(({ id }) => id));
+  showUndo(`已加进「${playlist.title}」${count}${note}`, () => {
     save(
       readPlaylists().map((item) =>
         item.id === playlistId
-          ? { ...item, songs: item.songs.filter(({ id }) => id !== song.id) }
+          ? { ...item, songs: item.songs.filter(({ id }) => !freshIds.has(id)) }
           : item
       )
     );

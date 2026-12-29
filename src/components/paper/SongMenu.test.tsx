@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { songMenu } from "@/lib/songMenu/songMenu";
 import { touch } from "@/lib/touch/touchForTest";
 import { dismissTopPanel } from "@/store/actions/panelActions";
+import { searchArtist } from "@/store/actions/songMenuActions";
+import { shownArtist } from "@/lib/library/artistSheet";
 import { usePanelStore } from "@/store/panelStore";
 import { useQueueStore } from "@/store/queueStore";
 import { useSearchStore } from "@/store/searchStore";
@@ -76,9 +78,13 @@ describe("SongMenu", () => {
     expect(onPlay).not.toHaveBeenCalled();
   });
 
-  it("看歌手去搜索面板搜这个名字", async () => {
+  it("看歌手打开这位歌手的那一页，从那里再去网上找", async () => {
     await open();
     await pick("看歌手乙");
+    expect(shownArtist.get()).toBe("乙");
+    expect(usePanelStore.getState().panels.artist).toBe(true);
+    await act(async () => searchArtist("乙"));
+    expect(usePanelStore.getState().panels.artist).toBe(false);
     expect(useSearchStore.getState()).toMatchObject({ query: "乙", searchType: "artist" });
     expect(usePanelStore.getState().panels.search).toBe(true);
   });

@@ -54,6 +54,8 @@ export type PanelName =
   | "aiSettings"
   | "aiAgent"
   | "dnaJournal"
+  | "artist"
+  | "recordClock"
   | "shelf3D"
   | "accountCenter"
   | "dataManager";
@@ -93,6 +95,8 @@ export const PANEL_NAMES: readonly PanelName[] = [
   "aiSettings",
   "aiAgent",
   "dnaJournal",
+  "artist",
+  "recordClock",
   "shelf3D",
   "accountCenter",
   "dataManager",
@@ -110,6 +114,7 @@ export const FULLSCREEN_PANELS: readonly PanelName[] = [
   "share",
   "statsAchievements",
   "dnaJournal",
+  "recordClock",
 ];
 
 export function createDefaultPanels(): Record<PanelName, boolean> {

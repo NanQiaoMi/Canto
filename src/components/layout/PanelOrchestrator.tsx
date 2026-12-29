@@ -9,6 +9,8 @@ import { createLazyPanelComponent, LazyPanel, prefetchPanel } from "@/components
 import { PanelRetentionProvider } from "@/components/shared/panelLifecycle";
 import type { PanelKeepAlive } from "@/components/shared/panelLifecycle";
 import { usePanelEscape } from "@/hooks/usePanelEscape";
+import { shownArtist } from "@/lib/library/artistSheet";
+import { searchArtist } from "@/store/actions/songMenuActions";
 
 // ─── Module Factories (Extracted for prefetching) ─────────────────
 const FACTORIES = {
@@ -104,6 +106,8 @@ const FACTORIES = {
     import("@/components/account/MultiPlatformAccountModal").then((m) => ({
       default: m.MultiPlatformAccountModal,
     })),
+  artist: () => import("@/components/artist/ArtistPoster"),
+  recordClock: () => import("@/components/clock/RecordClock"),
   dataManager: () =>
     import("@/components/library/UnifiedDataManagerHub").then((m) => ({
       default: m.UnifiedDataManagerHub,
@@ -149,6 +153,8 @@ export const KEEPALIVE_CONFIG = {
   libraryHealth: "never",
   smartMixSession: "lru",
   dnaJournal: "lru",
+  artist: "lru",
+  recordClock: "never",
   emotionMatrix: "lru",
   aiSettings: "lru",
   aiAgent: "lru",
@@ -205,6 +211,7 @@ export function PanelOrchestrator() {
   const panels = useStoreWithEqualityFn(usePanelStore, (s) => s.panels, shallow);
   const closePanel = usePanelStore((s) => s.closePanel);
   const openPanel = usePanelStore((s) => s.openPanel);
+  const artist = shownArtist.use();
   usePanelEscape();
 
   // LRU order only tracks lru-tier panels; always/never panels never consume a slot
@@ -469,6 +476,19 @@ export function PanelOrchestrator() {
           isOpen={panels.smartMixSession}
           onClose={() => closePanel("smartMixSession")}
           component={PANEL_COMPONENTS.smartMixSession}
+        />
+        <LazyPanel
+          name="artist"
+          isOpen={panels.artist}
+          onClose={() => closePanel("artist")}
+          component={PANEL_COMPONENTS.artist}
+          extraProps={{ artist, onSearch: searchArtist }}
+        />
+        <LazyPanel
+          name="recordClock"
+          isOpen={panels.recordClock}
+          onClose={() => closePanel("recordClock")}
+          component={PANEL_COMPONENTS.recordClock}
         />
         <LazyPanel
           name="dnaJournal"
