@@ -39,6 +39,23 @@
   font-size: 0.56em;
   font-weight: 500;
 }
+/* 选句：自己翻着选，选上的反白印出来 */
+.box[data-picking] {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.box[data-picking] .list {
+  position: relative;
+  padding: 50vh 0.4em;
+  transition: none;
+}
+.line[aria-pressed="true"] {
+  background: rgb(var(--c-ink));
+  box-shadow: 0 0 0 0.14em rgb(var(--c-ink));
+  color: rgb(var(--c-field));
+  opacity: 1;
+}
 .empty {
   display: flex;
   height: 100%;

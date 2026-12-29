@@ -96,6 +96,7 @@ export const OfflineCachePanel: React.FC<OfflineCachePanelProps> = ({ isOpen, on
           className="custom-scrollbar min-h-0 flex-1 pr-3"
           renderItem={(song) => (
             <SongRow
+              song={song}
               title={song.title}
               note={formatArtist(song.artist) + (isSongCached(song.id) ? "，已缓存" : "")}
               cover={song.cover}

@@ -65,6 +65,7 @@ export function JournalDayPanel({ isOpen, onClose }: JournalDayPanelProps) {
         {topSongs.map((song, index) => (
           <SongRow
             key={song.id}
+            song={songs.find((item) => item.id === song.id)}
             noCover
             number={index + 1}
             title={song.title}

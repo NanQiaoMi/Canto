@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { Waiting } from "@/components/paper/Waiting";
 import { HeartMark } from "@/components/paper/HeartMark";
+import { songMenuProps } from "@/lib/songMenu/songMenu";
 import type { Song } from "@/types/song";
 import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -745,6 +746,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                         <div
                           key={`${song.id}-${idx}`}
                           data-list-row
+                          {...songMenuProps(song)}
                           onDoubleClick={() => handlePlaySongAtIndex(song, idx)}
                           onClick={(e) => {
                             if (isMultiSelectMode) {

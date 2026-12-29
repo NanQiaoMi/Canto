@@ -145,6 +145,7 @@ export function SmartMixSessionCard() {
             {sessionSongs.map((song, index) => (
               <SongRow
                 key={song.id}
+                song={song}
                 number={index + 1}
                 title={song.title}
                 note={formatArtist(song.artist)}

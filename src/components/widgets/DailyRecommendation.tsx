@@ -493,6 +493,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
               {subTracks.map((song, index) => (
                 <React.Fragment key={song.id}>
                   <SongRow
+                    song={song}
                     number={index + 2}
                     title={song.title}
                     cover={song.cover}

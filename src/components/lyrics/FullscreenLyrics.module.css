@@ -70,6 +70,13 @@
   border-bottom: 2px solid;
   font-weight: 700;
 }
+.head button:disabled {
+  opacity: 0.45;
+}
+.words {
+  display: flex;
+  gap: 24px;
+}
 .foot {
   bottom: 22px;
 }
@@ -125,6 +132,12 @@
   .head p,
   .time {
     display: none;
+  }
+  /* 字不变大，手指能按到的地方变大 */
+  .head button::before {
+    content: "";
+    position: absolute;
+    inset: -8px -6px;
   }
   .row {
     grid-template-columns: minmax(0, 1fr) auto auto;

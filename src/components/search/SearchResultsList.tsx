@@ -205,6 +205,7 @@ export function SearchResultsList({
                 data-list-row
                 onClick={() => onPlay(song)}
                 onDoubleClick={() => onPlay(song)}
+                data-song-menu=""
                 onContextMenu={(e) => onContextMenu?.(e, song)}
                 className={`group flex cursor-pointer select-none items-center rounded-card px-2 py-2.5 transition-colors ${
                   isSelected

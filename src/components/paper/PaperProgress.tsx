@@ -3,6 +3,7 @@
 import React, { useRef, useState } from "react";
 import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
+import { scrubTime } from "@/lib/disc/scrub";
 import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import { formatTime } from "@/utils/formatTime";
 import { ProgressPeek } from "./ProgressPeek";
@@ -37,11 +38,13 @@ export function PaperProgress({ className = "", loop = null }: PaperProgressProp
   /** 鼠标停着的那个时间点 */
   const [hoverValue, setHoverValue] = useState<number | null>(null);
 
-  const value = dragValue ?? currentTime;
+  // 正拨着唱片：横线跟着手走
+  const scrub = scrubTime.use();
+  const value = dragValue ?? scrub ?? currentTime;
   const percent = (seconds: number) =>
     duration > 0 ? Math.max(0, Math.min(100, (seconds / duration) * 100)) : 0;
 
-  const peek = duration > 0 ? (dragValue ?? hoverValue) : null;
+  const peek = duration > 0 ? (dragValue ?? scrub ?? hoverValue) : null;
 
   const release = () => {
     if (!dragging.current) return;

@@ -53,6 +53,7 @@ export const SongResultCard: React.FC<SongResultCardProps> = React.memo(
 
     return (
       <SongRow
+        song={song}
         title={song.title}
         note={[
           result.isBestMatch && "最像的一首",

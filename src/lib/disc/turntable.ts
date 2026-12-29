@@ -1,5 +1,6 @@
 /** 转一圈的时间。慢到看得清封面，又看得出在转 */
 const TURN_MS = 26_000;
+export const TURN_SECONDS = TURN_MS / 1000;
 /** 从静止到匀速、从匀速到停下 */
 const START_MS = 1200;
 const STOP_MS = 1800;
@@ -15,6 +16,8 @@ let position = 0;
 let rate = 0;
 let target = 0;
 let frame = 0;
+/** 有手按着：先不转，等松开 */
+let isHeld = false;
 
 const apply = (disc: Animation) => {
   if (rate === 0) {
@@ -29,9 +32,13 @@ export function setTurning(isTurning: boolean): void {
   const next = isTurning ? 1 : 0;
   if (next === target) return;
   target = next;
+  if (!isHeld) ramp();
+}
+
+function ramp(): void {
   cancelAnimationFrame(frame);
   const from = rate;
-  const length = Math.abs(target - from) * (isTurning ? START_MS : STOP_MS);
+  const length = Math.abs(target - from) * (target > from ? START_MS : STOP_MS);
   const startedAt = performance.now();
   const step = (now: number) => {
     const done = length === 0 ? 1 : Math.min(1, Math.max(0, now - startedAt) / length);
@@ -43,6 +50,26 @@ export function setTurning(isTurning: boolean): void {
 }
 
 const readPosition = (disc: Animation) => Number(disc.currentTime ?? 0) % TURN_MS;
+
+/** 用手按住转盘。turnBy 是从按住的地方起转过了多少秒，负数是倒着转 */
+export function holdTurntable(): { turnBy: (seconds: number) => void; release: () => void } {
+  const [first] = discs;
+  const start = first ? readPosition(first) : position;
+  isHeld = true;
+  cancelAnimationFrame(frame);
+  rate = 0;
+  discs.forEach(apply);
+  return {
+    turnBy: (seconds) => {
+      position = (((start + seconds * 1000) % TURN_MS) + TURN_MS) % TURN_MS;
+      discs.forEach((disc) => (disc.currentTime = position));
+    },
+    release: () => {
+      isHeld = false;
+      ramp();
+    },
+  };
+}
 
 /** 把一张大唱片放上转盘；换了歌就从正面朝上开始。返回拿下来的函数。 */
 export function putOnTurntable(el: HTMLElement, songId: string): () => void {

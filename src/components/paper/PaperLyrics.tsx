@@ -29,10 +29,12 @@ export interface PaperLyricsProps {
   /** 当前句字号；其余句子整体缩小，不改字号，免得切句时重新折行 */
   fontSize: number;
   emptyHint?: string;
+  /** 正在选句：点一句是选上或放下，不跳转，歌词也停下来由人自己翻 */
+  picking?: { picked: ReadonlySet<number>; onToggle: (index: number) => void };
 }
 
 /** 播放页与全屏歌词共用的滚动歌词。点一句跳到那一句；点空白处由外层决定做什么。 */
-export function PaperLyrics({ song, fontSize, emptyHint }: PaperLyricsProps) {
+export function PaperLyrics({ song, fontSize, emptyHint, picking }: PaperLyricsProps) {
   const seekTo = useAudioStore((state) => state.seekTo);
   const openPanel = usePanelStore((state) => state.openPanel);
   const isLive = usePlayerStore((state) => state.currentSong?.id === song?.id);
@@ -63,6 +65,7 @@ export function PaperLyrics({ song, fontSize, emptyHint }: PaperLyricsProps) {
   // 声音已经换歌、画面还没换的那一瞬间，停在原来那句，别跳回开头
   const [heldIndex, setHeldIndex] = useState(liveIndex);
   if (isLive && heldIndex !== liveIndex) setHeldIndex(liveIndex);
+  const isPicking = picking !== undefined;
   const isShort = lines.length <= SHORT_LINES;
   const index = isShort ? Math.max(0, heldIndex) : heldIndex;
 
@@ -90,14 +93,38 @@ export function PaperLyrics({ song, fontSize, emptyHint }: PaperLyricsProps) {
     list.style.transform = transform;
   }, [index, isShort]);
 
-  useLayoutEffect(place, [place, lines]);
+  useLayoutEffect(() => {
+    if (!isPicking) place();
+  }, [place, lines, isPicking]);
+
+  // 开始选句：换成能自己滚动的列表，停在刚才看的地方；选完直接回到当前句
+  const startIndex = useRef(0);
+  useLayoutEffect(() => {
+    startIndex.current = Math.max(0, index);
+  });
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const list = listRef.current;
+    if (!isPicking || !box || !list) return;
+    const line = list.children[startIndex.current] as HTMLElement | undefined;
+    isPlaced.current = false;
+    list.style.transform = "";
+    if (line) {
+      box.scrollTop = line.offsetTop + line.offsetHeight / 2 - box.clientHeight * ANCHOR;
+      line.focus({ preventScroll: true });
+    }
+    return () => {
+      box.scrollTop = 0;
+    };
+  }, [isPicking]);
   // 译文开关、字号、窗口变化都会改变高度，跟着重新对位
   useEffect(() => {
+    if (isPicking) return;
     const observer = new ResizeObserver(place);
     if (boxRef.current) observer.observe(boxRef.current);
     if (listRef.current) observer.observe(listRef.current);
     return () => observer.disconnect();
-  }, [place, lines]);
+  }, [place, lines, isPicking]);
 
   const align = lyricAlignClass(alignment);
 
@@ -128,6 +155,8 @@ export function PaperLyrics({ song, fontSize, emptyHint }: PaperLyricsProps) {
       ref={boxRef}
       className={`${styles.box} ${lyricFontClass(fontFamily)}`}
       data-short={isShort || undefined}
+      data-picking={isPicking || undefined}
+      data-list={isPicking || undefined}
     >
       <div
         ref={listRef}
@@ -136,24 +165,27 @@ export function PaperLyrics({ song, fontSize, emptyHint }: PaperLyricsProps) {
       >
         {lines.map((line, i) => {
           const isActive = i === index;
+          const isPicked = picking?.picked.has(i) ?? false;
           return (
             <button
               key={`${line.time}-${i}`}
               type="button"
-              tabIndex={-1}
+              tabIndex={isPicking && i === Math.max(0, index) ? 0 : -1}
+              aria-pressed={isPicking ? isPicked : undefined}
+              data-list-row={isPicking ? "" : undefined}
               data-lyric-line
               data-active={isActive}
               data-fly={isActive ? "line" : undefined}
-              title="跳到这一句"
-              onClick={() => seekTo(line.time)}
+              title={isPicking ? undefined : "跳到这一句"}
+              onClick={() => (picking ? picking.onToggle(i) : seekTo(line.time))}
               className={`${styles.line} ${align}`}
               style={{
                 transform: isActive ? undefined : `scale(${INACTIVE_LINE_SCALE})`,
                 transformOrigin: alignment,
-                color: isActive ? activeColor : restColor,
+                color: isPicked ? undefined : isActive ? activeColor : restColor,
                 // 投影是给彩色字衬底用的；默认的墨色字印在纸上，不需要
                 textShadow:
-                  isActive && activeColor && textShadow
+                  isActive && !isPicked && activeColor && textShadow
                     ? `0 0 ${shadowBlur}px ${shadowColor}`
                     : undefined,
                 WebkitTextStroke:
@@ -162,7 +194,9 @@ export function PaperLyrics({ song, fontSize, emptyHint }: PaperLyricsProps) {
             >
               <span>{line.original}</span>
               {showTranslation && line.translation && (
-                <small style={{ color: isActive ? subColor : undefined }}>{line.translation}</small>
+                <small style={{ color: isActive && !isPicked ? subColor : undefined }}>
+                  {line.translation}
+                </small>
               )}
               {showTransliteration && line.transliteration && <small>{line.transliteration}</small>}
             </button>

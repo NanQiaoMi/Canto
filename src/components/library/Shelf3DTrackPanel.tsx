@@ -6,6 +6,7 @@ import { Waiting } from "@/components/paper/Waiting";
 import { HeartMark } from "@/components/paper/HeartMark";
 import { Button, ListRow, surfaceClassName } from "@/components/ui/base";
 import { EmptyArt } from "@/components/paper/EmptyArt";
+import { songMenuProps } from "@/lib/songMenu/songMenu";
 import type { Song } from "@/types/song";
 
 interface Shelf3DTrackPanelProps {
@@ -148,39 +149,42 @@ export function Shelf3DTrackPanel({
               const isCurrent = currentSongId === song.id;
               const favorite = isFavorite(song.id);
               return (
-                <ListRow
-                  key={`${song.id}-${index}`}
-                  // 上千首时跳过屏幕外的行，避免打开列表时卡顿
-                  className={`[contain-intrinsic-size:auto_56px] [content-visibility:auto] ${
-                    isCurrent ? "bg-field before:hidden [&_*]:!text-field-on" : "hover:bg-fg/[0.06]"
-                  }`}
-                  title={song.title}
-                  subtitle={isCurrent && isPlaying ? `正在播放 · ${song.artist}` : song.artist}
-                  active={isCurrent}
-                  onClick={() => onPlay(songs, song)}
-                  leading={
-                    <img
-                      src={song.cover || "/default-cover.svg"}
-                      alt=""
-                      loading="lazy"
-                      className="h-10 w-10 rounded-control object-cover"
-                    />
-                  }
-                  trailing={
-                    <span className="flex items-center gap-1 tabular-nums">
-                      {formatDuration(song.duration)}
-                      <button
-                        type="button"
-                        aria-label={favorite ? `取消收藏 ${song.title}` : `收藏 ${song.title}`}
-                        aria-pressed={favorite}
-                        onClick={() => onToggleFavorite(song)}
-                        className="rounded-control p-2 text-ink hover:bg-fg/[0.06]"
-                      >
-                        <HeartMark isOn={favorite} size={16} />
-                      </button>
-                    </span>
-                  }
-                />
+                <div key={`${song.id}-${index}`} {...songMenuProps(song)}>
+                  <ListRow
+                    // 上千首时跳过屏幕外的行，避免打开列表时卡顿
+                    className={`[contain-intrinsic-size:auto_56px] [content-visibility:auto] ${
+                      isCurrent
+                        ? "bg-field before:hidden [&_*]:!text-field-on"
+                        : "hover:bg-fg/[0.06]"
+                    }`}
+                    title={song.title}
+                    subtitle={isCurrent && isPlaying ? `正在播放 · ${song.artist}` : song.artist}
+                    active={isCurrent}
+                    onClick={() => onPlay(songs, song)}
+                    leading={
+                      <img
+                        src={song.cover || "/default-cover.svg"}
+                        alt=""
+                        loading="lazy"
+                        className="h-10 w-10 rounded-control object-cover"
+                      />
+                    }
+                    trailing={
+                      <span className="flex items-center gap-1 tabular-nums">
+                        {formatDuration(song.duration)}
+                        <button
+                          type="button"
+                          aria-label={favorite ? `取消收藏 ${song.title}` : `收藏 ${song.title}`}
+                          aria-pressed={favorite}
+                          onClick={() => onToggleFavorite(song)}
+                          className="rounded-control p-2 text-ink hover:bg-fg/[0.06]"
+                        >
+                          <HeartMark isOn={favorite} size={16} />
+                        </button>
+                      </span>
+                    }
+                  />
+                </div>
               );
             })
           )}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { cancelRaf, requestRaf } from "@/lib/perf/rafScheduler";
+import { sendMenuEvent } from "@/lib/songMenu/longPress";
 
 export interface RowDrag {
   from: number;
@@ -65,6 +66,7 @@ export function useRowDrag({
     let press: { x: number; y: number; from: number; grab: number } | null = null;
     let active: RowDrag | null = null;
     let isSettling = false;
+    let hasMoved = false;
     let pointerY = 0;
     let frame = 0;
     let lastTick = 0;
@@ -129,6 +131,7 @@ export function useRowDrag({
     const begin = () => {
       if (!press) return;
       active = { from: press.from, to: press.from };
+      hasMoved = false;
       setDrag(active);
       place();
       lastTick = 0;
@@ -214,6 +217,9 @@ export function useRowDrag({
           // 拿起来之后既不滚动列表，也不把整张纸划走
           move.preventDefault();
           move.stopPropagation();
+          if (Math.hypot(point.clientX - press.x, point.clientY - press.y) > DRAG_PX) {
+            hasMoved = true;
+          }
           place();
         } else if (Math.hypot(point.clientX - press.x, point.clientY - press.y) > DRAG_PX) {
           drop();
@@ -222,7 +228,10 @@ export function useRowDrag({
       const handleEnd = (end: TouchEvent) => {
         if (!active) return drop();
         end.preventDefault();
+        const at = press;
         finish(end.type === "touchend");
+        // 拿起来又原地放下：是想看这首歌的菜单
+        if (at && !hasMoved && end.type === "touchend") sendMenuEvent(target, at.x, at.y);
       };
       // 挂在手指按着的元素上：滚远了它会被列表收走，但触摸事件仍然只发给它
       target.addEventListener("touchmove", handleMove as EventListener, { passive: false });

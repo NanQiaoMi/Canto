@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { isScrubbing } from "@/lib/disc/scrub";
 import { hasOpenPanel } from "@/lib/panels/panelExclusivity";
 import { usePanelStore } from "@/store/panelStore";
 
@@ -21,7 +22,8 @@ export function TopEdgeSearchTrigger() {
       dwell = undefined;
     };
     const handleMouseMove = (e: MouseEvent) => {
-      if (e.clientY > 15 || isBlocked) cancelDwell();
+      // 按着拖东西（拨唱片、拖歌）经过上沿也不算
+      if (e.clientY > 15 || e.buttons !== 0 || isBlocked) cancelDwell();
       else dwell ??= setTimeout(() => openPanel("search"), DWELL_MS);
     };
 
@@ -37,7 +39,7 @@ export function TopEdgeSearchTrigger() {
     const handleTouchMove = (e: TouchEvent) => {
       if (touchStartYRef.current !== null && e.touches.length > 0) {
         const deltaY = e.touches[0].clientY - touchStartYRef.current;
-        if (deltaY > 30 && !isBlocked) {
+        if (deltaY > 30 && !isBlocked && !isScrubbing()) {
           openPanel("search");
           touchStartYRef.current = null;
         }

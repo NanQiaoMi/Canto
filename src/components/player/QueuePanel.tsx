@@ -34,6 +34,11 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({ isOpen, onClose }) => {
   const currentIndex = useQueueStore((state) => state.currentIndex);
   const reorderQueue = useQueueStore((state) => state.reorderQueue);
   const moveToNext = useQueueStore((state) => state.moveToNext);
+  const queueLength = useQueueStore((state) => state.queue.length);
+  const moveToLast = useCallback(
+    (index: number) => reorderQueue(index, queueLength - 1),
+    [reorderQueue, queueLength]
+  );
   const currentSong = usePlayerStore((state) => state.currentSong);
   const playSong = useAudioStore((state) => state.playSong);
   const setQueue = useQueueStore((state) => state.setQueue);
@@ -228,6 +233,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({ isOpen, onClose }) => {
             onPlay={handlePlay}
             onRemove={removeFromQueueWithUndo}
             onMoveNext={moveToNext}
+            onMoveLast={moveToLast}
             onReorder={reorderQueue}
           />
         )}

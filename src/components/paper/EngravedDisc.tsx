@@ -2,9 +2,11 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePlaybackProgress } from "@/components/paper/PaperProgress";
+import { useDiscScrub } from "@/hooks/useDiscScrub";
 import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import { BLANK_PATH, drawIn, isNewDisc, type DrawIn } from "@/lib/disc/drawIn";
 import { gapFor } from "@/lib/disc/engrave";
+import { scrubTime } from "@/lib/disc/scrub";
 import { putOnTurntable, setTurning } from "@/lib/disc/turntable";
 import { whenScreenSettled } from "@/lib/theme/screenChange";
 import {
@@ -17,6 +19,8 @@ import {
   type DiscSong,
   type EngravedDisc as Engraved,
 } from "@/services/discEngraver";
+import { usePlayerStore } from "@/store/playerStore";
+import { formatTime } from "@/utils/formatTime";
 import styles from "./EngravedDisc.module.css";
 
 /** 再大的屏幕也只刻到这么细 */
@@ -43,10 +47,12 @@ export interface EngravedDiscProps {
 /** 还没播到的部分是纸色。面积和线的长度成正比，所以半径按平方根缩 */
 function Unprinted() {
   const { currentTime, duration } = usePlaybackProgress();
-  const played = duration > 0 ? Math.min(1, currentTime / duration) : 0;
+  const scrub = scrubTime.use();
+  const played = duration > 0 ? Math.min(1, (scrub ?? currentTime) / duration) : 0;
   return (
     <span
       className={styles.unprinted}
+      data-held={scrub !== null || undefined}
       style={{ transform: `scale(${Math.sqrt(1 - played).toFixed(4)})` }}
     />
   );
@@ -58,6 +64,19 @@ function Turntable({ id, disc }: { id: string; disc: React.RefObject<HTMLElement
   useEffect(() => setTurning(isPlaying), [isPlaying]);
   useLayoutEffect(() => (disc.current ? putOnTurntable(disc.current, id) : undefined), [disc, id]);
   return null;
+}
+
+/** 抓着边缘转来快退快进，中间写着转到了哪儿 */
+function Scrub({ id, disc }: { id: string; disc: React.RefObject<HTMLElement | null> }) {
+  const isLoaded = usePlayerStore((state) => state.currentSong?.id === id);
+  useDiscScrub(disc, isLoaded);
+  const time = scrubTime.use();
+  if (!isLoaded || time === null) return null;
+  return (
+    <span className={styles.time} aria-hidden="true">
+      {formatTime(time)}
+    </span>
+  );
 }
 
 /** 一首歌的唱片：一根线刻出它的封面（画法见 lib/disc/engrave.ts） */
@@ -183,6 +202,8 @@ export function EngravedDisc({
     <span
       ref={rootRef}
       className={`${styles.disc} ${className}`}
+      data-stage={stage || undefined}
+      data-full={full || undefined}
       style={!stage && field ? ({ "--disc": field } as React.CSSProperties) : undefined}
       {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
     >
@@ -199,6 +220,7 @@ export function EngravedDisc({
         </svg>
       )}
       {stage && <Turntable id={id} disc={canvasRef} />}
+      {stage && <Scrub id={id} disc={rootRef} />}
     </span>
   );
 }

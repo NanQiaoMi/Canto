@@ -4,6 +4,8 @@ import React, { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { isPhoneSheet, useSheetSwipe } from "@/hooks/useSheetSwipe";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
+import { songMenuProps, type SongMenuOptions } from "@/lib/songMenu/songMenu";
+import type { Song } from "@/types/song";
 import styles from "./SideSheet.module.css";
 
 const FOCUSABLE =
@@ -222,6 +224,9 @@ interface SongRowProps extends React.HTMLAttributes<HTMLDivElement> {
   meta?: React.ReactNode;
   /** 移上去时换成的几个词 */
   tools?: React.ReactNode;
+  /** 这一行是哪首歌：给了就有右键菜单 */
+  song?: Song;
+  menu?: SongMenuOptions;
 }
 
 /** 一首歌一行。整行可点；键盘走到歌名上按回车是一样的 */
@@ -234,10 +239,13 @@ export function SongRow({
   number,
   meta,
   tools,
+  song,
+  menu,
   ...rest
 }: SongRowProps) {
   return (
     <div
+      {...(song && songMenuProps(song, menu))}
       {...rest}
       data-list-row={rest.onClick ? "" : undefined}
       aria-current={current || undefined}

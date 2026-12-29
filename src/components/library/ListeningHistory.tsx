@@ -115,6 +115,7 @@ function Rankings() {
           songRanking.map((record, index) => (
             <SongRow
               key={record.songId}
+              song={record.song}
               number={index + 1}
               title={record.song.title}
               note={`${formatArtist(record.song.artist)}，共 ${formatDuration(record.totalListenTime)}`}

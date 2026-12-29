@@ -21,6 +21,7 @@ import { AILinerNotes } from "@/components/widgets/AILinerNotes";
 import { TopEdgeSearchTrigger } from "@/components/layout/TopEdgeSearchTrigger";
 import { CantoSplashScreen } from "@/components/layout/splash/CantoSplashScreen";
 import { PanelErrorBoundary } from "@/components/shared/PanelErrorBoundary";
+import { SongMenu } from "@/components/paper/SongMenu";
 import { SourceManagementModal } from "@/components/sources/SourceManagementModal";
 import { GlassToastContainer } from "@/components/shared/GlassToast";
 
@@ -67,6 +68,9 @@ export function GlobalClientComponents() {
           <GlassToastContainer />
         </PanelErrorBoundary>
       </div>
+      <PanelErrorBoundary panelName="Song Menu" silent>
+        <SongMenu />
+      </PanelErrorBoundary>
       <GestureController />
       <GestureFeedback />
       {!isImmersiveVisualization && <AILinerNotes />}

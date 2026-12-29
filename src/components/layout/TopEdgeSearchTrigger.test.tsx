@@ -44,6 +44,15 @@ describe("TopEdgeSearchTrigger", () => {
     vi.useRealTimers();
   });
 
+  it("ignores a drag that runs along the top edge", async () => {
+    vi.useFakeTimers();
+    await act(async () => root.render(<TopEdgeSearchTrigger />));
+    window.dispatchEvent(new MouseEvent("mousemove", { clientY: 5, buttons: 1 }));
+    await act(async () => vi.advanceTimersByTime(400));
+    expect(usePanelStore.getState().panels.search).toBe(false);
+    vi.useRealTimers();
+  });
+
   it("ignores a mouse that only passes the top edge", async () => {
     vi.useFakeTimers();
     await act(async () => root.render(<TopEdgeSearchTrigger />));

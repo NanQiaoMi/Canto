@@ -10,9 +10,18 @@ import { useIdleHide } from "@/hooks/useIdleHide";
 import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import { useShownSong } from "@/hooks/useShownSong";
 import { useViewportSize } from "@/hooks/useViewportSize";
+import { isScrubbing } from "@/lib/disc/scrub";
 import { computeFullscreenLyricSize } from "@/lib/lyrics/lyricLayout";
+import {
+  POSTER_LINES_MAX,
+  linesForPoster,
+  posterLines,
+  textOfPicked,
+} from "@/lib/lyrics/pickedLines";
 import { isAnyPanelOpen } from "@/store/actions/shellActions";
+import { toast } from "@/store/actions/uiActions";
 import { useLyricSettingsStore } from "@/store/lyricSettingsStore";
+import { usePanelStore } from "@/store/panelStore";
 import { LyricSettingsPanel } from "./LyricSettingsPanel";
 import styles from "./FullscreenLyrics.module.css";
 
@@ -34,7 +43,9 @@ export function FullscreenLyrics({ onClose }: { onClose: () => void }) {
   const showTranslation = useLyricSettingsStore((state) => state.showTranslation);
   const setShowTranslation = useLyricSettingsStore((state) => state.setShowTranslation);
 
-  const { hasTranslation } = useBilingualLyricParser(
+  const openPanel = usePanelStore((state) => state.openPanel);
+
+  const { lyrics, hasLyrics, hasTranslation } = useBilingualLyricParser(
     song?.lyrics ?? "",
     song?.translationLyrics ?? "",
     song?.transliterationLyrics ?? ""
@@ -42,7 +53,14 @@ export function FullscreenLyrics({ onClose }: { onClose: () => void }) {
 
   const [showSettings, setShowSettings] = useState(false);
   const [showHint, setShowHint] = useState(true);
-  const controlsHidden = useIdleHide(!isPlaying || showSettings);
+  // 记着是哪首歌的：换了歌，选到一半的自然作废
+  const [picking, setPicking] = useState<{ songId: string; lines: ReadonlySet<number> } | null>(
+    null
+  );
+  const picked = picking && picking.songId === song?.id ? picking.lines : null;
+  const isPicking = picked !== null;
+  const stopPicking = () => setPicking(null);
+  const controlsHidden = useIdleHide(!isPlaying || showSettings || isPicking);
   // 触屏上控件隐藏时，点空白处先叫出控件，不直接退出
   const tapOnlyWakes = useRef(false);
   const lastJumpAt = useRef(-Infinity);
@@ -52,22 +70,56 @@ export function FullscreenLyrics({ onClose }: { onClose: () => void }) {
     return () => clearTimeout(timer);
   }, []);
 
-  // Esc 每次只退一层：先收设置，再退出全屏歌词。捕获阶段截断，免得又被全局快捷键拿去返回首页
+  // Esc 每次只退一层：先收设置，再停下选句，再退出全屏歌词。捕获阶段截断，免得又被全局快捷键拿去返回首页
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.isComposing) return;
+      if (isScrubbing()) return;
       if (showSettings) setShowSettings(false);
       else if (isAnyPanelOpen()) return;
+      else if (isPicking) setPicking(null);
       else onClose();
       event.preventDefault();
       event.stopImmediatePropagation();
     };
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
-  }, [onClose, showSettings]);
+  }, [onClose, showSettings, isPicking]);
+
+  const togglePicked = (index: number) => {
+    setPicking((now) => {
+      if (!now) return now;
+      const lines = new Set(now.lines);
+      if (!lines.delete(index)) lines.add(index);
+      return { ...now, lines };
+    });
+  };
+  const copyPicked = async () => {
+    if (!picked) return;
+    try {
+      await navigator.clipboard.writeText(textOfPicked(lyrics.merged, picked, showTranslation));
+      toast.success(`复制了 ${picked.size} 句`);
+      stopPicking();
+    } catch {
+      toast.error("没复制成，再试一次");
+    }
+  };
+  const makePoster = () => {
+    if (!song || !picked) return;
+    const lines = linesForPoster(lyrics.merged, picked);
+    if (lines.length > POSTER_LINES_MAX) {
+      toast.info(`海报最多放 ${POSTER_LINES_MAX} 句，先放下几句`);
+      return;
+    }
+    posterLines.set({ songId: song.id, lines });
+    stopPicking();
+    openPanel("share");
+  };
 
   const handleLyricsClick = (event: React.MouseEvent) => {
     const target = event.target as Element;
+    // 选到一半点空了，不能整个退出去
+    if (isPicking) return;
     if (target.closest("[data-lyric-line]")) {
       lastJumpAt.current = event.timeStamp;
       return;
@@ -110,6 +162,7 @@ export function FullscreenLyrics({ onClose }: { onClose: () => void }) {
                 lyricSize
               )}
               emptyHint="点空白处退出"
+              picking={picked ? { picked, onToggle: togglePicked } : undefined}
             />
           </div>
 
@@ -118,13 +171,58 @@ export function FullscreenLyrics({ onClose }: { onClose: () => void }) {
             data-fly="lyrics-head"
             className={`${styles.head} ${styles.controls}`}
           >
-            <button type="button" onClick={() => setShowSettings(true)} className="word-line">
-              歌词设置
-            </button>
-            {showHint && <p>点歌词跳转，点空白处退出</p>}
-            <button type="button" aria-label="退出全屏歌词" onClick={onClose} className="word-line">
-              退出
-            </button>
+            {picked ? (
+              <>
+                <div className={styles.words}>
+                  <button
+                    type="button"
+                    disabled={picked.size === 0}
+                    onClick={() => void copyPicked()}
+                    className="word-line"
+                  >
+                    {picked.size > 0 ? `复制 ${picked.size} 句` : "复制"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={picked.size === 0}
+                    onClick={makePoster}
+                    className="word-line"
+                  >
+                    做成海报
+                  </button>
+                </div>
+                {picked.size === 0 && <p>点一句选上，再点一次放下</p>}
+                <button type="button" onClick={stopPicking} className="word-line">
+                  取消
+                </button>
+              </>
+            ) : (
+              <>
+                <div className={styles.words}>
+                  <button type="button" onClick={() => setShowSettings(true)} className="word-line">
+                    歌词设置
+                  </button>
+                  {song && hasLyrics && (
+                    <button
+                      type="button"
+                      onClick={() => setPicking({ songId: song.id, lines: new Set() })}
+                      className="word-line"
+                    >
+                      选几句
+                    </button>
+                  )}
+                </div>
+                {showHint && <p>点歌词跳转，点空白处退出</p>}
+                <button
+                  type="button"
+                  aria-label="退出全屏歌词"
+                  onClick={onClose}
+                  className="word-line"
+                >
+                  退出
+                </button>
+              </>
+            )}
           </div>
 
           <div

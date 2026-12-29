@@ -9,7 +9,6 @@ import {
   Play,
   Download,
   ListPlus,
-  Copy,
   Sparkles,
   CheckSquare,
   Music2,
@@ -22,6 +21,7 @@ import {
 } from "lucide-react";
 import { DrawnRing } from "@/components/paper/Waiting";
 import { useSlow } from "@/hooks/useSlow";
+import { openSongMenu } from "@/lib/songMenu/songMenu";
 import type { Song } from "@/types/song";
 import { useAudioStore } from "@/store/audioStore";
 import { useQueueStore } from "@/store/queueStore";
@@ -196,13 +196,6 @@ export const LxMusicSearchTab: React.FC = () => {
   const [selectedPlaylist, setSelectedPlaylist] = useState<DrawerPlaylistInfo | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const coverTravel = useCoverTravel();
-
-  // 右键上下文菜单
-  const [contextMenu, setContextMenu] = useState<{
-    x: number;
-    y: number;
-    song: Song | null;
-  } | null>(null);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -654,21 +647,29 @@ export const LxMusicSearchTab: React.FC = () => {
     setIsDrawerOpen(true);
   };
 
-  // 右键菜单
-  const handleContextMenu = (e: React.MouseEvent, song: Song) => {
-    e.preventDefault();
-    setContextMenu({
-      x: e.clientX,
-      y: e.clientY,
-      song,
+  // 右键和行尾的「更多」：共用的歌曲菜单，多出这里才有的几项
+  const handleContextMenu = (e: React.MouseEvent, song: Song) =>
+    openSongMenu(e, song, {
+      before: [{ label: "播放", run: () => handlePlaySingle(song) }],
+      after: [
+        {
+          label: "离线下载",
+          run: () => {
+            addBatchDownloads([song], "lossless");
+            showToast("已提交离线下载");
+          },
+        },
+        {
+          label: "复制歌名",
+          run: () => {
+            navigator.clipboard.writeText(`${song.title} - ${song.artist}`).then(
+              () => showToast("已复制歌名和歌手"),
+              () => showToast("没复制成，再试一次")
+            );
+          },
+        },
+      ],
     });
-  };
-
-  useEffect(() => {
-    const handleCloseMenu = () => setContextMenu(null);
-    window.addEventListener("click", handleCloseMenu);
-    return () => window.removeEventListener("click", handleCloseMenu);
-  }, []);
 
   const renderLockedSourceState = () => {
     const isLxSource = activeTab === "lx_custom";
@@ -1178,91 +1179,6 @@ export const LxMusicSearchTab: React.FC = () => {
           </motion.div>
         )}
       </AnimatePresence>
-
-      {/* ── 右键上下文菜单 ── */}
-      {contextMenu && contextMenu.song && (
-        <div
-          style={{ top: contextMenu.y, left: contextMenu.x }}
-          className="fixed z-50 min-w-[210px] bg-surface-float border border-line p-2 shadow-float text-caption text-fg"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="px-3 py-1.5 border-b border-line font-bold text-fg truncate max-w-[220px]">
-            {contextMenu.song.title}
-          </div>
-          <div className="py-1 space-y-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                if (contextMenu.song) handlePlaySingle(contextMenu.song);
-                setContextMenu(null);
-              }}
-              className="w-full px-3 py-1.5 hover:bg-success hover:text-fg flex items-center gap-2.5 text-left transition-colors font-medium"
-            >
-              <Play className="w-3.5 h-3.5" />
-              立即播放
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (contextMenu.song) {
-                  insertNext(contextMenu.song);
-                  showToast("已设为下一首播放");
-                }
-                setContextMenu(null);
-              }}
-              className="w-full px-3 py-1.5 hover:bg-ink/[0.06] flex items-center gap-2.5 text-left transition-colors"
-            >
-              <ListPlus className="w-3.5 h-3.5" />
-              下一首播放
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (contextMenu.song) {
-                  addToQueue(contextMenu.song);
-                  showToast("已加到「接着放」");
-                }
-                setContextMenu(null);
-              }}
-              className="w-full px-3 py-1.5 hover:bg-ink/[0.06] flex items-center gap-2.5 text-left transition-colors"
-            >
-              <Music2 className="w-3.5 h-3.5" />
-              加到接着放
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (contextMenu.song) {
-                  addBatchDownloads([contextMenu.song], "lossless");
-                  showToast("已提交离线下载");
-                }
-                setContextMenu(null);
-              }}
-              className="w-full px-3 py-1.5 hover:bg-ink/[0.06] flex items-center gap-2.5 text-left transition-colors"
-            >
-              <Download className="w-3.5 h-3.5" />
-              离线缓存最高音质
-            </button>
-            <div className="h-[1px] bg-ink/[0.07] my-1" />
-            <button
-              type="button"
-              onClick={() => {
-                if (contextMenu.song) {
-                  navigator.clipboard.writeText(
-                    `${contextMenu.song.title} - ${contextMenu.song.artist}`
-                  );
-                  showToast("已复制歌曲信息到剪贴板");
-                }
-                setContextMenu(null);
-              }}
-              className="w-full px-3 py-1.5 hover:bg-ink/[0.06] flex items-center gap-2.5 text-left transition-colors"
-            >
-              <Copy className="w-3.5 h-3.5" />
-              复制歌曲名称与艺术家
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* ── 歌单详情抽屉 ── */}
       <PlaylistDetailDrawer

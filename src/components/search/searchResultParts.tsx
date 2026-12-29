@@ -5,6 +5,7 @@ import { Download, ListPlus, MoreHorizontal, Play, Plus, RotateCw } from "lucide
 import { Song } from "@/types/song";
 import { SongRow, Word, formatArtist, sheetStyles } from "@/components/paper/SideSheet";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
+import { songMenuProps } from "@/lib/songMenu/songMenu";
 import { SEARCH_PROVIDER_LABELS, type SearchProviderStatus } from "@/lib/search/onlineSearch";
 
 /** 和 SideSheet 里歌曲行的高度一致 */
@@ -306,6 +307,7 @@ export const CompactSearchResultRow = memo(function CompactSearchResultRow({
   const { song } = actions;
   return (
     <SongRow
+      song={song}
       data-search-index={index}
       onClick={() => onPlay(song)}
       title={song.title}
@@ -325,6 +327,7 @@ export function BestSearchResult({ index, onPlay, ...actions }: CompactRowProps)
     <div
       data-search-index={index}
       data-list-row
+      {...songMenuProps(song)}
       onClick={() => onPlay(song)}
       className={`${sheetStyles.now} cursor-pointer`}
     >

@@ -15,6 +15,7 @@ import { EngravedDisc } from "@/components/paper/EngravedDisc";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
 import { formatSearchDuration, getSearchSourceLabel } from "@/components/search/SearchResultsList";
 import { isLocalSong } from "@/lib/search/onlineSearch";
+import { songMenuProps } from "@/lib/songMenu/songMenu";
 import type { SongsSubView } from "@/lib/library/hubTabs";
 import { SongEditForm } from "@/components/library/SongEditForm";
 import { usePlayerStore } from "@/store/playerStore";
@@ -58,6 +59,12 @@ const SongRow = React.memo(function SongRow({
     <div
       data-library-song-id={song.id}
       data-list-row
+      {...songMenuProps(song, {
+        after: [
+          { label: "编辑", run: () => onEdit(song) },
+          { label: "删除", run: () => onRemove(song) },
+        ],
+      })}
       aria-current={isCurrent ? "true" : undefined}
       className={styles.row}
     >

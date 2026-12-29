@@ -3,6 +3,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAudioStore } from "@/store/audioStore";
 import { useLyricSettingsStore } from "@/store/lyricSettingsStore";
+import { posterLines } from "@/lib/lyrics/pickedLines";
+import { usePanelStore } from "@/store/panelStore";
 import { usePlayerStore } from "@/store/playerStore";
 import type { Song } from "@/types/song";
 import { FullscreenLyrics } from "./FullscreenLyrics";
@@ -117,6 +119,50 @@ describe("FullscreenLyrics", () => {
     await act(async () => useLyricSettingsStore.getState().setCurrentLineColor("#a855f7"));
     expect(active()[0].style.color).toContain("#a855f7");
     expect(active()[0].style.textShadow).not.toBe("");
+  });
+
+  it("选几句：点一句是选上，按先后复制，Esc 先停下选句", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    const seekTo = vi.spyOn(useAudioStore.getState(), "seekTo").mockImplementation(() => {});
+    await mount({ lyrics: LINES });
+    await click(button("选几句"));
+    expect(button("复制")!.disabled).toBe(true);
+    await click(lines()[2]);
+    await click(lines()[0]);
+    await click(lines()[3]);
+    await click(lines()[3]);
+    expect(lines().map((line) => line.getAttribute("aria-pressed"))).toEqual([
+      "true",
+      "false",
+      "true",
+      "false",
+    ]);
+    // 点空了不会把选的丢掉
+    await click(area());
+    expect(onClose).not.toHaveBeenCalled();
+    await click(button("复制 2 句"));
+    expect(writeText).toHaveBeenCalledWith("一\n三");
+    expect(button("选几句")).toBeDefined();
+
+    await click(button("选几句"));
+    await pressEscape();
+    expect(button("选几句")).toBeDefined();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(seekTo).not.toHaveBeenCalled();
+  });
+
+  it("选好的句子带去海报面板；换了歌就作废", async () => {
+    await mount({ lyrics: LINES });
+    await click(button("选几句"));
+    await click(lines()[1]);
+    await click(button("做成海报"));
+    expect(posterLines.get()).toEqual({ songId: "1", lines: ["二"] });
+    expect(usePanelStore.getState().panels.share).toBe(true);
+
+    await click(button("选几句"));
+    await mount({ id: "2", lyrics: LINES });
+    expect(button("取消")).toBeUndefined();
   });
 
   it("没有歌词时给出去处，点按钮不会退出", async () => {

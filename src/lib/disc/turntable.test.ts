@@ -41,6 +41,25 @@ describe("turntable", () => {
     vi.unstubAllGlobals();
   });
 
+  it("用手按住就停，跟着手转，松开再慢慢转起来", () => {
+    turntable.putOnTurntable(canvas(), "a");
+    turntable.setTurning(true);
+    vi.advanceTimersByTime(1500);
+    made[0].currentTime = 1000;
+    const hand = turntable.holdTurntable();
+    expect(made[0].playState).toBe("paused");
+    hand.turnBy(-3);
+    expect(made[0].currentTime).toBe(24_000);
+    // 按着的时候暂停再播放，也要等松手
+    turntable.setTurning(false);
+    turntable.setTurning(true);
+    vi.advanceTimersByTime(500);
+    expect(made[0].playState).toBe("paused");
+    hand.release();
+    vi.advanceTimersByTime(1500);
+    expect(made[0].playbackRate).toBe(1);
+  });
+
   it("起转逐渐加速到匀速，暂停慢慢停下", () => {
     turntable.putOnTurntable(canvas(), "a");
     expect(made[0].playState).toBe("paused");

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import { useKnownCovers } from "@/hooks/useMissingCovers";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
 import { useAudioStore } from "@/store/audioStore";
@@ -25,6 +26,7 @@ import {
   FileCode,
 } from "lucide-react";
 
+const NO_SONGS: Song[] = [];
 const STORAGE_KEY = "vibe_custom_playlists_v1";
 
 export const PlaylistHubTab: React.FC = () => {
@@ -223,7 +225,8 @@ export const PlaylistHubTab: React.FC = () => {
 
   const activePlaylist =
     allPlaylists.find((p: Playlist) => p.id === activePlaylistId) || allPlaylists[0];
-  const playlistSongs: Song[] = activePlaylist?.songs || [];
+  // 存着的歌单不带大封面，从曲库里借
+  const playlistSongs = useKnownCovers(activePlaylist?.songs ?? NO_SONGS);
 
   const filteredSongs = playlistSongs.filter((s: Song) => {
     if (!searchQuery) return true;

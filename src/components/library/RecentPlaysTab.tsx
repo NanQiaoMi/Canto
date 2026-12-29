@@ -69,6 +69,12 @@ export const RecentPlaysTab: React.FC = () => {
     addToQueue(resolvedSong);
   };
 
+  /** 文件找不到的歌放不了，也就没有菜单 */
+  const menuSongOf = (song: HistorySong) => {
+    const resolvedSong = resolveHistoryPlaybackSong(song, librarySongs);
+    return hasPlayableAudioSource(resolvedSong) ? resolvedSong : undefined;
+  };
+
   const handleReplayAll = (dateKey: string) => {
     const songs = groupedHistory[dateKey];
     if (!songs?.length) return;
@@ -119,6 +125,7 @@ export const RecentPlaysTab: React.FC = () => {
           {groupedHistory[date]?.map((song, index) => (
             <SongRow
               key={`${song.id}-${index}`}
+              song={menuSongOf(song)}
               title={song.title}
               note={formatArtist(song.artist)}
               cover={song.cover}

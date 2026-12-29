@@ -13,6 +13,7 @@ import {
 } from "@/components/paper/SideSheet";
 import { toPng } from "html-to-image";
 import { toast } from "@/components/shared/GlassToast";
+import { posterLines } from "@/lib/lyrics/pickedLines";
 import { usePlayerStore } from "@/store/playerStore";
 import {
   DEFAULT_POSTER_CONFIG,
@@ -104,6 +105,23 @@ export const SharePanel: React.FC<SharePanelProps> = ({ isOpen, onClose }) => {
   const parsedLyrics = useMemo(() => {
     return currentSong?.lyrics ? parseLyrics(currentSong.lyrics) : [];
   }, [currentSong]);
+
+  // 从全屏歌词带过来的几句：打开就摆在海报上
+  const brought = posterLines.use();
+  const [taken, setTaken] = useState<typeof brought>(null);
+  if (brought && brought !== taken) {
+    setTaken(brought);
+    if (brought.songId === currentSong?.id) {
+      const { lines } = brought;
+      // 同一时刻的两行并成过一句，在这里的列表里找不到，就当自己写的
+      const isListed = lines.every((line) => parsedLyrics.includes(line));
+      setIsV2(false);
+      setIsEditingLyric(!isListed);
+      if (isListed) setSelectedLyricLines(lines);
+      else setCustomLyric(lines.join("\n"));
+      setConfig((prev) => ({ ...prev, maxLyricLines: Math.max(prev.maxLyricLines, lines.length) }));
+    }
+  }
 
   const effectiveSelectedLyricLines = useMemo(
     // 换歌之后，上一首选过的句子不能留在海报上

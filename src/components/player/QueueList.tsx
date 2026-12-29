@@ -23,6 +23,7 @@ interface RowActions {
   onPlay: (index: number) => void;
   onRemove: (index: number) => void;
   onMoveNext: (index: number) => void;
+  onMoveLast: (index: number) => void;
 }
 
 const noteOf = (song: Song) =>
@@ -36,9 +37,16 @@ const QueueRow = memo(function QueueRow({
   onPlay,
   onRemove,
   onMoveNext,
+  onMoveLast,
 }: RowActions & { song: Song; index: number; isCurrent: boolean }) {
   return (
     <SongRow
+      song={song}
+      menu={{
+        playNext: isCurrent ? null : () => onMoveNext(index),
+        playLast: isCurrent ? null : () => onMoveLast(index),
+        after: [{ label: "移除", run: () => onRemove(index) }],
+      }}
       data-queue-index={index}
       aria-current={isCurrent ? "true" : undefined}
       onClick={() => onPlay(index)}
@@ -83,6 +91,7 @@ export function QueueList({
   onPlay,
   onRemove,
   onMoveNext,
+  onMoveLast,
   onReorder,
 }: QueueListProps) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -128,6 +137,7 @@ export function QueueList({
           onPlay={onPlay}
           onRemove={onRemove}
           onMoveNext={onMoveNext}
+          onMoveLast={onMoveLast}
         />
       </div>
     );

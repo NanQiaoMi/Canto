@@ -1,5 +1,6 @@
 import React from "react";
 import { EngravedDisc } from "@/components/paper/EngravedDisc";
+import { songMenuProps } from "@/lib/songMenu/songMenu";
 import type { Song } from "@/types/song";
 import styles from "./RecordWall.module.css";
 
@@ -17,6 +18,7 @@ export function RecordWall({ songs, currentSongId, onPlay }: RecordWallProps) {
         <li key={song.id}>
           <button
             type="button"
+            {...songMenuProps(song)}
             data-list-row
             data-row-main
             aria-label={`播放 ${song.title}`}
