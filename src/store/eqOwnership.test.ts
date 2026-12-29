@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
+import { fromStoredBands, toStoredBands } from "@/lib/audio/eqResponse";
 import { useAudioStore } from "./audioStore";
 import { DEFAULT_EQ_PRESETS, useEQStore } from "./eqStore";
 
@@ -98,17 +99,42 @@ describe("eq ownership (S6-5)", () => {
 
     const eq = useEQStore.getState();
     // eq-store values win; only fields missing from the pre-v2 payload come from audio-store-v4.
-    expect(eq.eqBands).toEqual(new Array(30).fill(1));
+    expect(eq.eqBands).toEqual(toStoredBands(new Array(10).fill(1)));
     expect(eq.isEQEnabled).toBe(false);
     expect(eq.currentEQPreset).toBe("rock");
     expect(eq.customEQPresets).toEqual({ warm: [1, 2, 3] });
   });
 
-  it("persists EQ settings under eq-store v2", () => {
+  it("v3 keeps each slider's number and moves it to the labelled frequency", async () => {
+    const pad = (gains: number[]) => [...gains, ...new Array(30 - gains.length).fill(0)];
+    localStorage.setItem(
+      "eq-store",
+      JSON.stringify({
+        state: {
+          isEQEnabled: true,
+          eqBands: pad([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
+          currentEQPreset: "custom1",
+          customEQPresets: {},
+          eqPresets: [{ id: "a", name: "重低音旧版", bands: pad([5, 5, 4, 3, 2, 1]) }],
+          selectedPresetId: "a",
+        },
+        version: 2,
+      })
+    );
+
+    await useEQStore.persist.rehydrate();
+
+    const eq = useEQStore.getState();
+    expect(fromStoredBands(eq.eqBands)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(eq.eqPresets[0].bands).toEqual(DEFAULT_EQ_PRESETS.bass);
+    expect(eq.eqPresets[0].name).toBe("重低音旧版");
+  });
+
+  it("persists EQ settings under eq-store v3", () => {
     useEQStore.getState().loadEQPreset("jazz");
 
     const envelope = persistedEnvelope("eq-store");
-    expect(envelope.version).toBe(2);
+    expect(envelope.version).toBe(3);
     expect(envelope.state?.currentEQPreset).toBe("jazz");
     expect(envelope.state?.eqBands).toEqual(DEFAULT_EQ_PRESETS.jazz);
   });

@@ -167,7 +167,7 @@ describe("S1-10 persistence formats", () => {
     expect(player.state).not.toHaveProperty("duration");
     expect(audio.state).toMatchObject({ currentTime: 42.5, duration: 210 });
     for (const key of DUPLICATED_KEYS) expect(audio.state).not.toHaveProperty(key);
-    expect(eq.version).toBe(2);
+    expect(eq.version).toBe(3);
     expect(eq.state.eqBands).toEqual(DEFAULT_EQ_PRESETS.jazz);
     // Reload from the captured envelopes (bootstrap order: player, audio; audio writes paused).
     resetStores();

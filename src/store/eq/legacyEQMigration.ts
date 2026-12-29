@@ -1,8 +1,9 @@
 /** S6-5: one-way migration of deprecated audio-store-v4 EQ fields into eq-store v2. */
+import { moveEQToLabels } from "./labelledBands";
 import { DEFAULT_EQ_PRESETS, type EQPresetId, type EQState } from "./types";
 
 export const EQ_STORE_KEY = "eq-store";
-export const EQ_STORE_VERSION = 2;
+export const EQ_STORE_VERSION = 3;
 const LEGACY_AUDIO_STORE_KEY = "audio-store-v4";
 
 type LegacyEQ = Partial<
@@ -13,8 +14,7 @@ type LegacyEQ = Partial<
 export function readLegacyAudioStoreEQ(): LegacyEQ {
   if (typeof localStorage === "undefined") return {};
   try {
-    const raw = localStorage.getItem(LEGACY_AUDIO_STORE_KEY);
-    if (!raw) return {};
+    const raw = localStorage.getItem(LEGACY_AUDIO_STORE_KEY) ?? "{}";
     const state = (JSON.parse(raw) as { state?: Record<string, unknown> }).state;
     if (!state) return {};
     const legacy: LegacyEQ = {};
@@ -37,9 +37,9 @@ export function readLegacyAudioStoreEQ(): LegacyEQ {
 
 export function migrateEQState(persisted: unknown, version: number): EQState {
   if (version >= EQ_STORE_VERSION) return persisted as EQState;
-  const merged: Record<string, unknown> = { ...readLegacyAudioStoreEQ() };
+  const merged: Record<string, unknown> = version < 2 ? { ...readLegacyAudioStoreEQ() } : {};
   for (const [key, value] of Object.entries((persisted ?? {}) as Record<string, unknown>)) {
     if (value !== undefined) merged[key] = value;
   }
-  return merged as unknown as EQState;
+  return moveEQToLabels(merged) as unknown as EQState;
 }

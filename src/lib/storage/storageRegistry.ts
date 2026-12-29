@@ -106,7 +106,8 @@ export const STORAGE_REGISTRY: readonly StorageEntry[] = [
     key: "eq-store",
     owner: "eqStore",
     // S6-5: v2 adds currentEQPreset/customEQPresets and migrates legacy audio-store-v4 EQ fields.
-    version: 2,
+    // v3 puts each slider's value on the frequency it is labelled with.
+    version: 3,
     group: "playback",
     backup: true,
     quotaPolicy: "prune-then-memory",

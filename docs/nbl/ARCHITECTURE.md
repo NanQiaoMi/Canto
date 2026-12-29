@@ -112,7 +112,7 @@ src/
   └─→ useAudioPlayer hook
         └─→ audioStore.play(track)
               └─→ AudioEngine.createMediaSource(track.url)
-                    └─→ Audio Graph: [Source] → [30-band EQ]
+                    └─→ Audio Graph: [Source] → [10 段 EQ] → [防爆音降幅]
                           → [MasterGain] → [AnalyserNode]
                           → [Effects Chain] → Destination
                           → V7 Visualization (Canvas 2D)

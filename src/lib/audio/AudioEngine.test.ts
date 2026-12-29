@@ -169,6 +169,36 @@ describe("AudioEngine", () => {
     expect(sourceNode.connect).toHaveBeenLastCalledWith(masterGain);
   });
 
+  it("keeps the last EQ until the context exists, and only zeroes the filters while comparing", () => {
+    const engine = AudioEngine.getInstance();
+    const bands = new Array(30).fill(0);
+    bands[17] = 6; // 1 kHz 滑杆
+    engine.updateEQ(bands);
+    engine.init(document.createElement("audio"));
+
+    const { eqNodes, eqHeadroom } = engine as unknown as {
+      eqNodes: {
+        frequency: { value: number };
+        gain: { setTargetAtTime: ReturnType<typeof vi.fn> };
+      }[];
+      eqHeadroom: { gain: { setTargetAtTime: ReturnType<typeof vi.fn> } };
+    };
+    const last = (node: { gain: { setTargetAtTime: ReturnType<typeof vi.fn> } }) =>
+      node.gain.setTargetAtTime.mock.lastCall?.[0] as number;
+
+    expect(eqNodes[5].frequency.value).toBe(1000);
+    expect(last(eqNodes[5])).toBeGreaterThan(5);
+    const headroom = last(eqHeadroom);
+    expect(headroom).toBeLessThan(0.52);
+
+    engine.setEQComparing(true);
+    expect(eqNodes.map(last)).toEqual(new Array(10).fill(0));
+    expect(last(eqHeadroom)).toBe(headroom);
+
+    engine.setEQComparing(false);
+    expect(last(eqNodes[5])).toBeGreaterThan(5);
+  });
+
   it("writes user volume only to masterGain and keeps the media element at full scale", () => {
     const engine = AudioEngine.getInstance();
     const audio = document.createElement("audio");

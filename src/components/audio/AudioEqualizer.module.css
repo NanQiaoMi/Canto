@@ -1,7 +1,7 @@
 .groove {
   position: relative;
-  flex: 1;
-  min-height: 280px;
+  flex: 1 0 auto;
+  min-height: 300px;
   margin-top: 18px;
 }
 .groove svg {
@@ -14,6 +14,13 @@
 .line {
   fill: none;
   stroke: rgb(var(--c-ink));
+}
+.level {
+  fill: rgb(var(--c-field) / 0.55);
+}
+/* 关着或正在听原声：调过的曲线退到后面 */
+.groove[data-off] :is(.curve, .dot, .gain) {
+  opacity: 0.35;
 }
 .halo {
   fill: none;

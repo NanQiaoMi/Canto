@@ -20,7 +20,7 @@ const bindings = STORE_BINDINGS as unknown as Record<string, VersionedStore>;
 /** Declared versions with their migration evidence. */
 const DECLARED_VERSIONS = {
   aiStore: { version: 1, hasMigrate: true }, // AI_STORE_VERSION + normalizePersistedAIState
-  eqStore: { version: 2, hasMigrate: true }, // S6-5 v2: legacy audio-store-v4 EQ fields
+  eqStore: { version: 3, hasMigrate: true }, // v3: slider values sit on their labelled bands
   gestureSettingsStore: { version: 1, hasMigrate: false }, // sanitize/merge handles old shape
   lyricSettingsStore: { version: 1, hasMigrate: true }, // v0 sans-serif rendered as serif
   uiStore: { version: 2, hasMigrate: false }, // v2 partialize, unknown legacy keys dropped

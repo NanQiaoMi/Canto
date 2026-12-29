@@ -65,3 +65,32 @@ export function buildGroove(gains: number[], width: number, height: number): Gro
     y: (gain) => middle - gain * unit,
   };
 }
+
+/**
+ * 正在放的声音：横轴和滑杆同一把尺（每格一个八度），声音越大越高。
+ * data 是 AnalyserNode 给的 0–255，每格宽 sampleRate / 2 / data.length 赫兹。
+ */
+export function buildLevel(
+  data: Uint8Array,
+  sampleRate: number,
+  width: number,
+  height: number
+): string {
+  const perBin = sampleRate / 2 / data.length;
+  const span = width - PAD * 2;
+  const bottom = height - EDGE;
+  const tall = height - EDGE * 2;
+  const binAt = (x: number) => (32 * 2 ** (((x - PAD) / span) * 9)) / perBin;
+  let d = `M0 ${bottom}`;
+  for (let x = 0; x <= width + 7; x += 8) {
+    const bin = binAt(x);
+    const i = Math.min(data.length - 1, Math.floor(bin));
+    const next = data[Math.min(data.length - 1, i + 1)];
+    let value = data[i] + (next - data[i]) * Math.min(1, bin - i);
+    // 高频一步跨过好几格，取里面最响的，不漏掉尖峰
+    const end = Math.min(data.length, binAt(x + 8));
+    for (let k = i + 1; k < end; k++) value = Math.max(value, data[k]);
+    d += `L${Math.min(x, width)} ${(bottom - (value / 255) * tall).toFixed(1)}`;
+  }
+  return `${d}L${width} ${bottom}Z`;
+}
