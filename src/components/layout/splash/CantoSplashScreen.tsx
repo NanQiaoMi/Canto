@@ -90,7 +90,7 @@ export function CantoSplashScreen() {
     };
     const paint = () => painter?.paint(isReduced ? SPLASH_TIMING.stillMs : t, stage, ink, landing);
     const measureStage = () => {
-      const { innerWidth: width, innerHeight: height } = window;
+      const { width, height } = boxOf(rootRef.current!);
       const disc = boxOf(discRef.current!);
       const radius = disc.width / 2;
       canvas.width = Math.round(width * pixelRatio);

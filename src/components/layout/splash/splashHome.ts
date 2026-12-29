@@ -43,18 +43,26 @@ function letterLefts(text: Node): number[] {
   });
 }
 
-function isShown(el: Element): boolean {
+function isVisible(el: Element): boolean {
   if (el.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) === false) {
     return false;
   }
+  const { width, height } = boxOf(el);
+  return width > 0 && height > 0;
+}
+
+/**
+ * 整个露在窗口里。留 1 像素余地：屏幕缩放 125% / 150% 时元素尺寸带小数，
+ * 而 innerWidth 是取整过的，严格比较会把好好的元素判成出界。
+ */
+function isOnScreen(el: Element): boolean {
   const { x, y, width, height } = boxOf(el);
   return (
-    width > 0 &&
-    height > 0 &&
-    x >= 0 &&
-    y >= 0 &&
-    x + width <= window.innerWidth &&
-    y + height <= window.innerHeight
+    isVisible(el) &&
+    x >= -1 &&
+    y >= -1 &&
+    x + width <= window.innerWidth + 1 &&
+    y + height <= window.innerHeight + 1
   );
 }
 
@@ -62,9 +70,9 @@ function isShown(el: Element): boolean {
 export function measureLanding(ctx: CanvasRenderingContext2D): SplashLanding | null {
   const home = document.querySelector(HOME);
   const logo = document.querySelector(`${LOGO} svg`);
-  if (!home || !logo || !isShown(home) || !isShown(logo)) return null;
+  if (!home || !logo || !isVisible(home) || !isOnScreen(logo)) return null;
   const text = document.querySelector(`${LOGO} span`);
-  if (text?.textContent !== WORDMARK || !isShown(text)) {
+  if (text?.textContent !== WORDMARK || !isOnScreen(text)) {
     return { logo: snappedBox(logo), wordmark: null };
   }
   const style = getComputedStyle(text);

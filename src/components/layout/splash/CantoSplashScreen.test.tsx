@@ -182,6 +182,15 @@ describe("CantoSplashScreen", () => {
     expect(runUntil(null)).toBeLessThanOrEqual(SPLASH_TIMING.fadeMs + 2 * FRAME);
   });
 
+  it("still flies when display scaling makes the page a fraction wider than the window", () => {
+    showHome();
+    const { innerWidth, innerHeight } = window;
+    home.querySelector("[data-canto-home]")!.getBoundingClientRect = () =>
+      box(0, 0, innerWidth + 0.33, innerHeight + 0.33);
+    mount();
+    runUntil("home");
+  });
+
   it("waits for the song list instead of fading while the home page is still empty", () => {
     home.innerHTML = '<div data-canto-home="pending"></div>';
     mount();
