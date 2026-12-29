@@ -8,6 +8,7 @@ import { useMediaSession } from "@/hooks/useMediaSession";
 import { useCoverInk } from "@/hooks/useCoverInk";
 import { useDynamicTheme } from "@/hooks/useDynamicTheme";
 import { useElectron } from "@/hooks/useElectron";
+import { useTabSong } from "@/hooks/useTabSong";
 import { useStorageDegradedToast } from "@/hooks/useStorageDegradedToast";
 import { bootstrapApp } from "@/lib/bootstrap";
 import { hydrateStores } from "@/lib/bootstrapStores";
@@ -33,6 +34,7 @@ export function GlobalClientComponents() {
   }, []);
   useAudioPlayer();
   useMediaSession();
+  useTabSong();
   useElectron();
   useStorageDegradedToast();
   // 白天 / 夜间对曲库同样生效，所以主题在根布局应用

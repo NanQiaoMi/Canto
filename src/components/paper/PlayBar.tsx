@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useRouteTravel } from "@/hooks/useRouteTravel";
 import { usePanelStore } from "@/store/panelStore";
 import { usePlayerStore } from "@/store/playerStore";
+import { useSleepTimerStore } from "@/store/sleepTimerStore";
 import { useUiShellStore } from "@/store/uiShellStore";
 import { useFavoritesStore } from "@/store/favoritesStore";
 import { useLoopMode } from "@/hooks/useLoopMode";
@@ -90,6 +91,27 @@ function Volume() {
   );
 }
 
+/** 睡眠定时开着时，还剩几分钟；点一下去改。每分钟才重画一次 */
+function SleepLeft() {
+  const minutes = useSleepTimerStore((state) =>
+    state.isActive ? Math.ceil(state.remainingSeconds / 60) : null
+  );
+  const openPanel = usePanelStore((state) => state.openPanel);
+  if (minutes === null) return null;
+  return (
+    <button
+      type="button"
+      aria-label={`睡眠定时还剩 ${minutes} 分钟，点击修改`}
+      title="睡眠定时"
+      onClick={() => openPanel("sleepTimer")}
+      className={`word-line ${styles.sleep}`}
+    >
+      <span>还剩 </span>
+      {minutes} 分钟
+    </button>
+  );
+}
+
 /** 贴底播放条：最上面一条粗进度线，左歌曲、中控制、右音量与列表。 */
 export function PlayBar() {
   const { currentSong, queueLength, isLoading, errorMessage } = usePlaybackControls();
@@ -157,6 +179,7 @@ export function PlayBar() {
         <Transport />
 
         <div className={styles.end}>
+          <SleepLeft />
           <PaperTime className={styles.time} />
           <button
             type="button"

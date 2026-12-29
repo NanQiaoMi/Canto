@@ -4,10 +4,50 @@
   height: 124px;
 }
 .list {
+  position: relative;
   flex: 1 0 210px;
   min-height: 0;
   margin-right: -28px;
+}
+.scroll {
+  height: 100%;
   padding-right: 28px;
+}
+/* 能挪的列表：按住不选中文字，手指长按也不弹系统菜单 */
+.list[data-reorder] {
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.list[data-dragging] {
+  cursor: grabbing;
+}
+.list[data-dragging] .scroll {
+  pointer-events: none;
+}
+/* 让位的几行滑过去；放下那一刻顺序已经换好，不能再滑一次 */
+.list[data-dragging] .slot {
+  transition: transform var(--touch) ease-out;
+}
+.slot[data-lifted] {
+  opacity: 0;
+}
+/* 拿起来的那一行：一张压在列表上的纸条 */
+.lifted {
+  position: absolute;
+  inset: 0 28px auto 0;
+  padding-inline: 12px;
+  background: rgb(var(--c-sheet));
+  outline: 3px solid rgb(var(--c-spot));
+  outline-offset: -3px;
+  pointer-events: none;
+}
+.hint {
+  display: none;
+}
+@media (hover: none) {
+  .hint {
+    display: inline;
+  }
 }
 .empty {
   max-width: 24em;
@@ -21,6 +61,16 @@
   }
   .list {
     margin-right: -14px;
+  }
+  .scroll {
     padding-right: 14px;
+  }
+  .lifted {
+    right: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .list[data-dragging] .slot {
+    transition: none;
   }
 }

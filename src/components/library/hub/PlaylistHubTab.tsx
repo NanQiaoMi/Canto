@@ -5,6 +5,13 @@ import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
 import { useAudioStore } from "@/store/audioStore";
 import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
+import { showUndo } from "@/store/actions/undoActions";
+import {
+  PLAYLISTS_RESTORED,
+  putPlaylistBack,
+  putSongsBack,
+  restorePlaylists,
+} from "@/lib/library/playlistUndo";
 import { Playlist, Song } from "@/types/song";
 import {
   Plus,
@@ -118,6 +125,20 @@ export const PlaylistHubTab: React.FC = () => {
     }
   }, []);
 
+  // 撤销之后重读存着的歌单
+  useEffect(() => {
+    const reload = () => {
+      try {
+        const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
+        if (Array.isArray(parsed)) setPlaylists(parsed as Playlist[]);
+      } catch {
+        // 读不出来就维持现在的样子
+      }
+    };
+    window.addEventListener(PLAYLISTS_RESTORED, reload);
+    return () => window.removeEventListener(PLAYLISTS_RESTORED, reload);
+  }, []);
+
   // Sync library songs into default playlist if empty
   useEffect(() => {
     if (
@@ -166,8 +187,15 @@ export const PlaylistHubTab: React.FC = () => {
 
   const deletePlaylist = (id: string) => {
     if (id === "offline-downloads-vault" || id === "default-favorites") return;
+    const index = playlists.findIndex((p: Playlist) => p.id === id);
+    const removed = playlists[index];
+    if (!removed) return;
     const next = playlists.filter((p: Playlist) => p.id !== id);
     savePlaylists(next);
+    showUndo(`已删除歌单「${removed.title}」`, () => {
+      restorePlaylists((lists) => putPlaylistBack(lists, removed, index));
+      if (activePlaylistId === id) setActivePlaylistId(id);
+    });
     if (activePlaylistId === id && next.length > 0) {
       setActivePlaylistId(next[0].id);
     }
@@ -183,6 +211,14 @@ export const PlaylistHubTab: React.FC = () => {
       };
     });
     savePlaylists(next);
+    const playlist = playlists.find((p: Playlist) => p.id === playlistId);
+    const removed = (playlist?.songs ?? [])
+      .map((song, index) => ({ song, index }))
+      .filter(({ song }) => song.id === songId);
+    if (!playlist || removed.length === 0) return;
+    showUndo(`已从「${playlist.title}」移除《${removed[0].song.title}》`, () => {
+      restorePlaylists((lists) => putSongsBack(lists, playlistId, removed));
+    });
   };
 
   const activePlaylist =

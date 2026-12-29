@@ -84,6 +84,14 @@
   font-size: 14px;
   white-space: nowrap;
 }
+.sleep {
+  --line-height: 2px;
+  flex: none;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .icon {
   flex: none;
 }
@@ -145,7 +153,19 @@
   .icon,
   .speed,
   .volume,
+  .sleep span,
   .queue span {
     display: none;
+  }
+  /* 窄屏的歌名本来就短：剩余时间叠在列表图标上面，不占横向的位置 */
+  .end:has(.sleep) {
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 6px;
+  }
+  .sleep {
+    font-size: 12px;
+    line-height: 1.2;
   }
 }

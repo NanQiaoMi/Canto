@@ -27,7 +27,7 @@ export const KeyboardShortcutsHelp: React.FC<KeyboardShortcutsHelpProps> = ({
     >
       <p className={sheetStyles.sub}>
         {"点右边的按键就能改。调进度和音量时按住 Shift，一次调得更多。" +
-          "在歌曲列表里，上下键选歌，回车播放。"}
+          "在歌曲列表里，上下键选歌，回车播放；「接着放」里按 Alt+上下键能挪位置。"}
       </p>
       <KeyboardShortcutsSettings />
     </SideSheet>

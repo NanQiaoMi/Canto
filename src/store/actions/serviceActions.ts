@@ -37,8 +37,6 @@ export const toggleFavoriteSong = (song: Song): void =>
   useFavoritesStore.getState().toggleFavorite(song);
 
 // ---- queueStore ----
-export const clearPlaybackQueue = (): void => useQueueStore.getState().clearQueue();
-
 export const appendSongToQueue = (song: Song): void => useQueueStore.getState().addToQueue(song);
 
 export const insertSongNext = (song: Song): void => useQueueStore.getState().addToNext(song);

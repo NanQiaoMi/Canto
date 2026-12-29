@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { usePathname } from "next/navigation";
+import { Word } from "@/components/paper/SideSheet";
 import { useUiShellStore } from "@/store/uiShellStore";
 import { useToastStore, type ToastMessage } from "@/store/toastStore";
 import { parseToastMessage, type ToastKind } from "@/lib/toast/toastFormat";
@@ -36,6 +37,17 @@ const ToastItem: React.FC<{ toast: ToastMessage }> = ({ toast }) => {
         {title}
         {subtitle && <span className="ml-3 font-normal text-soft">{subtitle}</span>}
       </p>
+      {toast.action && (
+        <Word
+          title={`${toast.action.label}（Ctrl+Z）`}
+          onClick={() => {
+            toast.action?.run();
+            dismissToast(toast.id);
+          }}
+        >
+          {toast.action.label}
+        </Word>
+      )}
       <button
         type="button"
         onClick={() => dismissToast(toast.id)}
@@ -61,6 +73,24 @@ export const GlassToastContainer: React.FC = () => {
       toast.variant !== "achievement" &&
       !(isSongOnScreen && parseToastMessage(toast.message, toast.kind).isPlayback)
   );
+
+  // 面板开着时焦点出不来，够不到提示里的「撤销」，所以 Ctrl+Z 也认
+  const undoable = regularToasts.findLast((toast) => toast.action);
+  const dismissToast = useToastStore((state) => state.dismissToast);
+  useEffect(() => {
+    if (!undoable) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const isUndo = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z";
+      if (!isUndo || event.shiftKey || event.altKey) return;
+      if (event.target instanceof Element && event.target.matches("input, textarea")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      undoable.action?.run();
+      dismissToast(undoable.id);
+    };
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => window.removeEventListener("keydown", handleKeyDown, true);
+  }, [undoable, dismissToast]);
 
   return (
     <div

@@ -1,8 +1,8 @@
 "use client";
 
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EngravedDisc } from "@/components/paper/EngravedDisc";
-import { SideSheet, SongRow, Word, formatArtist, sheetStyles } from "@/components/paper/SideSheet";
+import { SideSheet, Word, formatArtist, sheetStyles } from "@/components/paper/SideSheet";
 import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { usePlaybackControls } from "@/hooks/usePlaybackControls";
@@ -13,78 +13,25 @@ import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
 import { Song } from "@/types/song";
 import { formatTime } from "@/utils/formatTime";
 import { DEFAULT_COVER_SRC } from "@/components/shared/ui/CoverImage";
-import { VirtualList, type VirtualListHandle } from "@/components/shared/Glass/VirtualList";
-import { featureFlags } from "@/lib/perf/featureFlags";
+import type { VirtualListHandle } from "@/components/shared/Glass/VirtualList";
+import { clearQueueWithUndo, removeFromQueueWithUndo } from "@/store/actions/undoActions";
+import { QueueList, type QueueEntry } from "./QueueList";
 import styles from "./QueuePanel.module.css";
-
-/** 和 SideSheet 里歌曲行的高度一致 */
-const QUEUE_ROW_HEIGHT = 70;
 
 interface QueuePanelProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-interface QueueEntry {
-  song: Song;
-  originalIndex: number;
-}
-
-interface QueueRowProps {
-  song: Song;
-  index: number;
-  isCurrent: boolean;
-  onPlay: (index: number) => void;
-  onRemove: (index: number) => void;
-  onMoveNext: (index: number) => void;
-}
-
-/** 单独 memo：滚动时只画新进来的几行 */
-const QueueRow = memo(function QueueRow({
-  song,
-  index,
-  isCurrent,
-  onPlay,
-  onRemove,
-  onMoveNext,
-}: QueueRowProps) {
-  return (
-    <SongRow
-      data-queue-index={index}
-      aria-current={isCurrent ? "true" : undefined}
-      onClick={() => onPlay(index)}
-      number={index + 1}
-      title={song.title}
-      note={
-        song.album ? `${formatArtist(song.artist)}，《${song.album}》` : formatArtist(song.artist)
-      }
-      cover={song.cover}
-      meta={formatTime(song.duration || 0)}
-      tools={
-        <>
-          {!isCurrent && <Word onClick={() => onMoveNext(index)}>下一首放</Word>}
-          <Word aria-label={`移除 ${song.title}`} onClick={() => onRemove(index)}>
-            移除
-          </Word>
-        </>
-      }
-    />
-  );
-});
-QueueRow.displayName = "QueueRow";
-
 function PlayWord() {
   const { isPlaying, toggle } = usePlaybackControls();
   return <Word onClick={toggle}>{isPlaying ? "暂停" : "播放"}</Word>;
 }
 
-const rowKey = (item: QueueEntry) => `${item.song.id}-${item.originalIndex}`;
-
 export const QueuePanel: React.FC<QueuePanelProps> = ({ isOpen, onClose }) => {
   const queue = useKnownCovers(useQueueStore((state) => state.queue));
   const currentIndex = useQueueStore((state) => state.currentIndex);
-  const removeFromQueue = useQueueStore((state) => state.removeFromQueue);
-  const clearQueue = useQueueStore((state) => state.clearQueue);
+  const reorderQueue = useQueueStore((state) => state.reorderQueue);
   const moveToNext = useQueueStore((state) => state.moveToNext);
   const currentSong = usePlayerStore((state) => state.currentSong);
   const playSong = useAudioStore((state) => state.playSong);
@@ -131,7 +78,12 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({ isOpen, onClose }) => {
   const keyword = searchQuery.trim().toLowerCase();
   // 正在放的已经在上面的色块里，列表里不再重复；筛选时才一起找
   const rows = useMemo<QueueEntry[]>(() => {
-    const all = queue.map((song, originalIndex) => ({ song, originalIndex }));
+    const seen = new Map<string, number>();
+    const all = queue.map((song, originalIndex) => {
+      const nth = seen.get(song.id) ?? 0;
+      seen.set(song.id, nth + 1);
+      return { key: `${song.id}-${nth}`, song, originalIndex };
+    });
     if (!keyword) return all.filter((item) => item.originalIndex !== nowIndex);
     return all.filter(({ song }) =>
       [song.title, song.artist, song.album].some((text) => text?.toLowerCase().includes(keyword))
@@ -161,23 +113,14 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({ isOpen, onClose }) => {
     [queue, playSong, setCurrentIndex]
   );
 
+  const nextRowRef = useRef(nextRow);
   useEffect(() => {
-    if (isOpen) listRef.current?.scrollToIndex(nextRow, { align: "start" });
-  }, [isOpen, nextRow]);
-
-  const renderRow = useCallback(
-    (item: QueueEntry) => (
-      <QueueRow
-        song={item.song}
-        index={item.originalIndex}
-        isCurrent={item.originalIndex === nowIndex}
-        onPlay={handlePlay}
-        onRemove={removeFromQueue}
-        onMoveNext={moveToNext}
-      />
-    ),
-    [nowIndex, handlePlay, removeFromQueue, moveToNext]
-  );
+    nextRowRef.current = nextRow;
+  }, [nextRow]);
+  // 换歌或筛选时重新对位；拖动排序和移除不能让列表跳走
+  useEffect(() => {
+    if (isOpen) listRef.current?.scrollToIndex(nextRowRef.current, { align: "start" });
+  }, [isOpen, currentSong?.id, keyword]);
 
   return (
     <SideSheet
@@ -196,7 +139,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({ isOpen, onClose }) => {
             >
               筛选
             </Word>
-            <Word onClick={clearQueue}>清空</Word>
+            <Word onClick={clearQueueWithUndo}>清空</Word>
           </>
         )
       }
@@ -204,6 +147,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({ isOpen, onClose }) => {
       <div className={sheetStyles.sub}>
         <span className="tabular-nums">
           {queue.length} 首，共 {totalDurationText}
+          {rows.length > 1 && <span className={styles.hint}>，长按能挪位置</span>}
         </span>
         <span className={sheetStyles.acts}>
           {offlineRecords.length > 0 && (
@@ -249,7 +193,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({ isOpen, onClose }) => {
                 {nowIndex >= 0 && queue.length > 0 && (
                   <Word
                     aria-label={`移除 ${nowSong.title}`}
-                    onClick={() => removeFromQueue(nowIndex)}
+                    onClick={() => removeFromQueueWithUndo(nowIndex)}
                   >
                     移除
                   </Word>
@@ -272,18 +216,18 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({ isOpen, onClose }) => {
               {keyword ? "换个歌名或歌手试试。" : "在曲库或搜索里点一首，会从那里接着放。"}
             </p>
           </div>
-        ) : featureFlags.virtualListQueue ? (
-          <VirtualList
-            items={rows}
-            itemHeight={QUEUE_ROW_HEIGHT}
+        ) : (
+          <QueueList
+            rows={rows}
+            nowIndex={nowIndex}
             initialIndex={nextRow}
             handleRef={listRef}
-            getItemKey={rowKey}
-            className={`custom-scrollbar ${styles.list}`}
-            renderItem={renderRow}
+            canReorder={!keyword && rows.length > 1}
+            onPlay={handlePlay}
+            onRemove={removeFromQueueWithUndo}
+            onMoveNext={moveToNext}
+            onReorder={reorderQueue}
           />
-        ) : (
-          rows.map((item) => <React.Fragment key={rowKey(item)}>{renderRow(item)}</React.Fragment>)
         )}
       </div>
     </SideSheet>

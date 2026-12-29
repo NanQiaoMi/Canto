@@ -9,7 +9,6 @@ import {
   addFavoriteSong,
   appendSongToQueue,
   cancelSleepTimer,
-  clearPlaybackQueue,
   enqueueSongDownload,
   getPlayerLoopMode,
   insertSongNext,
@@ -20,6 +19,7 @@ import {
   startSleepTimer,
   toggleFavoriteSong,
 } from "@/store/actions/serviceActions";
+import { clearQueueWithUndo } from "@/store/actions/undoActions";
 
 /**
  * 歌曲运行时快速缓存，用于根据 ID 在工具调用间共享检索到的完整 Song 结构
@@ -677,7 +677,7 @@ export async function executeTool(
         const action = typeof args.action === "string" ? args.action.toLowerCase() : "append";
 
         if (action === "clear") {
-          clearPlaybackQueue();
+          clearQueueWithUndo();
           return {
             success: true,
             message: "已清空「接着放」",

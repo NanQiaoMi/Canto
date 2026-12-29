@@ -127,3 +127,33 @@ export function countDuplicateSongs(queue: Song[]): number {
 
   return duplicateCount;
 }
+
+/**
+ * 把移除的一首放回原位。wasCurrent：移除时正轮到它，而且之后还没换过歌。
+ */
+export function restoreSong(
+  state: QueueSlice,
+  song: Song,
+  index: number,
+  wasCurrent: boolean
+): QueueSlice {
+  const at = Math.max(0, Math.min(index, state.queue.length));
+  const queue = [...state.queue];
+  queue.splice(at, 0, song);
+  const pushed = state.queue.length > 0 && at <= state.currentIndex;
+  return { queue, currentIndex: wasCurrent ? at : state.currentIndex + (pushed ? 1 : 0) };
+}
+
+/** 把清空的列表放回来；清空之后又加的歌接在后面，不丢。 */
+export function restoreCleared(
+  state: QueueSlice,
+  before: QueueSlice,
+  playingId: string | undefined
+): QueueSlice {
+  const isStillThere =
+    state.queue.length === 0 || before.queue[before.currentIndex]?.id === playingId;
+  return {
+    queue: [...before.queue, ...state.queue],
+    currentIndex: isStillThere ? before.currentIndex : before.queue.length + state.currentIndex,
+  };
+}

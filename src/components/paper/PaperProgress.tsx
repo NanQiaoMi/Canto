@@ -5,6 +5,7 @@ import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import { formatTime } from "@/utils/formatTime";
+import { ProgressPeek } from "./ProgressPeek";
 import styles from "./PaperProgress.module.css";
 
 /** 时间单独订阅：每秒多次的更新只重画进度条和时间，不牵动整条播放条。 */
@@ -33,10 +34,14 @@ export function PaperProgress({ className = "", loop = null }: PaperProgressProp
   const seekTo = useAudioStore((state) => state.seekTo);
   const dragging = useRef(false);
   const [dragValue, setDragValue] = useState<number | null>(null);
+  /** 鼠标停着的那个时间点 */
+  const [hoverValue, setHoverValue] = useState<number | null>(null);
 
   const value = dragValue ?? currentTime;
   const percent = (seconds: number) =>
     duration > 0 ? Math.max(0, Math.min(100, (seconds / duration) * 100)) : 0;
+
+  const peek = duration > 0 ? (dragValue ?? hoverValue) : null;
 
   const release = () => {
     if (!dragging.current) return;
@@ -58,6 +63,7 @@ export function PaperProgress({ className = "", loop = null }: PaperProgressProp
           );
         })}
       </div>
+      {peek !== null && <ProgressPeek time={peek} percent={percent(peek)} />}
       <input
         aria-label="播放进度"
         aria-valuetext={`${formatTime(value)} / ${formatTime(duration)}`}
@@ -70,6 +76,13 @@ export function PaperProgress({ className = "", loop = null }: PaperProgressProp
         onPointerDown={() => {
           dragging.current = true;
         }}
+        onPointerMove={(event) => {
+          if (event.pointerType !== "mouse") return;
+          const { left, width } = event.currentTarget.getBoundingClientRect();
+          if (width <= 0) return;
+          setHoverValue(Math.max(0, Math.min(1, (event.clientX - left) / width)) * duration);
+        }}
+        onPointerLeave={() => setHoverValue(null)}
         onPointerUp={release}
         onPointerCancel={() => {
           dragging.current = false;

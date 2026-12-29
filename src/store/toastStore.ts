@@ -5,7 +5,7 @@
  * 兼容：uiStore 仍保留 showToast/removeToast deprecated 转发器，状态读取走 useToastStore。
  */
 import { create } from "zustand";
-import type { ToastKind } from "@/lib/toast/toastFormat";
+import type { ToastAction, ToastKind } from "@/lib/toast/toastFormat";
 
 export type ToastType = "success" | "error" | "info" | "warning";
 
@@ -28,12 +28,14 @@ export interface ToastMessage {
   kind?: ToastKind;
   variant?: ToastVariant;
   achievement?: AchievementToastPayload;
+  action?: ToastAction;
 }
 
 export interface ToastOptions {
   kind?: ToastKind;
   variant?: ToastVariant;
   achievement?: AchievementToastPayload;
+  action?: ToastAction;
 }
 
 interface ToastState {
@@ -57,10 +59,11 @@ export const useToastStore = create<ToastState>()((set, get) => ({
   toasts: [],
   showToast: (message, type = "info", duration = DEFAULT_TOAST_DURATION, options) => {
     const id = createToastId();
-    const extra: Pick<ToastMessage, "variant" | "achievement" | "kind"> = {};
+    const extra: Pick<ToastMessage, "variant" | "achievement" | "kind" | "action"> = {};
     if (options?.kind) extra.kind = options.kind;
     if (options?.variant) extra.variant = options.variant;
     if (options?.achievement) extra.achievement = options.achievement;
+    if (options?.action) extra.action = options.action;
     set((state) => ({
       toasts: [...state.toasts, { id, message, type, duration, ...extra }].slice(-MAX_TOASTS),
     }));

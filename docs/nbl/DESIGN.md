@@ -90,6 +90,12 @@
 
 **歌曲列表的键盘操作**（`hooks/useListKeys.ts`）：上下选，回车播放，空格仍是播放暂停；从搜索框按下键能直接走进结果，唱片墙可以上下左右走。新列表的每一行写 `data-list-row`，按回车会播放的按钮写 `data-row-main`，焦点框由 `app/touch.css` 画在整行上。
 
+**拖动排序**（`hooks/useRowDrag.ts`）：鼠标按住拖超过 8 像素，手指长按 0.35 秒，键盘 Alt+上下；放下时才改顺序，按 Esc 放弃。只用在每行一样高的 `VirtualList` 上，每行的 key 不能随位置变。
+
+**撤销**（`store/actions/undoActions.ts`）：会丢东西的操作不先问，做完用 `showUndo` 说一句并带「撤销」，5 秒内点它或按 Ctrl+Z 就还原。永久删除文件不适用，仍要先确认。
+
+**进度条预览**（`paper/ProgressPeek`）：鼠标停着或手指拖着时，横线上方一张墨色小条，写那一刻的时间和歌词。
+
 **共用**：顶栏 `paper/TopBar`、播放条 `paper/PlayBar` 全站各一份，不另做。
 
 ## 6. 各页面

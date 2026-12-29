@@ -11,6 +11,7 @@ import { selectSongs } from "@/store/selectors/playlistSelectors";
 import { Song } from "@/types/song";
 import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
+import { clearQueueWithUndo } from "@/store/actions/undoActions";
 import { useQueueStore } from "@/store/queueStore";
 import { useSleepTimerStore } from "@/store/sleepTimerStore";
 import { type VirtualListHandle } from "@/components/shared/Glass/VirtualList";
@@ -106,7 +107,6 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
   }, [songs]);
   const addToQueue = useQueueStore((state) => state.addToQueue);
   const insertNext = useQueueStore((state) => state.insertNext);
-  const clearQueue = useQueueStore((state) => state.clearQueue);
   const shuffleQueue = useQueueStore((state) => state.shuffleQueue);
   const playSong = useAudioStore((state) => state.playSong);
   const playQueue = useAudioStore((state) => state.playQueue);
@@ -280,7 +280,7 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
         search,
         addRecentCommand,
         setCommandFeedback,
-        clearQueue,
+        clearQueue: clearQueueWithUndo,
         shuffleQueue,
         addToQueue,
         playSong,
@@ -295,7 +295,6 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
     [
       addRecentCommand,
       addToQueue,
-      clearQueue,
       nextSong,
       onClose,
       playSong,

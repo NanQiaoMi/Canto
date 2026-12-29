@@ -526,10 +526,13 @@ describe("aiAgentTools - Complete Player Tools Suite", () => {
     });
 
     it("should clear queue on clear action", async () => {
-      const queueState = useQueueStore.getState();
+      const queueState = Object.assign(useQueueStore.getState(), {
+        queue: [{ id: "q1", title: "q1" }],
+      });
       const res = await executeTool("add_to_queue", { action: "clear" });
       expect(res.success).toBe(true);
       expect(queueState.clearQueue).toHaveBeenCalled();
+      queueState.queue = [];
     });
   });
 

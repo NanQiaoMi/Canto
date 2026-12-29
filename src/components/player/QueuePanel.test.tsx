@@ -318,4 +318,57 @@ describe("QueuePanel", () => {
 
     expect(onClose).toHaveBeenCalled();
   });
+
+  describe("拖动排序", () => {
+    const ids = () => useQueueStore.getState().queue.map((song) => song.id.slice(5));
+    const pointer = (type: string, target: EventTarget, clientY: number, buttons = 1) =>
+      act(async () => {
+        const event = new MouseEvent(type, { bubbles: true, clientY, buttons });
+        Object.defineProperty(event, "pointerType", { value: "mouse" });
+        target.dispatchEvent(event);
+      });
+    const rowTitle = (index: number) =>
+      container.querySelector<HTMLElement>(`[data-queue-index="${index}"] [data-row-main]`)!;
+
+    beforeEach(async () => {
+      seedLongQueue(5, 0);
+      await renderPanel();
+    });
+
+    it("拖过两行再松手，顺序跟着换", async () => {
+      vi.useFakeTimers();
+      await pointer("pointerdown", rowTitle(1), 35);
+      await pointer("pointermove", window, 35 + 140);
+      expect(ids()).toEqual(["0", "1", "2", "3", "4"]);
+      await pointer("pointerup", window, 35 + 140, 0);
+      await act(async () => vi.advanceTimersByTime(400));
+      vi.useRealTimers();
+      expect(ids()).toEqual(["0", "2", "3", "1", "4"]);
+    });
+
+    it("只动几像素还是点击；按 Esc 放弃拖动", async () => {
+      vi.useFakeTimers();
+      await pointer("pointerdown", rowTitle(1), 35);
+      await pointer("pointermove", window, 40);
+      expect(container.querySelector("[data-dragging]")).toBeNull();
+      await pointer("pointermove", window, 180);
+      expect(container.querySelector("[data-dragging]")).not.toBeNull();
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
+        vi.advanceTimersByTime(400);
+      });
+      vi.useRealTimers();
+      expect(container.querySelector("[data-dragging]")).toBeNull();
+      expect(ids()).toEqual(["0", "1", "2", "3", "4"]);
+    });
+
+    it("拖到一半列表自己变了，就放弃这次拖动", async () => {
+      await pointer("pointerdown", rowTitle(1), 35);
+      await pointer("pointermove", window, 180);
+      await act(async () => useQueueStore.getState().removeFromQueue(4));
+      expect(container.querySelector("[data-dragging]")).toBeNull();
+      await pointer("pointerup", window, 180, 0);
+      expect(ids()).toEqual(["0", "1", "2", "3"]);
+    });
+  });
 });
