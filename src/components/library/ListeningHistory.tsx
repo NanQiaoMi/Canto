@@ -5,7 +5,9 @@ import { TextTabs } from "@/components/library/hub/TextTabs";
 import { SideSheet, SongRow, Word, formatArtist, sheetStyles } from "@/components/paper/SideSheet";
 import { useListeningHistory } from "@/hooks/useListeningHistory";
 import { useKnownCovers } from "@/hooks/useMissingCovers";
+import { getIsoDate } from "@/lib/journal/listeningJournal";
 import { useAudioStore } from "@/store/audioStore";
+import { useListeningJournalStore } from "@/store/listeningJournalStore";
 import { usePanelStore } from "@/store/panelStore";
 import { useStatsAchievementsStore } from "@/store/statsAchievementsStore";
 import { summarizeListeningStats } from "@/utils/listeningInsights";
@@ -49,6 +51,12 @@ const formatDuration = (ms: number): string => {
 
 export const ListeningHistory: React.FC<ListeningHistoryProps> = ({ isOpen, onClose }) => {
   const openPanel = usePanelStore((state) => state.openPanel);
+  const setSelectedDate = useListeningJournalStore((state) => state.setSelectedDate);
+  const openToday = () => {
+    // 日记会记住上次看的那天，不设就停在旧日期
+    setSelectedDate(getIsoDate());
+    openPanel("listeningJournal");
+  };
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("recent");
 
   return (
@@ -57,7 +65,7 @@ export const ListeningHistory: React.FC<ListeningHistoryProps> = ({ isOpen, onCl
       onClose={onClose}
       title="听歌记录"
       width={620}
-      actions={<Word onClick={() => openPanel("listeningJournal")}>今天</Word>}
+      actions={<Word onClick={openToday}>今天</Word>}
     >
       <div className="mt-4 shrink-0">
         <TextTabs label="听歌记录" value={tab} options={TABS} onChange={setTab} />

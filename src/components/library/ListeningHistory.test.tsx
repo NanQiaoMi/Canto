@@ -1,6 +1,8 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useListeningJournalStore } from "@/store/listeningJournalStore";
+import { usePanelStore } from "@/store/panelStore";
 import { useQueueStore } from "@/store/queueStore";
 
 vi.mock("framer-motion", async () => {
@@ -46,6 +48,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
+  usePanelStore.getState().closeAllPanels();
   act(() => root?.unmount());
   root = null;
   container?.remove();
@@ -101,5 +105,22 @@ describe("ListeningHistory (merged 听歌记录 panel)", () => {
     await act(async () => clear!.click());
     expect(useQueueStore.getState().history).toEqual([]);
     expect(view.textContent).toContain("还没有放过歌");
+  });
+
+  it("「今天」打开今天的日记，不停在上次看的那天；页面开着过了零点也对", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 4, 20, 23, 50) });
+    useListeningJournalStore.setState({ selectedDate: "2026-05-01" });
+    const view = await renderPanel();
+    const today = Array.from(view.querySelectorAll("button")).find(
+      (el) => el.textContent === "今天"
+    );
+
+    await act(async () => today!.click());
+    expect(usePanelStore.getState().panels.listeningJournal).toBe(true);
+    expect(useListeningJournalStore.getState().selectedDate).toBe("2026-05-20");
+
+    vi.setSystemTime(new Date(2026, 4, 21, 0, 10));
+    await act(async () => today!.click());
+    expect(useListeningJournalStore.getState().selectedDate).toBe("2026-05-21");
   });
 });
