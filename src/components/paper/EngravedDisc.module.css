@@ -13,6 +13,18 @@
   background: #f5f1e8;
   transition: transform 0.3s linear;
 }
+/* 新唱片刻出来之前盖在上面的空白（动法见 lib/disc/drawIn.ts），平时缩成一点 */
+.blank {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: #f5f1e8;
+  transform: scale(0);
+}
+.blank[data-full] {
+  fill: rgb(var(--disc, var(--c-field)));
+}
 .disc canvas {
   position: absolute;
   inset: 0;

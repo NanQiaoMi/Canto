@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { EmptyArt } from "@/components/paper/EmptyArt";
 import { SideSheet, Word, sheetStyles } from "@/components/paper/SideSheet";
 import { usePanelStore } from "@/store/panelStore";
 import { useKnowledgeStore } from "@/store/knowledgeStore";
@@ -125,6 +126,7 @@ export const DNAJournalPanel: React.FC<{ isOpen: boolean; onClose: () => void }>
           </>
         ) : (
           <div className="py-4 text-soft">
+            <EmptyArt kind="rings" />
             <p>还没有写过。</p>
             {points.length === 0 && (
               <p className="mt-2">

@@ -48,7 +48,39 @@ describe("discEngraver", () => {
     const large = await engraveDisc(song, size);
     await engraveDisc(song, { size: 200, gap: 3 });
     expect(peekSimilarDisc(song)).toBe(large);
+    expect(peekSimilarDisc({ id: "a", title: "另一首" })).toBeNull();
     expect(peekSimilarDisc({ id: "b", cover: "https://example.com/other.jpg" })).toBeNull();
+  });
+
+  it("cuts songs without a cover from their own name, and one record per name", async () => {
+    const { engraveDisc } = await load();
+    const first = await engraveDisc({ id: "a", title: "甲", artist: "某人" }, size);
+    const other = await engraveDisc({ id: "b", title: "乙", artist: "某人" }, size);
+    const again = await engraveDisc({ id: "c", title: "甲", artist: "某人" }, size);
+    expect(other).not.toBe(first);
+    expect(again).toBe(first);
+    expect(posted.map((request) => request.name)).toEqual(["甲\n某人", "乙\n某人"]);
+  });
+
+  it("falls back to the name when the cover cannot be read, without trying it again", async () => {
+    let tries = 0;
+    vi.stubGlobal(
+      "Image",
+      class {
+        onerror?: () => void;
+        set src(_: string) {
+          tries += 1;
+          queueMicrotask(() => this.onerror?.());
+        }
+      }
+    );
+    const { engraveDisc, peekDisc } = await load();
+    const song = { id: "a", title: "甲", cover: "blob:gone" };
+    const disc = await engraveDisc(song, size);
+    expect(disc).not.toBeNull();
+    expect(peekDisc(song, size)).toBe(disc);
+    await engraveDisc(song, { size: 200, gap: 3 });
+    expect(tries).toBe(1);
   });
 
   it("engraves again once the loudness of the song is known", async () => {

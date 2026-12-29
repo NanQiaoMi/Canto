@@ -92,7 +92,7 @@ export function FullscreenLyrics({ onClose }: { onClose: () => void }) {
         <div className={styles.inked} data-record={hasRecord || undefined}>
           {hasRecord && (
             <div data-fly="disc" className={styles.record} onClick={handleLyricsClick}>
-              <EngravedDisc id={song.id} cover={song.cover} stage full className={styles.disc} />
+              <EngravedDisc song={song} stage full className={styles.disc} />
             </div>
           )}
           <div

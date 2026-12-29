@@ -13,6 +13,7 @@ import {
   resolveHistoryPlaybackSong,
   resolvePlayableHistorySongs,
 } from "@/lib/history/historyPlayback";
+import { EmptyNote } from "@/components/paper/EmptyArt";
 import { hasPlayableAudioSource } from "@/lib/audio/playableAudioSource";
 
 /**
@@ -82,7 +83,7 @@ export const RecentPlaysTab: React.FC = () => {
   };
 
   if (history.length === 0) {
-    return <p className="py-6 text-soft">暂无播放历史。放一首歌，这里就会记下来。</p>;
+    return <EmptyNote art="rings" title="还没有放过歌" hint="放一首歌，这里就会记下来。" />;
   }
 
   const shownDates = selectedDate && groupedHistory[selectedDate] ? [selectedDate] : dates;

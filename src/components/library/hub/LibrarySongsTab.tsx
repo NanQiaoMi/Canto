@@ -22,6 +22,7 @@ import { useGradualCount } from "@/hooks/useGradualCount";
 import { LxMusicSearchTab } from "./LxMusicSearchTab";
 import { RecordWall } from "./RecordWall";
 import { TextTabs } from "./TextTabs";
+import { EmptyNote } from "@/components/paper/EmptyArt";
 import styles from "../LibraryHub.module.css";
 
 interface LibrarySongsTabProps {
@@ -214,7 +215,7 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
         <div className={`space-y-4 ${showRecord ? styles.besideRecord : ""}`}>
           {showRecord && (
             <div className={styles.record}>
-              <EngravedDisc id={currentSong.id} cover={currentSong.cover} stage />
+              <EngravedDisc song={currentSong} stage />
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
@@ -261,11 +262,16 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
           )}
 
           {filteredSongs.length === 0 ? (
-            <div data-state="empty" className="space-y-4 border-t border-line py-12">
-              <p className="text-title font-bold">
-                {songs.length === 0 ? "曲库还是空的" : "没有符合条件的歌"}
-              </p>
-              {songs.length === 0 && (
+            <EmptyNote
+              art={songs.length === 0 ? "record" : "lens"}
+              title={songs.length === 0 ? "曲库还是空的" : "没有符合条件的歌"}
+              hint={
+                songs.length === 0
+                  ? "导入电脑里的音乐，就会排在这里。"
+                  : "换个词试试，或者把上面的筛选清掉。"
+              }
+            >
+              {songs.length === 0 ? (
                 <button
                   type="button"
                   onClick={onGoToImport}
@@ -273,8 +279,19 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
                 >
                   导入本地音乐
                 </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterText("");
+                    setSourceFilter("all");
+                  }}
+                  className="word-line border-b-2 border-current py-1 font-bold"
+                >
+                  看全部歌曲
+                </button>
               )}
-            </div>
+            </EmptyNote>
           ) : layout === "wall" ? (
             <RecordWall songs={filteredSongs} currentSongId={currentSongId} onPlay={handlePlay} />
           ) : (

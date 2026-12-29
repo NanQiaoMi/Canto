@@ -30,6 +30,7 @@ import {
   AVAILABLE_RECOMMENDATION_MODES,
 } from "@/utils/recommendationLogic";
 import { useDailyRecommendation } from "@/hooks/useDailyRecommendation";
+import { EmptyArt } from "@/components/paper/EmptyArt";
 import styles from "./DailyRecommendation.module.css";
 
 interface DailyRecommendationProps {
@@ -417,6 +418,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
           <Waiting className="text-soft">正在挑今天的歌</Waiting>
         ) : !hasRecommendation || (!heroSong && !searchQuery) ? (
           <>
+            <EmptyArt kind="record" />
             <b className={sheetStyles.big}>曲库里还没有歌</b>
             <p className="mb-5 mt-3 text-soft">导入音乐后，这里会按时段和你常听的歌挑一批。</p>
             <Word onClick={handleRefresh}>再试一次</Word>
@@ -430,7 +432,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                 aria-label={`${isHeroPlaying ? "暂停" : "播放"} ${heroSong.title}`}
                 className={styles.disc}
               >
-                <EngravedDisc id={heroSong.id} cover={heroSong.cover} className={styles.fill} />
+                <EngravedDisc song={heroSong} className={styles.fill} />
               </button>
             )}
             <div className={`${styles.column} custom-scrollbar`}>
@@ -518,6 +520,9 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                   {renderReasons(song.id)}
                 </React.Fragment>
               ))}
+              {subTracks.length === 0 && searchQuery && !heroSong && (
+                <EmptyArt kind="lens" className="mb-2 mt-4 block h-24 w-auto shrink-0" />
+              )}
               {subTracks.length === 0 && (
                 <p className="py-4 text-soft">
                   {!searchQuery

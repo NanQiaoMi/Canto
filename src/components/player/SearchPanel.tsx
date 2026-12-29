@@ -20,6 +20,7 @@ import { parseSearchCommand } from "@/lib/search/commandRouter";
 import { executeSearchCommand } from "@/lib/search/commandExecutor";
 import { abortOnlineSearchRequest } from "@/lib/search/onlineSearch";
 import { SearchProviderStatusBar, SearchResultsList } from "@/components/search/SearchResultsList";
+import { EmptyArt } from "@/components/paper/EmptyArt";
 import styles from "./SearchPanel.module.css";
 
 interface SpeechRecognitionLike {
@@ -519,6 +520,7 @@ export function SearchPanel({ isOpen, onClose }: SearchPanelProps) {
 
         {hasQuery && !isSearching && results.length === 0 && (
           <div className="py-6">
+            <EmptyArt kind="lens" />
             <b className={sheetStyles.big}>没找到「{query}」</b>
             <p className="mt-2 text-soft">换个说法，或者在「音源」里多开几个。</p>
           </div>

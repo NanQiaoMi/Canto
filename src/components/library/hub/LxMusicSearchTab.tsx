@@ -42,6 +42,7 @@ import {
   type SearchProviderStatus,
 } from "@/lib/search/onlineSearch";
 import { SearchProviderStatusBar, SearchResultsList } from "@/components/search/SearchResultsList";
+import { EmptyArt } from "@/components/paper/EmptyArt";
 
 import {
   useDataManagerStore,
@@ -1063,8 +1064,8 @@ export const LxMusicSearchTab: React.FC = () => {
                 aria-live="polite"
                 className="min-h-80 flex flex-col items-center justify-center text-fg-tertiary gap-3 p-6"
               >
-                <Music2 className="w-12 h-12 opacity-30" />
-                <p className="text-body">未检索到相关曲目，请尝试更换关键词或切换音源</p>
+                <EmptyArt kind="lens" />
+                <p className="text-body">没有找到这样的歌，换个词，或者换一个音源试试。</p>
               </div>
             ) : (
               <SearchResultsList
@@ -1093,8 +1094,8 @@ export const LxMusicSearchTab: React.FC = () => {
             aria-live="polite"
             className="min-h-80 flex flex-col items-center justify-center text-fg-tertiary gap-3 p-6"
           >
-            <FolderHeart className="w-12 h-12 opacity-30" />
-            <p className="text-body">未检索到相关歌单，请尝试更换关键词</p>
+            <EmptyArt kind="lens" />
+            <p className="text-body">没有找到这样的歌单，换个词试试。</p>
           </div>
         ) : (
           <div className="flex-1 overflow-y-auto custom-scrollbar p-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 min-[1800px]:grid-cols-6 gap-5">

@@ -9,6 +9,7 @@ import { useAudioStore } from "@/store/audioStore";
 import { usePanelStore } from "@/store/panelStore";
 import { useStatsAchievementsStore } from "@/store/statsAchievementsStore";
 import { summarizeListeningStats } from "@/utils/listeningInsights";
+import { EmptyNote } from "@/components/paper/EmptyArt";
 import { RecentPlaysTab } from "./RecentPlaysTab";
 
 interface ListeningHistoryProps {
@@ -109,7 +110,7 @@ function Rankings() {
 
       {view === "songs" ? (
         songRanking.length === 0 ? (
-          <p className="py-4 text-soft">还没有听歌记录。放几首歌，这里就会排出名次。</p>
+          <EmptyNote art="rings" title="还没有听歌记录" hint="放几首歌，这里就会排出名次。" />
         ) : (
           songRanking.map((record, index) => (
             <SongRow
@@ -124,7 +125,7 @@ function Rankings() {
           ))
         )
       ) : artistRanking.length === 0 ? (
-        <p className="py-4 text-soft">还没有歌手排行。放几首歌，这里就会排出名次。</p>
+        <EmptyNote art="rings" title="还没有歌手排行" hint="放几首歌，这里就会排出名次。" />
       ) : (
         artistRanking.map((artist, index) => (
           <SongRow

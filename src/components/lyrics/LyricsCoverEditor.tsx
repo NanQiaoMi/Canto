@@ -116,11 +116,7 @@ export const LyricsCoverEditor: React.FC<LyricsCoverEditorProps> = ({ isOpen, on
             </>
           ) : (
             <>
-              <EngravedDisc
-                id={selectedSong.id}
-                cover={selectedSong.cover}
-                className="h-52 w-52 flex-none"
-              />
+              <EngravedDisc song={selectedSong} className="h-52 w-52 flex-none" />
               <label className={`${sheetStyles.solid} mt-6 cursor-pointer self-start`}>
                 换一张封面
                 <input

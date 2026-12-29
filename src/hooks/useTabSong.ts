@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { engraveDisc } from "@/services/discEngraver";
+import { engraveDisc, type DiscSong } from "@/services/discEngraver";
 import { usePlayerStore } from "@/store/playerStore";
 
 const SIZE = 64;
@@ -11,8 +11,8 @@ const ICON_AFTER_MS = 1500;
 
 const iconLinks = () => [...document.querySelectorAll<HTMLLinkElement>('link[rel~="icon"]')];
 
-async function drawIcon(id: string, cover: string | undefined): Promise<string | null> {
-  const disc = await engraveDisc({ id, cover }, { size: SIZE, gap: GAP });
+async function drawIcon(song: DiscSong): Promise<string | null> {
+  const disc = await engraveDisc(song, { size: SIZE, gap: GAP });
   const canvas = document.createElement("canvas");
   canvas.width = SIZE;
   canvas.height = SIZE;
@@ -58,7 +58,7 @@ export function useTabSong() {
     let restore: (() => void) | undefined;
     let isGone = false;
     const timer = setTimeout(async () => {
-      const icon = await drawIcon(id, cover);
+      const icon = await drawIcon({ id, cover, title, artist });
       if (!icon || isGone) return;
       const originals = iconLinks().map((link) => ({ link, href: link.href, type: link.type }));
       originals.forEach(({ link }) => {
@@ -76,5 +76,5 @@ export function useTabSong() {
       clearTimeout(timer);
       restore?.();
     };
-  }, [id, cover, pathname]);
+  }, [id, cover, title, artist, pathname]);
 }

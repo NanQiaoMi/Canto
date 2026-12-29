@@ -15,6 +15,7 @@ import { useLyricSettingsStore } from "@/store/lyricSettingsStore";
 import { usePanelStore } from "@/store/panelStore";
 import { usePlayerStore } from "@/store/playerStore";
 import type { Song } from "@/types/song";
+import { EmptyArt } from "@/components/paper/EmptyArt";
 import styles from "./PaperLyrics.module.css";
 
 /** 三行以内多半是“纯音乐，请欣赏”，整段居中摆着就好，不滚动 */
@@ -103,7 +104,9 @@ export function PaperLyrics({ song, fontSize, emptyHint }: PaperLyricsProps) {
   if (!hasLyrics) {
     return (
       <div className={styles.empty}>
+        <EmptyArt kind={song ? "broken" : "record"} className={styles.emptyArt} />
         <p>{song ? "这首歌还没有歌词" : "还没有播放歌曲"}</p>
+        {!song && <small>在曲库里点一首歌，歌词就会跟着走。</small>}
         {song && (
           <div>
             <button type="button" onClick={() => openPanel("lyricsSearch")} className="word-line">

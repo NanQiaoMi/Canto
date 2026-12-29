@@ -16,6 +16,7 @@ import { DEFAULT_COVER_SRC } from "@/components/shared/ui/CoverImage";
 import type { VirtualListHandle } from "@/components/shared/Glass/VirtualList";
 import { clearQueueWithUndo, removeFromQueueWithUndo } from "@/store/actions/undoActions";
 import { QueueList, type QueueEntry } from "./QueueList";
+import { EmptyArt } from "@/components/paper/EmptyArt";
 import styles from "./QueuePanel.module.css";
 
 interface QueuePanelProps {
@@ -184,7 +185,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({ isOpen, onClose }) => {
             data-queue-index={nowIndex >= 0 ? nowIndex : undefined}
             aria-current="true"
           >
-            <EngravedDisc id={nowSong.id} cover={nowSong.cover} className={styles.disc} />
+            <EngravedDisc song={nowSong} className={styles.disc} />
             <div className="min-w-0">
               <b className={sheetStyles.big}>{nowSong.title}</b>
               <div className="mt-1.5">{formatArtist(nowSong.artist)}</div>
@@ -205,6 +206,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({ isOpen, onClose }) => {
 
         {rows.length === 0 ? (
           <div className={styles.empty}>
+            <EmptyArt kind={keyword ? "lens" : "record"} />
             <b className={sheetStyles.big}>
               {keyword
                 ? `没有「${searchQuery.trim()}」`

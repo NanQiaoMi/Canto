@@ -3,6 +3,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePlaybackProgress } from "@/components/paper/PaperProgress";
 import { usePlaybackClock } from "@/hooks/usePlaybackClock";
+import { BLANK_PATH, drawIn, isNewDisc, type DrawIn } from "@/lib/disc/drawIn";
 import { gapFor } from "@/lib/disc/engrave";
 import { putOnTurntable, setTurning } from "@/lib/disc/turntable";
 import { whenScreenSettled } from "@/lib/theme/screenChange";
@@ -13,6 +14,7 @@ import {
   peekSimilarDisc,
   registerStageDisc,
   type DiscSize,
+  type DiscSong,
   type EngravedDisc as Engraved,
 } from "@/services/discEngraver";
 import styles from "./EngravedDisc.module.css";
@@ -23,9 +25,9 @@ const MAX_PIXELS = 1600;
 const LISTEN_AFTER_MS = 1200;
 
 export interface EngravedDiscProps {
-  id: string;
-  cover?: string;
-  title?: string;
+  song: DiscSong;
+  /** 读屏用的名字；不传就当作装饰 */
+  label?: string;
   /**
    * stage：正在播的大唱片，用全站色块，颜色印到播放到的地方，线随声音抖动；
    * 不传：小唱片，整张印满它自己封面的颜色。
@@ -60,9 +62,8 @@ function Turntable({ id, disc }: { id: string; disc: React.RefObject<HTMLElement
 
 /** 一首歌的唱片：一根线刻出它的封面（画法见 lib/disc/engrave.ts） */
 export function EngravedDisc({
-  id,
-  cover,
-  title,
+  song: { id, cover, title, artist },
+  label,
   stage = false,
   full = false,
   lazy = false,
@@ -70,6 +71,8 @@ export function EngravedDisc({
 }: EngravedDiscProps) {
   const rootRef = useRef<HTMLSpanElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const blankRef = useRef<SVGSVGElement>(null);
+  const drawRef = useRef<DrawIn | null>(null);
   const [size, setSize] = useState<DiscSize | null>(null);
   const [field, setField] = useState<string>();
   const [isNear, setIsNear] = useState(!lazy);
@@ -114,6 +117,17 @@ export function EngravedDisc({
     if (stage && size) return registerStageDisc(size);
   }, [stage, size]);
 
+  // 没见过的歌先盖一张空白，下面刻好了再从外圈向里露出来
+  useLayoutEffect(() => {
+    if (!stage || !blankRef.current || !isNewDisc(id)) return;
+    const draw = drawIn(blankRef.current);
+    drawRef.current = draw;
+    return () => {
+      drawRef.current = null;
+      draw?.cancel();
+    };
+  }, [stage, id]);
+
   // 刻好的在绘制前就画上，换歌的斜扫才拍得到新唱片
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
@@ -123,7 +137,7 @@ export function EngravedDisc({
       return;
     }
     let alive = true;
-    const song = { id, cover };
+    const song = { id, cover, title, artist };
     const show = (disc: Engraved | null) => {
       if (!alive) return;
       const context = disc && canvas.getContext("2d");
@@ -138,13 +152,17 @@ export function EngravedDisc({
       setField(disc.field.join(" "));
     };
     const ready = peekDisc(song, size);
-    if (ready) show(ready);
-    else {
+    if (ready) {
+      show(ready);
+      drawRef.current?.start();
+    } else {
       const stand = stage ? peekSimilarDisc(song) : null;
       show(stand);
       void engraveDisc(song, size).then(async (disc) => {
-        if (stand) await whenScreenSettled();
+        // 斜扫到一半时贴大图会顿一下；空白正盖着，等它扫完也看不出来
+        if (stand || drawRef.current) await whenScreenSettled();
         show(disc);
+        if (alive) drawRef.current?.start(true);
       });
     }
     if (!stage) {
@@ -159,17 +177,27 @@ export function EngravedDisc({
       alive = false;
       clearTimeout(timer);
     };
-  }, [id, cover, size, stage, isNear]);
+  }, [id, cover, title, artist, size, stage, isNear]);
 
   return (
     <span
       ref={rootRef}
       className={`${styles.disc} ${className}`}
       style={!stage && field ? ({ "--disc": field } as React.CSSProperties) : undefined}
-      {...(title ? { role: "img", "aria-label": title } : { "aria-hidden": true })}
+      {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
     >
       {stage && !full && <Unprinted key={id} />}
       <canvas ref={canvasRef} />
+      {stage && (
+        <svg
+          ref={blankRef}
+          viewBox="0 0 100 100"
+          className={styles.blank}
+          data-full={full || undefined}
+        >
+          <path d={BLANK_PATH} />
+        </svg>
+      )}
       {stage && <Turntable id={id} disc={canvasRef} />}
     </span>
   );

@@ -264,6 +264,65 @@
   }
 }
 
+/* ─── 翻面：白天和夜间，像沿 -42° 把纸翻过去，折边是当前歌曲的颜色。
+   去夜间从左往右翻，回白天从右往左翻回来。切换后的 html 已经是新的那种。 ─── */
+[data-screen-change="paper"] {
+  --fold: 9vw;
+}
+[data-screen-change="paper"]::view-transition {
+  background: rgb(var(--c-field));
+}
+[data-screen-change="paper"]::view-transition-old(root),
+[data-screen-change="paper"]::view-transition-new(root) {
+  animation: var(--sweep) cubic-bezier(0.7, 0, 0.2, 1) both;
+  mix-blend-mode: normal;
+}
+[data-screen-change="paper"]:not(.light)::view-transition-old(root) {
+  animation-name: paper-ahead;
+}
+[data-screen-change="paper"]:not(.light)::view-transition-new(root) {
+  animation-name: paper-behind;
+}
+[data-screen-change="paper"].light::view-transition-old(root) {
+  animation-name: paper-behind;
+}
+[data-screen-change="paper"].light::view-transition-new(root) {
+  animation-name: paper-ahead;
+}
+[data-screen-change="paper"].light::view-transition-old(root),
+[data-screen-change="paper"].light::view-transition-new(root) {
+  animation-direction: reverse;
+  animation-timing-function: cubic-bezier(0.8, 0, 0.3, 1);
+}
+/* 折边右边的那一面 */
+@keyframes paper-ahead {
+  from {
+    clip-path: polygon(0 0, 300vmax 0, 300vmax 100vh, -111vh 100vh);
+  }
+  to {
+    clip-path: polygon(
+      calc(100vw + 111vh + var(--fold)) 0,
+      300vmax 0,
+      300vmax 100vh,
+      calc(100vw + var(--fold)) 100vh
+    );
+  }
+}
+/* 折边左边的那一面 */
+@keyframes paper-behind {
+  from {
+    clip-path: polygon(
+      -300vmax 0,
+      calc(0px - var(--fold)) 0,
+      calc(-111vh - var(--fold)) 100vh,
+      -300vmax 100vh
+    );
+  }
+  to {
+    clip-path: polygon(-300vmax 0, calc(100vw + 111vh) 0, 100vw 100vh, -300vmax 100vh);
+  }
+}
+
 /* ─── 放大：歌单封面从那一格放大成歌单页的大封面，其余内容随后换上 ─── */
 [data-screen-change="cover"] [data-playlist-hero] {
   view-transition-name: canto-playlist-cover;

@@ -19,6 +19,7 @@ import { useQueueStore } from "@/store/queueStore";
 import { useUIStore } from "@/store/uiStore";
 import { useUiShellStore } from "@/store/uiShellStore";
 import type { Song } from "@/types/song";
+import { EmptyArt } from "@/components/paper/EmptyArt";
 import styles from "./HomeStage.module.css";
 
 const NEXT_COUNT = 4;
@@ -183,12 +184,14 @@ export function HomeStage() {
     return (
       <div className={styles.home}>
         <div data-fly="field" className={styles.band} aria-hidden="true" />
-        <div className={`${styles.disc} ${styles.emptyDisc}`} aria-hidden="true" />
+        <div className={`${styles.disc} ${styles.emptyDisc}`} aria-hidden="true">
+          <EmptyArt kind="record" className={styles.fill} />
+        </div>
         <div data-fly="home-side" className={styles.hero}>
           <Title text="曲库是空的" />
           <div className={styles.rule} />
           <div className={styles.row}>
-            <p className={styles.who}>把电脑里的音乐文件或文件夹拖进曲库就能听</p>
+            <p className={styles.hint}>把电脑里的音乐文件或文件夹拖进曲库就能听</p>
             <Link href="/data-manager" className={styles.import}>
               导入音乐
             </Link>
@@ -216,7 +219,7 @@ export function HomeStage() {
         data-fly="disc"
         className={styles.disc}
       >
-        <EngravedDisc id={song.id} cover={cover} stage className={styles.fill} />
+        <EngravedDisc song={{ ...song, cover }} stage className={styles.fill} />
       </button>
 
       <div data-fly="home-side" className={styles.hero}>
@@ -273,7 +276,7 @@ export function HomeStage() {
                 title={`${item.title} - ${item.artist}`}
                 onClick={() => play(index)}
               >
-                <EngravedDisc id={item.id} cover={item.cover} />
+                <EngravedDisc song={item} />
                 {item.title}
               </button>
             ))}

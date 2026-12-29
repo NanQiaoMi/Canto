@@ -47,6 +47,17 @@
   justify-content: center;
   gap: 18px;
 }
+.emptyArt {
+  flex: none;
+  width: auto;
+  height: 110px;
+}
+/* 太矮时先保住字和按钮 */
+@media (max-height: 559px) {
+  .emptyArt {
+    display: none;
+  }
+}
 .empty p {
   font-size: 34px;
   font-weight: 900;

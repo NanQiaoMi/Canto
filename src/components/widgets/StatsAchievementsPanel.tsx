@@ -9,6 +9,7 @@ import {
   formatArtist,
   sheetStyles,
 } from "@/components/paper/SideSheet";
+import { EmptyNote } from "@/components/paper/EmptyArt";
 import { ListeningClock, StatBars, StatColumns } from "@/components/stats/StatsVisuals";
 import { useListeningJournalStore } from "@/store/listeningJournalStore";
 import { usePlaylistStore } from "@/store/playlistStore";
@@ -193,7 +194,7 @@ function Overview({ stats }: { stats: ListeningStats }) {
           <Row label="接下来可以" value={getListeningNextAction(summary)} />
         </>
       ) : (
-        <p className="shrink-0 text-soft">还没有记录。</p>
+        <EmptyNote art="rings" title="这两周还没有记录" hint="放几首歌，这里就会算出来。" />
       )}
 
       <h3 className={sheetStyles.group}>习惯</h3>
@@ -324,7 +325,9 @@ function Achievements({
 
 function History({ stats }: { stats: ListeningStats }) {
   const days = buildDailyHistory(stats);
-  if (days.length === 0) return <p className="py-6 text-soft">还没有记录。</p>;
+  if (days.length === 0) {
+    return <EmptyNote art="rings" title="还没有记录" hint="放一首歌，这里就会从那天记起。" />;
+  }
   return (
     <>
       {days.map((day) => (

@@ -188,7 +188,7 @@ describe("LxMusicSearchTab", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(String(fetchMock.mock.calls[1][0])).toContain(encodeURIComponent(query));
     expect(String(fetchMock.mock.calls[1][0])).toContain("/api/search");
-    expect(container.textContent).toContain("未检索到相关曲目");
+    expect(container.textContent).toContain("没有找到这样的歌");
   });
 
   it("shows the retry state when aggregate providers fail, then shows empty after an empty success", async () => {
@@ -233,7 +233,7 @@ describe("LxMusicSearchTab", () => {
 
     expect(searchOnlineMusicSegmentedMock).toHaveBeenCalledTimes(2);
     expect(container.querySelector('[role="alert"]')).toBeNull();
-    expect(container.textContent).toContain("未检索到相关曲目");
+    expect(container.textContent).toContain("没有找到这样的歌");
   });
 
   it("treats non-OK playlist responses as errors and retries with the current query, platform, and mode", async () => {
@@ -277,7 +277,7 @@ describe("LxMusicSearchTab", () => {
     expect(retriedUrl).toContain("/api/playlist/search");
     expect(retriedUrl).toContain(encodeURIComponent(query));
     expect(retriedUrl).toContain("source=netease");
-    expect(container.textContent).toContain("未检索到相关歌单");
+    expect(container.textContent).toContain("没有找到这样的歌单");
   });
 
   it("keeps the account login action available when a source is locked", async () => {

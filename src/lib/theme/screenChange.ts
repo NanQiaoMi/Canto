@@ -13,9 +13,10 @@ type ScreenDocument = Document & {
 /**
  * wipe 斜扫：换歌。travel 搬家：首页、播放页、全屏歌词、曲库之间。
  * iris 收圆：进出可视化。cover 放大：从歌单封面进歌单页。
+ * paper 翻面：白天和夜间。
  * 样式在 app/screenChange.css，按 html 上的这个属性选用。
  */
-export type ScreenChange = "wipe" | "travel" | "iris" | "cover";
+export type ScreenChange = "wipe" | "travel" | "iris" | "cover" | "paper";
 const ATTRIBUTE = "data-screen-change";
 const DESTINATION = "data-travel-to";
 

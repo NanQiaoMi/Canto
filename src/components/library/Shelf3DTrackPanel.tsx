@@ -5,6 +5,7 @@ import { Play, Plus, Search, Shuffle, X } from "lucide-react";
 import { Waiting } from "@/components/paper/Waiting";
 import { HeartMark } from "@/components/paper/HeartMark";
 import { Button, ListRow, surfaceClassName } from "@/components/ui/base";
+import { EmptyArt } from "@/components/paper/EmptyArt";
 import type { Song } from "@/types/song";
 
 interface Shelf3DTrackPanelProps {
@@ -136,9 +137,12 @@ export function Shelf3DTrackPanel({
               <Button onClick={onRetry}>重试</Button>
             </div>
           ) : visible.length === 0 ? (
-            <p className="py-12 text-center text-body text-fg-tertiary">
-              {q ? `没有找到“${query.trim()}”` : "这里还没有歌曲"}
-            </p>
+            <div className="flex flex-col items-center py-12 text-center text-body text-fg-tertiary">
+              <EmptyArt kind={q ? "lens" : "record"} />
+              <p>
+                {q ? `没有找到“${query.trim()}”，换个词试试。` : "这里还没有歌曲，换一张歌单看看。"}
+              </p>
+            </div>
           ) : (
             visible.map((song, index) => {
               const isCurrent = currentSongId === song.id;

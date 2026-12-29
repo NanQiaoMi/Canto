@@ -25,6 +25,7 @@ import Image from "next/image";
 import { Trash2 } from "lucide-react";
 
 import type { MediaTagResult } from "jsmediatags";
+import { EmptyNote } from "@/components/paper/EmptyArt";
 import { DIRECTORY_INPUT_PROPS } from "./directoryInputProps";
 import { readAudioDuration } from "@/utils/audioDuration";
 import { createPlaceholderCover } from "@/utils/placeholderCover";
@@ -640,11 +641,11 @@ export const LocalMusicManager: React.FC<LocalMusicManagerProps> = ({
         )}
 
         {!isLoading && localSongs.length === 0 && (
-          <div className="border-t border-line py-12 text-fg-tertiary">
-            <p className="text-title font-bold text-fg">暂无本地音乐</p>
-            <p className="text-body mt-1">导入音乐文件开始构建您的音乐库</p>
-            <p className="text-body mt-1">音乐将保存在浏览器本地存储中</p>
-          </div>
+          <EmptyNote
+            art="record"
+            title="还没有导入音乐"
+            hint="选几个音乐文件，或者整个文件夹。歌会存在这个浏览器里。"
+          />
         )}
       </div>
 

@@ -1,6 +1,7 @@
 import { createAudioWorker } from "@/lib/audio/workerCapabilities";
 import { COVER_SAMPLES, loudnessOf } from "@/lib/disc/engrave";
 import type { EngraveRequest, EngraveResponse } from "@/lib/disc/engrave.worker";
+import { discName } from "@/lib/disc/pattern";
 import { inkPalette, readCoverInk, type Rgb } from "@/lib/theme/coverInk";
 import { getOfflineAudio, getStoredMusic } from "@/services/localMusicStorage";
 import { isPlaceholderCover } from "@/utils/placeholderCover";
@@ -8,6 +9,9 @@ import { isPlaceholderCover } from "@/utils/placeholderCover";
 export interface DiscSong {
   id: string;
   cover?: string;
+  /** 没有封面时，刻纹按歌名和歌手算 */
+  title?: string;
+  artist?: string;
 }
 
 export interface DiscSize {
@@ -35,17 +39,23 @@ const discs = new Map<string, EngravedDisc>();
 const running = new Map<string, Promise<EngravedDisc | null>>();
 const loudness = new Map<string, Uint8Array | null>();
 
+/** 读不出来的封面，当作没有封面 */
+const brokenCovers = new Set<string>();
+
 const isRealCover = (cover: string | undefined): cover is string =>
   Boolean(cover) &&
+  !brokenCovers.has(cover!) &&
   !cover!.includes("default-cover") &&
   !isPlaceholderCover(cover!) &&
   !/^(stored|local):/.test(cover!);
 
 // 内嵌封面是几十万字的 data: 地址，取头尾和长度就够区分
-const coverKey = (cover: string | undefined) =>
-  isRealCover(cover) ? `${cover.length}:${cover.slice(0, 80)}:${cover.slice(-80)}` : "";
+const pictureKey = ({ cover, ...song }: DiscSong) =>
+  isRealCover(cover)
+    ? `${cover.length}:${cover.slice(0, 80)}:${cover.slice(-80)}`
+    : `name:${discName(song)}`;
 const keyOf = (song: DiscSong, { size, gap }: DiscSize, sound: Uint8Array | null) =>
-  `${sound ? song.id : ""}|${size}|${gap.toFixed(1)}|${coverKey(song.cover)}`;
+  `${sound ? song.id : ""}|${size}|${gap.toFixed(1)}|${pictureKey(song)}`;
 
 /** 已经刻好的，立刻可用；带声音的优先 */
 export function peekDisc(song: DiscSong, size: DiscSize): EngravedDisc | null {
@@ -60,10 +70,10 @@ export function peekDisc(song: DiscSong, size: DiscSize): EngravedDisc | null {
 
 /** 这张封面刻过的别的尺寸里最大的一张：新尺寸刻好之前先放大顶着，换页时唱片不会空一下 */
 export function peekSimilarDisc(song: DiscSong): EngravedDisc | null {
-  const cover = `|${coverKey(song.cover)}`;
+  const picture = `|${pictureKey(song)}`;
   let best: EngravedDisc | null = null;
   for (const [key, disc] of discs) {
-    if (!key.endsWith(cover) || !(key.startsWith("|") || key.startsWith(`${song.id}|`))) continue;
+    if (!key.endsWith(picture) || !(key.startsWith("|") || key.startsWith(`${song.id}|`))) continue;
     if (!best || disc.bitmap.width > best.bitmap.width) best = disc;
   }
   return best;
@@ -150,12 +160,13 @@ function cut(
   target: Worker,
   size: DiscSize,
   pixels: Uint8ClampedArray | null,
+  name: string,
   sound: Uint8Array | null
 ): Promise<ImageBitmap | null> {
   return new Promise((resolve) => {
     const id = nextId++;
     waiting.set(id, resolve);
-    target.postMessage({ id, ...size, pixels, loudness: sound } satisfies EngraveRequest);
+    target.postMessage({ id, ...size, pixels, name, loudness: sound } satisfies EngraveRequest);
   });
 }
 
@@ -166,7 +177,7 @@ export async function engraveCanvas(
 ): Promise<ImageBitmap | null> {
   const target = getWorker();
   if (!target) return null;
-  return cut(target, size, samplePixels(canvas, canvas.width, canvas.height), null);
+  return cut(target, size, samplePixels(canvas, canvas.width, canvas.height), "", null);
 }
 
 /** 在后台线程刻一张；同一张同时只刻一次。环境不支持或失败时是 null，界面显示素面唱片。 */
@@ -182,8 +193,12 @@ export function engraveDisc(song: DiscSong, size: DiscSize): Promise<EngravedDis
 
   const job = (async () => {
     const pixels = await readCover(song.cover);
+    if (!pixels && isRealCover(song.cover)) {
+      brokenCovers.add(song.cover);
+      return engraveDisc(song, size);
+    }
     const { field } = inkPalette(pixels && readCoverInk(pixels));
-    const bitmap = await cut(target, size, pixels, sound);
+    const bitmap = await cut(target, size, pixels, discName(song), sound);
     if (!bitmap) return null;
     const disc = { bitmap, field };
     remember(key, disc);

@@ -68,13 +68,7 @@ export function PlayerStage() {
       <div data-fly="field" className={styles.field} aria-hidden="true" />
       {song && (
         <div data-fly="disc" className={styles.disc}>
-          <EngravedDisc
-            id={song.id}
-            cover={song.cover}
-            title={`${song.title}的唱片`}
-            stage
-            className={styles.fill}
-          />
+          <EngravedDisc song={song} label={`${song.title}的唱片`} stage className={styles.fill} />
         </div>
       )}
 

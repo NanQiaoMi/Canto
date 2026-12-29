@@ -38,7 +38,6 @@
   height: 100%;
 }
 .emptyDisc {
-  border: 3px solid #191715;
   background: rgb(var(--c-sheet));
 }
 .hero {
@@ -89,6 +88,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 18px;
+}
+.hint {
+  flex: 1;
+  min-width: 0;
+  font-size: 18px;
+  line-height: 1.5;
+  text-wrap: pretty;
 }
 .lyrics {
   composes: word-line from global;
@@ -228,7 +234,8 @@
     margin-top: 12px;
     justify-content: space-between;
   }
-  .who {
+  .who,
+  .hint {
     font-size: 16px;
   }
   .next {

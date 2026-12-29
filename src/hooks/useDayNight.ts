@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { canAnimate, changeScreen } from "@/lib/theme/screenChange";
 import { resolveThemeMode, useThemeStore } from "@/store/themeStore";
 
 const noopSubscribe = () => () => undefined;
@@ -13,5 +14,10 @@ export function useDayNight(): { isNight: boolean; toggle: () => void } {
     () => resolveThemeMode(themeMode) === "dark",
     () => false
   );
-  return { isNight, toggle: () => setThemeMode(isNight ? "light" : "dark") };
+  const toggle = () => {
+    const update = () => setThemeMode(isNight ? "light" : "dark");
+    if (canAnimate()) changeScreen("paper", update);
+    else update();
+  };
+  return { isNight, toggle };
 }

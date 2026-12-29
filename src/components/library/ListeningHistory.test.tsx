@@ -100,6 +100,6 @@ describe("ListeningHistory (merged 听歌记录 panel)", () => {
 
     await act(async () => clear!.click());
     expect(useQueueStore.getState().history).toEqual([]);
-    expect(view.textContent).toContain("暂无播放历史");
+    expect(view.textContent).toContain("还没有放过歌");
   });
 });

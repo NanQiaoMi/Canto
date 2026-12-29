@@ -25,7 +25,7 @@ export function RecordWall({ songs, currentSongId, onPlay }: RecordWallProps) {
             onClick={() => onPlay(index)}
             className={styles.record}
           >
-            <EngravedDisc id={song.id} cover={song.cover} lazy className={styles.disc} />
+            <EngravedDisc song={song} lazy className={styles.disc} />
             <span className={styles.name}>{song.title}</span>
             <span className={styles.who}>{song.artist.replace(/;/g, "、")}</span>
           </button>

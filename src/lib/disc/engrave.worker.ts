@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import { coverDarkness, engrave } from "./engrave";
+import { patternDarkness } from "./pattern";
 
 export interface EngraveRequest {
   id: number;
@@ -7,6 +8,8 @@ export interface EngraveRequest {
   gap: number;
   /** 封面的 RGBA；没有封面时是 null */
   pixels: Uint8ClampedArray | null;
+  /** 没有封面时按它刻一幅图案；也没有名字就是素面 */
+  name: string;
   loudness: Uint8Array | null;
 }
 
@@ -16,9 +19,10 @@ export type EngraveResponse = { id: number; bitmap: ImageBitmap } | { id: number
 const INK = [25, 23, 21];
 
 self.onmessage = async ({ data }: MessageEvent<EngraveRequest>) => {
-  const { id, size, gap, pixels, loudness } = data;
+  const { id, size, gap, pixels, name, loudness } = data;
   try {
-    const ink = engrave({ size, gap, darkness: pixels && coverDarkness(pixels), loudness });
+    const darkness = pixels ? coverDarkness(pixels) : name ? patternDarkness(name) : null;
+    const ink = engrave({ size, gap, darkness, loudness });
     const image = new ImageData(size, size);
     for (let i = 0; i < ink.length; i++) {
       image.data[i * 4] = INK[0];
