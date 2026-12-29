@@ -28,12 +28,15 @@ export function fitTitle(el: HTMLElement, { max, room }: TitleBox): number {
     let low = 0;
     let high = Math.max(0, Math.ceil((top - floor) / 2));
     const none = high;
+    // 长歌名连最小的一档都放不下，一次就知道，不必折半试到底
+    if (none === 0 || !fits(top - (none - 1) * 2, lines)) return null;
+    high = none - 1;
     while (low < high) {
       const middle = (low + high) >> 1;
       if (fits(top - middle * 2, lines)) high = middle;
       else low = middle + 1;
     }
-    return low < none ? top - low * 2 : null;
+    return top - low * 2;
   };
 
   const top = Math.max(MIN_SIZE, Math.floor(max));

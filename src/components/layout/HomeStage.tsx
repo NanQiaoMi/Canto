@@ -83,9 +83,11 @@ function Title({ text }: { text: string }) {
       });
     };
     fit();
-    // 字体到位后字宽会变，再量一次
+    // 字体到位后字宽会变，再量一次；早就到位的不用，每量一次整页都要重排
     let alive = true;
-    void document.fonts?.ready.then(() => alive && fit());
+    if (document.fonts?.status === "loading") {
+      void document.fonts.ready.then(() => alive && fit());
+    }
     window.addEventListener("resize", fit);
     return () => {
       alive = false;

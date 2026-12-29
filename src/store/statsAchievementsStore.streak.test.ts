@@ -99,9 +99,12 @@ describe("连续听歌成就", () => {
 
   it("存储空间不够、明细被裁掉时，连续天数还在", () => {
     const listeningStreak = { current: 120, best: 200, lastDate: "2026-05-20" };
-    const candidates = buildStatsCandidates({
-      state: { listeningStats: { ...DEFAULT_STATS, listeningStreak } },
-    });
+    const candidates = [
+      ...buildStatsCandidates({
+        state: { listeningStats: { ...DEFAULT_STATS, listeningStreak } },
+      }),
+    ];
+    expect(candidates).toHaveLength(4);
     for (const { value } of candidates) {
       expect(JSON.parse(value as string).state.listeningStats.listeningStreak).toEqual(
         listeningStreak

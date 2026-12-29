@@ -34,6 +34,8 @@ const MAX_LOUDNESS = 40;
 const DECODE_RATE = 8000;
 /** 再大的文件解码一次要占太多内存，就刻平滑的线 */
 const MAX_AUDIO_BYTES = 160 * 1024 * 1024;
+/** 新页面先画出来再读封面：几张一起解码会把换页那一帧拖长 */
+const READ_AFTER_MS = 32;
 
 const discs = new Map<string, EngravedDisc>();
 const running = new Map<string, Promise<EngravedDisc | null>>();
@@ -192,6 +194,7 @@ export function engraveDisc(song: DiscSong, size: DiscSize): Promise<EngravedDis
   if (!target) return Promise.resolve(null);
 
   const job = (async () => {
+    if (isRealCover(song.cover)) await new Promise((resolve) => setTimeout(resolve, READ_AFTER_MS));
     const pixels = await readCover(song.cover);
     if (!pixels && isRealCover(song.cover)) {
       brokenCovers.add(song.cover);
