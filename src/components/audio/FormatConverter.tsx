@@ -1,33 +1,43 @@
 "use client";
 
-import React, { useState, useCallback, useRef, useEffect } from "react";
-import { canExportConvertedAudio, detect } from "@/lib/audio/processingCapabilities";
+import React, { useMemo, useState } from "react";
+import { usePanelBusy } from "@/components/shared/panelLifecycle";
+import { TextTabs } from "@/components/library/hub/TextTabs";
+import { SideSheet, SwitchRow, Word, sheetStyles } from "@/components/paper/SideSheet";
+import { EmptyNote } from "@/components/paper/EmptyArt";
+import { usePreviewPlayer } from "@/hooks/usePreviewPlayer";
+import { useToolQueue } from "@/hooks/useToolQueue";
 import { resolveAudioSourceBlob } from "@/lib/audio/audioSource";
+import {
+  CONVERT_FORMATS,
+  describeBytes,
+  describeSizeChange,
+  describeTimeLeft,
+  estimateConvertedBytes,
+  getConvertOutput,
+  getUsableSettings,
+} from "@/lib/audio/formatConversion";
 import { runFormatConversionWorkerTask } from "@/lib/audio/formatConversionWorker";
-import { AudioWorkerPool, createAudioWorkerPool } from "@/lib/audio/workerPool";
-import { useFormatConversionStore, ConversionTask } from "@/store/formatConversionStore";
+import { canExportConvertedAudio, detect } from "@/lib/audio/processingCapabilities";
+import { useFormatConversionStore, type ConversionTask } from "@/store/formatConversionStore";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
-import { TextTabs } from "@/components/library/hub/TextTabs";
-import {
-  SideSheet,
-  SwitchRow,
-  Word,
-  formatArtist,
-  sheetStyles,
-} from "@/components/paper/SideSheet";
-import { VirtualList } from "@/components/shared/Glass/VirtualList";
-import { PickRow, SelectRow, TaskRow, saveBlob } from "./AudioTool";
-import { usePanelBusy } from "@/components/shared/panelLifecycle";
+import type { Song } from "@/types/song";
+import { SelectRow, TaskRow, saveBlob, saveBlobs } from "./AudioTool";
+import { SongPicker } from "./SongPicker";
+import { ToolStage } from "./ToolStage";
+import styles from "./AudioTools.module.css";
 
-const STATUS_LABELS: Record<ConversionTask["status"], string> = {
-  pending: "等着转换",
-  converting: "正在转换",
-  completed: "转好了",
-  "preview-only": "转不了",
-  error: "没转成",
+const STATUS: Record<
+  ConversionTask["status"],
+  { text: string; state: "waiting" | "running" | "done" | "failed" }
+> = {
+  pending: { text: "等着转", state: "waiting" },
+  converting: { text: "正在转", state: "running" },
+  completed: { text: "转好了", state: "done" },
+  "preview-only": { text: "转不了", state: "failed" },
+  error: { text: "没转成", state: "failed" },
 };
-const FORMATS = ["mp3", "wav", "flac", "aac", "ogg"].map((id) => [id, id.toUpperCase()] as const);
 const BITRATES = [
   [128, "128 kbps"],
   [192, "192 kbps"],
@@ -43,6 +53,18 @@ const CHANNELS = [
   [2, "立体声"],
   [1, "单声道"],
 ] as const;
+const LOSSY = new Set(["mp3", "aac", "m4a", "ogg", "opus", "wma"]);
+
+const formatName = (format: string) => format.replace(/^\./, "").toUpperCase();
+const fileName = (task: ConversionTask) =>
+  `${task.songTitle}.${getConvertOutput(task.targetFormat).extension}`;
+
+/** 几首歌原来是什么格式：一样就写格式，不一样就写几首 */
+function describeSource(formats: readonly string[]): string {
+  const names = new Set(formats.map(formatName));
+  const [only] = names;
+  return names.size === 1 && only ? only : `${formats.length} 首歌`;
+}
 
 interface FormatConverterProps {
   isOpen: boolean;
@@ -53,7 +75,6 @@ const FormatConverter: React.FC<FormatConverterProps> = ({ isOpen, onClose }) =>
   const songs = usePlaylistStore(selectSongs);
   const tasks = useFormatConversionStore((state) => state.tasks);
   const settings = useFormatConversionStore((state) => state.settings);
-  const isConverting = useFormatConversionStore((state) => state.isConverting);
   const totalConverted = useFormatConversionStore((state) => state.totalConverted);
   const totalFailed = useFormatConversionStore((state) => state.totalFailed);
   const setSettings = useFormatConversionStore((state) => state.setSettings);
@@ -62,168 +83,162 @@ const FormatConverter: React.FC<FormatConverterProps> = ({ isOpen, onClose }) =>
   const updateTaskStatus = useFormatConversionStore((state) => state.updateTaskStatus);
   const removeTask = useFormatConversionStore((state) => state.removeTask);
   const clearCompletedTasks = useFormatConversionStore((state) => state.clearCompletedTasks);
-  const setIsConverting = useFormatConversionStore((state) => state.setIsConverting);
-  usePanelBusy(isConverting);
   const incrementConverted = useFormatConversionStore((state) => state.incrementConverted);
   const incrementFailed = useFormatConversionStore((state) => state.incrementFailed);
 
-  const [selectedSongs, setSelectedSongs] = useState<Set<string>>(new Set());
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [activeTab, setActiveTab] = useState<"select" | "queue" | "settings">("select");
-  const poolRef = useRef<AudioWorkerPool | null>(null);
-  const convertingRef = useRef<Map<string, boolean>>(new Map());
-  const capabilities = detect();
-  const exportAvailable = canExportConvertedAudio(capabilities);
+  const preview = usePreviewPlayer(isOpen);
+  const songById = useMemo(() => new Map(songs.map((song) => [song.id, song])), [songs]);
+  const exportAvailable = canExportConvertedAudio(detect());
 
-  useEffect(() => {
-    return () => {
-      poolRef.current?.terminateAll();
-      poolRef.current = null;
-    };
-  }, []);
+  const { isRunning, secondsLeft, start, stop, stopAll } = useToolQueue<ConversionTask>({
+    tasks,
+    convert: async (task, pool, onProgress) => {
+      const song = songById.get(task.songId);
+      const source = await resolveAudioSourceBlob({
+        id: task.songId,
+        title: task.songTitle,
+        audioUrl: task.sourcePath || song?.audioUrl,
+        format: task.sourceFormat || song?.format,
+      });
+      return runFormatConversionWorkerTask({
+        ...settings,
+        pool,
+        fileBuffer: await source.blob.arrayBuffer(),
+        sourceFormat: source.inferredFormat,
+        targetFormat: task.targetFormat,
+        onProgress,
+        onCoreSource: (source) => console.info("[format-conversion] ffmpeg core:", source),
+      });
+    },
+    onStart: (task) => updateTaskStatus(task.id, "converting"),
+    onProgress: (task, percent) => updateTaskProgress(task.id, percent),
+    onDone: (task, output) => {
+      updateTaskStatus(task.id, "completed", undefined, output);
+      incrementConverted();
+    },
+    onFail: (task, reason) => {
+      updateTaskStatus(task.id, "error", reason);
+      incrementFailed();
+    },
+    onStop: (task) => {
+      updateTaskStatus(task.id, "pending");
+      updateTaskProgress(task.id, 0);
+    },
+  });
+  usePanelBusy(isRunning);
 
-  const toggleSongSelection = useCallback((songId: string) => {
-    setSelectedSongs((prev) => {
-      const next = new Set(prev);
-      if (next.has(songId)) {
-        next.delete(songId);
-      } else {
-        next.add(songId);
-      }
-      return next;
-    });
-  }, []);
+  const target = getConvertOutput(settings.targetFormat);
+  const usable = getUsableSettings(settings);
+  const chosen = useMemo(() => songs.filter((song) => picked.has(song.id)), [songs, picked]);
+  const waiting = tasks.filter((task) => task.status !== "completed");
+  const finished = tasks.filter((task) => task.status === "completed" && task.outputBlob);
+  const running = tasks.find((task) => task.status === "converting");
 
-  const selectAll = useCallback(() => {
-    setSelectedSongs(new Set(songs.map((s) => s.id)));
-  }, [songs]);
-
-  const clearSelection = useCallback(() => {
-    setSelectedSongs(new Set());
-  }, []);
-
-  const addToQueue = useCallback(() => {
-    const songsToAdd = songs.filter((s) => selectedSongs.has(s.id));
-    if (songsToAdd.length === 0) return;
-
+  const addToQueue = () => {
     addConversionTasks(
-      songsToAdd.map((s) => ({
-        id: s.id,
-        title: s.title,
-        artist: s.artist,
-        path: s.audioUrl || "",
+      chosen.map((song) => ({
+        id: song.id,
+        title: song.title,
+        artist: song.artist,
+        path: song.audioUrl || "",
         // 未知就留空，交给 resolveAudioSourceBlob 按文件名/MIME 判断；填 mp3 会误导转换。
-        format: s.format || "",
+        format: song.format || "",
       })),
       settings.targetFormat
     );
-
-    clearSelection();
+    setPicked(new Set());
     setActiveTab("queue");
-  }, [songs, selectedSongs, addConversionTasks, clearSelection, settings.targetFormat]);
+  };
 
-  const startConversion = useCallback(async () => {
-    const pendingTasks = tasks.filter((t) => t.status === "pending");
-    if (pendingTasks.length === 0) return;
+  const queued = tasks.flatMap((task) => songById.get(task.songId) ?? []);
+  const shown = activeTab === "queue" ? queued : chosen;
 
-    // Bounded pool (queue + timeout + restart); unavailable workers reject per task.
-    const pool =
-      poolRef.current ??
-      createAudioWorkerPool(
-        () =>
-          new Worker(new URL("../../workers/conversion.worker.ts", import.meta.url), {
-            type: "module",
-          }),
-        { onWorkerUnavailable: (reason) => console.warn("[format-conversion] " + reason) }
-      );
-    poolRef.current = pool;
-
-    setIsConverting(true);
-
-    for (const task of pendingTasks) {
-      if (convertingRef.current.get(task.id)) continue;
-      convertingRef.current.set(task.id, true);
-
-      try {
-        updateTaskStatus(task.id, "converting");
-
-        if (!exportAvailable) {
-          updateTaskStatus(task.id, "preview-only", "这个浏览器不支持在本机转换");
-          incrementFailed();
-          continue;
-        }
-
-        const sourceSong = songs.find((song) => song.id === task.songId);
-        const source = await resolveAudioSourceBlob({
-          id: task.songId,
-          title: task.songTitle,
-          audioUrl: task.sourcePath || sourceSong?.audioUrl,
-          format: task.sourceFormat || sourceSong?.format,
-        });
-
-        const fileBuffer = await source.blob.arrayBuffer();
-
-        const outputBlob = await runFormatConversionWorkerTask({
-          pool,
-          fileBuffer,
-          sourceFormat: source.inferredFormat,
-          targetFormat: task.targetFormat,
-          bitrate: settings.bitrate,
-          sampleRate: settings.sampleRate,
-          channels: settings.channels,
-          preserveMetadata: settings.preserveMetadata,
-          onProgress: (progress) => updateTaskProgress(task.id, progress),
-          onCoreSource: (coreSource) =>
-            console.info("[format-conversion] ffmpeg core:", coreSource),
-        });
-
-        updateTaskStatus(task.id, "completed", undefined, outputBlob);
-        incrementConverted();
-      } catch (error) {
-        updateTaskStatus(
-          task.id,
-          "error",
-          error instanceof Error && error.message !== "Conversion failed"
-            ? error.message
-            : "转换失败"
-        );
-        incrementFailed();
-      } finally {
-        convertingRef.current.delete(task.id);
-      }
+  const stage = () => {
+    if (activeTab === "queue" && running) {
+      return {
+        headline: running.songTitle,
+        line: `正在转成 ${getConvertOutput(running.targetFormat).label}${
+          secondsLeft === null ? "" : `，${describeTimeLeft(secondsLeft)}`
+        }`,
+        covers: [songById.get(running.songId)?.cover],
+      };
     }
+    if (activeTab === "queue" && tasks.length > 0) {
+      const outputs = new Set(tasks.map((task) => getConvertOutput(task.targetFormat).label));
+      return {
+        headline: `${describeSource(tasks.map((task) => task.sourceFormat))} 变 ${[...outputs].join("、")}`,
+        line:
+          waiting.length > 0
+            ? `还有 ${waiting.length} 首没转`
+            : `转好 ${finished.length} 首，记得下载`,
+        covers: queued.map((song) => song.cover),
+      };
+    }
+    return {
+      headline:
+        chosen.length > 0
+          ? `${describeSource(chosen.map((song) => song.format ?? ""))} 变 ${target.label}`
+          : `变成 ${target.label}`,
+      line: chosen.length > 0 ? describeChosen(chosen) : "在下面选几首歌",
+      covers: chosen.map((song) => song.cover),
+    };
+  };
 
-    setIsConverting(false);
-  }, [
-    tasks,
-    updateTaskProgress,
-    updateTaskStatus,
-    incrementConverted,
-    incrementFailed,
-    setIsConverting,
-    exportAvailable,
-    songs,
-    settings.bitrate,
-    settings.channels,
-    settings.preserveMetadata,
-    settings.sampleRate,
-  ]);
+  /** 大小和时长都知道的歌才算得出变化，算不出就只说转完多大 */
+  const describeChosen = (list: readonly Song[]) => {
+    const to = list.reduce((sum, song) => sum + estimateConvertedBytes(settings, song.duration), 0);
+    const from = list.reduce((sum, song) => sum + (song.fileSize ?? 0), 0);
+    if (list.some((song) => !song.duration)) return `选了 ${list.length} 首`;
+    if (list.some((song) => !song.fileSize)) return `转完约 ${describeBytes(to)}`;
+    return `${describeSizeChange(from, to)}，${describeBytes(from)} 变约 ${describeBytes(to)}`;
+  };
 
-  const downloadFile = useCallback((task: ConversionTask) => {
-    if (!task.outputBlob) return;
-
-    saveBlob(task.outputBlob, `${task.songTitle}.${task.targetFormat}`);
-  }, []);
-
-  const waiting = tasks.filter((task) => task.status !== "completed").length;
+  const { headline, line, covers } = stage();
+  const isPointless =
+    activeTab !== "queue" &&
+    target.lossless &&
+    shown.some((song) => LOSSY.has((song.format ?? "").toLowerCase()));
   const tabs = [
     ["select", "选歌"],
-    ["queue", waiting > 0 ? `转换列表 ${waiting}` : "转换列表"],
-    ["settings", "转成什么"],
+    ["queue", waiting.length > 0 ? `转换列表 ${waiting.length}` : "转换列表"],
+    ["settings", "音质"],
   ] as const;
 
   return (
-    <SideSheet isOpen={isOpen} onClose={onClose} title="格式转换" width={640}>
+    <SideSheet isOpen={isOpen} onClose={onClose} title="格式转换" width={720}>
       <p className={sheetStyles.sub}>在这台电脑上转换，不会上传。转好的是新文件，原来的歌不变。</p>
+
+      <ToolStage
+        covers={covers}
+        headline={headline}
+        line={line}
+        percent={
+          running && activeTab === "queue"
+            ? running.progress
+            : activeTab === "queue" && tasks.length > 0
+              ? (finished.length / tasks.length) * 100
+              : 0
+        }
+      >
+        {activeTab !== "queue" && (
+          <div role="group" aria-label="转成什么格式" className={styles.formats}>
+            <span>转成</span>
+            {CONVERT_FORMATS.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={settings.targetFormat === id}
+                onClick={() => setSettings({ targetFormat: id })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </ToolStage>
+
       <div className="mb-3 mt-4 shrink-0">
         <TextTabs label="格式转换" value={activeTab} options={tabs} onChange={setActiveTab} />
       </div>
@@ -233,47 +248,23 @@ const FormatConverter: React.FC<FormatConverterProps> = ({ isOpen, onClose }) =>
           这个浏览器不支持在本机转换，换成新版的 Chrome 或 Edge 再试。
         </p>
       )}
+      {isPointless && (
+        <p className={`${sheetStyles.notice} mb-3`}>
+          里面有原来就压缩过的歌，转成 {target.label} 只会变大，声音不会更好。
+        </p>
+      )}
 
       {activeTab === "select" && (
         <>
-          <div className={`${sheetStyles.sub} mb-3`}>
-            <span>
-              已选 {selectedSongs.size} 首，共 {songs.length} 首
-            </span>
-            <div className={sheetStyles.acts}>
-              <Word onClick={selectAll} disabled={songs.length === 0}>
-                全选
-              </Word>
-              <Word onClick={clearSelection} disabled={selectedSongs.size === 0}>
-                不选了
-              </Word>
-            </div>
-          </div>
-          {songs.length === 0 ? (
-            <p className="py-4 text-soft">曲库里还没有歌，先导入音乐。</p>
-          ) : (
-            <VirtualList
-              items={songs}
-              itemHeight={70}
-              getItemKey={(song) => song.id}
-              className="custom-scrollbar min-h-0 flex-1 pr-3"
-              renderItem={(song) => (
-                <PickRow
-                  title={song.title}
-                  note={formatArtist(song.artist)}
-                  meta={song.format?.toUpperCase() || "格式未知"}
-                  picked={selectedSongs.has(song.id)}
-                  onClick={() => toggleSongSelection(song.id)}
-                />
-              )}
-            />
-          )}
+          <SongPicker songs={songs} picked={picked} onPick={setPicked} />
           <div className={sheetStyles.foot}>
-            <span className="text-soft">转成 {settings.targetFormat.toUpperCase()}</span>
+            <span className={`${styles.withKeys} text-soft`}>
+              按住 Shift 点另一首，中间的一起选
+            </span>
             <button
               type="button"
               className={sheetStyles.solid}
-              disabled={selectedSongs.size === 0}
+              disabled={chosen.length === 0 || !exportAvailable}
               onClick={addToQueue}
             >
               加入转换列表
@@ -284,51 +275,85 @@ const FormatConverter: React.FC<FormatConverterProps> = ({ isOpen, onClose }) =>
 
       {activeTab === "queue" && (
         <>
-          <div className={`${sheetStyles.sub} mb-3`}>
+          <div className={`${sheetStyles.sub} !mt-0 mb-2`}>
             <span>
-              转好 {totalConverted} 首，{totalFailed} 首没转成
+              一共转好过 {totalConverted} 首{totalFailed > 0 && `，${totalFailed} 首没转成`}
             </span>
-            <Word
-              onClick={clearCompletedTasks}
-              disabled={tasks.every((t) => t.status !== "completed")}
-            >
+            <Word onClick={clearCompletedTasks} disabled={finished.length === 0}>
               清掉转好的
             </Word>
           </div>
           <div className={`${sheetStyles.body} custom-scrollbar`}>
             {tasks.length === 0 && (
-              <p className="py-4 text-soft">列表是空的，先到「选歌」里挑几首。</p>
-            )}
-            {tasks.map((task) => (
-              <TaskRow
-                key={task.id}
-                title={task.songTitle}
-                note={`${task.sourceFormat.toUpperCase() || "格式未知"} 转成 ${task.targetFormat.toUpperCase()}`}
-                status={STATUS_LABELS[task.status]}
-                percent={task.status === "converting" ? task.progress : undefined}
-                error={
-                  task.status === "error" || task.status === "preview-only" ? task.error : undefined
-                }
-                onDownload={
-                  task.status === "completed" && task.outputBlob
-                    ? () => downloadFile(task)
-                    : undefined
-                }
-                onRemove={() => removeTask(task.id)}
+              <EmptyNote
+                art="record"
+                title="还没有要转的歌"
+                hint="到「选歌」里挑几首，加进来就能开始。"
               />
-            ))}
+            )}
+            {tasks.map((task) => {
+              const { text, state } = STATUS[task.status];
+              const output = task.outputBlob;
+              const isListening = preview.playingKey === task.id;
+              return (
+                <TaskRow
+                  key={task.id}
+                  title={task.songTitle}
+                  note={`${formatName(task.sourceFormat) || "格式未知"} 变 ${
+                    getConvertOutput(task.targetFormat).label
+                  }${output ? ` ${describeBytes(output.size)}` : ""}`}
+                  state={state}
+                  status={text}
+                  percent={task.progress}
+                  error={state === "failed" ? task.error : undefined}
+                  isListening={isListening}
+                  onListen={
+                    output &&
+                    (() => (isListening ? preview.stop() : void preview.play(task.id, output)))
+                  }
+                  onDownload={output && (() => saveBlob(output, fileName(task)))}
+                  onStop={state === "running" ? () => stop(task.id) : undefined}
+                  onRetry={
+                    state === "failed" ? () => updateTaskStatus(task.id, "pending") : undefined
+                  }
+                  onRemove={state === "running" ? undefined : () => removeTask(task.id)}
+                />
+              );
+            })}
           </div>
-          {tasks.some((t) => t.status === "pending") && (
+          {tasks.length > 0 && (
             <div className={sheetStyles.foot}>
-              <span className="text-soft">转换时可以继续听歌</span>
-              <button
-                type="button"
-                className={sheetStyles.solid}
-                disabled={isConverting}
-                onClick={startConversion}
-              >
-                {isConverting ? "正在转换" : "开始转换"}
-              </button>
+              {finished.length > 1 && !isRunning ? (
+                <Word
+                  onClick={() =>
+                    void saveBlobs(
+                      finished.map((task) => ({ blob: task.outputBlob!, name: fileName(task) }))
+                    )
+                  }
+                >
+                  全部下载 {finished.length} 首
+                </Word>
+              ) : (
+                <span className="text-soft">
+                  {isRunning ? "转的时候可以继续听歌" : "转好的关掉网页就没了，记得下载"}
+                </span>
+              )}
+              {isRunning ? (
+                <button type="button" className={sheetStyles.solid} onClick={stopAll}>
+                  全部停下
+                </button>
+              ) : (
+                tasks.some((task) => task.status === "pending") && (
+                  <button
+                    type="button"
+                    className={sheetStyles.solid}
+                    disabled={!exportAvailable}
+                    onClick={start}
+                  >
+                    开始转换
+                  </button>
+                )
+              )}
             </div>
           )}
         </>
@@ -337,22 +362,20 @@ const FormatConverter: React.FC<FormatConverterProps> = ({ isOpen, onClose }) =>
       {activeTab === "settings" && (
         <div className={`${sheetStyles.body} custom-scrollbar`}>
           <SelectRow
-            label="格式"
-            value={settings.targetFormat}
-            options={FORMATS}
-            onChange={(targetFormat) => setSettings({ targetFormat })}
-          />
-          <SelectRow
             label="比特率"
-            note="越高音质越好，文件越大"
-            value={settings.bitrate}
-            options={BITRATES}
+            note={target.lossless ? `${target.label} 不压缩声音，用不上` : "越高音质越好，文件越大"}
+            value={usable.bitrate}
+            options={BITRATES.filter(
+              ([rate]) => settings.channels === 2 || rate <= (target.maxMonoBitrate ?? Infinity)
+            )}
+            disabled={target.lossless}
             onChange={(bitrate) => setSettings({ bitrate })}
           />
           <SelectRow
             label="采样率"
-            value={settings.sampleRate}
-            options={SAMPLE_RATES}
+            note={target.maxSampleRate ? `${target.label} 最高只能存 48,000 Hz` : undefined}
+            value={usable.sampleRate}
+            options={SAMPLE_RATES.filter(([rate]) => rate <= (target.maxSampleRate ?? Infinity))}
             onChange={(sampleRate) => setSettings({ sampleRate })}
           />
           <SelectRow
@@ -363,7 +386,11 @@ const FormatConverter: React.FC<FormatConverterProps> = ({ isOpen, onClose }) =>
           />
           <SwitchRow
             label="保留歌曲信息"
-            note="封面、歌词、专辑这些一起带过去"
+            note={
+              target.cover
+                ? "歌名、歌手、专辑和封面一起带过去"
+                : `歌名、歌手和专辑一起带过去，${target.label} 存不了封面`
+            }
             checked={settings.preserveMetadata}
             onChange={(preserveMetadata) => setSettings({ preserveMetadata })}
           />

@@ -20,6 +20,7 @@ export function storedMusicToSong(music: StoredMusicInfo): Song {
     duration: music.duration,
     source: "local",
     format: music.fileName?.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase(),
+    fileSize: music.fileSize || undefined,
     addedAt: typeof music.addedAt === "number" ? music.addedAt : undefined,
     playCount: 0,
   };

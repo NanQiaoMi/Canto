@@ -18,7 +18,17 @@ import { AudioWorkerPool, createAudioWorkerPool } from "@/lib/audio/workerPool";
 import { usePanelBusy } from "@/components/shared/panelLifecycle";
 import { TextTabs } from "@/components/library/hub/TextTabs";
 import { SideSheet, SwitchRow, Word, sheetStyles } from "@/components/paper/SideSheet";
-import { PickRow, SelectRow, TaskRow, saveBlob } from "./AudioTool";
+import { useFileSeconds } from "@/hooks/useFileSeconds";
+import { usePreviewPlayer } from "@/hooks/usePreviewPlayer";
+import { resolveAudioSourceBlob } from "@/lib/audio/audioSource";
+import { isWrongSheet, pieceSeconds } from "@/lib/disc/cutRings";
+import { usePlaylistStore } from "@/store/playlistStore";
+import { selectSongs } from "@/store/selectors/playlistSelectors";
+import type { Song } from "@/types/song";
+import { PickRow, SelectRow, TaskRow, saveBlob, saveBlobs } from "./AudioTool";
+import { CutDisc } from "./CutDisc";
+import { SongPicker, describeFile } from "./SongPicker";
+import styles from "./AudioTools.module.css";
 
 /** Album files by task id. Tasks live in memory only, so a reload clears both together. */
 const sourceFiles = new Map<string, File>();
@@ -32,11 +42,14 @@ const TASK_STATUS_LABELS: Record<CuttingTask["status"], string> = {
   completed: "切好了",
   error: "有几首没切成",
 };
-const TRACK_STATUS_LABELS: Record<CutTrack["status"], string> = {
-  pending: "等着切",
-  cutting: "正在切",
-  completed: "切好了",
-  error: "没切成",
+const TRACK_STATUS: Record<
+  CutTrack["status"],
+  { text: string; state: "waiting" | "running" | "done" | "failed" }
+> = {
+  pending: { text: "等着切", state: "waiting" },
+  cutting: { text: "正在切", state: "running" },
+  completed: { text: "切好了", state: "done" },
+  error: { text: "没切成", state: "failed" },
 };
 const FORMATS = [
   ["mp3", "MP3"],
@@ -51,7 +64,21 @@ const NAMINGS = [
   ["title", "歌曲名"],
 ] as const;
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** 浏览器放不了的格式（APE 这类）先切一小段出来听 */
+const SAMPLE_SECONDS = 20;
+
+const makePool = () =>
+  createAudioWorkerPool(
+    () =>
+      new Worker(new URL("../../workers/conversion.worker.ts", import.meta.url), {
+        type: "module",
+      }),
+    { maxWorkers: 1 }
+  );
+
+const extensionOf = (file: File) => file.name.split(".").pop()?.toLowerCase() ?? "";
+const nameOf = (track: CutTrack) =>
+  `${track.trackNumber.toString().padStart(2, "0")} ${track.title}`;
 
 interface TrackCutterProps {
   isOpen: boolean;
@@ -87,9 +114,21 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
   const cancelledRef = useRef(false);
   const [isCutting, setIsCutting] = useState(false);
   usePanelBusy(isCutting);
+  const songs = usePlaylistStore(selectSongs);
+  const preview = usePreviewPlayer(isOpen);
+  const [isChoosing, setIsChoosing] = useState(false);
+  const [pointed, setPointed] = useState<number | null>(null);
+  /** 正在为试听切的那一首 */
+  const [preparing, setPreparing] = useState<number | null>(null);
+  const samplePoolRef = useRef<AudioWorkerPool | null>(null);
 
   const currentTask = tasks.find((t) => t.id === currentTaskId);
   const finishedTracks = currentTask?.tracks.filter((track) => track.outputBlob) ?? [];
+  const albumFile = currentTaskId ? sourceFiles.get(currentTaskId) : undefined;
+  const total = useFileSeconds(isOpen ? albumFile : undefined);
+  const tracks = currentTask?.tracks ?? [];
+  const isWrong = isWrongSheet(tracks, total);
+  const listening = preview.playingKey === null ? null : Number(preview.playingKey);
   const selectedTrackCount = currentTask?.tracks.filter((track) => track.selected).length ?? 0;
 
   const cancelCutting = useCallback(() => {
@@ -100,12 +139,61 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
 
   useEffect(() => cancelCutting, [cancelCutting]);
 
-  const handleAudioUpload = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      e.target.value = "";
-      if (!file) return;
+  const dropSample = useCallback(() => {
+    samplePoolRef.current?.terminateAll();
+    samplePoolRef.current = null;
+    setPreparing(null);
+  }, []);
+  useEffect(() => {
+    if (isOpen) return dropSample;
+  }, [isOpen, currentTaskId, dropSample]);
 
+  const listen = async (trackNumber: number) => {
+    const track = tracks.find((item) => item.trackNumber === trackNumber);
+    dropSample();
+    if (!track || !albumFile || listening === trackNumber) return preview.stop();
+    setFeedback(null);
+    const key = String(trackNumber);
+    if (await preview.play(key, albumFile, track.startTime, track.duration || undefined)) return;
+
+    const pool = makePool();
+    samplePoolRef.current = pool;
+    setPreparing(trackNumber);
+    const sample: { blob?: Blob; error?: string } = {};
+    try {
+      await runTrackCuttingWorkerTask({
+        pool,
+        request: {
+          file: albumFile,
+          sourceFormat: extensionOf(albumFile),
+          tracks: [{ ...track, duration: Math.min(SAMPLE_SECONDS, track.duration || Infinity) }],
+          totalTracks: 1,
+          format: "wav",
+          bitrate: 0,
+          writeMetadata: false,
+        },
+        onTrackCutting: () => undefined,
+        onTrackCompleted: (_trackNumber, blob) => {
+          sample.blob = blob;
+        },
+        onTrackError: (_trackNumber, error) => {
+          sample.error = error;
+        },
+      });
+    } catch (error) {
+      sample.error = error instanceof Error ? error.message : undefined;
+    }
+    pool.terminateAll();
+    // 等的时候又点了别的，这一段就不要了
+    if (samplePoolRef.current !== pool) return;
+    samplePoolRef.current = null;
+    setPreparing(null);
+    if (sample.blob) await preview.play(key, sample.blob);
+    else setFeedback(`这一段放不出来：${sample.error ?? "读不懂这个文件"}`);
+  };
+
+  const openAlbum = useCallback(
+    (file: File) => {
       setFeedback(null);
       const taskId = createTask(file.name, "");
       sourceFiles.set(taskId, file);
@@ -118,6 +206,23 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
     },
     [createTask, setParsedCUE]
   );
+
+  const handleAudioUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) openAlbum(file);
+  };
+
+  const chooseSong = async (song: Song) => {
+    setIsChoosing(false);
+    try {
+      const { blob, inferredFormat } = await resolveAudioSourceBlob(song);
+      openAlbum(new File([blob], `${song.title}.${inferredFormat}`, { type: blob.type }));
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "读不到文件";
+      setFeedback(`《${song.title}》打不开：${reason}`);
+    }
+  };
 
   const handleCueUpload = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -145,7 +250,7 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
     [setParsedCUE, currentTaskId]
   );
 
-  const startCutting = useCallback(async () => {
+  const startCutting = async () => {
     if (!currentTask || isCutting) return;
 
     const taskId = currentTask.id;
@@ -161,6 +266,8 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
     }
 
     setFeedback(null);
+    preview.stop();
+    dropSample();
     setIsCutting(true);
     cancelledRef.current = false;
     updateTaskStatus(taskId, "cutting");
@@ -169,13 +276,7 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
       updateTrackProgress(taskId, track.trackNumber, 0);
     }
 
-    const pool = createAudioWorkerPool(
-      () =>
-        new Worker(new URL("../../workers/conversion.worker.ts", import.meta.url), {
-          type: "module",
-        }),
-      { maxWorkers: 1 }
-    );
+    const pool = makePool();
     poolRef.current = pool;
 
     const unfinished = new Set(selectedTracks.map((track) => track.trackNumber));
@@ -192,7 +293,7 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
         pool,
         request: {
           file,
-          sourceFormat: file.name.split(".").pop()?.toLowerCase() ?? "",
+          sourceFormat: extensionOf(file),
           tracks: selectedTracks.map(({ trackNumber, title, performer, startTime, duration }) => ({
             trackNumber,
             title,
@@ -236,45 +337,54 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
       if (poolRef.current === pool) poolRef.current = null;
       setIsCutting(false);
     }
-  }, [
-    currentTask,
-    isCutting,
-    settings,
-    updateTaskStatus,
-    updateTrackStatus,
-    updateTrackProgress,
-    incrementCut,
-    incrementFailed,
-  ]);
+  };
 
-  const removeCurrentTask = useCallback(() => {
+  const removeCurrentTask = () => {
     if (!currentTaskId) return;
+    preview.stop();
     sourceFiles.delete(currentTaskId);
     removeTask(currentTaskId);
     setCurrentLocalTaskId(null);
     setFeedback(null);
     setActiveTab("upload");
-  }, [currentTaskId, removeTask]);
-
-  const downloadTrack = useCallback(
-    (track: CutTrack) => {
-      if (!track.outputBlob) return;
-
-      saveBlob(
-        track.outputBlob,
-        buildCutFileName(track, settings.outputNaming, getCutExtension(track.outputBlob))
-      );
-    },
-    [settings.outputNaming]
-  );
-
-  const downloadAll = async () => {
-    for (const track of finishedTracks) {
-      downloadTrack(track);
-      // Browsers drop downloads that are started in the same instant.
-      await wait(300);
-    }
   };
+
+  const cutName = (track: CutTrack) =>
+    buildCutFileName(track, settings.outputNaming, getCutExtension(track.outputBlob!));
+
+  const shownTrack = tracks.find(({ trackNumber }) => trackNumber === (pointed ?? listening));
+  const describePiece = (track: CutTrack) => {
+    const seconds = pieceSeconds(track, total);
+    return `${secondsToTime(track.startTime)} 开始，${
+      seconds === null ? "到结尾" : `长 ${secondsToTime(seconds)}`
+    }`;
+  };
+
+  const stage = () => {
+    if (shownTrack) {
+      return {
+        headline: nameOf(shownTrack),
+        line: `${describePiece(shownTrack)}${
+          preparing === shownTrack.trackNumber
+            ? "。正在取这一段"
+            : listening === shownTrack.trackNumber
+              ? "。正在放"
+              : ""
+        }`,
+      };
+    }
+    if (tracks.length > 0) {
+      return {
+        headline: currentTask?.parsedCUE?.title || `${tracks.length} 首歌`,
+        line: `一圈是一首，从外往里${
+          total === null ? "" : `，一共 ${secondsToTime(total)}`
+        }。点一圈就能听，看看分得对不对。`,
+      };
+    }
+    if (currentTask) return { headline: "还不知道在哪里切", line: "再选一份分割表。" };
+    return { headline: "一整轨，切成一首一首", line: "先选整轨音频，再选写着时间的分割表。" };
+  };
+  const { headline, line } = stage();
 
   const tabs = [
     ["upload", "选文件"],
@@ -283,10 +393,35 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
   ] as const;
 
   return (
-    <SideSheet isOpen={isOpen} onClose={onClose} title="整轨切割" width={640}>
+    <SideSheet isOpen={isOpen} onClose={onClose} title="整轨切割" width={720}>
       <p className={sheetStyles.sub}>
         把一整张专辑的长音频，按 CUE 分割表切成一首一首。原文件不会改动。
       </p>
+      <div className={`${styles.stage} ${styles.album}`} data-tool-stage>
+        <CutDisc
+          tracks={tracks}
+          total={total}
+          pointed={pointed ?? listening ?? preparing}
+          onPoint={setPointed}
+          onListen={(trackNumber) => !isCutting && void listen(trackNumber)}
+        />
+        <div className={styles.words}>
+          <p className={styles.headline}>{headline}</p>
+          <p className={styles.line}>{line}</p>
+          {(listening !== null || preparing !== null) && (
+            <div className={styles.act}>
+              <Word
+                onClick={() => {
+                  dropSample();
+                  preview.stop();
+                }}
+              >
+                别放了
+              </Word>
+            </div>
+          )}
+        </div>
+      </div>
       <div className="mb-3 mt-4 shrink-0">
         <TextTabs label="整轨切割" value={activeTab} options={tabs} onChange={setActiveTab} />
       </div>
@@ -294,6 +429,13 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
       {feedback && (
         <p role="alert" className={`${sheetStyles.notice} mb-3 break-words`}>
           {feedback}
+        </p>
+      )}
+
+      {isWrong && total !== null && (
+        <p role="alert" className={`${sheetStyles.notice} mb-3`}>
+          分割表写到了 {secondsToTime(Math.max(...tracks.map((track) => track.startTime)))}
+          ，音频只有 {secondsToTime(total)}，多半不是同一张。换一份分割表再切。
         </p>
       )}
 
@@ -312,21 +454,44 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
         onChange={handleCueUpload}
       />
 
-      {activeTab === "upload" && (
+      {activeTab === "upload" && isChoosing && (
+        <>
+          <div className={`${sheetStyles.sub} !mt-0 mb-2`}>
+            <span>点一首当作整轨</span>
+            <Word onClick={() => setIsChoosing(false)}>返回</Word>
+          </div>
+          <SongPicker
+            songs={songs}
+            onChoose={(song) => void chooseSong(song)}
+            metaOf={(song) => `${secondsToTime(song.duration)}，${describeFile(song)}`}
+          />
+        </>
+      )}
+
+      {activeTab === "upload" && !isChoosing && (
         <div className={`${sheetStyles.body} custom-scrollbar`}>
           <div className={sheetStyles.row}>
             <div className={sheetStyles.text}>
               <b className={sheetStyles.name}>整轨音频</b>
-              <span className={sheetStyles.note}>FLAC、WAV、MP3、M4A、OGG、DSF 都可以</span>
+              <span className={sheetStyles.note}>
+                FLAC、APE、WAV、WV、MP3、M4A、OGG、DSF 都可以
+              </span>
             </div>
-            <button
-              type="button"
-              className={sheetStyles.solid}
-              disabled={isCutting}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              选音频
-            </button>
+            <div className={`${sheetStyles.acts} items-center`}>
+              {songs.length > 0 && (
+                <Word disabled={isCutting} onClick={() => setIsChoosing(true)}>
+                  从曲库里选
+                </Word>
+              )}
+              <button
+                type="button"
+                className={sheetStyles.solid}
+                disabled={isCutting}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                选音频
+              </button>
+            </div>
           </div>
           <div className={sheetStyles.row}>
             <div className={sheetStyles.text}>
@@ -375,7 +540,9 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
           <div className={`${sheetStyles.sub} mb-3`}>
             <span className="min-w-0 break-words">
               {currentTask.sourceFileName}，选了 {selectedTrackCount} / {currentTask.tracks.length}{" "}
-              首{totalCut + totalFailed > 0 && `。切好 ${totalCut} 首，${totalFailed} 首没切成`}
+              首
+              {totalCut + totalFailed > 0 &&
+                `。一共切好过 ${totalCut} 首${totalFailed > 0 ? `，${totalFailed} 首没切成` : ""}`}
             </span>
             <div className={sheetStyles.acts}>
               <Word
@@ -409,43 +576,81 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
               </div>
             )}
             {currentTask.tracks.map((track) => {
-              const note = `${track.performer || "未知歌手"}，从 ${secondsToTime(track.startTime)} 开始，${
-                track.duration > 0 ? `长 ${secondsToTime(track.duration)}` : "到结尾"
-              }`;
-              const title = `${track.trackNumber.toString().padStart(2, "0")} ${track.title}`;
+              const note = `${track.performer || "未知歌手"}，${describePiece(track)}`;
+              const title = nameOf(track);
+              const { text, state } = TRACK_STATUS[track.status];
+              const output = track.outputBlob;
+              const isListening = listening === track.trackNumber;
               const toggle = () => toggleTrackSelection(currentTask.id, track.trackNumber);
-              return track.status === "pending" ? (
-                <PickRow
+              return (
+                <div
                   key={track.trackNumber}
-                  title={title}
-                  note={note}
-                  picked={track.selected}
-                  disabled={isCutting}
-                  onClick={toggle}
-                />
-              ) : (
-                <TaskRow
-                  key={track.trackNumber}
-                  title={title}
-                  note={note}
-                  status={TRACK_STATUS_LABELS[track.status]}
-                  percent={track.status === "cutting" ? track.progress || 0 : undefined}
-                  error={track.status === "error" ? track.error : undefined}
-                  onDownload={
-                    track.status === "completed" && track.outputBlob
-                      ? () => downloadTrack(track)
-                      : undefined
-                  }
-                  picked={track.selected}
-                  onPick={isCutting ? undefined : toggle}
-                />
+                  data-pointed={(pointed ?? listening) === track.trackNumber ? "" : undefined}
+                  className={state === "waiting" ? styles.pickable : undefined}
+                  onPointerEnter={() => setPointed(track.trackNumber)}
+                  onPointerLeave={() => setPointed(null)}
+                  onFocus={() => setPointed(track.trackNumber)}
+                  onBlur={() => setPointed(null)}
+                >
+                  {state === "waiting" ? (
+                    <>
+                      <PickRow
+                        title={title}
+                        note={note}
+                        picked={track.selected}
+                        disabled={isCutting}
+                        onClick={toggle}
+                      />
+                      <Word
+                        aria-label={isListening ? `停止试听 ${title}` : `试听 ${title}`}
+                        aria-pressed={isListening}
+                        disabled={isCutting}
+                        onClick={() => void listen(track.trackNumber)}
+                      >
+                        {isListening ? "别放了" : "听一下"}
+                      </Word>
+                    </>
+                  ) : (
+                    <TaskRow
+                      title={title}
+                      note={note}
+                      state={state}
+                      status={text}
+                      percent={track.progress || 0}
+                      error={state === "failed" ? track.error : undefined}
+                      isListening={isListening}
+                      onListen={
+                        output && !isCutting
+                          ? () =>
+                              isListening
+                                ? preview.stop()
+                                : void preview.play(String(track.trackNumber), output)
+                          : undefined
+                      }
+                      onDownload={output && (() => saveBlob(output, cutName(track)))}
+                      picked={track.selected}
+                      onPick={isCutting ? undefined : toggle}
+                    />
+                  )}
+                </div>
               );
             })}
           </div>
           {currentTask.tracks.length > 0 && (
             <div className={sheetStyles.foot}>
               {finishedTracks.length > 0 && !isCutting ? (
-                <Word onClick={downloadAll}>全部下载 {finishedTracks.length} 首</Word>
+                <Word
+                  onClick={() =>
+                    void saveBlobs(
+                      finishedTracks.map((track) => ({
+                        blob: track.outputBlob!,
+                        name: cutName(track),
+                      }))
+                    )
+                  }
+                >
+                  全部下载 {finishedTracks.length} 首
+                </Word>
               ) : (
                 <span className="text-soft">
                   {selectedTrackCount === 0

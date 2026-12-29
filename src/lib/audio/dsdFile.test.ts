@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readDSDHeader } from "./dsdFile";
+import { estimateDSDWavBytes, readDSDHeader } from "./dsdFile";
 
 function dsfHeader(sampleRate: number): Blob {
   const bytes = new Uint8Array(92);
@@ -40,6 +40,21 @@ describe("readDSDHeader", () => {
       rate,
       expectedBytes: 2012,
     });
+  });
+
+  it("reads length and channels when the header has them", async () => {
+    const view = new DataView(await dsfHeader(2822400).arrayBuffer());
+    view.setUint32(52, 2, true);
+    view.setBigUint64(64, BigInt(2822400 * 60), true);
+    await expect(readDSDHeader(new Blob([view.buffer as ArrayBuffer]))).resolves.toMatchObject({
+      seconds: 60,
+      channels: 2,
+    });
+  });
+
+  it("estimates the WAV from what DSD really decodes to", () => {
+    expect(estimateDSDWavBytes({ rate: "dsd64", seconds: 60 }, 176400)).toBe(63_504_000);
+    expect(estimateDSDWavBytes({ rate: "dsd64", seconds: 1 }, 705600)).toBe(352800 * 6);
   });
 
   it("rejects files that only carry the extension", async () => {

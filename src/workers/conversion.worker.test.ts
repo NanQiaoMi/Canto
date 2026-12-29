@@ -44,6 +44,32 @@ function stubFetch(handler: FetchHandler) {
   return fetchMock;
 }
 
+type ExecArgs = [args: string[]];
+
+const emitLog = (message: string) =>
+  ffmpegMock.on.mock.calls
+    .filter(([type]) => type === "log")
+    .forEach(([, listener]) => listener({ message }));
+
+/** 像真的核心一样先报出音频信息；`exitCodes` 是之后每次转换的结果 */
+function fakeConversion(...exitCodes: number[]) {
+  const runs: string[][] = [];
+  (ffmpegMock.exec as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+    async (...[args]: ExecArgs) => {
+      if (args[0] === "-hide_banner") {
+        emitLog("  Duration: 00:00:10.00, start: 0.000000");
+        emitLog("  Stream #0:0: Audio: mp3, 44100 Hz, stereo, fltp, 320 kb/s");
+        return 1;
+      }
+      runs.push(args);
+      const exitCode = exitCodes.shift() ?? 0;
+      if (exitCode) emitLog("Error initializing output stream");
+      return exitCode;
+    }
+  );
+  return runs;
+}
+
 async function loadWorker() {
   return import("./conversion.worker");
 }
@@ -110,6 +136,7 @@ describe("conversion worker FFmpeg core selection", () => {
 
   it("reports the core source in progress and complete messages", async () => {
     stubFetch(() => ({ ok: true }));
+    fakeConversion();
     const postMessage = vi.fn();
     vi.stubGlobal("postMessage", postMessage);
     const worker = await loadWorker();
@@ -145,22 +172,61 @@ describe("conversion worker FFmpeg core selection", () => {
   });
 });
 
-describe("conversion worker track cutting", () => {
-  type ExecArgs = [args: string[]];
+describe("conversion worker converting one song", () => {
+  const convert = async () => {
+    stubFetch(() => ({ ok: true }));
+    const postMessage = vi.fn();
+    vi.stubGlobal("postMessage", postMessage);
+    await loadWorker();
+    await (self as unknown as { onmessage: (event: unknown) => Promise<void> }).onmessage({
+      data: {
+        type: "convert",
+        data: {
+          fileBuffer: new Uint8Array([1, 2]).buffer,
+          sourceFormat: "mp3",
+          targetFormat: "mp3",
+          bitrate: 320,
+          sampleRate: 44100,
+          channels: 2,
+          preserveMetadata: true,
+        },
+      },
+    });
+    return postMessage.mock.calls.at(-1)?.[0];
+  };
+  beforeEach(() => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+  afterEach(() => ffmpegMock.exec.mockReset().mockResolvedValue(0));
 
+  it("converts without the cover when the cover cannot be stored", async () => {
+    const runs = fakeConversion(1, 0);
+    expect((await convert()).type).toBe("complete");
+    expect(runs.map((args) => args.includes("0:v:0?"))).toEqual([true, false]);
+  });
+
+  it("says why it failed and drops the FFmpeg instance", async () => {
+    fakeConversion(1, 1);
+    const reply = await convert();
+    expect(reply).toMatchObject({
+      type: "error",
+      data: { error: "Error initializing output stream" },
+    });
+    expect(ffmpegMock.terminate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("conversion worker track cutting", () => {
   /** `cut` decides what one cutting run does: seconds written, an exit code, or a wasm abort. */
   async function runCut(cut: (start: number) => { seconds?: number; exitCode?: number }) {
     stubFetch(() => ({ ok: true }));
     const postMessage = vi.fn();
     vi.stubGlobal("postMessage", postMessage);
     let written = 0;
-    const log = (message: string) =>
-      ffmpegMock.on.mock.calls
-        .filter(([type]) => type === "log")
-        .forEach(([, listener]) => listener({ message }));
     const describeAudio = (seconds: number) => {
-      log(`  Duration: 00:00:${seconds.toFixed(2).padStart(5, "0")}, start: 0.000000`);
-      log("  Stream #0:0: Audio: flac, 44100 Hz, stereo, s16");
+      emitLog(`  Duration: 00:00:${seconds.toFixed(2).padStart(5, "0")}, start: 0.000000`);
+      emitLog("  Stream #0:0: Audio: flac, 44100 Hz, stereo, s16");
     };
     (ffmpegMock.exec as unknown as ReturnType<typeof vi.fn>).mockImplementation(
       async (...[args]: ExecArgs) => {
@@ -170,7 +236,7 @@ describe("conversion worker track cutting", () => {
         }
         const result = cut(Number(args[1]));
         written = result.seconds ?? 0;
-        if (result.exitCode) log("Error while decoding stream");
+        if (result.exitCode) emitLog("Error while decoding stream");
         return result.exitCode ?? 0;
       }
     );

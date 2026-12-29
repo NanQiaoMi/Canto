@@ -172,7 +172,7 @@ describe("TrackCutter", () => {
     });
     expect(container.textContent).toContain("1 首没切成");
     expect(container.textContent).toContain("音频可能不完整");
-    expect(container.textContent).toContain("切好 1 首，1 首没切成");
+    expect(container.textContent).toContain("切好过 1 首，1 首没切成");
 
     const names: string[] = [];
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
@@ -206,6 +206,38 @@ describe("TrackCutter", () => {
     expect(tasks[0].tracks.map((track) => track.status)).toEqual(["pending", "pending"]);
     expect(totalFailed).toBe(0);
     expect(findButton(container, "开始切")).toBeDefined();
+
+    await act(async () => root.unmount());
+  });
+
+  it("listens to one part, and cuts a short sample when the browser cannot play the file", async () => {
+    const played: number[] = [];
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(async function (
+      this: HTMLMediaElement
+    ) {
+      played.push(this.currentTime);
+      if (played.length === 1) throw new Error("unsupported");
+    });
+    URL.createObjectURL = vi.fn(() => "blob:mock");
+    URL.revokeObjectURL = vi.fn();
+    const { container, root } = await renderTrackCutter();
+    await loadAlbum(container);
+    cutting.run.mockImplementationOnce(async ({ onTrackCompleted }) =>
+      onTrackCompleted(1, new Blob(["part"], { type: "audio/wav" }))
+    );
+    cutting.run.mockClear();
+    await act(async () => {
+      container
+        .querySelector('[data-ring="1"]')!
+        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await flushFileInput();
+    });
+    expect(cutting.run.mock.calls[0][0].request).toMatchObject({
+      format: "wav",
+      tracks: [{ trackNumber: 1, startTime: 0, duration: 20 }],
+    });
+    expect(played).toHaveLength(2);
+    expect(findButton(container, "别放了")).toBeDefined();
 
     await act(async () => root.unmount());
   });

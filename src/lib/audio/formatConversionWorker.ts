@@ -66,7 +66,8 @@ export interface RunFormatConversionWorkerTaskInput {
   onCoreSource?: (source: string) => void;
 }
 
-const CONVERSION_TIMEOUT_MS = 180000;
+/** 不限时：长的歌本来就要转很久，不想等可以随时停 */
+const CONVERSION_TIMEOUT_MS = 0;
 
 function normalizeProgress(progress: unknown): number | null {
   if (typeof progress !== "number" || !Number.isFinite(progress)) {

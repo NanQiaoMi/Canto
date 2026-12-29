@@ -88,7 +88,10 @@
 - `SideSheet`：从右边滑进来的一张纸，左边线是封面色。后面的页面**不变暗**，点外面、按 Esc 或用手指往右划走；手机上从下面升起、占满屏，往下划走，色边移到顶上。划到一半以内松手会弹回；滑块、可拖曲线和没滚到头的列表不受影响（`lib/touch/followFinger.ts`）。标题超大，「关闭」在右上角。
 - `Word`：操作写成字加 2px 下划线。一个面板最多一个实心按钮（`sheetStyles.solid`）和一块封面色（`sheetStyles.now`）。
 - `BarSlider`、`SwitchRow`、`SongRow`、`ProgressLine`：滑块、开关、歌曲行、进度。列表靠细线分行。
-- 音频工具另有 `src/components/audio/AudioTool.tsx`：`PickRow`、`TaskRow`、`SelectRow`、`saveBlob`。
+- 四个音频工具（格式转换、整轨切割、DSD 转换、交叉淡入）共用一个样子：上面一块封面色画出正在发生什么（`ToolStage`、`CutDisc`、`CrossfadeStage`），下面是选歌（`SongPicker`：能搜、Shift 连选、写原格式和大小）和列表（`TaskRow`：唱片刻满就是做完，每首能单独停）。都在 `src/components/audio/`。
+  - 估出来的大小和时间写「约」，算不准的不写。做好的都能先听一下（`usePreviewPlayer`），试听时正在放的歌先停。
+  - 能拖的必须也能按方向键，方向和拖动一致。
+  - 屏幕矮时列表至少留三行高，整张纸往下滚，按钮贴在底边。
 
 **基础件**（`src/components/ui/base/`）：`Surface`、`Button`（一屏最多一个 `primary`，`danger` 只染红文字）、`ListRow`、`Toast`（类型显式传入）。
 

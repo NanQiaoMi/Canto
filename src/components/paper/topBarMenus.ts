@@ -28,11 +28,11 @@ export const DISCOVER_MENU: MenuEntry[] = [
 
 export const TOOLS_MENU: MenuEntry[] = [
   { label: "均衡器", desc: "10 段频段调节", target: { panel: "eq" } },
-  { label: "交叉淡入", desc: "切歌过渡与节拍", target: { panel: "crossfadeMixer" } },
+  { label: "交叉淡入", desc: "把两首歌接成一段", target: { panel: "crossfadeMixer" } },
   { label: "睡眠定时", desc: "定时停止播放", target: { panel: "sleepTimer" } },
   { label: "唱片钟", desc: "唱片当钟面，铺满整屏", target: { panel: "recordClock" } },
-  { label: "格式转换", desc: "音频格式转码", target: { panel: "formatConverter" } },
-  { label: "整轨切割", desc: "按 CUE 拆分并导出", target: { panel: "trackCutter" } },
+  { label: "格式转换", desc: "MP3、WAV、FLAC 互相转", target: { panel: "formatConverter" } },
+  { label: "整轨切割", desc: "一整轨切成一首一首", target: { panel: "trackCutter" } },
   { label: "离线缓存", desc: "没有网也能放的歌都在这里", target: { storage: "offline" } },
   { label: "备份恢复", desc: "导出与恢复配置", target: { panel: "backupRestore" } },
   { label: "专业工具", desc: "指纹、DSD 与曲库检查", target: { panel: "professionalTools" } },

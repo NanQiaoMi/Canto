@@ -1,6 +1,6 @@
 "use client";
 
-import React, { memo, useState, useCallback, useEffect, useRef } from "react";
+import React, { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { resolveAudioSourceBlob } from "@/lib/audio/audioSource";
 import { renderCrossfadePreview } from "@/lib/audio/crossfadeRenderer";
 import { canRenderCrossfadePreview, detect } from "@/lib/audio/processingCapabilities";
@@ -15,25 +15,27 @@ import {
   SideSheet,
   SwitchRow,
   Word,
-  formatArtist,
   sheetStyles,
 } from "@/components/paper/SideSheet";
-import { PickRow, SelectRow, TaskRow, saveBlob } from "./AudioTool";
+import { EmptyNote } from "@/components/paper/EmptyArt";
 import { usePanelBusy } from "@/components/shared/panelLifecycle";
-import { VirtualList } from "@/components/shared/Glass/VirtualList";
+import { usePreviewPlayer } from "@/hooks/usePreviewPlayer";
+import type { Song } from "@/types/song";
+import { SelectRow, TaskRow, saveBlob } from "./AudioTool";
+import { CrossfadeStage, MAX_OVERLAP } from "./CrossfadeStage";
+import { SongPicker } from "./SongPicker";
 
 interface CrossfadeMixerProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-const SONG_ROW_HEIGHT = 70;
-const STATUS_LABELS = {
-  pending: "等着做",
-  processing: "正在做",
-  completed: "做好了",
-  error: "没做成",
-  "preview-only": "做不了",
+const STATUS = {
+  pending: { text: "等着做", state: "waiting" },
+  processing: { text: "正在做", state: "running" },
+  completed: { text: "做好了", state: "done" },
+  error: { text: "没做成", state: "failed" },
+  "preview-only": { text: "做不了", state: "failed" },
 } as const;
 const CURVES = [
   ["linear", "匀速"],
@@ -41,38 +43,10 @@ const CURVES = [
   ["s-curve", "两头慢、中间快"],
 ] as const;
 
-interface CrossfadeSongRowProps {
-  song: { id: string; title: string; artist: string };
-  index: number;
-  selected: boolean;
-  bpmInfo?: BPMInfo;
-  onToggle: (songId: string) => void;
-}
-
-/** 测节拍的一行；滚动时只挂载看得见的那几行 (S4-6b) */
-const CrossfadeSongRow = memo(function CrossfadeSongRow({
-  song,
-  index,
-  selected,
-  bpmInfo,
-  onToggle,
-}: CrossfadeSongRowProps) {
-  return (
-    <PickRow
-      data-crossfade-index={index}
-      title={song.title}
-      note={formatArtist(song.artist)}
-      picked={selected}
-      meta={
-        bpmInfo && bpmInfo.bpm > 0
-          ? `${bpmInfo.bpm.toFixed(1)} 拍${isLowConfidenceBPM(bpmInfo) ? "，可能不准" : ""}`
-          : "没测过"
-      }
-      onClick={() => onToggle(song.id)}
-    />
-  );
-});
-CrossfadeSongRow.displayName = "CrossfadeSongRow";
+const describeBPM = (info?: BPMInfo) =>
+  info && info.bpm > 0
+    ? `${info.bpm.toFixed(1)} 拍${isLowConfidenceBPM(info) ? "，可能不准" : ""}`
+    : "没测过";
 
 const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
   const settings = useCrossfadeStore((state) => state.settings);
@@ -93,10 +67,15 @@ const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
 
   const songs = usePlaylistStore(selectSongs);
   const [activeTab, setActiveTab] = useState<"analyze" | "queue" | "settings">("analyze");
-  const [selectedSongs, setSelectedSongs] = useState<string[]>([]);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const selectedSongs = useMemo(() => [...picked], [picked]);
+  const [pair, setPair] = useState<{ from: string; to: string } | null>(null);
+  const [isMixing, setIsMixing] = useState(false);
+  const preview = usePreviewPlayer(isOpen);
+  const songById = useMemo(() => new Map(songs.map((song) => [song.id, song])), [songs]);
   const [previewBPM, setPreviewBPM] = useState<Record<string, BPMInfo>>({});
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  usePanelBusy(isAnalyzing);
+  usePanelBusy(isAnalyzing || isMixing);
   const [analyzeProgress, setAnalyzeProgress] = useState<{
     completed: number;
     total: number;
@@ -156,7 +135,7 @@ const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
       const song = songs.find((item) => item.id === songId);
       if (!song) {
         failed += 1;
-        if (!firstError) firstError = "曲库中未找到歌曲";
+        if (!firstError) firstError = "曲库里找不到这首歌";
       } else {
         try {
           const source = await resolveAudioSourceBlob(song);
@@ -213,7 +192,7 @@ const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
       kind: "info",
       message:
         pairs.length > 0
-          ? `配好 ${pairs.length} 对，在「过渡片段」里`
+          ? `配好 ${pairs.length} 对，在「过渡片段」里，上面是最合拍的一对`
           : "没有节拍接近的两首，多测几首，或在设置里放宽一些",
     });
 
@@ -222,40 +201,22 @@ const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
       const toBPM = previewBPM[pair.to]?.bpm || 0;
       addToQueue(pair.from, pair.to, fromBPM, toBPM);
     });
+    if (pairs.length > 0) setPair({ from: pairs[0].from, to: pairs[0].to });
   }, [songs, previewBPM, findCompatiblePairs, addToQueue]);
 
-  const toggleSongSelection = useCallback((songId: string) => {
-    setSelectedSongs((prev) => {
-      if (prev.includes(songId)) {
-        return prev.filter((id) => id !== songId);
-      }
-      return [...prev, songId];
-    });
-  }, []);
-
-  const selectAllSongs = useCallback(() => {
-    setSelectedSongs(songs.map((s) => s.id));
-  }, [songs]);
-
-  const clearSelection = useCallback(() => {
-    setSelectedSongs([]);
-  }, []);
-
-  const renderSongRow = useCallback(
-    (song: { id: string; title: string; artist: string }, index: number) => (
-      <CrossfadeSongRow
-        song={song}
-        index={index}
-        selected={selectedSongs.includes(song.id)}
-        bpmInfo={previewBPM[song.id]}
-        onToggle={toggleSongSelection}
-      />
-    ),
-    [selectedSongs, previewBPM, toggleSongSelection]
-  );
+  /** 自己挑的两首，先选的在前 */
+  const joinPicked = () => {
+    const [from, to] = selectedSongs;
+    addToQueue(from, to, previewBPM[from]?.bpm ?? 0, previewBPM[to]?.bpm ?? 0);
+    setPair({ from, to });
+    setPicked(new Set());
+    setAnalyzeFeedback(null);
+    setActiveTab("queue");
+  };
 
   const handleStartMixing = useCallback(async () => {
     const pendingTasks = queue.filter((task) => task.status === "pending");
+    setIsMixing(true);
 
     for (const task of pendingTasks) {
       updateQueueItemStatus(task.id, "processing", 0);
@@ -305,6 +266,7 @@ const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
         );
       }
     }
+    if (mountedRef.current) setIsMixing(false);
   }, [
     crossfadePreviewAvailable,
     settings.curveType,
@@ -317,16 +279,24 @@ const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
 
   const measured = Object.keys(previewBPM).length;
   const tabs = [
-    ["analyze", "测节拍"],
+    ["analyze", "选歌"],
     ["queue", queue.length > 0 ? `过渡片段 ${queue.length}` : "过渡片段"],
     ["settings", "怎么过渡"],
   ] as const;
 
   return (
-    <SideSheet isOpen={isOpen} onClose={onClose} title="交叉淡入" width={640}>
+    <SideSheet isOpen={isOpen} onClose={onClose} title="交叉淡入" width={720}>
       <p className={sheetStyles.sub}>
         把前一首的结尾和后一首的开头叠在一起，做成一段可以下载的过渡。
       </p>
+      <CrossfadeStage
+        from={crossfadePreviewAvailable && pair ? songById.get(pair.from) : undefined}
+        to={crossfadePreviewAvailable && pair ? songById.get(pair.to) : undefined}
+        duration={settings.duration}
+        curveType={settings.curveType}
+        active={isOpen}
+        onDuration={(duration) => setSettings({ duration })}
+      />
       <div className="mb-3 mt-4 shrink-0">
         <TextTabs label="交叉淡入" value={activeTab} options={tabs} onChange={setActiveTab} />
       </div>
@@ -339,19 +309,6 @@ const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
 
       {activeTab === "analyze" && (
         <>
-          <div className={`${sheetStyles.sub} mb-3`}>
-            <span>
-              已选 {selectedSongs.length} 首，测过 {measured} 首
-            </span>
-            <div className={sheetStyles.acts}>
-              <Word onClick={selectAllSongs} disabled={songs.length === 0}>
-                全选
-              </Word>
-              <Word onClick={clearSelection} disabled={selectedSongs.length === 0}>
-                不选了
-              </Word>
-            </div>
-          </div>
           {isAnalyzing && analyzeProgress && (
             <ProgressLine
               label={`正在测，${analyzeProgress.completed} / ${analyzeProgress.total}`}
@@ -368,21 +325,21 @@ const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
               {analyzeFeedback.message}
             </p>
           )}
-          {songs.length === 0 ? (
-            <p className="py-4 text-soft">曲库里还没有歌，先导入音乐。</p>
-          ) : (
-            <VirtualList
-              items={songs}
-              itemHeight={SONG_ROW_HEIGHT}
-              getItemKey={(song) => song.id}
-              className="custom-scrollbar min-h-0 flex-1 pr-3"
-              renderItem={renderSongRow}
-            />
-          )}
+          <SongPicker
+            songs={songs}
+            picked={picked}
+            onPick={setPicked}
+            summary={`测过 ${measured} 首`}
+            metaOf={(song: Song) => describeBPM(previewBPM[song.id])}
+          />
           <div className={sheetStyles.foot}>
-            <Word onClick={handleFindPairs} disabled={measured < 2}>
-              把节拍接近的配成对
-            </Word>
+            {selectedSongs.length === 2 ? (
+              <Word onClick={joinPicked}>接这两首，先选的在前</Word>
+            ) : (
+              <Word onClick={handleFindPairs} disabled={measured < 2}>
+                把节拍接近的配成对
+              </Word>
+            )}
             <button
               type="button"
               className={sheetStyles.solid}
@@ -402,46 +359,75 @@ const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
               做好 {queue.filter((q) => q.status === "completed").length} 段，共 {queue.length} 段
               {totalProcessed > 0 && `；一共做过 ${totalProcessed} 段`}
             </span>
-            <Word onClick={clearQueue} disabled={queue.length === 0}>
+            <Word onClick={clearQueue} disabled={queue.length === 0 || isMixing}>
               清空
             </Word>
           </div>
           <div className={`${sheetStyles.body} custom-scrollbar`}>
             {queue.length === 0 && (
-              <p className="py-4 text-soft">
-                还没有过渡片段。先在「测节拍」里测几首，再把节拍接近的配成对。
-              </p>
+              <EmptyNote
+                art="record"
+                title="还没有过渡片段"
+                hint="到「选歌」里挑两首接起来，或者测几首的节拍，让合拍的自己配成对。"
+              />
             )}
             {queue.map((item) => {
-              const titleOf = (id: string) =>
-                songs.find((song) => song.id === id)?.title ?? "已不在曲库里的歌";
+              const titleOf = (id: string) => songById.get(id)?.title ?? "已不在曲库里的歌";
+              const title = `${titleOf(item.fromSongId)}，接 ${titleOf(item.toSongId)}`;
+              const { text, state } = STATUS[item.status];
+              const output = item.outputBlob;
+              const isListening = preview.playingKey === item.id;
+              const isShown = pair?.from === item.fromSongId && pair.to === item.toSongId;
               return (
                 <TaskRow
                   key={item.id}
-                  title={`${titleOf(item.fromSongId)}，接 ${titleOf(item.toSongId)}`}
-                  note={`${item.fromBPM.toFixed(1)} 拍接 ${item.toBPM.toFixed(1)} 拍，合拍程度 ${item.bpmMatchScore}%`}
-                  status={STATUS_LABELS[item.status]}
-                  percent={item.status === "processing" ? item.progress : undefined}
-                  error={
-                    item.status === "error" || item.status === "preview-only"
-                      ? item.error
-                      : undefined
+                  title={title}
+                  note={
+                    item.fromBPM > 0 && item.toBPM > 0
+                      ? `${item.fromBPM.toFixed(1)} 拍接 ${item.toBPM.toFixed(1)} 拍，合拍程度 ${item.bpmMatchScore}%`
+                      : "没测过节拍"
                   }
-                  onDownload={
-                    item.status === "completed" && item.outputBlob
-                      ? () => item.outputBlob && saveBlob(item.outputBlob, "crossfade-mix.wav")
-                      : undefined
+                  state={state}
+                  status={text}
+                  percent={item.progress}
+                  error={state === "failed" ? item.error : undefined}
+                  isListening={isListening}
+                  onListen={
+                    output &&
+                    (() => (isListening ? preview.stop() : void preview.play(item.id, output)))
                   }
-                  onRemove={() => removeFromQueue(item.id)}
-                />
+                  onDownload={output && (() => saveBlob(output, `${title}.wav`))}
+                  onRemove={state === "running" ? undefined : () => removeFromQueue(item.id)}
+                >
+                  <Word
+                    aria-label={`看波形 ${title}`}
+                    aria-pressed={isShown}
+                    onClick={() => setPair({ from: item.fromSongId, to: item.toSongId })}
+                  >
+                    看波形
+                  </Word>
+                  {output && !isMixing && (
+                    <Word
+                      aria-label={`重做 ${title}`}
+                      onClick={() => updateQueueItemStatus(item.id, "pending", 0)}
+                    >
+                      重做
+                    </Word>
+                  )}
+                </TaskRow>
               );
             })}
           </div>
           {queue.some((q) => q.status === "pending") && (
             <div className={sheetStyles.foot}>
               <span className="text-soft">合拍程度 70% 以上，接起来比较自然</span>
-              <button type="button" className={sheetStyles.solid} onClick={handleStartMixing}>
-                开始做
+              <button
+                type="button"
+                className={sheetStyles.solid}
+                disabled={isMixing}
+                onClick={handleStartMixing}
+              >
+                {isMixing ? "正在做" : "开始做"}
               </button>
             </div>
           )}
@@ -453,7 +439,7 @@ const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
           <BarSlider
             label="重叠多久"
             min={1}
-            max={20}
+            max={MAX_OVERLAP}
             value={settings.duration}
             display={`${settings.duration} 秒`}
             onChange={(duration) => setSettings({ duration })}

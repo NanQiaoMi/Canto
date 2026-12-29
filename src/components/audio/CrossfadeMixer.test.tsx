@@ -39,7 +39,7 @@ const makeSongs = (count: number): Song[] =>
   }));
 
 const VIEWPORT_HEIGHT = 256;
-// 和 CrossfadeMixer.tsx 里的 SONG_ROW_HEIGHT 一致
+// 和 SongPicker.tsx 里的 ROW_HEIGHT 一致
 const CROSSFADE_SONG_ROW_HEIGHT = 70;
 
 const mocks = vi.hoisted(() => ({
@@ -63,7 +63,8 @@ vi.mock("@/lib/audio/audioSource", () => ({
   resolveAudioSourceBlob: mocks.resolveAudioSourceBlob,
 }));
 
-vi.mock("@/lib/audio/crossfadeRenderer", () => ({
+vi.mock("@/lib/audio/crossfadeRenderer", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/audio/crossfadeRenderer")>()),
   renderCrossfadePreview: mocks.renderCrossfadePreview,
 }));
 
@@ -193,7 +194,7 @@ describe("CrossfadeMixer", () => {
     songs = makeSongs(500);
     const { container, root } = await renderMixer();
 
-    const rows = container.querySelectorAll("[data-crossfade-index]");
+    const rows = container.querySelectorAll("[data-pick-index]");
     // 256px / 70px = 4 viewport rows + 5 overscan; the other ~491 rows stay unmounted.
     expect(rows).toHaveLength(9);
     expect(rows.length).toBeLessThan(100);
@@ -216,8 +217,8 @@ describe("CrossfadeMixer", () => {
 
     expect(container.textContent).toContain("Track 499");
     expect(container.textContent).not.toContain("Track 0");
-    const indices = Array.from(container.querySelectorAll("[data-crossfade-index]")).map((el) =>
-      Number(el.getAttribute("data-crossfade-index"))
+    const indices = Array.from(container.querySelectorAll("[data-pick-index]")).map((el) =>
+      Number(el.getAttribute("data-pick-index"))
     );
     expect(indices).toContain(499);
     expect(Math.min(...indices)).toBeGreaterThan(480);
@@ -229,16 +230,16 @@ describe("CrossfadeMixer", () => {
     songs = makeSongs(500);
     const { container, root } = await renderMixer();
 
-    const row = container.querySelector('[data-crossfade-index="7"]');
+    const row = container.querySelector('[data-pick-index="7"]');
     expect(row).not.toBeNull();
     await act(async () => {
       row?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
 
     expect(container.textContent).toMatch(/已选 1 首/);
-    expect(
-      container.querySelector('[data-crossfade-index="7"]')?.getAttribute("aria-checked")
-    ).toBe("true");
+    expect(container.querySelector('[data-pick-index="7"]')?.getAttribute("aria-checked")).toBe(
+      "true"
+    );
 
     const selectAll = Array.from(container.querySelectorAll("button")).find(
       (button) => button.textContent?.trim() === "全选"
@@ -328,7 +329,7 @@ describe("CrossfadeMixer", () => {
 
     const { container, root } = await renderMixer();
 
-    const firstRow = container.querySelector('[data-crossfade-index="0"]');
+    const firstRow = container.querySelector('[data-pick-index="0"]');
     await act(async () => {
       firstRow?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });

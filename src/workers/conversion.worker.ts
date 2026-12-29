@@ -2,6 +2,11 @@
 
 import { FFmpeg, type FFFSType } from "@ffmpeg/ffmpeg";
 import {
+  buildConvertArgs,
+  getConvertOutput,
+  type ConvertSettings,
+} from "@/lib/audio/formatConversion";
+import {
   buildCutArgs,
   getCutOutput,
   getExpectedDuration,
@@ -25,15 +30,10 @@ let onEncodedTime: ((seconds: number) => void) | null = null;
 
 interface ConversionMessage {
   type: "convert";
-  data: {
+  data: ConvertSettings & {
     /** Input audio bytes, transferred from the main thread (sender copy is detached). */
     fileBuffer: ArrayBuffer;
     sourceFormat: string;
-    targetFormat: string;
-    bitrate: number;
-    sampleRate: number;
-    channels: number;
-    preserveMetadata: boolean;
   };
 }
 
@@ -127,51 +127,6 @@ const toTransferableBuffer = (bytes: Uint8Array): ArrayBuffer => {
   return bytes.slice().buffer as ArrayBuffer;
 };
 
-const convertAudio = async (
-  fileBuffer: ArrayBuffer,
-  sourceFormat: string,
-  targetFormat: string,
-  bitrate: number,
-  sampleRate: number,
-  channels: number,
-  preserveMetadata: boolean
-): Promise<ConversionReply> => {
-  const { instance: ffmpegInstance, source } = await loadFFmpeg();
-
-  const inputFileName = `input.${sourceFormat}`;
-  const outputFileName = `output.${targetFormat}`;
-
-  await ffmpegInstance.writeFile(inputFileName, new Uint8Array(fileBuffer));
-
-  const ffmpegArgs = ["-i", inputFileName];
-
-  if (preserveMetadata) {
-    ffmpegArgs.push("-map_metadata", "0");
-  }
-
-  ffmpegArgs.push(
-    "-ar",
-    sampleRate.toString(),
-    "-ac",
-    channels.toString(),
-    "-b:a",
-    `${bitrate}k`,
-    outputFileName
-  );
-
-  await ffmpegInstance.exec(ffmpegArgs);
-
-  const outputFile = await ffmpegInstance.readFile(outputFileName);
-  const outputBuffer = toTransferableBuffer(
-    typeof outputFile === "string" ? new TextEncoder().encode(outputFile) : outputFile
-  );
-
-  await ffmpegInstance.deleteFile(inputFileName);
-  await ffmpegInstance.deleteFile(outputFileName);
-
-  return { outputBuffer, outputType: `audio/${targetFormat}`, coreSource: source };
-};
-
 const CUT_MOUNT = "/cut-source";
 // Type-only import: the package's Node build, used while prerendering, does not export the enum.
 const WORKERFS = "WORKERFS" as FFFSType;
@@ -190,6 +145,54 @@ const discardFFmpeg = () => {
   ffmpeg = null;
 };
 
+const toBytes = (data: Uint8Array | string): Uint8Array =>
+  typeof data === "string" ? new TextEncoder().encode(data) : data;
+
+const readFailure = (log: string[]): string =>
+  log.findLast((line) => /error|invalid|not supported|failed/i.test(line))?.trim() ||
+  "FFmpeg 处理失败";
+
+const UNREADABLE = "无法识别这个音频文件，格式可能不受支持或文件已损坏";
+
+const convertAudio = async (
+  { fileBuffer, sourceFormat, ...settings }: ConversionMessage["data"],
+  onProgress: (progress: number) => void
+): Promise<ConversionReply> => {
+  const { instance, source } = await loadFFmpeg();
+  const input = `input.${/^[a-z0-9]{1,5}$/.test(sourceFormat) ? sourceFormat : "bin"}`;
+  const { extension, mimeType } = getConvertOutput(settings.targetFormat);
+  const output = `output.${extension}`;
+
+  try {
+    await instance.writeFile(input, new Uint8Array(fileBuffer));
+    const audio = parseProbeLog((await runFFmpeg(instance, ["-hide_banner", "-i", input])).log);
+    if (!audio) throw new Error(UNREADABLE);
+
+    onEncodedTime = (seconds) => {
+      if (audio.duration) onProgress(Math.max(0, Math.min(99, (seconds / audio.duration) * 100)));
+    };
+    const args = buildConvertArgs(settings, audio, input, output);
+    let run = await runFFmpeg(instance, args);
+    if (run.exitCode !== 0 && args.includes("0:v:0?")) {
+      // 有的封面这种格式存不了：少一张图，好过整首转不成
+      run = await runFFmpeg(instance, buildConvertArgs(settings, audio, input, output, false));
+    }
+    if (run.exitCode !== 0) throw new Error(readFailure(run.log));
+
+    const outputBuffer = toTransferableBuffer(toBytes(await instance.readFile(output)));
+    if (outputBuffer.byteLength === 0) throw new Error("没有转出任何声音");
+    await instance.deleteFile(input);
+    await instance.deleteFile(output);
+    return { outputBuffer, outputType: mimeType, coreSource: source };
+  } catch (error) {
+    // 失败过的实例内存可能已经坏了，接着用会让下一首跟着崩
+    discardFFmpeg();
+    throw error;
+  } finally {
+    onEncodedTime = null;
+  }
+};
+
 const openCutSource = async (request: CutRequest) => {
   const { instance } = await loadFFmpeg();
   const extension = /^[a-z0-9]{1,5}$/.test(request.sourceFormat) ? request.sourceFormat : "bin";
@@ -199,7 +202,7 @@ const openCutSource = async (request: CutRequest) => {
 
   const input = `${CUT_MOUNT}/${name}`;
   const source = parseProbeLog((await runFFmpeg(instance, ["-hide_banner", "-i", input])).log);
-  if (!source) throw new Error("无法识别这个音频文件，格式可能不受支持或文件已损坏");
+  if (!source) throw new Error(UNREADABLE);
   return { instance, input, source };
 };
 
@@ -235,8 +238,8 @@ const cutTrack = async (
     );
     onEncodedTime = null;
     if (exitCode !== 0) {
-      const reason = log.findLast((line) => /error|invalid|not supported|failed/i.test(line));
-      throw new TrackCutError(reason?.trim() || "FFmpeg 处理失败");
+      // 不是 TrackCutError：失败过的实例要换掉，不然下一首可能跟着崩
+      throw new Error(readFailure(log));
     }
 
     // FFmpeg also exits with 0 for damaged or too short sources, so check what was written.
@@ -248,10 +251,7 @@ const cutTrack = async (
       );
     }
 
-    const bytes = await instance.readFile(output);
-    return toTransferableBuffer(
-      typeof bytes === "string" ? new TextEncoder().encode(bytes) : bytes
-    );
+    return toTransferableBuffer(toBytes(await instance.readFile(output)));
   } finally {
     onEncodedTime = null;
     await instance.deleteFile(output).catch(() => undefined);
@@ -313,30 +313,14 @@ self.onmessage = async (event: MessageEvent<ConversionMessage | CutMessage>) => 
 
   if (type === "convert") {
     try {
-      const {
-        fileBuffer,
-        sourceFormat,
-        targetFormat,
-        bitrate,
-        sampleRate,
-        channels,
-        preserveMetadata,
-      } = data;
-
-      self.postMessage({ type: "progress", data: { progress: 10, coreSource } });
+      self.postMessage({ type: "progress", data: { progress: 0, coreSource } });
 
       const {
         outputBuffer,
         outputType,
         coreSource: usedCoreSource,
-      } = await convertAudio(
-        fileBuffer,
-        sourceFormat,
-        targetFormat,
-        bitrate,
-        sampleRate,
-        channels,
-        preserveMetadata
+      } = await convertAudio(data, (progress) =>
+        self.postMessage({ type: "progress", data: { progress, coreSource } })
       );
 
       self.postMessage({ type: "progress", data: { progress: 100, coreSource: usedCoreSource } });

@@ -1,0 +1,383 @@
+/* 四个音频工具：上面一块色块画出正在发生什么，下面是列表 */
+.stage {
+  flex: none;
+  margin: 18px -40px 0;
+  padding: 20px 40px;
+  color: rgb(var(--c-on-field));
+  background: rgb(var(--c-field));
+}
+.stage :focus-visible {
+  outline-color: rgb(var(--c-on-field));
+}
+.stage button {
+  --row-line: rgb(var(--c-on-field));
+}
+.stage button:hover {
+  color: inherit;
+}
+.change {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr) 116px;
+  gap: 28px;
+  align-items: center;
+}
+.change .words {
+  text-align: center;
+}
+.words {
+  min-width: 0;
+}
+.headline {
+  overflow: hidden;
+  display: -webkit-box;
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.line {
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.formats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  align-items: baseline;
+  justify-content: center;
+  margin-top: 16px;
+}
+.formats button {
+  min-height: 32px;
+  font-weight: 700;
+  border-bottom: 2px solid transparent;
+}
+.formats button[aria-pressed="true"] {
+  border-bottom-color: currentColor;
+}
+.formats button:not([aria-pressed="true"]):hover {
+  border-bottom-color: rgb(var(--c-on-field) / 0.5);
+}
+
+/* 屏幕矮的时候列表不会被挤没：留够高度，整张纸往下滚，按钮贴在底边 */
+:has(> .stage) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.stage ~ :global(.custom-scrollbar) {
+  flex: 1 0 230px;
+}
+.stage ~ :last-child:not(:global(.custom-scrollbar)) {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  background: rgb(var(--c-sheet));
+}
+
+/* 一叠封面 */
+.pile {
+  position: relative;
+  aspect-ratio: 1;
+}
+.pile > span {
+  position: absolute;
+  overflow: hidden;
+  width: 80%;
+  height: 80%;
+  background: rgb(var(--c-field));
+  outline: 1px solid rgb(var(--c-on-field));
+}
+.pile > span:nth-last-child(1) {
+  top: 20%;
+  left: 0;
+}
+.pile > span:nth-last-child(2) {
+  top: 10%;
+  left: 10%;
+}
+.pile > span:nth-last-child(3) {
+  top: 0;
+  left: 20%;
+}
+.pile[data-count="1"] > span {
+  top: 10%;
+  left: 10%;
+}
+
+/* 刻录中的唱片：线刻到哪里就是做到哪里 */
+.disc {
+  display: block;
+  width: 100%;
+  height: auto;
+  fill: none;
+  stroke: currentColor;
+}
+.disc .plain {
+  stroke-width: 0.7;
+  opacity: 0.45;
+}
+.disc .cut {
+  stroke-width: 2.6;
+  transition: stroke-dasharray var(--touch) linear;
+}
+.disc .rim {
+  stroke-width: 1.4;
+}
+.small {
+  flex: none;
+  width: 44px;
+}
+.small .plain {
+  stroke-width: 1.6;
+}
+.small .cut {
+  stroke-width: 5;
+}
+.small .rim {
+  stroke-width: 3;
+}
+
+/* 一个任务 */
+.task {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  min-height: 70px;
+  padding: 12px 0;
+  border-top: 1px solid rgb(var(--c-ink) / 0.16);
+}
+.task[data-state="failed"] .small {
+  opacity: 0.4;
+}
+.taskWords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  align-items: center;
+}
+.reason {
+  flex-basis: 100%;
+  color: rgb(var(--c-danger));
+  overflow-wrap: anywhere;
+}
+
+/* 选歌 */
+.find {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.find input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.pickable {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+  border-top: 1px solid rgb(var(--c-ink) / 0.16);
+}
+.pickable > :first-child {
+  border-top: 0;
+}
+.pickable[data-pointed] {
+  background: rgb(var(--c-ink) / 0.06);
+}
+
+/* 整轨唱片：一首一圈 */
+.album {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 32px;
+  align-items: center;
+}
+.rings {
+  display: block;
+  width: 100%;
+  touch-action: manipulation;
+}
+.rings circle {
+  fill: none;
+}
+.rings [data-ring] {
+  cursor: pointer;
+}
+.rings .piece {
+  stroke: rgb(var(--c-on-field) / 0.2);
+  transition: stroke var(--touch);
+}
+.rings [data-ring]:nth-of-type(even) .piece {
+  stroke: rgb(var(--c-on-field) / 0.36);
+}
+.rings [data-left-out] .piece {
+  stroke: transparent;
+}
+.rings [data-ring][data-pointed] .piece {
+  stroke: rgb(var(--c-on-field));
+}
+.rings .hit {
+  stroke: transparent;
+}
+.rings .gap {
+  stroke: rgb(var(--c-on-field));
+  stroke-width: 0.35;
+  pointer-events: none;
+}
+.rings .groove {
+  stroke: rgb(var(--c-on-field) / 0.55);
+  stroke-width: 0.22;
+  pointer-events: none;
+}
+.rings [data-pointed] .groove {
+  stroke: rgb(var(--c-field) / 0.8);
+}
+.act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  align-items: center;
+  margin-top: 14px;
+}
+
+/* 两首接起来 */
+.join {
+  position: relative;
+  height: 150px;
+  touch-action: pan-y;
+  cursor: ew-resize;
+  user-select: none;
+}
+.join[data-still] {
+  cursor: default;
+}
+.join svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.join path {
+  fill: none;
+  stroke: rgb(var(--c-on-field));
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+.join .over {
+  fill: rgb(var(--c-on-field) / 0.12);
+}
+.join .mark {
+  stroke: rgb(var(--c-on-field));
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.join path[data-fade] {
+  stroke-width: 2;
+}
+.join .head {
+  stroke: rgb(var(--c-on-field));
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+.join input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.join:has(input:focus-visible) {
+  outline: 3px solid rgb(var(--c-on-field));
+  outline-offset: 0;
+}
+.who {
+  display: flex;
+  margin-bottom: 8px;
+  gap: 24px;
+  justify-content: space-between;
+  font-weight: 700;
+}
+.who span {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 759px) {
+  .stage {
+    margin-inline: -20px;
+    padding: 14px 20px;
+  }
+  .change {
+    grid-template-columns: 68px minmax(0, 1fr) 68px;
+    gap: 14px;
+  }
+  .headline {
+    font-size: 21px;
+  }
+  .line {
+    font-size: 15px;
+  }
+  .formats {
+    gap: 4px 20px;
+    margin-top: 10px;
+  }
+  .album {
+    grid-template-columns: 128px minmax(0, 1fr);
+    gap: 18px;
+  }
+  .join {
+    height: 104px;
+  }
+  .join path {
+    stroke-width: 1.5;
+  }
+  .taskWords {
+    flex-basis: 100%;
+    padding-left: 60px;
+  }
+  .task[data-no-disc] .taskWords {
+    padding-left: 0;
+  }
+}
+/* 很矮的屏幕（手机横着拿）：图让给列表 */
+@media (max-height: 620px) {
+  .stage {
+    padding-block: 10px;
+  }
+  .change {
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+  }
+  .album {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+  .join {
+    height: 72px;
+  }
+}
+@media (pointer: coarse) {
+  .withKeys {
+    visibility: hidden;
+  }
+  .formats button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .disc .cut,
+  .rings .piece {
+    transition: none;
+  }
+}

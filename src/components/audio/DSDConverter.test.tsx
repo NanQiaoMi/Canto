@@ -163,7 +163,7 @@ describe("DSDConverter", () => {
     await pick(dsfFile("long.dsf"));
     await click("开始转换");
     expect(tasks()[0].status).toBe("converting");
-    expect(button("正在转换")?.disabled).toBe(true);
+    expect(button("全部停下")).toBeDefined();
 
     await render(false);
     expect(tasks()[0]).toMatchObject({ status: "pending", progress: 0 });

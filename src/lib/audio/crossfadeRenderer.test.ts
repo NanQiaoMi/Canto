@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createFadeCurve, encodePcmWav, renderCrossfadePreview } from "./crossfadeRenderer";
+import {
+  createFadeCurve,
+  encodePcmWav,
+  readPeaks,
+  renderCrossfadePreview,
+} from "./crossfadeRenderer";
 
 function makeAudioBuffer(duration: number, sampleRate = 44100, channels = 1): AudioBuffer {
   const data = Array.from({ length: channels }, (_, channelIndex) => {
@@ -29,6 +34,13 @@ describe("crossfadeRenderer", () => {
     expect(sCurve[0]).toBe(0);
     expect(sCurve[2]).toBeCloseTo(0.5, 5);
     expect(sCurve[4]).toBe(1);
+  });
+
+  it("reads one peak per slice", () => {
+    const buffer = makeAudioBuffer(1, 100);
+    buffer.getChannelData(0).fill(0, 0, 50);
+    buffer.getChannelData(0)[60] = -0.8;
+    expect(readPeaks(buffer, 2).map((peak) => Number(peak.toFixed(2)))).toEqual([0, 0.8]);
   });
 
   it("encodes PCM samples as a WAV blob", async () => {

@@ -366,6 +366,7 @@ export const LocalMusicManager = React.memo(function LocalMusicManager({
           duration: storedMusic.duration,
           source: "local",
           format: storedMusic.fileName.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase(),
+          fileSize: file.size,
         };
 
         importedSongs.push(song);
