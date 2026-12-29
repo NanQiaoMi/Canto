@@ -117,4 +117,20 @@ describe("smartPlaylistStore", () => {
       store.importPlaylist(store.exportPlaylist([specialSong], "wpl"), "wpl", [specialSong])
     ).toEqual([specialSong]);
   });
+
+  it("没有符合的歌就是空的，不拿别的歌凑数", () => {
+    const store = useSmartPlaylistStore.getState();
+    const listOf = (id: string, from: Song[]) =>
+      store.generatePlaylist(
+        store.getDefaultSmartPlaylists().find((item) => item.id === id)!,
+        from
+      );
+    const old = songs.map((song) => ({ ...song, addedAt: 1, playCount: 0 }));
+
+    expect(listOf("recently-added", old)).toEqual([]);
+    expect(listOf("recently-played", old)).toEqual([]);
+    expect(listOf("most-played", old)).toEqual([]);
+    expect(listOf("never-played", songs)).toEqual([]);
+    expect(listOf("most-played", songs).map(({ id }) => id)).toEqual(["s1", "s2"]);
+  });
 });

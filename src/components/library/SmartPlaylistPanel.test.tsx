@@ -158,4 +158,18 @@ describe("SmartPlaylistPanel", () => {
       root.unmount();
     });
   });
+
+  it("puts lists with nothing in them last, without a play word", async () => {
+    const { SmartPlaylistPanel } = await import("./SmartPlaylistPanel");
+    const container = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(container);
+    await act(async () => root.render(<SmartPlaylistPanel isOpen onClose={() => undefined} />));
+    const text = container.textContent!;
+    const rows = container.querySelectorAll("[data-list-row]");
+    expect(rows.length).toBeGreaterThan(0);
+    if (text.includes("还没有符合的歌")) {
+      expect(text.lastIndexOf("放这")).toBeLessThan(text.indexOf("还没有符合的歌"));
+    }
+    await act(async () => root.unmount());
+  });
 });

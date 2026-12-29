@@ -215,6 +215,8 @@ interface SongRowProps extends React.HTMLAttributes<HTMLDivElement> {
   title: string;
   note: React.ReactNode;
   cover?: string;
+  /** 代替封面放在最左边的东西（一叠封面） */
+  lead?: React.ReactNode;
   /** 没有封面的一行（歌词、备份、规则） */
   noCover?: boolean;
   /** 正在用的那一行 */
@@ -234,6 +236,7 @@ export function SongRow({
   title,
   note,
   cover,
+  lead,
   noCover,
   current,
   number,
@@ -252,7 +255,8 @@ export function SongRow({
       className={`${styles.row} ${styles.song} ${rest.onClick ? "" : styles.still}`}
     >
       {number !== undefined && <span className={styles.number}>{number}</span>}
-      {!noCover && (
+      {lead}
+      {!noCover && !lead && (
         <span className={styles.cover}>
           <CoverImage
             src={cover?.trim()}

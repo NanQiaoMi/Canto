@@ -1,0 +1,38 @@
+.stack {
+  position: relative;
+  /* 自成一层，叠放次序不影响外面 */
+  isolation: isolate;
+  flex: none;
+  width: 76px;
+  height: 58px;
+}
+.cover {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  overflow: hidden;
+  background: rgb(var(--c-sheet));
+  outline: 1px solid rgb(var(--c-sheet));
+  transition: translate var(--touch) ease-out;
+}
+/* 指着这一行，后面的往外抽一点 */
+[data-list-row]:hover .cover:nth-child(2) {
+  translate: 3px 0;
+}
+[data-list-row]:hover .cover:nth-child(3) {
+  translate: 6px 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cover {
+    transition: none;
+  }
+}
+/* 最窄的手机上只叠两张，把地方让给说明 */
+@media (max-width: 359px) {
+  .stack {
+    width: 60px;
+  }
+  .cover:nth-child(3) {
+    display: none;
+  }
+}

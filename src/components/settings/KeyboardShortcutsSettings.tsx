@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useKeyboardShortcutsStore } from "@/store/keyboardShortcutsStore";
 import { Word, sheetStyles } from "@/components/paper/SideSheet";
+import { KeyboardMap } from "@/components/settings/KeyboardMap";
 import { validateShortcutMap } from "@/hooks/useKeyboardShortcuts";
 
 const MODIFIER_KEYS = new Set(["Control", "Shift", "Alt", "Meta", "AltGraph"]);
@@ -43,6 +44,10 @@ export const KeyboardShortcutsSettings: React.FC = () => {
   const [recordingId, setRecordingId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [pendingSpec, setPendingSpec] = useState<string | null>(null);
+  /** 在键盘上点到的、和正指着的那一行 */
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [pointedId, setPointedId] = useState<string | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   const categories = Array.from(new Set(defaults.map((d) => d.category)));
   const currentShortcutMap: Record<string, string[]> = Object.fromEntries(
@@ -79,7 +84,17 @@ export const KeyboardShortcutsSettings: React.FC = () => {
     return () => window.removeEventListener("keydown", handler, true);
   }, [recordingId]);
 
+  const litId = recordingId ?? pointedId ?? selectedId;
+  const lit = pendingSpec ? [pendingSpec] : litId ? currentShortcutMap[litId] : [];
+
+  const showRow = (id: string) => {
+    handleCancel();
+    setSelectedId(id);
+    listRef.current?.querySelector(`[data-binding="${id}"]`)?.scrollIntoView?.({ block: "center" });
+  };
+
   const handleStartRecord = (id: string) => {
+    setSelectedId(id);
     setRecordingId(id);
     setPendingSpec(null);
     setMessage("");
@@ -110,7 +125,18 @@ export const KeyboardShortcutsSettings: React.FC = () => {
             `快捷键重了：${conflicts.map((pair) => pair.map(labelOf).join("和")).join("；")}`}
         </p>
       )}
-      <div className={`${sheetStyles.body} custom-scrollbar pb-6`}>
+      <KeyboardMap
+        bindings={currentShortcutMap}
+        lit={lit}
+        labelOf={labelOf}
+        showKeys={showKeys}
+        onPick={showRow}
+      />
+      <div
+        ref={listRef}
+        className={`${sheetStyles.body} custom-scrollbar pb-6`}
+        onPointerLeave={() => setPointedId(null)}
+      >
         {categories.map((category) => (
           <section key={category}>
             <h3 className={sheetStyles.group}>{category}</h3>
@@ -118,8 +144,27 @@ export const KeyboardShortcutsSettings: React.FC = () => {
               .filter((d) => d.category === category)
               .map((binding) => {
                 const isRecording = recordingId === binding.id;
+                const isSelected = selectedId === binding.id;
+                const canDrop = currentShortcutMap[binding.id].length > 0;
+                const dropWord = (
+                  <Word
+                    aria-label={`不要${binding.label}的快捷键`}
+                    onClick={() => {
+                      handleCancel();
+                      setBinding(binding.id, []);
+                    }}
+                  >
+                    不要
+                  </Word>
+                );
                 return (
-                  <div key={binding.id} className={`${sheetStyles.row} flex-wrap py-3`}>
+                  <div
+                    key={binding.id}
+                    data-binding={binding.id}
+                    aria-current={isSelected || undefined}
+                    onPointerEnter={() => setPointedId(binding.id)}
+                    className={`${sheetStyles.row} flex-wrap py-3 ${isSelected ? "bg-ink/[0.07] px-3" : ""}`}
+                  >
                     <div className={sheetStyles.text}>
                       <b className={sheetStyles.name}>{binding.label}</b>
                       {binding.description !== binding.label && (
@@ -137,6 +182,7 @@ export const KeyboardShortcutsSettings: React.FC = () => {
                               就用它
                             </Word>
                           )}
+                          {canDrop && dropWord}
                           <Word onClick={handleCancel}>不改了</Word>
                         </>
                       ) : (
@@ -149,14 +195,7 @@ export const KeyboardShortcutsSettings: React.FC = () => {
                               恢复默认
                             </Word>
                           )}
-                          {currentShortcutMap[binding.id].length > 0 && (
-                            <Word
-                              aria-label={`不要${binding.label}的快捷键`}
-                              onClick={() => setBinding(binding.id, [])}
-                            >
-                              不要
-                            </Word>
-                          )}
+                          {isSelected && canDrop && dropWord}
                           <button
                             type="button"
                             title="点一下改成别的键"

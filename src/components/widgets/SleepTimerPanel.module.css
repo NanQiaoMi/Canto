@@ -1,0 +1,101 @@
+.stage {
+  flex-direction: column;
+  gap: 20px;
+  margin-top: 20px;
+}
+.disc {
+  position: relative;
+  width: min(100%, 400px, 52vh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  cursor: pointer;
+  user-select: none;
+  /* 手指在唱片上是拨时间，不是滚动或收起面板 */
+  touch-action: none;
+}
+.disc svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.disc circle {
+  fill: none;
+}
+.groove {
+  stroke: rgb(var(--c-on-field) / 0.24);
+  stroke-width: 0.25;
+}
+.ring {
+  stroke: rgb(var(--c-on-field));
+  stroke-width: 0.78;
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+.disc .label {
+  fill: rgb(var(--c-field));
+}
+.time {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+  pointer-events: none;
+}
+.time b {
+  font-size: 46px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.time b[data-long] {
+  font-size: 36px;
+}
+.go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 22px;
+}
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 26px;
+  margin-top: 20px;
+  font-size: 18px;
+}
+.own {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 26px;
+  margin-top: 20px;
+}
+.own label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.own input {
+  width: 84px;
+  text-align: center;
+}
+@media (max-width: 759px) {
+  .time b {
+    font-size: 34px;
+  }
+  .time b[data-long] {
+    font-size: 27px;
+  }
+}
+@media (max-width: 359px), (max-height: 599px) {
+  .time b {
+    font-size: 28px;
+  }
+  .time b[data-long] {
+    font-size: 22px;
+  }
+}

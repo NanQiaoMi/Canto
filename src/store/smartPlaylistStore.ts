@@ -136,23 +136,20 @@ export const useSmartPlaylistStore = create<SmartPlaylistState>()(
             results = allSongs.filter(
               (song) => song.addedAt && Date.now() - song.addedAt < 30 * 86400000
             );
-            if (results.length === 0) results = allSongs.slice(0, 50);
             break;
 
           case "recently-played": {
-            const recentlyPlayedIds = new Set(
-              useQueueStore
-                .getState()
-                .history.slice(0, 50)
-                .map((song) => song.id)
-            );
-            results = allSongs.filter((song) => recentlyPlayedIds.has(song.id));
-            if (results.length === 0) results = allSongs.slice(0, 50);
+            const byId = new Map(allSongs.map((song) => [song.id, song]));
+            results = useQueueStore
+              .getState()
+              .history.slice(0, 50)
+              .flatMap(({ id }) => byId.get(id) ?? []);
             break;
           }
 
           case "most-played":
-            results = [...allSongs]
+            results = allSongs
+              .filter((song) => (song.playCount || 0) > 0)
               .sort((a, b) => (b.playCount || 0) - (a.playCount || 0))
               .slice(0, 50);
             break;
@@ -175,7 +172,6 @@ export const useSmartPlaylistStore = create<SmartPlaylistState>()(
 
           case "never-played":
             results = allSongs.filter((song) => (song.playCount || 0) === 0);
-            if (results.length === 0) results = allSongs.slice(0, 50);
             break;
 
           case "custom":

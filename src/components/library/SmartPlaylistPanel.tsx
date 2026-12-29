@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { TextTabs } from "@/components/library/hub/TextTabs";
+import { CoverStack } from "@/components/library/CoverStack";
 import { SideSheet, SongRow, Word, sheetStyles } from "@/components/paper/SideSheet";
 import { useEmotionStore } from "@/store/emotionStore";
 import { usePlaylistStore } from "@/store/playlistStore";
@@ -23,6 +24,7 @@ import {
   SMART_PLAYLIST_FIELD_OPTIONS,
   SMART_PLAYLIST_OPERATOR_OPTIONS,
 } from "@/lib/library/smartPlaylistRules";
+import { peekListeningHistory } from "@/lib/stats/listeningHistory";
 import { evaluateSmartPlaylistRules } from "@/lib/smart-playlist/ruleEngine";
 import type { Song } from "@/types/song";
 
@@ -95,7 +97,15 @@ function playSongs(songs: Song[]) {
 
 export const SmartPlaylistPanel: React.FC<SmartPlaylistPanelProps> = ({ isOpen, onClose }) => {
   const [activeTab, setActiveTab] = useState<TabId>("system");
-  const songs = usePlaylistStore(selectSongs);
+  const library = usePlaylistStore(selectSongs);
+  // 曲库里的歌自己不记放过几次，次数以听歌记录为准；每次打开现读
+  const songs = useMemo(() => {
+    const history = isOpen ? peekListeningHistory() : {};
+    return library.map((song) => {
+      const playCount = history[song.id]?.playCount;
+      return playCount ? { ...song, playCount } : song;
+    });
+  }, [isOpen, library]);
   const emotionMap = useEmotionStore((state) => state.emotionMap);
   const customPlaylists = useSmartPlaylistStore((state) => state.customPlaylists);
   const createSmartPlaylist = useSmartPlaylistStore((state) => state.createSmartPlaylist);
@@ -161,23 +171,38 @@ function SystemPlaylistsTab({
   ) => Song[];
   getDefaultPlaylists: () => SmartPlaylist[];
 }) {
+  const lists = useMemo(
+    () =>
+      getDefaultPlaylists().map((playlist) => ({
+        id: playlist.id,
+        copy: SYSTEM_PLAYLIST_COPY[playlist.id] ?? playlist,
+        matched: generatePlaylist(playlist, songs, { emotions: emotionMap }),
+      })),
+    [emotionMap, generatePlaylist, getDefaultPlaylists, songs]
+  );
+  const filled = lists.filter(({ matched }) => matched.length > 0);
+  const empty = lists.filter(({ matched }) => matched.length === 0);
+
   return (
     <>
-      {getDefaultPlaylists().map((playlist) => {
-        const preview = generatePlaylist(playlist, songs, { emotions: emotionMap });
-        const copy = SYSTEM_PLAYLIST_COPY[playlist.id] ?? playlist;
-        const isEmpty = preview.length === 0;
-        return (
-          <SongRow
-            key={playlist.id}
-            noCover
-            title={copy.name}
-            note={copy.description}
-            meta={isEmpty ? "没有符合的歌" : <Word>放这 {preview.length} 首</Word>}
-            onClick={isEmpty ? undefined : () => playSongs(preview)}
-          />
-        );
-      })}
+      {filled.map(({ id, copy, matched }) => (
+        <SongRow
+          key={id}
+          lead={<CoverStack songs={matched} />}
+          title={copy.name}
+          note={copy.description}
+          meta={<Word>放这 {matched.length} 首</Word>}
+          onClick={() => playSongs(matched)}
+        />
+      ))}
+      {empty.length > 0 && (
+        <>
+          <h3 className={sheetStyles.group}>还没有符合的歌</h3>
+          {empty.map(({ id, copy }) => (
+            <SongRow key={id} noCover title={copy.name} note={copy.description} />
+          ))}
+        </>
+      )}
     </>
   );
 }
@@ -217,11 +242,17 @@ function CustomRulesTab({
 
   const selectedPlaylist =
     playlists.find((playlist) => playlist.id === selectedId) || playlists[0] || null;
-  const preview = useMemo(
+  const matchedById = useMemo(
     () =>
-      selectedPlaylist ? generatePlaylist(selectedPlaylist, songs, { emotions: emotionMap }) : [],
-    [emotionMap, generatePlaylist, selectedPlaylist, songs]
+      new Map(
+        playlists.map((playlist) => [
+          playlist.id,
+          generatePlaylist(playlist, songs, { emotions: emotionMap }),
+        ])
+      ),
+    [emotionMap, generatePlaylist, playlists, songs]
   );
+  const preview = (selectedPlaylist && matchedById.get(selectedPlaylist.id)) || [];
   const draftPreviewCount = useMemo(() => {
     const normalizedDraft = buildSmartPlaylistRule("draft-rule", draftRule);
 
@@ -288,7 +319,7 @@ function CustomRulesTab({
       {playlists.map((playlist) => (
         <SongRow
           key={playlist.id}
-          noCover
+          lead={<CoverStack songs={matchedById.get(playlist.id) ?? []} />}
           title={playlist.name}
           note={playlistSummary(playlist)}
           current={selectedPlaylist?.id === playlist.id}
