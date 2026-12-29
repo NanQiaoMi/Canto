@@ -1,0 +1,15 @@
+.blank {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  container-type: inline-size;
+}
+
+/* 线跟着封面大小变细，小图里沟槽才不会糊成一团 */
+.record {
+  display: block;
+  width: 64%;
+  height: auto;
+  stroke-width: max(0.5px, 0.9cqw);
+}

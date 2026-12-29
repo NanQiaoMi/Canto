@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Ellipsis, ListPlus, Pencil, Play, Search, Trash2 } from "lucide-react";
+import { Search } from "lucide-react";
 import { Song } from "@/types/song";
 import { usePlaylistStore } from "@/store/playlistStore";
 import {
@@ -12,14 +12,12 @@ import {
 import { useAudioStore } from "@/store/audioStore";
 import { useQueueStore } from "@/store/queueStore";
 import { EngravedDisc } from "@/components/paper/EngravedDisc";
-import { CoverImage } from "@/components/shared/ui/CoverImage";
-import { formatSearchDuration, getSearchSourceLabel } from "@/components/search/SearchResultsList";
 import { isLocalSong } from "@/lib/search/onlineSearch";
-import { openSongMenu, songMenuProps, type SongMenuOptions } from "@/lib/songMenu/songMenu";
 import type { SongsSubView } from "@/lib/library/hubTabs";
 import { SongEditForm } from "@/components/library/SongEditForm";
 import { usePlayerStore } from "@/store/playerStore";
 import { useGradualCount } from "@/hooks/useGradualCount";
+import { LibrarySongRow } from "./LibrarySongRow";
 import { LxMusicSearchTab } from "./LxMusicSearchTab";
 import { RecordWall } from "./RecordWall";
 import { TextTabs } from "./TextTabs";
@@ -34,105 +32,6 @@ interface LibrarySongsTabProps {
 
 type SourceFilter = "all" | "local" | "online";
 type SongsLayout = "list" | "wall";
-
-interface SongRowProps {
-  song: Song;
-  index: number;
-  isCurrent: boolean;
-  onPlay: (index: number) => void;
-  onQueueNext: (song: Song) => void;
-  onEdit: (song: Song) => void;
-  onRemove: (song: Song) => void;
-}
-
-/** 单独记住每一行：后面的行一批批补上时，画过的不用重算 */
-const SongRow = React.memo(function SongRow({
-  song,
-  index,
-  isCurrent,
-  onPlay,
-  onQueueNext,
-  onEdit,
-  onRemove,
-}: SongRowProps) {
-  const menu: SongMenuOptions = {
-    after: [
-      { label: "编辑", run: () => onEdit(song) },
-      { label: "删除", run: () => onRemove(song) },
-    ],
-  };
-  return (
-    <div
-      data-library-song-id={song.id}
-      data-list-row
-      {...songMenuProps(song, menu)}
-      aria-current={isCurrent ? "true" : undefined}
-      className={styles.row}
-    >
-      <div className="relative aspect-square w-full overflow-hidden bg-sheet">
-        <CoverImage src={song.cover} alt="" fill size="sm" sizes="52px" className="object-cover" />
-      </div>
-      <div className="min-w-0">
-        <button type="button" data-row-main onClick={() => onPlay(index)} className={styles.name}>
-          <span className="word-line">{song.title}</span>
-        </button>
-        <p className={styles.soft}>
-          {song.artist}
-          {!isLocalSong(song) && `（${getSearchSourceLabel(song.source)}）`}
-        </p>
-      </div>
-      <span className={`${styles.soft} ${styles.album}`}>{song.album}</span>
-      <span className={`${styles.soft} ${styles.time}`}>{formatSearchDuration(song.duration)}</span>
-      <button
-        type="button"
-        onClick={(event) => openSongMenu(event, song, menu)}
-        className={`${styles.action} ${styles.more}`}
-        aria-label={`更多 ${song.title}`}
-        aria-haspopup="menu"
-      >
-        <Ellipsis className="h-5 w-5" />
-      </button>
-      <div className={`flex ${styles.actions}`}>
-        <button
-          type="button"
-          onClick={() => onPlay(index)}
-          className={styles.action}
-          aria-label={`播放 ${song.title}`}
-          title="播放"
-        >
-          <Play className="h-4 w-4 fill-current" />
-        </button>
-        <button
-          type="button"
-          onClick={() => onQueueNext(song)}
-          className={styles.action}
-          aria-label={`下一首播放 ${song.title}`}
-          title="下一首"
-        >
-          <ListPlus className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => onEdit(song)}
-          className={styles.action}
-          aria-label={`编辑 ${song.title}`}
-          title="编辑"
-        >
-          <Pencil className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => onRemove(song)}
-          className={styles.action}
-          aria-label={`删除 ${song.title}`}
-          title="删除"
-        >
-          <Trash2 className="h-4 w-4" />
-        </button>
-      </div>
-    </div>
-  );
-});
 
 export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
   subView,
@@ -314,7 +213,7 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
           ) : (
             <div>
               {filteredSongs.slice(0, rowCount).map((song, idx) => (
-                <SongRow
+                <LibrarySongRow
                   key={song.id}
                   song={song}
                   index={idx}

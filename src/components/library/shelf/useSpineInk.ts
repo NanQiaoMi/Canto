@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import { inkPalette } from "@/lib/theme/coverInk";
-import type { ShelfRecordItem } from "./shelfSections";
-import { isInkKnown, readSpineInk, spineInkOf } from "./spineInk";
+import { isInkKnown, readSpineInk, spineInkOf, type SpineInkSource } from "./spineInk";
 
 /** 这一张的颜色，写成 CSS 变量；第一次见到的封面等停下来再读 */
-export function useSpineInk(item: ShelfRecordItem): Record<`--${string}`, string> {
+export function useSpineInk(item: SpineInkSource): Record<`--${string}`, string> {
   const [cover] = item.covers;
   const [, setReadCover] = useState<string | null>(null);
   useEffect(() => {

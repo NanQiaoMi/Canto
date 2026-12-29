@@ -180,6 +180,29 @@
     padding-block: 9px;
   }
 }
+/* 挑歌时盖在封面上的方格；点整行都算 */
+.pick {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 2px solid rgb(var(--c-ink));
+}
+.row[data-picked] .pick {
+  color: rgb(var(--c-paper));
+  background: rgb(var(--c-ink));
+}
+.row[data-picked]:not([aria-current]) {
+  background: rgb(var(--c-ink) / 0.07);
+}
+.row:has(.pick) {
+  position: relative;
+}
+.wholeRow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
 .time {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -264,7 +287,7 @@
   }
   .more {
     display: block;
-    padding: 12px 10px;
+    padding: 12px 11px;
   }
   .hub {
     padding-inline: 20px;
@@ -299,5 +322,20 @@
   .album,
   .time {
     display: none;
+  }
+}
+/* 歌单页的曲目区窄：专辑名让给歌名 */
+@media (min-width: 760px) {
+  @container (max-width: 620px) {
+    .album {
+      display: none;
+    }
+    .row {
+      grid-template-columns: 56px minmax(0, 1fr) 48px auto;
+      gap: 14px;
+    }
+    .row[aria-current] {
+      grid-template-columns: 72px minmax(0, 1fr) 48px auto;
+    }
   }
 }

@@ -15,6 +15,9 @@ export async function readSpineInk(cover: string): Promise<CoverInk | null> {
 
 export const isInkKnown = (cover: string): boolean => inks.has(cover);
 
+/** 取颜色只看封面和名字，不必是架子上的那一整张 */
+export type SpineInkSource = Pick<ShelfRecordItem, "covers" | "title">;
+
 /** 书脊的颜色取自第一张封面；没有封面、还没读到或读不出来，就按名字算 */
-export const spineInkOf = ({ covers: [cover], title }: ShelfRecordItem): CoverInk =>
+export const spineInkOf = ({ covers: [cover], title }: SpineInkSource): CoverInk =>
   (cover && inks.get(cover)) || { vivid: 1, hue: hueOf(title) };

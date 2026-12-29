@@ -307,7 +307,7 @@ export function ProgressLine({ label, percent }: { label: string; percent: numbe
 }
 
 /** 一个能点的词 */
-export function Word({ className = "", ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+export function Word({ className = "", ...props }: React.ComponentProps<"button">) {
   return <button type="button" {...props} className={`${styles.word} ${className}`} />;
 }
 

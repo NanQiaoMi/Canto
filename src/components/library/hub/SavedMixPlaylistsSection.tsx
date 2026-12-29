@@ -1,97 +1,93 @@
 "use client";
 
-import React, { useCallback, useMemo, useState } from "react";
-import { ListMusic, Play, Trash2 } from "lucide-react";
+import React, { useMemo } from "react";
+import { CoverImage } from "@/components/shared/ui/CoverImage";
+import { deleteMixWithUndo } from "@/store/actions/mixPlaylistActions";
 import { useAudioStore } from "@/store/audioStore";
-import { usePlaylistGroupStore, type PlaylistGroup } from "@/store/playlistGroupStore";
+import { usePlaylistGroupStore } from "@/store/playlistGroupStore";
+import styles from "../LibraryHub.module.css";
 
 export const SavedMixPlaylistsSection: React.FC = () => {
   const groups = usePlaylistGroupStore((state) => state.groups);
-  const deleteGroup = usePlaylistGroupStore((state) => state.deleteGroup);
   const playQueue = useAudioStore((state) => state.playQueue);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const mixes = useMemo(() => groups.filter((group) => group.type === "custom"), [groups]);
 
-  const customGroups = useMemo(() => groups.filter((group) => group.type === "custom"), [groups]);
-
-  const handlePlayGroup = useCallback(
-    (group: PlaylistGroup) => {
-      if (group.songs.length === 0) return;
-      playQueue(group.songs, 0);
-      setFeedback(`正在播放「${group.name}」（${group.songs.length} 首）`);
-    },
-    [playQueue]
-  );
-
-  const handleDeleteGroup = useCallback(
-    (group: PlaylistGroup) => {
-      deleteGroup(group.id);
-      setFeedback(`已删除混音歌单「${group.name}」`);
-    },
-    [deleteGroup]
-  );
+  if (mixes.length === 0) return null;
 
   return (
-    <section
-      data-testid="saved-mix-playlists"
-      className="space-y-3 rounded-card border border-line bg-surface-content p-4"
-    >
-      <div className="flex items-center gap-2">
-        <ListMusic className="h-4 w-4 text-fg-secondary" />
-        <h3 className="text-body font-medium text-fg">已保存的混音歌单</h3>
-      </div>
-
-      {feedback && (
-        <p role="status" aria-live="polite" className="text-caption text-fg-secondary">
-          {feedback}
-        </p>
-      )}
-
-      {customGroups.length === 0 ? (
-        <p className="text-caption text-fg-tertiary">暂无已保存的智能混音歌单</p>
-      ) : (
-        <div className="grid gap-3 md:grid-cols-2">
-          {customGroups.map((group) => (
-            <article
-              key={group.id}
-              className="space-y-3 rounded-card border border-line bg-surface-base p-3.5"
+    <section data-testid="saved-mix-playlists" aria-labelledby="saved-mix-heading">
+      <h2 id="saved-mix-heading" className="mb-3 text-title font-bold text-ink">
+        混音歌单
+      </h2>
+      <ul>
+        {mixes.map(({ id, name, songs }) => {
+          const play = () => playQueue(songs, 0);
+          const hasSongs = songs.length > 0;
+          return (
+            // 窄屏把「播放、删除」放到第二行，歌名才有地方
+            <li
+              key={id}
+              data-list-row
+              className="grid grid-cols-[56px_minmax(0,1fr)] items-start gap-x-4 gap-y-1 border-t border-line py-2.5 text-subhead sm:grid-cols-[56px_minmax(0,1fr)_auto] sm:items-center"
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <h4 className="truncate text-body font-medium text-fg">{group.name}</h4>
-                  <p className="text-caption text-fg-tertiary">{group.songs.length} 首曲目</p>
-                </div>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => handlePlayGroup(group)}
-                    className="inline-flex items-center gap-1 rounded-control border border-line px-2.5 py-1 text-caption text-fg hover:bg-ink/[0.06]"
-                  >
-                    <Play className="h-3 w-3" />
-                    <span>播放</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteGroup(group)}
-                    className="inline-flex items-center gap-1 rounded-control border border-line px-2.5 py-1 text-caption text-danger hover:bg-ink/[0.06]"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                    <span>删除</span>
-                  </button>
-                </div>
+              <div className="relative h-14 w-14 overflow-hidden bg-sheet">
+                <CoverImage
+                  src={songs[0]?.cover}
+                  alt=""
+                  fill
+                  size="sm"
+                  sizes="56px"
+                  className="object-cover"
+                />
               </div>
-              {group.songs.length > 0 && (
-                <div className="space-y-1 text-caption text-fg-tertiary">
-                  {group.songs.slice(0, 3).map((song) => (
-                    <div key={song.id} className="truncate">
-                      {song.title}，{song.artist}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </article>
-          ))}
-        </div>
-      )}
+              <div className="min-w-0">
+                {hasSongs ? (
+                  <button type="button" data-row-main onClick={play} className={styles.name}>
+                    <span className="word-line">{name}</span>
+                  </button>
+                ) : (
+                  <p className={styles.name}>{name}</p>
+                )}
+                <p className="flex gap-3 text-soft">
+                  {hasSongs ? (
+                    <>
+                      <span className="shrink-0 tabular-nums">{songs.length} 首</span>
+                      <span className="truncate">
+                        {songs
+                          .slice(0, 3)
+                          .map((song) => song.title)
+                          .join("、")}
+                      </span>
+                    </>
+                  ) : (
+                    "还没有歌"
+                  )}
+                </p>
+              </div>
+              <div className="col-start-2 flex gap-5 sm:col-start-auto">
+                {hasSongs && (
+                  <button
+                    type="button"
+                    onClick={play}
+                    className="word-line font-bold"
+                    aria-label={`播放 ${name}`}
+                  >
+                    播放
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => deleteMixWithUndo({ id })}
+                  className="word-line text-soft hover:text-ink"
+                  aria-label={`删除 ${name}`}
+                >
+                  删除
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 };
