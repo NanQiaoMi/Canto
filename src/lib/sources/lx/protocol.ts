@@ -60,10 +60,19 @@ export interface LxHttpResponse {
   body: string;
 }
 
-/** 中转一次最多收几个请求；回来时每完成一个写一行 */
+/** 一次最多提交几个请求 */
 export const LX_MAX_BATCH = 40;
+
+/** 页面发给中转：在某条通道上开始或取消一些请求 */
+export interface LxRelayCommand {
+  channel: string;
+  requests: { id: number; request: LxHttpRequest }[];
+  cancel: number[];
+}
+
+/** 中转从通道写回来的一行，每完成一个请求写一行 */
 export interface LxRelayLine {
-  index: number;
+  id: number;
   response?: LxHttpResponse;
   error?: string;
 }

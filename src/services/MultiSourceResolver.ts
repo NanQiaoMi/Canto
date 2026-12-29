@@ -252,6 +252,8 @@ const PREFERRED_BUDGET_MS = 2000;
 const LX_BUDGET_MS = 20_000;
 /** 上一个脚本这么久没动静，就把下一个也叫上 */
 const LX_STAGGER_MS = 700;
+/** 原平台这么久没结果，就同时去别的平台找同一首 */
+const LX_TWIN_DELAY_MS = 2000;
 /** 换平台找同一首歌时，歌名和歌手都要完全对上才算 */
 const LX_MATCH_SCORE = 130;
 
@@ -342,7 +344,9 @@ export class MultiSourceResolver {
     // 旧实现是严格串行 await：洛雪（每脚本 8s 超时）→ 平台竞速 race 落空后还要
     // allSettled 等最慢的 → 兜底 /api/song/url 才开始，累计最坏十几秒。
     // 并发启动后总耗时接近 max 而非 sum，而接受顺序保持与旧实现一致。
-    const lxPromise = this.resolveLxScript(query, signal);
+    const lxCancel = new AbortController();
+    const lxSignal = signal ? AbortSignal.any([signal, lxCancel.signal]) : lxCancel.signal;
+    const lxPromise = this.resolveLxScript(query, lxSignal);
     const vipPromise =
       query.source && isPlatformLoggedIn(src)
         ? this.resolveSinglePlatform(src, query, signal)
@@ -355,6 +359,8 @@ export class MultiSourceResolver {
         : this.resolveSongUrlFallback(query, base, signal);
 
     const remember = (result: ResolvedAudioSource): ResolvedAudioSource => {
+      // 已经有能放的了，还在跑的洛雪脚本不再占着网络
+      lxCancel.abort();
       // 已被新的播放请求取代：结果仍然返回给调用方（由它自行丢弃），但绝不污染缓存
       if (signal?.aborted) return result;
       MultiSourceResolver.resolvedUrlCache.set(cacheKey, result);
@@ -521,12 +527,14 @@ export class MultiSourceResolver {
 
       const timeout = AbortSignal.timeout(LX_BUDGET_MS);
       const limited = signal ? AbortSignal.any([signal, timeout]) : timeout;
-      let winner = parseLxSongRef(song.id, song.source) ? await race(song, limited) : null;
-      if (!winner && !limited.aborted) {
-        // 这个平台没有，换个平台找同一首歌
-        const twin = await this.findLxTwin(scripts[0], song, limited);
-        if (twin) winner = await race(twin, limited);
-      }
+      const onOtherPlatform = async (raceSignal: AbortSignal) => {
+        const twin = await this.findLxTwin(scripts[0], song, raceSignal);
+        return twin ? race(twin, raceSignal) : null;
+      };
+      const routes = parseLxSongRef(song.id, song.source)
+        ? [(raceSignal: AbortSignal) => race(song, raceSignal), onOtherPlatform]
+        : [onOtherPlatform];
+      const winner = await raceStaggered(routes, LX_TWIN_DELAY_MS, limited);
       if (!winner) return null;
 
       this.lastGoodLxScript = winner.script.id;

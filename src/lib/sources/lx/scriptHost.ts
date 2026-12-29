@@ -2,7 +2,7 @@
  * 页面这一侧：管理每个洛雪脚本的后台线程，并替脚本把网络请求交给服务端中转。
  */
 import { createAudioWorker } from "@/lib/audio/workerCapabilities";
-import { relayLxHttp } from "./httpBatch";
+import { relayLxHttp } from "./httpChannel";
 import { parseLxScriptMeta } from "./scriptMeta";
 import type {
   LxActionRequest,
@@ -29,6 +29,8 @@ export class LxScriptHost {
   private sequence = 0;
   private lastMessageAt = 0;
   private closed = false;
+  /** 至少完成过一次取链；在那之前没有等待者的请求是脚本在做启动准备 */
+  private settledOnce = false;
   private rejectReady: (error: Error) => void = () => {};
 
   constructor(
@@ -82,7 +84,19 @@ export class LxScriptHost {
     if (!this.closed) this.worker.postMessage(message);
   }
 
+  /** 没有人在等这个脚本了：它还没回来的请求全部取消，把路让给别的脚本和音频 */
+  private dropStrayRequests(): void {
+    if (this.calls.size > 0) return;
+    this.settledOnce = true;
+    this.requests.forEach((controller) => controller.abort());
+  }
+
   private async relay(id: number, request: LxHttpRequest): Promise<void> {
+    if (this.settledOnce && this.calls.size === 0) {
+      // 脚本还在按自己的备用名单往下试，但已经没人要结果了
+      this.post({ type: "http-result", id, error: "已取消" });
+      return;
+    }
     const controller = new AbortController();
     this.requests.set(id, controller);
     try {
@@ -118,6 +132,7 @@ export class LxScriptHost {
         signal?.removeEventListener("abort", onAbort);
         this.calls.delete(id);
         action();
+        this.dropStrayRequests();
       };
       signal?.addEventListener("abort", onAbort, { once: true });
       this.calls.set(id, {
