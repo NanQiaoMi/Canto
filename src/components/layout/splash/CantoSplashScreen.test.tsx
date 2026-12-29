@@ -172,7 +172,7 @@ describe("CantoSplashScreen", () => {
   });
 
   it.each([
-    ["the home view is not on screen", () => undefined],
+    ["there is no logo on screen", () => undefined],
     ["the home logo is off screen", () => showHome(box(-80, 20, 36, 36))],
   ])("fades out when %s", (_, arrange) => {
     arrange();
@@ -180,6 +180,19 @@ describe("CantoSplashScreen", () => {
     runUntil("fade");
     expect(home.querySelectorAll('[style*="opacity"]')).toHaveLength(0);
     expect(runUntil(null)).toBeLessThanOrEqual(SPLASH_TIMING.fadeMs + 2 * FRAME);
+  });
+
+  it("flies to the logo on other pages too, since the player reopens where it was left", () => {
+    showHome();
+    home.querySelector("[data-canto-home]")!.remove();
+    const before = home.innerHTML;
+    mount();
+    runUntil("home");
+    expect(home.querySelector<HTMLElement>("[data-canto-home-logo] > div")!.style.opacity).toBe(
+      "0"
+    );
+    runUntil(null);
+    expect(home.innerHTML).toBe(before);
   });
 
   it("still flies when display scaling makes the page a fraction wider than the window", () => {
@@ -208,23 +221,13 @@ describe("CantoSplashScreen", () => {
     expect(runUntil("fade")).toBeLessThanOrEqual(SPLASH_TIMING.revealLimitMs + 2 * FRAME);
   });
 
-  it("fades quickly when skipped before the emblem has formed", () => {
+  it.each([100, 900, 1800, 2400])("fast-forwards the flight when skipped at %i ms", (at) => {
     showHome();
     mount();
-    advance(SPLASH_TIMING.formedMs - 200);
-    act(() => splash()?.click());
-    runUntil("fade", 300);
-    runUntil(null);
-  });
-
-  it("fast-forwards into the home page when skipped later, once", () => {
-    showHome();
-    mount();
-    advance(SPLASH_TIMING.formedMs + 40);
+    advance(at);
     press({ key: "Escape" });
     act(() => splash()?.click());
-    const took = runUntil("home") + runUntil(null);
-    expect(took).toBeLessThan(500);
+    expect(runUntil("home") + runUntil(null)).toBeLessThan(600);
   });
 
   it("is not cut short by held keys, modifiers or shortcuts", () => {

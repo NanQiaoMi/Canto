@@ -25,7 +25,7 @@ import styles from "./CantoSplash.module.css";
  *   playing → reveal → home | fade → done
  *
  * playing 时主界面不绘制（见 CSS）；reveal 是构图静止、主界面在底下画好的那一小段；
- * 首页不在画面里、跳过得太早或减少动态效果时走 fade。done 后整体卸载，首页不留痕迹。
+ * 左上角看不到 logo 或减少动态效果时走 fade。done 后整体卸载，首页不留痕迹。
  *
  * 播不播由 <head> 里的 CantoSplashBootScript 在首帧前决定；要播就每次都播完整版。
  */
@@ -75,7 +75,6 @@ export function CantoSplashScreen() {
     let entrance: HomeEntrance | null = null;
     let t = 0;
     let rate = 1;
-    let willFade = isReduced;
     let isSkipped = false;
     let lastGap = 0;
     let lastAt = 0;
@@ -103,7 +102,7 @@ export function CantoSplashScreen() {
       };
     };
     const leave = () => {
-      landing = willFade || !ctx || !painter ? null : measureLanding(ctx);
+      landing = isReduced || !ctx || !painter ? null : measureLanding(ctx);
       if (!landing) return go("fade");
       entrance = enterHome();
       entrance.seek(t);
@@ -122,16 +121,15 @@ export function CantoSplashScreen() {
       lastGap = gap;
 
       if (current === "playing" || current === "reveal") {
-        // 主界面没画好就停在静止的构图上等；早早跳过的，画面定在跳过的那一刻
-        if (!(willFade && isSkipped)) t = Math.min(leaveMs, t + step * rate);
+        // 主界面没画好就停在静止的构图上等
+        t = Math.min(leaveMs, t + step * rate);
         if (current === "playing" && (isSkipped || t >= lastMs)) {
           go("reveal");
         } else if (current === "reveal") {
           waited += gap;
           calm = gap > SPLASH_TIMING.stallMs ? 0 : calm + gap;
           const isReady = calm >= SPLASH_TIMING.revealCalmMs && !isHomePending();
-          const isDue = t >= leaveMs || (willFade && isSkipped);
-          if (isDue && (isReady || waited >= SPLASH_TIMING.revealLimitMs)) leave();
+          if (t >= leaveMs && (isReady || waited >= SPLASH_TIMING.revealLimitMs)) leave();
         }
         paint();
       } else if (current === "home") {
@@ -174,8 +172,7 @@ export function CantoSplashScreen() {
     skipRef.current = () => {
       if (isSkipped || current === "fade") return;
       isSkipped = true;
-      rate = SPLASH_TIMING.skipRate;
-      if (t < SPLASH_TIMING.formedMs) willFade = true;
+      rate = Math.max(1, (SPLASH_TIMING.endMs - t) / SPLASH_TIMING.skipMs);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (isSkipKey(event)) skipRef.current();

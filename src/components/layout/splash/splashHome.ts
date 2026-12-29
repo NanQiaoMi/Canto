@@ -66,16 +66,26 @@ function isOnScreen(el: Element): boolean {
   );
 }
 
-/** 首页或左上角 logo 不在画面里（停在播放页、开着别的视图）时返回 null，改为淡出 */
+/**
+ * 只要左上角的 logo 看得见就飞过去：播放器会记住上次停在哪一页，启动时不一定是首页。
+ * 看不见（全屏歌词等）才返回 null，改为淡出。
+ */
 export function measureLanding(ctx: CanvasRenderingContext2D): SplashLanding | null {
   const home = document.querySelector(HOME);
   const logo = document.querySelector(`${LOGO} svg`);
-  if (!home || !logo || !isVisible(home) || !isOnScreen(logo)) return null;
+  if (!logo || !isOnScreen(logo)) return null;
+  const style = getComputedStyle(logo.closest(LOGO)!);
+  const landing = {
+    isHome: home !== null && isVisible(home),
+    logo: snappedBox(logo),
+    // 播放页的 logo 压在色块上，印成单色（TopBar.module.css）
+    mark: getComputedStyle(logo).filter === "none" ? TERRA_TEXT : style.color,
+    text: style.color,
+  };
   const text = document.querySelector(`${LOGO} span`);
   if (text?.textContent !== WORDMARK || !isOnScreen(text)) {
-    return { logo: snappedBox(logo), wordmark: null };
+    return { ...landing, wordmark: null };
   }
-  const style = getComputedStyle(text);
   const fontSize = parseFloat(style.fontSize);
   const box = boxOf(text);
   ctx.save();
@@ -83,7 +93,7 @@ export function measureLanding(ctx: CanvasRenderingContext2D): SplashLanding | n
   const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = ctx.measureText("C");
   ctx.restore();
   return {
-    logo: snappedBox(logo),
+    ...landing,
     wordmark: {
       baseline: box.y + (box.height - ascent - descent) / 2 + ascent,
       fontSize,
@@ -107,16 +117,14 @@ export function readInk(): SplashInk {
   };
   const isNight = root.classList.contains("dark");
   const paper = channels("--c-paper", [245, 241, 232]);
-  const landedText = `rgb(${channels("--c-ink", [25, 23, 21]).join()})`;
   const band = isNight
     ? TERRA.map((value, i) => Math.round(value * NIGHT_BAND + paper[i] * (1 - NIGHT_BAND)))
     : TERRA;
   return {
+    paper: `rgb(${paper.join()})`,
     mark: isNight ? "rgb(226,132,100)" : TERRA_TEXT,
     band: `rgb(${band.join()})`,
     knockout: PAPER_LIGHT,
-    landedMark: TERRA_TEXT,
-    landedText,
   };
 }
 

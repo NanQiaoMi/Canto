@@ -66,13 +66,13 @@
     },
     {
       "file": "src/components/layout/splash/CantoSplashScreen.tsx",
-      "line": 156,
+      "line": 154,
       "category": "other",
       "reason": "开屏的时钟，画布和首页入场共用；约 3.5 秒播完即停，不是常驻循环；卸载时取消"
     },
     {
       "file": "src/components/layout/splash/CantoSplashScreen.tsx",
-      "line": 170,
+      "line": 168,
       "category": "other",
       "reason": "开屏的时钟，画布和首页入场共用；约 3.5 秒播完即停，不是常驻循环；卸载时取消"
     },

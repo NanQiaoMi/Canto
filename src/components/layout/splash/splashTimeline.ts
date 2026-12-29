@@ -41,6 +41,8 @@ export const HANDOFF_CUES = {
   wordmark: h(50, 810),
   grain: h(0, 700),
   band: h(40, 640),
+  /** 底下不是首页时，纸面淡去 */
+  sheet: h(60, 640),
   ruleGrow: h(100, 600),
   ruleRetract: h(300, 900),
   disc: h(210, 920),
@@ -60,10 +62,8 @@ export const SPLASH_TIMING = {
   stillMs: STILL_MS,
   handoffMs: HANDOFF_MS,
   endMs: HANDOFF_MS + 930,
-  /** 徽标成形之前跳过就直接淡出，免得半成品飞出去 */
-  formedMs: SPLASH_CUES.bandOpen.end,
-  /** 成形之后跳过：快进到首页 */
-  skipRate: 5,
+  /** 跳过：剩下的部分快进，不论从哪里跳都在这么久之内飞到位 */
+  skipMs: 420,
   /** 一帧超过它算卡住；偶尔卡一下时只走这么多，动作会顿一下但不会跳过去 */
   stallMs: 50,
   /** 每帧都卡的机器照实际时间走，但一步最多这么多 */

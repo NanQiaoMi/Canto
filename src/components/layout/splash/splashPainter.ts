@@ -42,6 +42,11 @@ export interface SplashStage {
 }
 
 export interface SplashLanding {
+  /** 底下是首页：色带、唱片、横线原地接上；别的页面只飞徽标和字标，纸面淡去 */
+  isHome: boolean;
+  /** 落定后 logo 与小字标的颜色 */
+  mark: string;
+  text: string;
   /** 左上角 logo 的图形 */
   logo: Box;
   /** logo 旁的小字标；窗口太窄看不到时没有 */
@@ -49,14 +54,12 @@ export interface SplashLanding {
 }
 
 export interface SplashInk {
+  paper: string;
   /** 徽标、字标、横线 */
   mark: string;
   band: string;
   /** 色带里镂空的颜色 */
   knockout: string;
-  /** 落定后 logo 与小字标的颜色 */
-  landedMark: string;
-  landedText: string;
 }
 
 export const DISC_RADIUS = 305;
@@ -344,16 +347,24 @@ export function createSplashPainter(
       const unit = disc.radius / DISC_RADIUS;
       const isLeaving = landing !== null && t > SPLASH_TIMING.handoffMs;
       const flight = isLeaving ? landing : null;
+      const isGoingHome = flight?.isHome ?? false;
+      /** 去别的页面时，纸面、色带、横线一起淡掉 */
+      const sheet = flight && !isGoingHome ? 1 - glide(progress(t, H.sheet)) : 1;
       toScreen();
       ctx.clearRect(0, 0, width, height);
+      if (flight && !isGoingHome) {
+        ctx.globalAlpha = sheet;
+        ctx.fillStyle = ink.paper;
+        ctx.fillRect(0, 0, width, height);
+      }
       if (t < C.cut.end) grooves.light(t);
 
       const reach = (Math.hypot(width, height) / unit) * 1.05;
       const bandLength = reach * 2 * glide(progress(t, C.bandLine));
       const bandWidth = mix(BAND_HAIRLINE, BAND_WIDTH, glide(progress(t, C.bandOpen)));
       /** 首页自己的色带从正中展开，开屏的橙色只剩两边 */
-      const opened = isLeaving ? BAND_WIDTH * glide(progress(t, H.band)) : 0;
-      const recordRadius = isLeaving ? DISC_RADIUS * glide(progress(t, H.disc)) : 0;
+      const opened = isGoingHome ? BAND_WIDTH * glide(progress(t, H.band)) : 0;
+      const recordRadius = isGoingHome ? DISC_RADIUS * glide(progress(t, H.disc)) : 0;
 
       if (bandLength > 0) {
         toStage(t, stage);
@@ -370,6 +381,7 @@ export function createSplashPainter(
           ctx.fill();
         }
       }
+      ctx.globalAlpha = 1;
       if (recordRadius > 0) {
         // 让出首页唱片的位置
         toStage(t, stage);
@@ -383,12 +395,17 @@ export function createSplashPainter(
       const paintForeground = (mark: string, text: string, rule: string) => {
         paintMark(t, mark, stage, flight);
         paintWordmark(t, text, stage, flight);
-        paintRule(t, rule, stage, isLeaving);
+        ctx.globalAlpha = sheet;
+        paintRule(t, rule, stage, isGoingHome);
+        ctx.globalAlpha = 1;
       };
-      /** 快落定时换成首页的颜色 */
-      const landed = isLeaving ? progress(t, LANDING_COLOR) * 100 : 0;
-      const toLanded = (from: string, to: string) =>
-        landed > 0 ? `color-mix(in srgb, ${to} ${landed.toFixed(1)}%, ${from})` : from;
+      const faded = (1 - sheet) * 100;
+      /** 去首页时快落定才换色；别的页面底色不一样，纸面一淡就换，否则会融进底下的色块 */
+      const landed = isGoingHome ? progress(t, LANDING_COLOR) * 100 : faded;
+      const mixInk = (from: string, to: string, percent: number) =>
+        percent > 0 ? `color-mix(in srgb, ${to} ${percent.toFixed(1)}%, ${from})` : from;
+      const mark = mixInk(ink.mark, flight?.mark ?? ink.mark, landed);
+      const text = mixInk(ink.mark, flight?.text ?? ink.mark, landed);
       ctx.save();
       if (bandLength > 0) {
         // 色带外：整屏减去色带
@@ -397,18 +414,18 @@ export function createSplashPainter(
         ctx.rect(-reach * 2, -reach * 2, reach * 4, reach * 4);
         ctx.clip("evenodd");
       }
-      paintForeground(
-        toLanded(ink.mark, ink.landedMark),
-        toLanded(ink.mark, ink.landedText),
-        ink.mark
-      );
+      paintForeground(mark, text, ink.mark);
       ctx.restore();
       if (bandLength > 0) {
         ctx.save();
         toStage(t, stage);
         traceBand(-reach, bandLength, -bandWidth / 2, bandWidth);
         ctx.clip();
-        paintForeground(ink.knockout, ink.knockout, ink.knockout);
+        paintForeground(
+          mixInk(ink.knockout, mark, faded),
+          mixInk(ink.knockout, text, faded),
+          ink.knockout
+        );
         ctx.restore();
       }
     },
