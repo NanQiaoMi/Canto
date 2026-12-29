@@ -15,7 +15,8 @@ export const parseLyrics = (lyricString?: string): string[] => {
   const lines = lyricString.split("\n");
   const textLines = lines
     .map((line) => line.replace(/\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]/g, "").trim())
-    .filter((line) => line.length > 0);
+    // [ti:]、[ar:] 这类标签，和洛雪音乐在文件末尾附的 [awlrc:…] 整段编码，都不是歌词
+    .filter((line) => line.length > 0 && !/^\[[a-z]+:/i.test(line));
   return Array.from(new Set(textLines));
 };
 

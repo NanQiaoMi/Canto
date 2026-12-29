@@ -62,6 +62,7 @@ vi.mock("framer-motion", async () => {
     }
   );
   return {
+    useReducedMotion: () => false,
     motion,
     AnimatePresence: ({ children }: { children?: React.ReactNode }) => children ?? null,
   };
@@ -414,7 +415,7 @@ describe("VisualizationProgressContainer", () => {
     await act(async () => {
       root.render(
         <Profiler id="progress" onRender={counter.onRender}>
-          <VisualizationProgressContainer onSeek={onSeek} />
+          <VisualizationProgressContainer onSeek={onSeek} isShown />
         </Profiler>
       );
     });

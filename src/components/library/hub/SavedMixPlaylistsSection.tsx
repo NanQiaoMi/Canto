@@ -83,7 +83,7 @@ export const SavedMixPlaylistsSection: React.FC = () => {
                 <div className="space-y-1 text-caption text-fg-tertiary">
                   {group.songs.slice(0, 3).map((song) => (
                     <div key={song.id} className="truncate">
-                      {song.title} · {song.artist}
+                      {song.title}，{song.artist}
                     </div>
                   ))}
                 </div>

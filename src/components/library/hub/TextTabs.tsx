@@ -10,7 +10,11 @@ interface TextTabsProps<T extends string> {
 /** 曲库里的二级切换：只有文字，选中的加粗并画专色下划线 */
 export function TextTabs<T extends string>({ label, value, options, onChange }: TextTabsProps<T>) {
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-x-5 gap-y-1">
+    <div
+      role="group"
+      aria-label={label}
+      className="flex flex-wrap gap-x-5 gap-y-1 [@media(pointer:coarse)]:gap-y-3"
+    >
       {options.map(([id, text]) => (
         <button
           key={id}

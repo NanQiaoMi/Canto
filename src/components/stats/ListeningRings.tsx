@@ -17,8 +17,6 @@ const SPANS = [
   ["30", "30 天"],
   ["90", "90 天"],
 ] as const;
-/** 字不变大，手指能按到 44 像素 */
-const EASY_TAP = "before:absolute before:-inset-2.5";
 const MIDDLE = RINGS_SIZE / 2;
 
 const dateParts = (date: string) => date.split("-").map(Number);
@@ -115,9 +113,7 @@ export function ListeningRings() {
     <section aria-label="年轮" className="shrink-0">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <p className="text-soft">一圈是一天，最外面是今天。线越密，听得越多。</p>
-        <Word className={EASY_TAP} onClick={save}>
-          存成图片
-        </Word>
+        <Word onClick={save}>存成图片</Word>
       </div>
       {(hasOlder || span === "90") && (
         <div className="mt-2">
@@ -179,7 +175,7 @@ export function ListeningRings() {
         </text>
       </svg>
       <div className="mt-4 flex items-center justify-between gap-4">
-        <Word className={EASY_TAP} disabled={index === 0} onClick={() => go(index - 1)}>
+        <Word disabled={index === 0} onClick={() => go(index - 1)}>
           前一天
         </Word>
         <p className="break-keep text-center" aria-live="polite">
@@ -187,11 +183,7 @@ export function ListeningRings() {
           <br />
           {dayText(day).replaceAll(" ", "\u00a0")}
         </p>
-        <Word
-          className={EASY_TAP}
-          disabled={index === days.length - 1}
-          onClick={() => go(index + 1)}
-        >
+        <Word disabled={index === days.length - 1} onClick={() => go(index + 1)}>
           后一天
         </Word>
       </div>

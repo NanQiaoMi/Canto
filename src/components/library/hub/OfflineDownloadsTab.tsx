@@ -102,7 +102,6 @@ export const OfflineDownloadsTab: React.FC = () => {
               <span>
                 当前瞬时速率: <strong className="text-fg font-bold">{totalSpeedFormatted}</strong>
               </span>
-              <span>·</span>
               <span>队列中: {taskList.length} 个任务</span>
             </p>
           </div>
@@ -236,7 +235,7 @@ export const OfflineDownloadsTab: React.FC = () => {
                           </span>
                         </p>
                         <p className="text-caption text-fg-tertiary truncate mt-0.5">
-                          {t.song.artist} · {t.speedFormatted}
+                          {t.song.artist}，{t.speedFormatted}
                         </p>
                       </div>
                     </div>
@@ -302,7 +301,7 @@ export const OfflineDownloadsTab: React.FC = () => {
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-success" />
             <h4 className="text-caption font-bold text-fg tracking-tight">
-              已离线缓存曲库 ({offlineRecords.length} 首 · 纯离线秒播)
+              已离线缓存曲库 ({offlineRecords.length} 首，纯离线秒播)
             </h4>
           </div>
 
@@ -370,7 +369,7 @@ export const OfflineDownloadsTab: React.FC = () => {
                         )}
                       </p>
                       <p className="text-caption text-fg-tertiary truncate mt-0.5 tabular-nums">
-                        {record.artist} · {formatStorageBytes(record.fileSize)} ·{" "}
+                        {record.artist}，{formatStorageBytes(record.fileSize)}，
                         {record.quality.toUpperCase()}
                       </p>
                     </div>

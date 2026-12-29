@@ -3,7 +3,8 @@
  *
  * Rules:
  * - Never remove the previous value before a successful write (fixes the queue data-loss path).
- * - Try progressively smaller payloads; stop at the first success.
+ * - Try progressively smaller payloads; stop at the first success. Large stores pass a generator,
+ *   so the smaller payloads are only built when the full one does not fit.
  * - If every candidate fails with QuotaExceededError, keep the previous value and report degradation.
  */
 export type DegradedReason = "history-trimmed" | "minimal-songs" | "index-only" | "pruned";
@@ -25,7 +26,7 @@ export function isQuotaExceededError(error: unknown): boolean {
 }
 
 export function writeWithPolicy(
-  candidates: readonly PersistCandidate[],
+  candidates: Iterable<PersistCandidate>,
   write: (value: string) => void
 ): PersistOutcome {
   let lastError: unknown = null;

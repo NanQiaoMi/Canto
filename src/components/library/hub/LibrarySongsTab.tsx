@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ListPlus, Pencil, Play, Search, Trash2 } from "lucide-react";
+import { Ellipsis, ListPlus, Pencil, Play, Search, Trash2 } from "lucide-react";
 import { Song } from "@/types/song";
 import { usePlaylistStore } from "@/store/playlistStore";
 import {
@@ -15,7 +15,7 @@ import { EngravedDisc } from "@/components/paper/EngravedDisc";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
 import { formatSearchDuration, getSearchSourceLabel } from "@/components/search/SearchResultsList";
 import { isLocalSong } from "@/lib/search/onlineSearch";
-import { songMenuProps } from "@/lib/songMenu/songMenu";
+import { openSongMenu, songMenuProps, type SongMenuOptions } from "@/lib/songMenu/songMenu";
 import type { SongsSubView } from "@/lib/library/hubTabs";
 import { SongEditForm } from "@/components/library/SongEditForm";
 import { usePlayerStore } from "@/store/playerStore";
@@ -55,16 +55,17 @@ const SongRow = React.memo(function SongRow({
   onEdit,
   onRemove,
 }: SongRowProps) {
+  const menu: SongMenuOptions = {
+    after: [
+      { label: "编辑", run: () => onEdit(song) },
+      { label: "删除", run: () => onRemove(song) },
+    ],
+  };
   return (
     <div
       data-library-song-id={song.id}
       data-list-row
-      {...songMenuProps(song, {
-        after: [
-          { label: "编辑", run: () => onEdit(song) },
-          { label: "删除", run: () => onRemove(song) },
-        ],
-      })}
+      {...songMenuProps(song, menu)}
       aria-current={isCurrent ? "true" : undefined}
       className={styles.row}
     >
@@ -82,7 +83,16 @@ const SongRow = React.memo(function SongRow({
       </div>
       <span className={`${styles.soft} ${styles.album}`}>{song.album}</span>
       <span className={`${styles.soft} ${styles.time}`}>{formatSearchDuration(song.duration)}</span>
-      <div className="flex">
+      <button
+        type="button"
+        onClick={(event) => openSongMenu(event, song, menu)}
+        className={`${styles.action} ${styles.more}`}
+        aria-label={`更多 ${song.title}`}
+        aria-haspopup="menu"
+      >
+        <Ellipsis className="h-5 w-5" />
+      </button>
+      <div className={`flex ${styles.actions}`}>
         <button
           type="button"
           onClick={() => onPlay(index)}

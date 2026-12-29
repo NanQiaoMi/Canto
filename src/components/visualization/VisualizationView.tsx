@@ -912,7 +912,8 @@ export function VisualizationView() {
                           <span className="px-2 py-0.5 rounded-md bg-white/10 text-xs font-bold uppercase tracking-wider text-white/80 border border-white/[0.08]">
                             Hires
                           </span>
-                          {currentSong.artist} {currentSong.album ? ` · ${currentSong.album}` : ""}
+                          {currentSong.artist}
+                          {currentSong.album ? `，${currentSong.album}` : ""}
                         </p>
                       </div>
 
@@ -943,7 +944,7 @@ export function VisualizationView() {
                   )}
 
                   <div className="w-full px-2">
-                    <VisualizationProgressContainer onSeek={seek} />
+                    <VisualizationProgressContainer onSeek={seek} isShown={isVisible} />
                   </div>
                 </div>
               </div>

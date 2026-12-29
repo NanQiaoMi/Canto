@@ -310,7 +310,7 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
   const handlePlaySongAtIndex = (song: Song, index: number) => {
     // 将整张歌单设置为队列并定位到该歌曲开始播放
     playQueue(filteredTracks, index);
-    showNotice(`正在播放《${song.title}》· ${song.artist}`);
+    showNotice(`正在播放《${song.title}》，${song.artist}`);
   };
 
   // 存为本地歌单
@@ -542,8 +542,6 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                       </div>
                       <span className="text-fg font-semibold">{playlist.creatorName}</span>
                     </div>
-
-                    <span>·</span>
                     <span className="flex items-center gap-1">
                       <Music className="w-3.5 h-3.5 text-success" />
                       <strong>
@@ -551,8 +549,6 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
                       </strong>{" "}
                       首歌曲
                     </span>
-
-                    <span>·</span>
                     <span className="flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5 text-info" />约{" "}
                       <strong>{playlistStats.totalHours}</strong> 小时
@@ -560,7 +556,6 @@ export const PlaylistDetailDrawer: React.FC<PlaylistDetailDrawerProps> = ({
 
                     {playlist.createTime && (
                       <>
-                        <span>·</span>
                         <span className="text-fg-tertiary">
                           {typeof playlist.createTime === "number"
                             ? new Date(playlist.createTime).toLocaleDateString()

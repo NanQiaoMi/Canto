@@ -41,11 +41,10 @@ function serializeQueueEnvelope(envelope: PersistedQueueEnvelope): string {
 /**
  * S1-3: degrade from the full snapshot to smaller payloads, but NEVER to an empty queue.
  * The previous localStorage value is kept untouched until one candidate write succeeds.
+ * 每换一首歌都会存，所以用到哪份才准备哪份。
  */
-function buildQueuePersistCandidates(value: unknown): PersistCandidate[] {
-  const candidates: PersistCandidate[] = [
-    { value: serializeQueueEnvelope(cloneQueueEnvelope(value)) },
-  ];
+function* buildQueuePersistCandidates(value: unknown): Generator<PersistCandidate> {
+  yield { value: JSON.stringify(value) };
 
   const trimmedHistory = cloneQueueEnvelope(value);
   if (trimmedHistory.state) {
@@ -53,10 +52,7 @@ function buildQueuePersistCandidates(value: unknown): PersistCandidate[] {
       ? trimmedHistory.state.history.slice(0, 5)
       : [];
   }
-  candidates.push({
-    value: serializeQueueEnvelope(trimmedHistory),
-    degradedTo: "history-trimmed",
-  });
+  yield { value: serializeQueueEnvelope(trimmedHistory), degradedTo: "history-trimmed" };
 
   const minimalSongs = cloneQueueEnvelope(value);
   if (minimalSongs.state) {
@@ -65,10 +61,7 @@ function buildQueuePersistCandidates(value: unknown): PersistCandidate[] {
       minimalSongs.state.queue = minimalSongs.state.queue.map(toMinimalPersistedSong);
     }
   }
-  candidates.push({
-    value: serializeQueueEnvelope(minimalSongs),
-    degradedTo: "minimal-songs",
-  });
+  yield { value: serializeQueueEnvelope(minimalSongs), degradedTo: "minimal-songs" };
 
   const indexOnly = cloneQueueEnvelope(value);
   if (indexOnly.state) {
@@ -82,12 +75,7 @@ function buildQueuePersistCandidates(value: unknown): PersistCandidate[] {
       queueLength
     );
   }
-  candidates.push({
-    value: serializeQueueEnvelope(indexOnly),
-    degradedTo: "index-only",
-  });
-
-  return candidates;
+  yield { value: serializeQueueEnvelope(indexOnly), degradedTo: "index-only" };
 }
 
 function clampQueueIndex(index: number, length: number): number {

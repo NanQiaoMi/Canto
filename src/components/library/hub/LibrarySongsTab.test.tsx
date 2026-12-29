@@ -3,6 +3,7 @@ import type { ImgHTMLAttributes } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePlaylistStore } from "@/store/playlistStore";
+import { songMenu } from "@/lib/songMenu/songMenu";
 import { LibrarySongsTab } from "./LibrarySongsTab";
 
 const mocks = vi.hoisted(() => ({
@@ -192,5 +193,18 @@ describe("LibrarySongsTab", () => {
 
     await click((button) => button.textContent === "列表");
     expect(container.querySelectorAll("[data-library-song-id]")).toHaveLength(2);
+  });
+
+  it("手机上的「更多」打开这首歌的菜单，编辑和删除都在里面", async () => {
+    await act(async () =>
+      root.render(
+        <LibrarySongsTab subView="library" onChangeSubView={vi.fn()} onGoToImport={vi.fn()} />
+      )
+    );
+    const more = container.querySelector<HTMLButtonElement>('button[aria-label="更多 本地晴天"]')!;
+    await act(async () => more.click());
+    expect(songMenu.get()?.song.id).toBe("loc-1");
+    expect(songMenu.get()?.options.after?.map((item) => item.label)).toEqual(["编辑", "删除"]);
+    songMenu.set(null);
   });
 });

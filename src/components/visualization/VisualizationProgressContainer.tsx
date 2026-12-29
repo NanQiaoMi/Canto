@@ -6,6 +6,8 @@ import { VisualizationProgressBar } from "./VisualizationProgressBar";
 
 interface VisualizationProgressContainerProps {
   onSeek: (time: number) => void;
+  /** 可视化页藏着的时候还留在页面里，这时不能再动 */
+  isShown: boolean;
 }
 
 /**
@@ -15,7 +17,10 @@ interface VisualizationProgressContainerProps {
  * 这些字段只被进度条消费。让它们在这里订阅，可视化视图的顶层（画布、14 个效果按钮、
  * 页眉/页脚）就不会因为一次 timeupdate 而整体重渲染。
  */
-export function VisualizationProgressContainer({ onSeek }: VisualizationProgressContainerProps) {
+export function VisualizationProgressContainer({
+  onSeek,
+  isShown,
+}: VisualizationProgressContainerProps) {
   const currentTime = usePlaybackClock((state) => state.currentTime);
   const duration = usePlaybackClock((state) => state.duration);
   const bufferedRanges = useAudioStore((state) => state.bufferedRanges);
@@ -26,6 +31,7 @@ export function VisualizationProgressContainer({ onSeek }: VisualizationProgress
       duration={duration}
       bufferedRanges={bufferedRanges}
       onSeek={onSeek}
+      isShown={isShown}
     />
   );
 }

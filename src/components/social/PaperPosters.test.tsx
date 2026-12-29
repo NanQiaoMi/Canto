@@ -8,7 +8,7 @@ import {
   withTemplate,
 } from "@/utils/posterWorkshop";
 import type { Song } from "@/types/song";
-import { PosterPreview } from "./PosterTemplates";
+import { parseLyrics, PosterPreview } from "./PosterTemplates";
 import { fitText } from "./posterStyle";
 
 vi.mock("@/services/discEngraver", () => ({ engraveDisc: vi.fn(async () => null) }));
@@ -65,4 +65,10 @@ describe("纸面和刻纹唱片", () => {
     expect(size).toBeLessThan(26);
     expect(size * 1.3 * 10).toBeLessThanOrEqual(300);
   });
+});
+
+it("标签和洛雪音乐附的编码数据不当成歌词", () => {
+  const raw =
+    "[ti:歌名]\n[ar:歌手]\n[00:01.00]第一句\n[00:02.00][00:09.00]第二句\n[awlrc:lrc:WzAwOjAw]";
+  expect(parseLyrics(raw)).toEqual(["第一句", "第二句"]);
 });

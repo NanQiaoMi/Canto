@@ -30,7 +30,9 @@ export function usePlaybackControls() {
       : -1;
 
     if (activeIndex >= 0 || loopMode === "shuffle") {
-      setQueueIndex(activeIndex >= 0 ? activeIndex : safeIndex);
+      const from = activeIndex >= 0 ? activeIndex : safeIndex;
+      // 位置没变就不写，写一次要把整个列表存一遍
+      if (from !== queueIndex) setQueueIndex(from);
       if (direction === "next") nextSong();
       else prevSong();
       return;

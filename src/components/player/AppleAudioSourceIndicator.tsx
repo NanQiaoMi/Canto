@@ -30,7 +30,7 @@ export const AppleAudioSourceIndicator: React.FC<AppleAudioSourceIndicatorProps>
     >
       {labels.map((label, index) => (
         <React.Fragment key={label}>
-          {index > 0 && <span aria-hidden="true"> · </span>}
+          {index > 0 && <span aria-hidden="true"> </span>}
           <span>{label}</span>
         </React.Fragment>
       ))}

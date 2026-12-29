@@ -296,6 +296,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 歌名会截断，伪元素撑不出去，用内边距补到手指点得准 */
+@media (pointer: coarse) {
+  button.name {
+    margin-block: -9px;
+    padding-block: 9px;
+  }
+}
 .note {
   display: block;
   color: rgb(var(--c-soft));

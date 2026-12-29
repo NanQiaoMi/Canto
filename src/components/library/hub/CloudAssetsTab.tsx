@@ -214,7 +214,7 @@ export const CloudAssetsTab: React.FC = () => {
                       {p.user?.nickname || "已登录用户"}
                     </p>
                     <p className="text-caption text-fg-tertiary truncate tabular-nums mt-0.5">
-                      {p.user?.vipType ? "VIP 会员" : "普通用户"} · ID: {p.user?.userId || "Active"}
+                      {p.user?.vipType ? "VIP 会员" : "普通用户"}，ID: {p.user?.userId || "Active"}
                     </p>
                   </div>
                 </div>
@@ -290,7 +290,7 @@ export const CloudAssetsTab: React.FC = () => {
                         {pl.name || "未命名歌单"}
                       </p>
                       <p className="text-caption text-fg-tertiary truncate mt-0.5">
-                        {count} 首曲目 · {pl.source.toUpperCase()}
+                        {count} 首曲目，{pl.source.toUpperCase()}
                       </p>
                     </div>
                   </div>
@@ -416,7 +416,7 @@ export const CloudAssetsTab: React.FC = () => {
                       )}
                     </p>
                     <p className="text-caption text-fg-tertiary truncate mt-0.5">
-                      {song.artist} · {song.album || "Cloud Master"}
+                      {song.artist}，{song.album || "Cloud Master"}
                     </p>
                   </div>
                 </div>

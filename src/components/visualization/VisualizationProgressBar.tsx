@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useCallback, memo } from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 
 const formatTime = (seconds: number): string => {
   if (isNaN(seconds) || seconds < 0) return "0:00";
@@ -15,10 +15,12 @@ interface VisualizationProgressBarProps {
   duration: number;
   bufferedRanges: { start: number; end: number }[];
   onSeek: (time: number) => void;
+  isShown: boolean;
 }
 
 export const VisualizationProgressBar = memo(
-  ({ currentTime, duration, bufferedRanges, onSeek }: VisualizationProgressBarProps) => {
+  ({ currentTime, duration, bufferedRanges, onSeek, isShown }: VisualizationProgressBarProps) => {
+    const isStill = useReducedMotion() || !isShown;
     const progressRef = useRef<HTMLDivElement>(null);
     const [isDragging, setIsDragging] = useState(false);
     const [hoverPosition, setHoverPosition] = useState<number | null>(null);
@@ -116,24 +118,27 @@ export const VisualizationProgressBar = memo(
                 "0 0 8px rgba(255,255,255,0.4), 0 0 16px rgba(255,255,255,0.2), inset 0 1px 0 rgba(255,255,255,0.3)",
             }}
           >
-            <motion.div
-              className="absolute inset-0"
-              style={{
-                background:
-                  "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.4) 50%, transparent 100%)",
-              }}
-              animate={{
-                x: ["-100%", "100%"],
-              }}
-              transition={{
-                repeat: Infinity,
-                duration: 2,
-                ease: "linear",
-              }}
-            />
+            {!isStill && (
+              <motion.div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.4) 50%, transparent 100%)",
+                }}
+                animate={{
+                  x: ["-100%", "100%"],
+                }}
+                transition={{
+                  repeat: Infinity,
+                  duration: 2,
+                  ease: "linear",
+                }}
+              />
+            )}
           </div>
 
           <motion.div
+            data-testid="visualization-progress-glow"
             className="absolute rounded-full pointer-events-none"
             style={{
               left: `calc(${progressPercent}% - 6px)`,
@@ -144,15 +149,12 @@ export const VisualizationProgressBar = memo(
               background:
                 "radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(255,255,255,0.5) 40%, transparent 70%)",
             }}
-            animate={{
-              scale: [1, 1.2, 1],
-              opacity: [0.8, 1, 0.8],
-            }}
-            transition={{
-              repeat: Infinity,
-              duration: 1.5,
-              ease: "easeInOut",
-            }}
+            animate={
+              isStill ? { scale: 1, opacity: 1 } : { scale: [1, 1.2, 1], opacity: [0.8, 1, 0.8] }
+            }
+            transition={
+              isStill ? { duration: 0 } : { repeat: Infinity, duration: 1.5, ease: "easeInOut" }
+            }
           />
 
           {hoverPosition !== null && !isDragging && (

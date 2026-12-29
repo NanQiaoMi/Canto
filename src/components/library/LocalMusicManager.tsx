@@ -722,8 +722,8 @@ export const LocalMusicManager: React.FC<LocalMusicManagerProps> = ({
                       <p className="text-fg text-body truncate">{pf.file.name}</p>
                       <p className="text-fg-tertiary text-caption">
                         {formatFileSize(pf.file.size)}
-                        {pf.status === "duplicate" && pf.detail ? ` · ${pf.detail}` : ""}
-                        {pf.status === "error" && pf.error ? ` · ${pf.error}` : ""}
+                        {pf.status === "duplicate" && pf.detail ? `，${pf.detail}` : ""}
+                        {pf.status === "error" && pf.error ? `，${pf.error}` : ""}
                       </p>
                     </div>
                   </div>

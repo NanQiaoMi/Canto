@@ -32,6 +32,26 @@
   translate: 0 1px;
 }
 
+/* 手指点得准：字和图标不变大，四周看不见的可点范围补到 44 像素。
+   自己用了 before: 的按钮不套这条 */
+@media (pointer: coarse) {
+  :where(button, a[href]) {
+    position: relative;
+  }
+  :where(button, a[href]):where(:not([class*="before:"]))::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+  :where(select, input:not([type="range"], [type="checkbox"], [type="radio"], [type="file"])) {
+    min-height: 44px;
+  }
+}
+
 /* 等得久才出现的提示：0.3 秒内做完就什么都不闪 */
 .late {
   animation: late 0.12s linear 0.3s backwards;

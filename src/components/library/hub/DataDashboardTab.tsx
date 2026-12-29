@@ -218,7 +218,7 @@ export const DataDashboardTab: React.FC<DataDashboardTabProps> = ({
               title="离线就绪曲目"
               subtitle={
                 activeCount > 0
-                  ? `下载中 ${activeCount} 首 · 速度 ${totalSpeedFormatted}`
+                  ? `下载中 ${activeCount} 首，速度 ${totalSpeedFormatted}`
                   : "纯离线即开即播已就绪"
               }
               status={storageDetails.offlineAudioCount > 0 ? "ok" : "idle"}

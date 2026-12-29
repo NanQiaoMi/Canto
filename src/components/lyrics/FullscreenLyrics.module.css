@@ -133,15 +133,6 @@
   .time {
     display: none;
   }
-  /* 字不变大，手指能按到的地方变大 */
-  .head button {
-    position: relative;
-  }
-  .head button::before {
-    content: "";
-    position: absolute;
-    inset: -8px -6px;
-  }
   .row {
     grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 10px;

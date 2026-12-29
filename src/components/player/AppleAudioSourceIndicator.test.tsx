@@ -60,7 +60,7 @@ describe("AppleAudioSourceIndicator", () => {
         },
       })
     );
-    expect(container.textContent).toBe("MP3 · 本地文件");
+    expect(container.textContent).toBe("MP3 本地文件");
     usePlayerStore.setState({ currentSong: null });
   });
 

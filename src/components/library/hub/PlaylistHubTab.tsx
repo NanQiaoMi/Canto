@@ -397,7 +397,7 @@ export const PlaylistHubTab: React.FC = () => {
                         )}
                       </div>
                       <p className="text-caption text-fg-tertiary truncate mt-0.5">
-                        {count} 首曲目 {isOfflineVault ? "· 本地沙盒" : ""}
+                        {count} 首曲目{isOfflineVault ? "，本地沙盒" : ""}
                       </p>
                     </div>
                   </div>
@@ -442,7 +442,7 @@ export const PlaylistHubTab: React.FC = () => {
                       {activePlaylist.title}
                     </h4>
                     <p className="text-caption text-fg-tertiary truncate mt-1">
-                      共 {playlistSongs.length} 首歌曲 · 支持多选与全量离线缓存
+                      共 {playlistSongs.length} 首歌曲，支持多选与全量离线缓存
                     </p>
                   </div>
                 </div>
@@ -574,7 +574,7 @@ export const PlaylistHubTab: React.FC = () => {
                               )}
                             </p>
                             <p className="text-caption text-fg-tertiary truncate mt-0.5">
-                              {song.artist} · {song.album || "Unknown Album"}
+                              {song.artist}，{song.album || "Unknown Album"}
                             </p>
                           </div>
                         </div>

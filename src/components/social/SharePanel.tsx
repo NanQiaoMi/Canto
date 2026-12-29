@@ -401,7 +401,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({ isOpen, onClose }) => {
                   <span aria-hidden="true" className={sheetStyles.tick}>
                     {isPicked ? "✓" : ""}
                   </span>
-                  <span className="min-w-0">{line}</span>
+                  <span className="min-w-0 break-words">{line}</span>
                 </button>
               );
             })}

@@ -158,7 +158,7 @@ export function Shelf3DTrackPanel({
                         : "hover:bg-fg/[0.06]"
                     }`}
                     title={song.title}
-                    subtitle={isCurrent && isPlaying ? `正在播放 · ${song.artist}` : song.artist}
+                    subtitle={isCurrent && isPlaying ? `正在播放，${song.artist}` : song.artist}
                     active={isCurrent}
                     onClick={() => onPlay(songs, song)}
                     leading={

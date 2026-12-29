@@ -59,7 +59,7 @@ function AwardSlip({ toasts }: { toasts: ToastMessage[] }) {
         onClick={() => toasts.forEach((toast) => dismissToast(toast.id))}
         aria-label="关闭提示"
         title="关闭提示"
-        className="relative shrink-0 p-1 text-soft before:absolute before:-inset-2.5 hover:text-ink"
+        className="relative shrink-0 p-1 text-soft hover:text-ink"
       >
         <X className="h-4 w-4" />
       </button>

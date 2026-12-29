@@ -173,6 +173,13 @@
   padding-bottom: 3px;
   text-overflow: ellipsis;
 }
+/* 歌名会截断，伪元素撑不出去，用内边距补到手指点得准 */
+@media (pointer: coarse) {
+  .name {
+    margin-block: -9px;
+    padding-block: 9px;
+  }
+}
 .time {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -247,7 +254,18 @@
     font-size: 52px;
   }
 }
+.more {
+  display: none;
+}
 @media (max-width: 759px) {
+  /* 四个小图标挤在一起容易点错，手机上收进歌曲菜单 */
+  .actions {
+    display: none;
+  }
+  .more {
+    display: block;
+    padding: 12px 10px;
+  }
   .hub {
     padding-inline: 20px;
   }
@@ -281,10 +299,5 @@
   .album,
   .time {
     display: none;
-  }
-}
-@media (max-width: 479px) {
-  .action {
-    padding: 8px 5px;
   }
 }
