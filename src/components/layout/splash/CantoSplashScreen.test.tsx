@@ -15,7 +15,7 @@ import {
   SPLASH_T0_ATTR,
   isSplashBypassed,
 } from "./splashBoot";
-import { SPLASH_CAPTION } from "./splashComposition";
+import { SPLASH_EMBLEM_PATHS } from "./splashPainter";
 import { SPLASH_TIMING } from "./splashTimeline";
 
 const EMBLEM_PATHS = [
@@ -49,40 +49,73 @@ function stubReducedMotion(reduced: boolean) {
   }));
 }
 
+/** jsdom 没有画布：什么都接、什么都不画，只够让开屏走完 */
+function stubCanvas() {
+  const context = new Proxy({} as Record<string, unknown>, {
+    get: (target, key: string) =>
+      key === "measureText"
+        ? () => ({ width: 10, fontBoundingBoxAscent: 16, fontBoundingBoxDescent: 4 })
+        : (target[key] ?? (() => undefined)),
+    set: (target, key: string, value) => {
+      target[key] = value;
+      return true;
+    },
+  });
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
+  vi.stubGlobal("Path2D", class {});
+}
+
+const FRAME = 16;
+const box = (left: number, top: number, width: number, height: number) =>
+  ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect;
+
 describe("CantoSplashScreen", () => {
   let container: HTMLDivElement;
+  let home: HTMLDivElement;
   let root: Root;
 
   const splash = () => container.querySelector<HTMLElement>('[data-testid="canto-splash-screen"]');
-  const render = () => {
-    act(() => {
-      root.render(<CantoSplashScreen />);
-    });
-  };
-  /** 开屏隔一帧才开跑：先等一帧空闲，再在下一帧启动 */
-  const nextFrame = () => {
-    act(() => {
-      vi.advanceTimersToNextFrame();
-    });
-  };
+  const phase = () => splash()?.dataset.phase;
+  const render = () => act(() => root.render(<CantoSplashScreen />));
+  const nextFrame = () => act(() => void vi.advanceTimersToNextFrame());
+  const advance = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
   const mount = () => {
     render();
     nextFrame();
     nextFrame();
   };
-  const advance = (ms: number) => {
-    act(() => {
-      vi.advanceTimersByTime(ms);
-    });
+  /** 一直走到某个阶段（null 是已经卸载），返回花了多久 */
+  const runUntil = (target: string | null, limitMs = 8000) => {
+    const from = performance.now();
+    while ((phase() ?? null) !== target) {
+      if (performance.now() - from > limitMs) throw new Error(`stuck in ${phase()}`);
+      nextFrame();
+    }
+    return performance.now() - from;
   };
+  const press = (init: KeyboardEventInit) =>
+    act(() => void window.dispatchEvent(new KeyboardEvent("keydown", init)));
 
-  /** 从头推进到退场时刻；分两步是为了让 React 先进入 reveal 阶段 */
-  const advanceToExit = (offsetMs = 0) => {
-    advance(SPLASH_TIMING.revealMs);
-    advance(SPLASH_TIMING.fullMs - SPLASH_TIMING.revealMs + offsetMs);
+  /** 首页和左上角 logo 的替身 */
+  const showHome = (logoBox = box(77, 20, 36, 36)) => {
+    home.innerHTML = `
+      <header><div>
+        <button data-canto-home-logo><div><svg></svg></div><span>CANTO</span></button>
+        <nav></nav>
+      </div></header>
+      <div data-canto-home>
+        <div data-fly="field"></div><button data-fly="disc"></button>
+        <div data-fly="home-side">
+          <h1 data-fly="title" style="font-size: 96px;">稻香</h1>
+          <div data-canto-home-rule></div><p></p>
+        </div>
+      </div>`;
+    // jsdom 的 Range 不能量位置
+    Range.prototype.getBoundingClientRect ??= () => box(123, 24, 16, 28);
+    home.querySelector("[data-canto-home]")!.getBoundingClientRect = () => box(0, 0, 1000, 700);
+    home.querySelector("svg")!.getBoundingClientRect = () => logoBox;
+    home.querySelector("span")!.getBoundingClientRect = () => box(123, 24, 90, 28);
   };
-  /** 主动跳过后，等底下的主界面画好（连续流畅）才离开 */
-  const waitForReveal = () => advance(SPLASH_TIMING.settledMs + 40);
 
   beforeEach(() => {
     vi.useFakeTimers({
@@ -95,81 +128,105 @@ describe("CantoSplashScreen", () => {
       ],
     });
     stubReducedMotion(false);
+    stubCanvas();
     resetRoot();
-    sessionStorage.clear();
+    home = document.createElement("div");
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container, home);
     root = createRoot(container);
   });
 
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+    home.remove();
     resetRoot();
-    sessionStorage.clear();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
-  it("plays the full composition, then peels the sheet away and unmounts", () => {
+  it("plays in full, turns into the home page and leaves no trace on it", () => {
+    showHome();
+    const before = home.innerHTML;
     mount();
-    expect(splash()?.dataset.phase).toBe("playing");
+    expect(phase()).toBe("playing");
     expect(splash()?.dataset.armed).toBe("true");
-    expect(splash()?.textContent).toContain("CANTO");
 
-    advance(SPLASH_TIMING.revealMs - 1);
-    expect(splash()?.dataset.phase).toBe("playing");
-    // 徽标静止后先放出主界面绘制，画面仍是完整构图
-    advance(1);
-    expect(splash()?.dataset.phase).toBe("reveal");
-    advance(SPLASH_TIMING.fullMs - SPLASH_TIMING.revealMs - 1);
-    expect(splash()?.dataset.phase).toBe("reveal");
+    const played = runUntil("reveal");
+    expect(Math.abs(played - SPLASH_TIMING.stillMs)).toBeLessThanOrEqual(2 * FRAME);
+    const held = runUntil("home");
+    expect(Math.abs(played + held - SPLASH_TIMING.handoffMs)).toBeLessThanOrEqual(3 * FRAME);
 
-    advance(1);
-    expect(splash()?.dataset.phase).toBe("split");
-    expect(container.querySelectorAll('[data-testid="canto-splash-sheet"]')).toHaveLength(1);
-    // 揭开的是一张空白纸面；完整徽标只有一份，且不含过渡元素
-    expect(splash()?.querySelectorAll('[data-part="emblem"]')).toHaveLength(1);
-    expect(splash()?.querySelectorAll("circle")).toHaveLength(0);
-    // 终态只留徽标、字标、副标题
-    expect(splash()?.textContent).toBe(`CANTO${SPLASH_CAPTION}`);
+    // 真 logo 先藏着，由飞过来的那一枚接上；歌名从横线后面升起
+    const logo = home.querySelector<HTMLElement>("[data-canto-home-logo] > div")!;
+    const title = home.querySelector<HTMLElement>("h1")!;
+    expect(logo.style.opacity).toBe("0");
+    expect(title.style.clipPath).not.toBe("");
+    expect(title.style.fontSize).toBe("96px");
 
-    advance(SPLASH_TIMING.splitExitMs);
-    expect(splash()).toBeNull();
+    const left = runUntil(null);
+    const expected = SPLASH_TIMING.endMs - SPLASH_TIMING.handoffMs;
+    expect(Math.abs(left - expected)).toBeLessThanOrEqual(2 * FRAME);
+    expect(home.innerHTML).toBe(before);
   });
 
-  it("fades instead of splitting when skipped before the crescent has formed", () => {
+  it.each([
+    ["the home view is not on screen", () => undefined],
+    ["the home logo is off screen", () => showHome(box(-80, 20, 36, 36))],
+  ])("fades out when %s", (_, arrange) => {
+    arrange();
     mount();
-    advance(SPLASH_TIMING.splitReadyMs - 100);
-    act(() => {
-      splash()?.click();
-    });
-    waitForReveal();
-    expect(splash()?.dataset.phase).toBe("fade");
-    advance(SPLASH_TIMING.fadeExitMs);
-    expect(splash()).toBeNull();
+    runUntil("fade");
+    expect(home.querySelectorAll('[style*="opacity"]')).toHaveLength(0);
+    expect(runUntil(null)).toBeLessThanOrEqual(SPLASH_TIMING.fadeMs + 2 * FRAME);
   });
 
-  it("splits when a key is pressed after the crescent has formed", () => {
+  it("waits for the song list instead of fading while the home page is still empty", () => {
+    home.innerHTML = '<div data-canto-home="pending"></div>';
     mount();
-    advance(SPLASH_TIMING.splitReadyMs + 10);
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-    });
-    waitForReveal();
-    expect(splash()?.dataset.phase).toBe("split");
+    runUntil("reveal");
+    advance(SPLASH_TIMING.handoffMs - SPLASH_TIMING.stillMs + 600);
+    expect(phase()).toBe("reveal");
+    showHome();
+    runUntil("home");
   });
 
-  it("ignores repeated skips once the exit has started", () => {
+  it("does not wait for the song list forever", () => {
+    home.innerHTML = '<div data-canto-home="pending"></div>';
     mount();
-    advance(SPLASH_TIMING.splitReadyMs + 10);
+    runUntil("reveal");
+    expect(runUntil("fade")).toBeLessThanOrEqual(SPLASH_TIMING.revealLimitMs + 2 * FRAME);
+  });
+
+  it("fades quickly when skipped before the emblem has formed", () => {
+    showHome();
+    mount();
+    advance(SPLASH_TIMING.formedMs - 200);
     act(() => splash()?.click());
+    runUntil("fade", 300);
+    runUntil(null);
+  });
+
+  it("fast-forwards into the home page when skipped later, once", () => {
+    showHome();
+    mount();
+    advance(SPLASH_TIMING.formedMs + 40);
+    press({ key: "Escape" });
     act(() => splash()?.click());
-    waitForReveal();
-    act(() => splash()?.click());
-    advance(SPLASH_TIMING.splitExitMs);
-    expect(splash()).toBeNull();
+    const took = runUntil("home") + runUntil(null);
+    expect(took).toBeLessThan(500);
+  });
+
+  it("is not cut short by held keys, modifiers or shortcuts", () => {
+    showHome();
+    mount();
+    advance(1000);
+    press({ key: "F5", repeat: true });
+    press({ key: "Control", ctrlKey: true });
+    press({ key: "Shift", shiftKey: true });
+    press({ key: "r", ctrlKey: true });
+    expect(runUntil("reveal")).toBeGreaterThan(SPLASH_TIMING.stillMs - 1000 - 3 * FRAME);
   });
 
   it("does not play in the desktop-lyrics window", () => {
@@ -183,197 +240,79 @@ describe("CantoSplashScreen", () => {
     render();
     expect(splash()?.dataset.armed).toBeUndefined();
     nextFrame();
-    expect(splash()?.dataset.armed).toBeUndefined();
     nextFrame();
     expect(splash()?.dataset.armed).toBe("true");
   });
 
-  it("restarts from frame zero when the first frames stall on a cold start", () => {
+  it("pauses instead of jumping ahead when one frame stalls", () => {
+    showHome();
+    mount();
     const stalledMs = 600;
-    render();
-    nextFrame();
-    // 起跑后的下一帧晚了 600ms 才画出来
     vi.spyOn(window, "requestAnimationFrame").mockImplementationOnce((callback) =>
       window.setTimeout(() => callback(performance.now()), stalledMs)
     );
     nextFrame();
-    expect(splash()?.dataset.armed).toBe("true");
-    const animation = { currentTime: stalledMs };
-    splash()!.getAnimations = () => [animation as unknown as Animation];
-    advance(stalledMs);
-    expect(animation.currentTime).toBe(0);
-
-    advanceToExit(-1);
-    expect(splash()?.dataset.phase).toBe("reveal");
-    advance(1);
-    expect(splash()?.dataset.phase).toBe("split");
+    const played = runUntil("reveal");
+    expect(played).toBeGreaterThan(SPLASH_TIMING.stillMs + stalledMs - 100);
   });
 
-  it("stops waiting for smooth frames after the limit on a slow machine", () => {
-    // 每一帧都要 200ms：不能一直倒回开头
+  it("still finishes on time on a machine where every frame is slow", () => {
+    showHome();
     vi.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => window.clearTimeout(id));
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) =>
       window.setTimeout(() => callback(performance.now()), 200)
     );
     render();
-    advance(2 * (SPLASH_TIMING.settleLimitMs + 200) + SPLASH_TIMING.revealMs);
-    expect(splash()?.dataset.phase).toBe("reveal");
-    advance(SPLASH_TIMING.revealLimitMs + 200);
-    expect(splash()?.dataset.phase).toBe("split");
-  });
-
-  it("is not cut short by held keys, modifiers or shortcuts", () => {
-    mount();
-    advance(1000);
-    const ignored: KeyboardEventInit[] = [
-      { key: "F5", repeat: true },
-      { key: "Control", ctrlKey: true },
-      { key: "Shift", shiftKey: true },
-      { key: "r", ctrlKey: true },
-    ];
-    act(() => {
-      ignored.forEach((init) => window.dispatchEvent(new KeyboardEvent("keydown", init)));
-    });
-    expect(splash()?.dataset.phase).toBe("playing");
-    advance(SPLASH_TIMING.revealMs - 1000);
-    advance(SPLASH_TIMING.fullMs - SPLASH_TIMING.revealMs - 1);
-    expect(splash()?.dataset.phase).toBe("reveal");
-    advance(1);
-    expect(splash()?.dataset.phase).toBe("split");
-  });
-
-  it("still plays the full visible duration after a 3s slow hydration delay", () => {
-    document.documentElement.setAttribute(SPLASH_MODE_ATTR, "full");
-    document.documentElement.setAttribute(SPLASH_T0_ATTR, String(Math.round(performance.now())));
-    // 模拟冷启动 / Next.js 开发模式下长达 3.5 秒的水合延迟
-    advance(3500);
-    mount();
-
-    expect(splash()?.dataset.phase).toBe("playing");
-    expect(splash()?.dataset.armed).toBe("true");
-
-    // 即使 boot t0 早在 3.5s 前就打下，挂载后仍应完整播完 fullMs
-    advanceToExit(-1);
-    expect(splash()?.dataset.phase).toBe("reveal");
-    advance(1);
-    expect(splash()?.dataset.phase).toBe("split");
+    advance(SPLASH_TIMING.warmupLimitMs + SPLASH_TIMING.revealLimitMs + SPLASH_TIMING.endMs + 1500);
+    expect(splash()).toBeNull();
   });
 
   it("holds a static frame and fades under reduced motion", () => {
     stubReducedMotion(true);
+    showHome();
     mount();
-    advance(SPLASH_TIMING.reducedHoldMs);
-    waitForReveal();
-    expect(splash()?.dataset.phase).toBe("fade");
+    const held = runUntil("reveal");
+    expect(Math.abs(held - SPLASH_TIMING.reducedHoldMs)).toBeLessThanOrEqual(2 * FRAME);
+    runUntil("fade");
   });
 
-  describe("handing the emblem over to the home logo", () => {
-    const rect = (left: number, top: number, width: number) =>
-      ({ left, top, width, height: width, right: left + width, bottom: top + width }) as DOMRect;
-    let home: HTMLDivElement;
-
-    const playThrough = (homeRect: DOMRect) => {
-      home = document.createElement("div");
-      home.setAttribute("data-canto-home-logo", "");
-      home.innerHTML = "<svg></svg>";
-      home.querySelector("svg")!.getBoundingClientRect = () => homeRect;
-      document.body.appendChild(home);
-      mount();
-      splash()!.querySelector('[data-part="emblem"]')!.getBoundingClientRect = () =>
-        rect(300, 250, 400);
-      advanceToExit();
-      expect(splash()?.dataset.phase).toBe("split");
-    };
-    afterEach(() => home.remove());
-
-    it("flies the emblem exactly onto the home logo when it is on screen", () => {
-      playThrough(rect(40, 20, 20));
-      expect(splash()?.dataset.flight).toBe("home-logo");
-      expect(splash()?.style.getPropertyValue("--fly-x")).toBe("-260px");
-      expect(splash()?.style.getPropertyValue("--fly-y")).toBe("-230px");
-      expect(splash()?.style.getPropertyValue("--fly-s")).toBe("0.05");
-
-      const bounce = vi.fn();
-      home.querySelector("svg")!.animate = bounce;
-      advance(SPLASH_TIMING.splitExitMs - 1);
-      expect(bounce).not.toHaveBeenCalled();
-      advance(1);
-      expect(splash()).toBeNull();
-      expect(bounce).toHaveBeenCalledTimes(1);
-    });
-
-    it("lands the wordmark rule exactly on the home progress bar", () => {
-      const bar = document.createElement("div");
-      bar.setAttribute("data-canto-home-rule", "");
-      const box = (left: number, top: number, width: number, height: number) =>
-        ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect;
-      bar.getBoundingClientRect = () => box(500, 300, 400, 10);
-      document.body.appendChild(bar);
-      home = document.createElement("div");
-      mount();
-      splash()!.querySelector('[data-part="underline"]')!.getBoundingClientRect = () =>
-        box(450, 320, 200, 20);
-      advanceToExit();
-      const { style } = container.querySelector<HTMLElement>('[data-testid="canto-splash-rule"]')!;
-      expect(style.left).toBe("450px");
-      expect(style.getPropertyValue("--rule-x")).toBe("50px");
-      expect(style.getPropertyValue("--rule-y")).toBe("-20px");
-      expect(style.getPropertyValue("--rule-sx")).toBe("2");
-      expect(style.getPropertyValue("--rule-sy")).toBe("0.5");
-      bar.remove();
-    });
-
-    it("fades the emblem in place when the home logo is off screen", () => {
-      playThrough(rect(-80, 20, 20));
-      expect(splash()?.dataset.flight).toBeUndefined();
-      const bounce = vi.fn();
-      home.querySelector("svg")!.animate = bounce;
-      advance(SPLASH_TIMING.splitExitMs);
-      expect(splash()).toBeNull();
-      expect(bounce).not.toHaveBeenCalled();
-    });
+  it("goes straight to the home page when the window is resized mid-flight", () => {
+    showHome();
+    const before = home.innerHTML;
+    mount();
+    runUntil("home");
+    advance(100);
+    act(() => void window.dispatchEvent(new Event("resize")));
+    expect(splash()).toBeNull();
+    expect(home.innerHTML).toBe(before);
   });
 
-  it("waits for the main UI to finish painting before leaving", () => {
+  it("gets out of the way when drawing fails", () => {
+    showHome();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      setTransform: () => {
+        throw new Error("no canvas");
+      },
+    } as never);
     mount();
-    advance(SPLASH_TIMING.revealMs - 1);
-    // 主界面第一次绘制占住 900ms，期间没有任何一帧
-    vi.spyOn(window, "requestAnimationFrame").mockImplementationOnce((callback) =>
-      window.setTimeout(() => callback(performance.now()), 900)
-    );
-    advance(1);
-    advance(900);
-    expect(splash()?.dataset.phase).toBe("reveal");
-    waitForReveal();
-    expect(splash()?.dataset.phase).toBe("split");
-  });
-
-  it("restarts the exit when its first frames stall", () => {
-    mount();
-    advance(SPLASH_TIMING.revealMs);
-    advance(SPLASH_TIMING.fullMs - SPLASH_TIMING.revealMs - 1);
-    const stalledMs = 150;
-    vi.spyOn(window, "requestAnimationFrame").mockImplementationOnce((callback) =>
-      window.setTimeout(() => callback(performance.now()), stalledMs)
-    );
-    advance(1);
-    expect(splash()?.dataset.phase).toBe("split");
-    const animation = { currentTime: stalledMs };
-    splash()!.getAnimations = () => [animation as unknown as Animation];
-    advance(stalledMs);
-    expect(animation.currentTime).toBe(0);
-    // 重来之后仍播满整段退场
-    advance(SPLASH_TIMING.splitExitMs - 1);
-    expect(splash()).not.toBeNull();
-    advance(1);
+    nextFrame();
     expect(splash()).toBeNull();
   });
 
-  it("draws the final emblem with exactly the Logo geometry and stays paused in SSR", () => {
-    const markup = renderToStaticMarkup(<CantoSplashScreen />);
-    expect(markup).not.toContain('data-armed="true"');
-    const drawn = pathsIn(markup);
-    EMBLEM_PATHS.forEach((d) => expect(drawn).toContain(d));
+  it("cleans up the home page if it is unmounted mid-flight", () => {
+    showHome();
+    const before = home.innerHTML;
+    mount();
+    runUntil("home");
+    advance(100);
+    act(() => root.render(null));
+    expect(home.innerHTML).toBe(before);
+  });
+
+  it("draws the emblem with exactly the Logo geometry and stays paused in SSR", () => {
+    expect([...SPLASH_EMBLEM_PATHS].sort()).toEqual([...EMBLEM_PATHS].sort());
+    expect(renderToStaticMarkup(<CantoSplashScreen />)).not.toContain("data-armed");
   });
 });
 

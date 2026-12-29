@@ -182,16 +182,16 @@ export function HomeStage() {
   };
 
   if (!song) {
-    if (!isHydrated) return <div className={styles.home} />;
+    if (!isHydrated) return <div data-canto-home="pending" className={styles.home} />;
     return (
-      <div className={styles.home}>
+      <div data-canto-home className={styles.home}>
         <div data-fly="field" className={styles.band} aria-hidden="true" />
-        <div className={`${styles.disc} ${styles.emptyDisc}`} aria-hidden="true">
+        <div data-fly="disc" className={`${styles.disc} ${styles.emptyDisc}`} aria-hidden="true">
           <EmptyArt kind="record" className={styles.fill} />
         </div>
         <div data-fly="home-side" className={styles.hero}>
           <Title text="曲库是空的" />
-          <div className={styles.rule} />
+          <div data-canto-home-rule className={styles.rule} />
           <div className={styles.row}>
             <p className={styles.hint}>把电脑里的音乐文件或文件夹拖进曲库就能听</p>
             <Link href="/data-manager" className={styles.import}>
@@ -211,7 +211,7 @@ export function HomeStage() {
       : "接着放";
 
   return (
-    <div className={styles.home} onWheel={handleWheel}>
+    <div data-canto-home className={styles.home} onWheel={handleWheel}>
       <div data-fly="field" className={styles.band} aria-hidden="true" />
       <button
         type="button"
@@ -226,7 +226,7 @@ export function HomeStage() {
 
       <div data-fly="home-side" className={styles.hero}>
         <Title text={song.title} />
-        {/* data-canto-home-rule：开屏字标下的粗线落到这里 */}
+        {/* data-canto-home-rule：开屏字标下的细线在这里变成进度条 */}
         <div data-canto-home-rule>
           <PaperProgress className={styles.progress} />
         </div>

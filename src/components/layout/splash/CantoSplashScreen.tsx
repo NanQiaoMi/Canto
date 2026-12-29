@@ -1,109 +1,42 @@
 "use client";
 
-import React, { useCallback, useEffect, useId, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { readSplashMode } from "./splashBoot";
 import { watchFrames } from "./splashFrames";
-import { SPLASH_TIMING } from "./splashTimeline";
-import { SPLASH_ROOT_VARS, SplashArtwork, cx } from "./SplashArtwork";
+import {
+  boxOf,
+  enterHome,
+  isHomePending,
+  measureLanding,
+  readInk,
+  type HomeEntrance,
+} from "./splashHome";
+import { createSplashPainter, type SplashLanding, type SplashStage } from "./splashPainter";
+import { SPLASH_TIMING, stepFor } from "./splashTimeline";
 import styles from "./CantoSplash.module.css";
 
 /**
- * Canto 开屏（构成主义版）。
+ * Canto 开屏「落针」。
  *
- * 画面全部由 CSS 关键帧驱动（见 CantoSplash.module.css），这里只负责：
- * 1) 把时间轴 / 构图常量写成 CSS 变量；
- * 2) 挂载后等浏览器真正画出首帧，再锚定播放起点并解除暂停（data-armed="true"），确保
- *    CSS 动画与 JS 退场计时器同步，不被漫长水合吃掉播放时长；
- * 3) 状态机 playing → reveal → split | fade → done（done 后整体卸载，不留任何 DOM）。
- *    split：纸面沿 -42° 斜着揭开，徽标飞成左上角小 logo，字标下的粗线落成首页的进度条。
- *    playing 时主界面不绘制（见 CSS），reveal 是徽标静止、主界面在底下画好的那一小段。
+ * 光扫过唱片的刻线，色带切出月牙，长成徽标，然后原地变成首页：徽标和 CANTO 飞到左上角。
+ * 画面画在一张画布上（splashPainter.ts），首页的入场跟同一个时钟走（splashHome.ts）。
+ * 这里只管时钟和阶段：
  *
- * 播不播由 <head> 里的 CantoSplashBootScript 在首帧前决定；要播就每次都播完整版，
- * 只有用户主动点击或按键才提前退场。
+ *   playing → reveal → home | fade → done
+ *
+ * playing 时主界面不绘制（见 CSS）；reveal 是构图静止、主界面在底下画好的那一小段；
+ * 首页不在画面里、跳过得太早或减少动态效果时走 fade。done 后整体卸载，首页不留痕迹。
+ *
+ * 播不播由 <head> 里的 CantoSplashBootScript 在首帧前决定；要播就每次都播完整版。
  */
 
-type Phase = "playing" | "reveal" | "split" | "fade" | "done";
+type Phase = "playing" | "reveal" | "home" | "fade" | "done";
 
-/** 徽标飞向首页小 logo 的位移与缩放 */
-interface Flight {
-  x: number;
-  y: number;
-  scale: number;
-}
-
-interface PlaybackContext {
-  t0: number;
-  reduced: boolean;
-  exited: boolean;
-  /** 最早可以退场的时刻，以及用哪种方式退场 */
-  leaveAt: number;
-  leaveBy: "split" | "fade";
-}
-
-/** 字标下的粗线落到首页进度条的位置（起点矩形 + 位移与缩放） */
-interface RuleFlight {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  x: number;
-  y: number;
-  scaleX: number;
-  scaleY: number;
-}
-
-const HOME_LOGO_SELECTOR = "[data-canto-home-logo] svg";
-const HOME_RULE_SELECTOR = "[data-canto-home-rule]";
-
-/** 首页上对应的元素不在画面里（别的视图、窗口太窄）时返回 null，改为原地淡出 */
-function measurePair(splashRoot: HTMLElement | null, part: string, homeSelector: string) {
-  const target = document.querySelector(homeSelector);
-  const source = splashRoot?.querySelector(`[data-part="${part}"]`);
-  if (!target || !source) return null;
-  if (target.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) === false) {
-    return null;
-  }
-  const to = target.getBoundingClientRect();
-  const from = source.getBoundingClientRect();
-  const onScreen =
-    to.width > 0 &&
-    to.left >= 0 &&
-    to.top >= 0 &&
-    to.right <= window.innerWidth &&
-    to.bottom <= window.innerHeight;
-  return onScreen && from.width > 0 ? { from, to } : null;
-}
-
-function measureFlight(splashRoot: HTMLElement | null): Flight | null {
-  const pair = measurePair(splashRoot, "emblem", HOME_LOGO_SELECTOR);
-  if (!pair) return null;
-  const { from, to } = pair;
-  return { x: to.left - from.left, y: to.top - from.top, scale: to.width / from.width };
-}
-
-function measureRule(splashRoot: HTMLElement | null): RuleFlight | null {
-  const pair = measurePair(splashRoot, "underline", HOME_RULE_SELECTOR);
-  if (!pair || pair.from.height === 0) return null;
-  const { from, to } = pair;
-  return {
-    left: from.left,
-    top: from.top,
-    width: from.width,
-    height: from.height,
-    x: to.left - from.left,
-    y: to.top - from.top,
-    scaleX: to.width / from.width,
-    scaleY: to.height / from.height,
-  };
-}
-
-function prefersReducedMotion(): boolean {
-  return typeof window.matchMedia === "function"
-    ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    : false;
-}
-
+const MAX_PIXEL_RATIO = 2;
 const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock"]);
+
+const prefersReducedMotion = () =>
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 /** 刷新时按住的键会在新页面继续连发，组合键是别的操作，都不算「跳过」 */
 function isSkipKey(event: KeyboardEvent): boolean {
@@ -111,189 +44,177 @@ function isSkipKey(event: KeyboardEvent): boolean {
   return !MODIFIER_KEYS.has(event.key);
 }
 
-/** 徽标与首页小 logo 重合的瞬间，小 logo 轻轻一弹作为收尾 */
-function bounceHomeLogo() {
-  document
-    .querySelector(HOME_LOGO_SELECTOR)
-    ?.animate?.(
-      [{ transform: "scale(1)" }, { transform: "scale(1.2)" }, { transform: "scale(1)" }],
-      { duration: SPLASH_TIMING.landBounceMs, easing: "ease-out" }
-    );
-}
-
-function rewindAnimations(el: HTMLElement | null) {
-  el?.getAnimations?.({ subtree: true }).forEach((animation) => {
-    animation.currentTime = 0;
-  });
-}
-
 export function CantoSplashScreen() {
   const [phase, setPhase] = useState<Phase>("playing");
-  const [flight, setFlight] = useState<Flight | null>(null);
-  const [rule, setRule] = useState<RuleFlight | null>(null);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const ctxRef = useRef<PlaybackContext | null>(null);
-  const idPrefix = `canto-splash-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-
-  /** 开始退场：先放出主界面让它绘制，画好后（见 reveal 阶段）才真正离开 */
-  const exit = useCallback((leaveAt?: number) => {
-    const ctx = ctxRef.current;
-    if (!ctx || ctx.exited) return;
-    const now = performance.now();
-    ctx.exited = true;
-    ctx.leaveAt = leaveAt ?? now;
-    ctx.leaveBy = ctx.reduced || now - ctx.t0 < SPLASH_TIMING.splitReadyMs ? "fade" : "split";
-    setPhase("reveal");
-  }, []);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const discRef = useRef<HTMLDivElement>(null);
+  const ruleRef = useRef<HTMLDivElement>(null);
+  const skipRef = useRef<() => void>(() => undefined);
+  const skip = useCallback(() => skipRef.current(), []);
 
   useEffect(() => {
-    const root = document.documentElement;
-    const mode = readSplashMode(root, window.location);
-    if (mode === "off") {
-      const t = window.setTimeout(() => setPhase("done"), 0);
-      return () => window.clearTimeout(t);
+    if (readSplashMode(document.documentElement, window.location) === "off") {
+      const timer = window.setTimeout(() => setPhase("done"), 0);
+      return () => window.clearTimeout(timer);
     }
 
-    const reduced = prefersReducedMotion();
-    let timer: number | undefined;
-    const startFromZero = () => {
-      const el = rootRef.current;
-      el?.setAttribute("data-armed", "true");
-      rewindAnimations(el);
-      const t0 = performance.now();
-      ctxRef.current = { t0, reduced, exited: false, leaveAt: 0, leaveBy: "split" };
-      const playMs = reduced ? SPLASH_TIMING.reducedHoldMs : SPLASH_TIMING.revealMs;
-      const leaveAt = t0 + (reduced ? SPLASH_TIMING.reducedHoldMs : SPLASH_TIMING.fullMs);
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => exit(leaveAt), playMs);
+    const canvas = canvasRef.current!;
+    const ctx = canvas.getContext("2d");
+    const pixelRatio = Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1);
+    const painter =
+      ctx && typeof Path2D !== "undefined" ? createSplashPainter(ctx, pixelRatio) : null;
+    const ink = readInk();
+    const isReduced = prefersReducedMotion();
+    const lastMs = isReduced ? SPLASH_TIMING.reducedHoldMs : SPLASH_TIMING.stillMs;
+    const leaveMs = isReduced ? SPLASH_TIMING.reducedHoldMs : SPLASH_TIMING.handoffMs;
+
+    let current: Phase = "playing";
+    let stage: SplashStage;
+    let landing: SplashLanding | null = null;
+    let entrance: HomeEntrance | null = null;
+    let t = 0;
+    let rate = 1;
+    let willFade = isReduced;
+    let isSkipped = false;
+    let lastGap = 0;
+    let lastAt = 0;
+    let waited = 0;
+    let calm = 0;
+    let faded = 0;
+    let frame = 0;
+
+    const go = (next: Phase) => {
+      current = next;
+      setPhase(next);
+    };
+    const paint = () => painter?.paint(isReduced ? SPLASH_TIMING.stillMs : t, stage, ink, landing);
+    const measureStage = () => {
+      const { innerWidth: width, innerHeight: height } = window;
+      const disc = boxOf(discRef.current!);
+      const radius = disc.width / 2;
+      canvas.width = Math.round(width * pixelRatio);
+      canvas.height = Math.round(height * pixelRatio);
+      stage = {
+        width,
+        height,
+        disc: { x: disc.x + radius, y: disc.y + radius, radius },
+        rule: boxOf(ruleRef.current!),
+      };
+    };
+    const leave = () => {
+      landing = willFade || !ctx || !painter ? null : measureLanding(ctx);
+      if (!landing) return go("fade");
+      entrance = enterHome();
+      entrance.seek(t);
+      go("home");
+    };
+    const finish = () => {
+      entrance?.finish();
+      entrance = null;
+      go("done");
     };
 
-    // 画面流畅了再开跑；起步阶段若仍卡住，开头会被吃掉，就倒回第 0 帧。
-    ctxRef.current = null;
-    let stopWatching = watchFrames({
+    const advance = (now: number) => {
+      const gap = Math.max(0, now - lastAt);
+      const step = stepFor(gap, lastGap);
+      lastAt = now;
+      lastGap = gap;
+
+      if (current === "playing" || current === "reveal") {
+        // 主界面没画好就停在静止的构图上等；早早跳过的，画面定在跳过的那一刻
+        if (!(willFade && isSkipped)) t = Math.min(leaveMs, t + step * rate);
+        if (current === "playing" && (isSkipped || t >= lastMs)) {
+          go("reveal");
+        } else if (current === "reveal") {
+          waited += gap;
+          calm = gap > SPLASH_TIMING.stallMs ? 0 : calm + gap;
+          const isReady = calm >= SPLASH_TIMING.revealCalmMs && !isHomePending();
+          const isDue = t >= leaveMs || (willFade && isSkipped);
+          if (isDue && (isReady || waited >= SPLASH_TIMING.revealLimitMs)) leave();
+        }
+        paint();
+      } else if (current === "home") {
+        t += step * rate;
+        if (t >= SPLASH_TIMING.endMs) return finish();
+        entrance?.seek(t);
+        paint();
+      } else {
+        faded += step;
+        if (faded >= SPLASH_TIMING.fadeMs) return finish();
+        rootRef.current!.style.opacity = String(1 - faded / SPLASH_TIMING.fadeMs);
+      }
+    };
+    // 开屏盖着整个播放器：画到一半出错就直接让开，不能挡在上面
+    const tick = (now: number) => {
+      try {
+        advance(now);
+      } catch (error) {
+        console.error("[splash] 开屏出错，直接进入首页", error);
+        finish();
+      }
+      if (current !== "done") frame = window.requestAnimationFrame(tick);
+    };
+
+    measureStage();
+    // 字标要用到，先取；没取到之前会用备用字体
+    void document.fonts?.load?.("400 20px Outfit", "CANTO").catch(() => undefined);
+
+    const stopWarmup = watchFrames({
       stallMs: SPLASH_TIMING.stallMs,
       calmMs: SPLASH_TIMING.warmupCalmMs,
-      limitMs: SPLASH_TIMING.settleLimitMs,
+      limitMs: SPLASH_TIMING.warmupLimitMs,
       onSettled: () => {
-        startFromZero();
-        stopWatching = watchFrames({
-          stallMs: SPLASH_TIMING.stallMs,
-          calmMs: SPLASH_TIMING.settledMs,
-          limitMs: SPLASH_TIMING.settleLimitMs,
-          onStall: () => {
-            if (!ctxRef.current?.exited) startFromZero();
-          },
-        });
+        rootRef.current?.setAttribute("data-armed", "true");
+        lastAt = performance.now();
+        frame = window.requestAnimationFrame(tick);
       },
     });
+
+    skipRef.current = () => {
+      if (isSkipped || current === "fade") return;
+      isSkipped = true;
+      rate = SPLASH_TIMING.skipRate;
+      if (t < SPLASH_TIMING.formedMs) willFade = true;
+    };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isSkipKey(event)) exit();
+      if (isSkipKey(event)) skipRef.current();
+    };
+    const onResize = () => {
+      // 已经在往首页落，落点变了就直接到首页
+      if (current === "home") {
+        window.cancelAnimationFrame(frame);
+        finish();
+      } else if (current !== "done") {
+        measureStage();
+        paint();
+      }
     };
     window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", onResize);
     return () => {
-      stopWatching();
-      window.clearTimeout(timer);
+      stopWarmup();
+      window.cancelAnimationFrame(frame);
       window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("resize", onResize);
+      entrance?.finish();
     };
-  }, [exit]);
-
-  useEffect(() => {
-    const ctx = ctxRef.current;
-    if (phase !== "reveal" || !ctx) return;
-    let timer: number | undefined;
-    const leave = () => {
-      setFlight(ctx.leaveBy === "split" ? measureFlight(rootRef.current) : null);
-      setRule(ctx.leaveBy === "split" ? measureRule(rootRef.current) : null);
-      setPhase(ctx.leaveBy);
-    };
-    const stopWatching = watchFrames({
-      stallMs: SPLASH_TIMING.stallMs,
-      calmMs: SPLASH_TIMING.settledMs,
-      limitMs: SPLASH_TIMING.revealLimitMs,
-      onSettled: () => {
-        timer = window.setTimeout(leave, Math.max(0, ctx.leaveAt - performance.now()));
-      },
-    });
-    return () => {
-      stopWatching();
-      window.clearTimeout(timer);
-    };
-  }, [phase]);
-
-  useEffect(() => {
-    if (phase !== "split" && phase !== "fade") return;
-    const ms = phase === "split" ? SPLASH_TIMING.splitExitMs : SPLASH_TIMING.fadeExitMs;
-    const finish = () => {
-      if (flight) bounceHomeLogo();
-      setPhase("done");
-    };
-    let timer = window.setTimeout(finish, ms);
-    // 退场起步卡住时同样从头来，免得纸面和徽标跳一截
-    const stopWatching = watchFrames({
-      stallMs: SPLASH_TIMING.exitStallMs,
-      calmMs: SPLASH_TIMING.settledMs,
-      limitMs: SPLASH_TIMING.exitSettleLimitMs,
-      onStall: () => {
-        rewindAnimations(rootRef.current);
-        window.clearTimeout(timer);
-        timer = window.setTimeout(finish, ms);
-      },
-    });
-    return () => {
-      stopWatching();
-      window.clearTimeout(timer);
-    };
-  }, [phase, flight]);
+  }, []);
 
   if (phase === "done") return null;
-
-  const flightVars = flight
-    ? ({
-        "--fly-x": `${flight.x}px`,
-        "--fly-y": `${flight.y}px`,
-        "--fly-s": flight.scale,
-      } as React.CSSProperties)
-    : undefined;
 
   return (
     <div
       ref={rootRef}
       data-testid="canto-splash-screen"
       data-phase={phase}
-      data-flight={flight ? "home-logo" : undefined}
       role="presentation"
-      className={cx(
-        styles.root,
-        phase === "fade" && styles.fading,
-        phase === "split" && styles.splitting,
-        phase === "split" && flight !== null && styles.flying
-      )}
-      style={{ ...SPLASH_ROOT_VARS, ...flightVars }}
-      onClick={() => exit()}
+      className={styles.root}
+      onClick={skip}
     >
-      {(phase === "reveal" || phase === "split") && (
-        <div data-testid="canto-splash-sheet" className={styles.sheet} aria-hidden="true" />
-      )}
-      <SplashArtwork key="artwork" live={phase !== "split"} idPrefix={idPrefix} />
-      {rule && (
-        <div
-          data-testid="canto-splash-rule"
-          className={styles.rule}
-          aria-hidden="true"
-          style={
-            {
-              left: rule.left,
-              top: rule.top,
-              width: rule.width,
-              height: rule.height,
-              "--rule-x": `${rule.x}px`,
-              "--rule-y": `${rule.y}px`,
-              "--rule-sx": rule.scaleX,
-              "--rule-sy": rule.scaleY,
-            } as React.CSSProperties
-          }
-        />
-      )}
+      <div ref={discRef} className={styles.disc} />
+      <div ref={ruleRef} data-testid="canto-splash-rule" className={styles.rule} />
+      <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
     </div>
   );
 }

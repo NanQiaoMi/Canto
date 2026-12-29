@@ -1,11 +1,6 @@
 /* 与开屏同一套构图：横线在 45vh，-42° 的斜杠变成唱片背后的色带 */
 .home {
-  /* 右边至少留 400px 给歌名和按钮；一行小唱片和唱片底边对齐 */
-  --s: min(54vw, 100vh - 124px, 100vw - 8vw - 456px);
-  --disc-x: 4vw;
-  --disc-y: calc(88px + (100vh - 88px - 28px - var(--s)) / 2);
-  --hero-x: calc(var(--disc-x) + var(--s) + max(36px, 3.4vw));
-  --rule-y: 45vh;
+  composes: stage from "./stageGeometry.module.css";
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -43,7 +38,7 @@
 .hero {
   position: absolute;
   left: var(--hero-x);
-  right: 4vw;
+  right: var(--hero-right);
   top: var(--rule-y);
 }
 .title {
@@ -133,7 +128,7 @@
 .next {
   position: absolute;
   left: var(--hero-x);
-  right: 4vw;
+  right: var(--hero-right);
   bottom: 34px;
 }
 .next h2 {
@@ -188,17 +183,6 @@
 }
 /* 竖放的平板：上面唱片，下面歌名 */
 @media (min-width: 760px) and (orientation: portrait) {
-  .home {
-    --s: min(76vw, 41vh);
-    --disc-x: calc((100vw - var(--s)) / 2);
-    --disc-y: 92px;
-    --hero-x: 6vw;
-    --rule-y: calc(100px + var(--s) + 14vh);
-  }
-  .hero,
-  .next {
-    right: 6vw;
-  }
   .covers button {
     flex-basis: 88px;
   }
@@ -212,16 +196,6 @@
   }
 }
 @media (max-width: 759px) {
-  .home {
-    --s: min(100vw - 40px, 42vh);
-    --disc-x: calc((100vw - var(--s)) / 2);
-    --disc-y: 68px;
-    --hero-x: 20px;
-    --rule-y: calc(74px + var(--s) + min(120px, 15vh));
-  }
-  .hero {
-    right: 20px;
-  }
   .by {
     gap: 12px;
     margin-top: 14px;
@@ -239,8 +213,6 @@
     font-size: 16px;
   }
   .next {
-    left: 20px;
-    right: 20px;
     bottom: 74px;
   }
   .next h2,
@@ -256,12 +228,6 @@
   }
 }
 /* 矮一些的手机放不下「接着放」，列表里仍能看到 */
-@media (max-width: 759px) and (max-height: 699px) {
-  .home {
-    --s: min(100vw - 40px, 36vh);
-    --rule-y: calc(74px + var(--s) + 13vh);
-  }
-}
 @media (max-width: 759px) and (max-height: 799px) {
   .next {
     display: none;

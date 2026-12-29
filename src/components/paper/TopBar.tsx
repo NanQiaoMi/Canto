@@ -120,7 +120,7 @@ export function TopBar({ page }: TopBarProps) {
       data-menu-open={menu !== null || undefined}
     >
       <div className={styles.row}>
-        {/* data-canto-home-logo：开屏退场时徽标飞到这里 */}
+        {/* data-canto-home-logo：开屏退场时徽标和 CANTO 飞到这里 */}
         <button
           type="button"
           data-canto-home-logo

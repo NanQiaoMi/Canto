@@ -71,6 +71,18 @@
       "reason": "TODO(S5-3b): 拖动强度按 rAF 合并写入音频，仍是原生 rAF；待 S5-3b 迁移。E5-1 显式记 pending。"
     },
     {
+      "file": "src/components/layout/splash/CantoSplashScreen.tsx",
+      "line": 156,
+      "category": "other",
+      "reason": "开屏的时钟，画布和首页入场共用；约 3.5 秒播完即停，不是常驻循环；卸载时取消"
+    },
+    {
+      "file": "src/components/layout/splash/CantoSplashScreen.tsx",
+      "line": 170,
+      "category": "other",
+      "reason": "开屏的时钟，画布和首页入场共用；约 3.5 秒播完即停，不是常驻循环；卸载时取消"
+    },
+    {
       "file": "src/components/layout/splash/splashFrames.ts",
       "line": 31,
       "category": "other",
