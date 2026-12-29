@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { LXCustomScript, MusicSourceId, ResolutionMode } from "@/types/sourceConfig";
 import { LXRunner } from "@/lib/sources/lxRunner";
+import { removeStoredScript, saveStoredScript } from "@/lib/sources/lx/scriptStore";
 import { isPlatformLoggedIn } from "@/store/userAccountStore";
 
 import {
@@ -140,6 +141,7 @@ export const useSourceConfigStore = create<SourceConfigState>()(
           id,
           lastUpdated: Date.now(),
         };
+        if (script.scriptContent) saveStoredScript(id, script.scriptContent);
         set((state) => ({
           lxScripts: [...state.lxScripts, newScript],
         }));
@@ -155,6 +157,8 @@ export const useSourceConfigStore = create<SourceConfigState>()(
       },
 
       removeLXScript: (id) => {
+        LXRunner.forgetScript(id);
+        removeStoredScript(id);
         set((state) => ({
           lxScripts: state.lxScripts.filter((item) => item.id !== id),
         }));
@@ -186,12 +190,6 @@ export const useSourceConfigStore = create<SourceConfigState>()(
             throw new Error("音源配置响应格式异常");
           }
 
-          data.sources.forEach((builtin: RawBuiltinSource) => {
-            if (builtin.content) {
-              LXRunner.cacheScriptCode(builtin.id, builtin.content);
-            }
-          });
-
           set((state) => {
             const existingMap = new Map(state.lxScripts.map((s) => [s.id, s]));
             const updatedList: LXCustomScript[] = [...state.lxScripts];
@@ -212,7 +210,7 @@ export const useSourceConfigStore = create<SourceConfigState>()(
                   version: builtin.version,
                   description: builtin.description,
                   scriptUrl: `/api/sources/builtin?id=${builtin.id}`,
-                  enabled: true,
+                  enabled: builtin.defaultEnabled ?? true,
                   lastUpdated: Date.now(),
                   supportedActions: ["search", "songUrl", "lyric", "pic"],
                 });

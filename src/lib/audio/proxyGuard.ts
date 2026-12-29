@@ -8,6 +8,7 @@
  */
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { resolvePublicAddresses } from "./publicDns";
 
 export const MAX_PROXY_BYTES = 100 * 1024 * 1024; // 100MB
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -24,8 +25,9 @@ const BLOCKED_HOST_SUFFIXES = [".localhost", ".local", ".internal", ".home.arpa"
 
 /**
  * Clash 等代理软件的 fake-ip 模式会把所有域名解析成 198.18.0.0/15，再由代理去连真实地址，
- * 本机看不到真实 IP。只对下面这些音乐平台自己的域名接受这种结果；
- * 其他域名、URL 里直接写的 198.18.x.x、以及所有私网地址照旧拦截。
+ * 本机看不到真实 IP。下面这些音乐平台自己的域名直接接受这种结果；
+ * 其他域名（例如洛雪脚本用的服务器）要先用加密 DNS 查到真实地址，确认是公网才放行。
+ * URL 里直接写的 198.18.x.x、以及所有私网地址照旧拦截。
  */
 const FAKE_IP_TRUSTED_DOMAINS = [
   "music.126.net",
@@ -235,12 +237,24 @@ export async function assertProxyTargetResolvable(target: URL): Promise<void> {
       403
     );
   }
-  for (const record of records) {
-    if (isFakeIp(record.address) && isTrustedForFakeIp(hostname)) continue;
-    if (isBlockedIp(record.address)) {
+  let addresses = records.map((record) => record.address);
+  if (addresses.some(isFakeIp)) {
+    const realAddresses = addresses.filter((address) => !isFakeIp(address));
+    if (isTrustedForFakeIp(hostname)) {
+      addresses = realAddresses;
+    } else {
+      const publicAddresses = await resolvePublicAddresses(hostname);
+      if (publicAddresses.length === 0) {
+        throw new ProxyTargetError("dns-failure", `No public address found for ${hostname}`, 403);
+      }
+      addresses = [...realAddresses, ...publicAddresses];
+    }
+  }
+  for (const address of addresses) {
+    if (isBlockedIp(address)) {
       throw new ProxyTargetError(
         "blocked-ip",
-        `Hostname ${hostname} resolves to blocked address ${record.address}`,
+        `Hostname ${hostname} resolves to blocked address ${address}`,
         403
       );
     }

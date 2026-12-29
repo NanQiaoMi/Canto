@@ -29,6 +29,7 @@ const TARGETS: DiagnoseTarget[] = [
   },
 ];
 
+// 洛雪脚本在浏览器里运行，由页面自己逐个试连接，这里不替它报平安。
 export async function GET(_request: NextRequest) {
   const healthResults: Partial<Record<MusicSourceId, SourceHealthStatus>> = {
     local: {
@@ -36,12 +37,6 @@ export async function GET(_request: NextRequest) {
       latencyMs: 1,
       lastChecked: Date.now(),
       message: "本地存储 DSD/FLAC 母带直连正常",
-    },
-    lx_custom: {
-      status: "normal",
-      latencyMs: 15,
-      lastChecked: Date.now(),
-      message: "洛雪沙箱执行引擎就绪",
     },
   };
 

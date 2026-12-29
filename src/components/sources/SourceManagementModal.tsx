@@ -4,6 +4,7 @@ import { useState, useCallback, useMemo, useEffect } from "react";
 import { TextTabs } from "@/components/library/hub/TextTabs";
 import { SideSheet, sheetStyles } from "@/components/paper/SideSheet";
 import { useSourceConfigStore } from "@/store/sourceConfigStore";
+import { checkLxScripts } from "@/hooks/useLxScriptChecks";
 import { SourceMatrixTab } from "./tabs/SourceMatrixTab";
 import { LxScriptsTab } from "./tabs/LxScriptsTab";
 import { DiagnosticsTab } from "./tabs/DiagnosticsTab";
@@ -20,6 +21,7 @@ const TABS = [
 
 export function SourceManagementModal() {
   const sources = useSourceConfigStore((state) => state.sources);
+  const lxScripts = useSourceConfigStore((state) => state.lxScripts);
   const isManagementModalOpen = useSourceConfigStore((state) => state.isManagementModalOpen);
   const activeManagementTab = useSourceConfigStore((state) => state.activeManagementTab);
   const updateAllHealth = useSourceConfigStore((state) => state.updateAllHealth);
@@ -65,7 +67,25 @@ export function SourceManagementModal() {
       const res = await fetch("/api/sources/diagnose");
       const data = await res.json();
       if (data.health) {
-        updateAllHealth(data.health);
+        const startedAt = Date.now();
+        const scripts = lxScripts.filter((script) => script.enabled);
+        const results = await checkLxScripts(scripts);
+        const working = results.filter((result) => result.success);
+        const latencies = working.flatMap((result) =>
+          result.platforms.filter((item) => item.ok).map((item) => item.latencyMs)
+        );
+        updateAllHealth({
+          ...data.health,
+          lx_custom: {
+            status: working.length > 0 ? "normal" : scripts.length > 0 ? "error" : "untested",
+            latencyMs: latencies.length > 0 ? Math.min(...latencies) : 0,
+            lastChecked: startedAt,
+            message:
+              scripts.length > 0
+                ? `开着 ${scripts.length} 个脚本，${working.length} 个能用`
+                : "没有开着的脚本",
+          },
+        });
         setDiagnoseMessage("测完了，下面是最新结果。");
       } else {
         setDiagnoseMessage("这次没测出来，再试一次。");
@@ -75,7 +95,7 @@ export function SourceManagementModal() {
     } finally {
       setIsDiagnosing(false);
     }
-  }, [updateAllHealth]);
+  }, [updateAllHealth, lxScripts]);
 
   const sourceList = useMemo(() => Object.values(sources), [sources]);
 

@@ -359,7 +359,7 @@ export const LxMusicSearchTab: React.FC = () => {
                 lastUpdated: Date.now(),
                 supportedActions: ["search" as const],
               };
-            const list = await LXRunner.search(activeScript, q, 1, 100);
+            const list = await LXRunner.search(activeScript, q, 1, 100, controller.signal);
             if (!isCurrentRequest()) return;
             setSongResults(list);
             searchMemoryCache.set(cacheKey, list);

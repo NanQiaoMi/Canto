@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
+import { parseLxScriptMeta } from "@/lib/sources/lx/scriptMeta";
 
 interface BuiltinSourceMeta {
   id: string;
@@ -10,6 +11,7 @@ interface BuiltinSourceMeta {
   description: string;
   fileName: string;
   sizeBytes: number;
+  defaultEnabled?: boolean;
 }
 
 const BUILTIN_LIST: BuiltinSourceMeta[] = [
@@ -49,21 +51,50 @@ const BUILTIN_LIST: BuiltinSourceMeta[] = [
     fileName: "yehua_v1.js",
     sizeBytes: 7452,
   },
+  {
+    id: "exclusive_v4",
+    name: "[独家音源] v4.0 (洛雪科技)",
+    author: "洛雪科技",
+    version: "4.0.0",
+    description: "独家 v4.0 逆向音源，支持全平台 (wy/tx/kg/kw/mg) 无损母带",
+    fileName: "exclusive_v4.js",
+    sizeBytes: 114852,
+    defaultEnabled: false,
+  },
 ];
+
+const SOURCES_DIR = path.join(process.cwd(), "src", "data", "lx_sources");
+
+/**
+ * 用户放在本机的脚本清单（import_*.json）。脚本里常带作者的密钥，不进仓库，
+ * 所以只在运行时读取，没有就跳过。
+ */
+function readImportedSources(): BuiltinSourceMeta[] {
+  try {
+    return fs
+      .readdirSync(SOURCES_DIR)
+      .filter((name) => /^import_\w+\.json$/.test(name))
+      .flatMap((name) => JSON.parse(fs.readFileSync(path.join(SOURCES_DIR, name), "utf-8")))
+      .filter((item: BuiltinSourceMeta) => /^[\w-]+\.js$/.test(item?.fileName ?? ""));
+  } catch (error) {
+    console.warn("[sources/builtin] 没能读取导入的脚本清单:", error);
+    return [];
+  }
+}
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
 
-  const sourcesDir = path.join(process.cwd(), "src", "data", "lx_sources");
+  const allSources = [...BUILTIN_LIST, ...readImportedSources()];
 
   if (id) {
-    const item = BUILTIN_LIST.find((s) => s.id === id);
+    const item = allSources.find((s) => s.id === id);
     if (!item) {
       return NextResponse.json({ code: 404, message: "Source not found" }, { status: 404 });
     }
 
-    const filePath = path.join(sourcesDir, item.fileName);
+    const filePath = path.join(SOURCES_DIR, item.fileName);
     try {
       if (fs.existsSync(filePath)) {
         const content = fs.readFileSync(filePath, "utf-8");
@@ -81,9 +112,9 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // Return list with contents included
-  const sourcesWithContent = BUILTIN_LIST.map((item) => {
-    const filePath = path.join(sourcesDir, item.fileName);
+  // 清单只给说明，不带脚本内容（合计超过 1.7 MB），用到哪个再按 id 读
+  const sources = allSources.map((item) => {
+    const filePath = path.join(SOURCES_DIR, item.fileName);
     let content = "";
     try {
       if (fs.existsSync(filePath)) {
@@ -92,14 +123,20 @@ export async function GET(request: NextRequest) {
     } catch {
       // ignore
     }
+    if (!content || item.version) return item;
+    // 导入的脚本没填版本和作者，名字也不全，用脚本自己写的
+    const meta = parseLxScriptMeta(content);
     return {
       ...item,
-      content,
+      name: meta.name || item.name,
+      version: meta.version.replace(/^v/i, ""),
+      author: meta.author,
+      description: meta.description || item.description,
     };
   });
 
   return NextResponse.json({
     code: 200,
-    sources: sourcesWithContent,
+    sources,
   });
 }

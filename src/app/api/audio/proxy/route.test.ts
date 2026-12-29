@@ -192,10 +192,12 @@ describe("/api/audio/proxy 出站目标校验", () => {
       "http://evilqq.com/a.mp3",
       "http://music.126.net.evil.com/a.mp3",
       "http://198.18.0.173/a.mp3",
-    ])("其他域名和直接写的地址照旧拦截：%s", async (targetUrl) => {
+    ])("查不到真实地址的域名、直接写的假地址都拦下：%s", async (targetUrl) => {
       const res = await GET(makeRequest(targetUrl));
       expect(res.status).toBe(403);
-      expect(fetchMock).not.toHaveBeenCalled();
+      // 只允许去查真实地址，不允许碰目标本身
+      const asked = fetchMock.mock.calls.map(([url]) => String(url));
+      expect(asked.every((url) => /^https:\/\/(dns\.alidns\.com|doh\.pub)\//.test(url))).toBe(true);
     });
 
     it("音乐平台域名解析到私网时照旧拦截", async () => {

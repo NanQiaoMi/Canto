@@ -28,6 +28,8 @@ import {
   PlatformType,
 } from "@/store/userAccountStore";
 import { LXRunner } from "@/lib/sources/lxRunner";
+import { raceStaggered } from "@/lib/sources/lx/race";
+import { parseLxSongRef } from "@/lib/sources/lx/songId";
 
 // 公开类型已迁到 services/resolver/types.ts（插件与门面共用）。re-export 保持既有
 // import 路径与类型身份不变（S7-1b 的「公开 API 0 变化」）。
@@ -241,13 +243,17 @@ function getApiBase(): string {
 }
 
 /**
- * 优先分支（洛雪 / 登录平台 VIP）的总预算，同时也是洛雪串行脚本循环的预算。
+ * 优先分支（洛雪 / 登录平台 VIP）的总预算。
  * 超过后转去接受次级分支（平台竞速 / 兜底）—— 它们从 t=0 就已并发在跑，
  * 所以"转过去"通常只是读一个已经就绪的结果，不额外增加耗时。
- * 洛雪必须串行（沙箱写 globalThis.lx，并发会互相覆盖），不封顶的话
- * N 个脚本 × 单次 8s 超时 = 起播前几十秒空窗。
  */
 const PREFERRED_BUDGET_MS = 2000;
+/** 洛雪脚本要连第三方服务器，常要好几秒。别的路都走不通时最多等到这么久 */
+const LX_BUDGET_MS = 20_000;
+/** 上一个脚本这么久没动静，就把下一个也叫上 */
+const LX_STAGGER_MS = 700;
+/** 换平台找同一首歌时，歌名和歌手都要完全对上才算 */
+const LX_MATCH_SCORE = 130;
 
 export interface ResolvePlayableOptions {
   bypassCache?: boolean;
@@ -336,7 +342,7 @@ export class MultiSourceResolver {
     // 旧实现是严格串行 await：洛雪（每脚本 8s 超时）→ 平台竞速 race 落空后还要
     // allSettled 等最慢的 → 兜底 /api/song/url 才开始，累计最坏十几秒。
     // 并发启动后总耗时接近 max 而非 sum，而接受顺序保持与旧实现一致。
-    const lxPromise = this.resolveLxScript(query);
+    const lxPromise = this.resolveLxScript(query, signal);
     const vipPromise =
       query.source && isPlatformLoggedIn(src)
         ? this.resolveSinglePlatform(src, query, signal)
@@ -375,7 +381,10 @@ export class MultiSourceResolver {
     if (signal?.aborted) return null;
     if (secondary?.url) return remember(secondary);
 
-    return null;
+    // 其他路都没有结果：洛雪可能只是慢，把它等完（lxPromise 自带总时限）
+    const late = await lxPromise;
+    if (signal?.aborted) return null;
+    return late?.url ? remember(late) : null;
   }
 
   /**
@@ -469,79 +478,99 @@ export class MultiSourceResolver {
     }
   }
 
+  /** 上次成功的洛雪脚本，下次先问它 */
+  private lastGoodLxScript: string | null = null;
+
   /**
-   * 洛雪扩展脚本音源解析
+   * 洛雪扩展脚本音源解析：开着的脚本错开启动，谁先给出能听的链接就用谁。
    */
-  public async resolveLxScript(query: SongMetadataQuery): Promise<ResolvedAudioSource | null> {
+  public async resolveLxScript(
+    query: SongMetadataQuery,
+    signal?: AbortSignal
+  ): Promise<ResolvedAudioSource | null> {
     try {
-      const lxScripts = typeof window !== "undefined" ? getSourceConfigSnapshot().lxScripts : [];
-      const enabledScripts = lxScripts.filter((s) => s.enabled);
-      if (enabledScripts.length === 0) return null;
+      if (typeof window === "undefined") return null;
+      const config = getSourceConfigSnapshot();
+      if (config.sources.lx_custom?.enabled === false) return null;
+      const scripts = config.lxScripts.filter((script) => script.enabled);
+      if (scripts.length === 0) return null;
+      scripts.sort(
+        (a, b) => Number(b.id === this.lastGoodLxScript) - Number(a.id === this.lastGoodLxScript)
+      );
 
-      const platformToLX: Record<string, string> = {
-        kuwo: "kw",
-        kw: "kw",
-        kugou: "kg",
-        kg: "kg",
-        qq: "tx",
-        tx: "tx",
-        netease: "wy",
-        wy: "wy",
-      };
-      const targetPlatform = platformToLX[query.source || ""] || "wy";
-
-      const songObj: Song = {
+      const song: Song = {
         id: query.id || "",
         title: query.title,
         artist: query.artist || "",
         album: query.album || "",
-        duration: query.duration || 240,
-        cover: "/default-cover.svg",
-        source: targetPlatform as any,
-        audioUrl: "",
-        format: "mp3",
+        duration: query.duration || 0,
+        source: query.source || "",
       };
+      const preference = config.sources.lx_custom?.qualityPreference;
+      const quality = !preference || preference === "auto" ? "320k" : preference;
 
-      // 沙箱写 globalThis.lx，脚本之间**必须串行**，否则会互相覆盖运行环境。
-      // 串行 + 每次请求 8s 超时意味着 N 个脚本最坏 N×8s，这里用总预算封顶。
-      const deadline = Date.now() + PREFERRED_BUDGET_MS;
-      for (const script of enabledScripts) {
-        const remaining = deadline - Date.now();
-        if (remaining <= 0) {
-          console.warn(
-            `[MultiSourceResolver] LX script budget exhausted (${PREFERRED_BUDGET_MS}ms), ` +
-              `${enabledScripts.length} enabled script(s) not tried`
-          );
-          break;
-        }
-        try {
-          const lxUrlResult = await Promise.race([
-            LXRunner.getMusicUrl(script, songObj, "320k"),
-            new Promise<null>((resolve) => setTimeout(() => resolve(null), remaining)),
-          ]);
-          if (
-            lxUrlResult?.url &&
-            lxUrlResult.url.startsWith("http") &&
-            (await this.validateStream(lxUrlResult.url))
-          ) {
-            return {
-              url: lxUrlResult.url,
-              source: "lx_custom",
-              quality: (lxUrlResult.quality as any) || "lossless",
-              format: lxUrlResult.url.includes(".flac") ? "flac" : "mp3",
-              bitrate: 320000,
-              isTrial: false,
-              name: `${query.title || "未知曲目"} (${script.name})`,
-            };
-          }
-        } catch {
-          // 单个脚本抛错继续试下一个（总预算见 deadline）
-        }
+      const race = (candidate: Song, raceSignal: AbortSignal) =>
+        raceStaggered(
+          scripts.map((script) => async (taskSignal: AbortSignal) => {
+            const found = await LXRunner.getMusicUrl(script, candidate, quality, taskSignal);
+            return found?.url?.startsWith("http") ? { script, found } : null;
+          }),
+          LX_STAGGER_MS,
+          raceSignal
+        );
+
+      const timeout = AbortSignal.timeout(LX_BUDGET_MS);
+      const limited = signal ? AbortSignal.any([signal, timeout]) : timeout;
+      let winner = parseLxSongRef(song.id, song.source) ? await race(song, limited) : null;
+      if (!winner && !limited.aborted) {
+        // 这个平台没有，换个平台找同一首歌
+        const twin = await this.findLxTwin(scripts[0], song, limited);
+        if (twin) winner = await race(twin, limited);
       }
+      if (!winner) return null;
+
+      this.lastGoodLxScript = winner.script.id;
+      const { url, quality: actual = quality } = winner.found;
+      const lossless = actual.startsWith("flac");
+      return {
+        url,
+        source: "lx_custom",
+        quality:
+          actual === "flac24bit"
+            ? "hires"
+            : lossless
+              ? "lossless"
+              : actual === "128k"
+                ? "standard"
+                : "high",
+        format: lossless ? "flac" : "mp3",
+        bitrate: actual === "128k" ? 128000 : lossless ? 999000 : 320000,
+        isTrial: false,
+        name: `${query.title || "未知曲目"} (${winner.script.name})`,
+      };
     } catch {
       // 洛雪链路整体失败时回落到平台竞速与兜底分支
+      return null;
     }
-    return null;
+  }
+
+  private async findLxTwin(
+    script: Parameters<typeof LXRunner.search>[0],
+    song: Song,
+    signal: AbortSignal
+  ): Promise<Song | null> {
+    if (!song.title) return null;
+    const keyword = `${song.title} ${song.artist}`.trim();
+    const candidates = (await LXRunner.search(script, keyword, 1, 30, signal)) ?? [];
+    const own = parseLxSongRef(song.id, song.source)?.platform;
+    return (
+      candidates.find(
+        (item) =>
+          parseLxSongRef(item.id, item.source)?.platform !== own &&
+          calculateMatchScore(song.title, song.artist, item.title, item.artist) >= LX_MATCH_SCORE &&
+          (!song.duration || !item.duration || Math.abs(song.duration - item.duration) <= 8)
+      ) ?? null
+    );
   }
 
   /**
@@ -846,7 +875,13 @@ export class MultiSourceResolver {
           lastUpdated: Date.now(),
           supportedActions: ["search" as const],
         };
-        const lxSongs = await LXRunner.search(activeScript, keywords.trim(), 1, 100);
+        const lxSongs = await LXRunner.search(
+          activeScript,
+          keywords.trim(),
+          1,
+          100,
+          options?.signal
+        );
         successfulProviderCount += 1;
         setStatus("lx_custom", "ok", lxSongs.length);
         return { key: "lx_custom" as MusicSourceId, songs: lxSongs };
@@ -1169,7 +1204,12 @@ export class MultiSourceResolver {
 
     const numericId = songId ? songId.replace(/^[a-zA-Z_-]+/, "") : "";
     // 本地歌曲的 id 是应用内部编号，不能当作平台歌曲 id 去查歌词。
-    const effectiveId = effectiveSource === "local" ? "" : numericId || songId;
+    let effectiveId = effectiveSource === "local" ? "" : numericId || songId;
+    if (effectiveSource === "lx_custom") {
+      // 歌词接口的 id 只认网易云编号，别的平台按歌名歌手找
+      const ref = parseLxSongRef(songId, effectiveSource);
+      effectiveId = ref?.platform === "wy" ? ref.id : "";
+    }
     const durationParam = query?.duration ? `&duration=${Math.round(query.duration)}` : "";
 
     try {

@@ -4,6 +4,15 @@ import { useState, useCallback } from "react";
 import { sheetStyles } from "@/components/paper/SideSheet";
 import { useSourceConfigStore } from "@/store/sourceConfigStore";
 import { useLiveStoreValue } from "@/hooks/useLiveStoreValue";
+import {
+  checkLxScript,
+  checkLxScripts,
+  useLxScriptChecks,
+  type LxScriptCheckState,
+} from "@/hooks/useLxScriptChecks";
+import { closeLxScriptHost } from "@/lib/sources/lx/scriptHost";
+import { parseLxScriptMeta } from "@/lib/sources/lx/scriptMeta";
+import { LX_PLATFORM_LABELS } from "@/lib/sources/lx/protocol";
 import { LXRunner } from "@/lib/sources/lxRunner";
 import { ErrorBanner } from "@/components/ui/settings";
 import { EmptyState } from "@/components/shared/Glass/EmptyState";
@@ -19,6 +28,9 @@ interface LxScriptsTabProps {
   onRetry?: () => void;
 }
 
+/** 还没保存的脚本试运行时用的临时编号 */
+const DRAFT_SCRIPT_KEY = "draft";
+
 export function LxScriptsTab({ loading, error, onRetry }: LxScriptsTabProps = {}) {
   // 逐个订阅本组件用到的动作；动作是稳定引用。
   const addLXScript = useSourceConfigStore((state) => state.addLXScript);
@@ -26,6 +38,23 @@ export function LxScriptsTab({ loading, error, onRetry }: LxScriptsTabProps = {}
   const toggleLXScript = useSourceConfigStore((state) => state.toggleLXScript);
   // 脚本列表用 SSR-live 选择器读「此刻」的 store（S6-10b，理由同 BackupTab）。
   const lxScripts = useLiveStoreValue(useSourceConfigStore, (state) => state.lxScripts);
+
+  const checks = useLxScriptChecks();
+  const [isCheckingAll, setIsCheckingAll] = useState(false);
+  const handleCheckAll = useCallback(async () => {
+    setIsCheckingAll(true);
+    await checkLxScripts(lxScripts);
+    setIsCheckingAll(false);
+  }, [lxScripts]);
+
+  // 全部试完后，一次把能用的打开、用不了的关掉
+  const checkedAll =
+    !isCheckingAll &&
+    lxScripts.length > 0 &&
+    lxScripts.every((script) => checks[script.id]?.result && !checks[script.id].running);
+  const isWorking = (id: string) => Boolean(checks[id]?.result?.success);
+  const workingCount = lxScripts.filter((script) => isWorking(script.id)).length;
+  const needsSwitch = lxScripts.filter((script) => script.enabled !== isWorking(script.id));
 
   // New script modal form state
   const [showAddScript, setShowAddScript] = useState(false);
@@ -64,7 +93,11 @@ export function LxScriptsTab({ loading, error, onRetry }: LxScriptsTabProps = {}
       }
     }
 
-    const res = await LXRunner.testScript(codeToTest);
+    const meta = parseLxScriptMeta(codeToTest);
+    setNewScriptName((name) => name || meta.name);
+    setNewScriptAuthor((author) => author || meta.author);
+    const res = await LXRunner.checkScript(DRAFT_SCRIPT_KEY, codeToTest);
+    closeLxScriptHost(DRAFT_SCRIPT_KEY);
     setTestResult(res);
     setIsTestingScript(false);
   }, [newScriptCode, newScriptUrl]);
@@ -72,11 +105,12 @@ export function LxScriptsTab({ loading, error, onRetry }: LxScriptsTabProps = {}
   // Add new script
   const handleSaveNewScript = useCallback(() => {
     if (!newScriptName.trim()) return;
+    const meta = parseLxScriptMeta(newScriptCode);
     addLXScript({
       name: newScriptName.trim(),
-      author: newScriptAuthor.trim() || "自定义开发者",
-      version: "1.0.0",
-      description: newScriptUrl ? `订阅源: ${newScriptUrl}` : "本地自定义扩展脚本",
+      author: newScriptAuthor.trim() || "没有写作者",
+      version: meta.version || "1.0.0",
+      description: meta.description || (newScriptUrl ? `来自 ${newScriptUrl}` : "自己添加的脚本"),
       scriptUrl: newScriptUrl.trim() || undefined,
       scriptContent: newScriptCode.trim() || undefined,
       enabled: true,
@@ -104,7 +138,7 @@ export function LxScriptsTab({ loading, error, onRetry }: LxScriptsTabProps = {}
             </h3>
             <p className="text-body text-fg-tertiary mt-0.5">洛雪音乐的自定义源可以直接拿来用</p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {/* 走外壳的 onRetry（即 runSourceSync）：加载态与失败横幅都由外壳统一管理，
                 这里不再自行 alert——一是 alert 会阻塞界面，二是失败已经被上方横幅说清楚了。
                 同步成功的反馈是列表/计数随之更新。 */}
@@ -117,11 +151,37 @@ export function LxScriptsTab({ loading, error, onRetry }: LxScriptsTabProps = {}
               重新读取自带脚本
             </Button>
 
+            <Button
+              variant="secondary"
+              onClick={handleCheckAll}
+              disabled={loading || isCheckingAll || lxScripts.length === 0}
+            >
+              {isCheckingAll ? "正在试" : "全部试一遍"}
+            </Button>
+
             <Button variant="primary" onClick={() => setShowAddScript(true)}>
               添加脚本
             </Button>
           </div>
         </div>
+
+        {checkedAll && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+            <p className="text-body text-fg" role="status">
+              {workingCount > 0
+                ? `试完了，${workingCount} 个能用，${lxScripts.length - workingCount} 个连不上`
+                : "试完了，现在一个都连不上，换个时间再试，或者添加新的脚本"}
+            </p>
+            {workingCount > 0 && needsSwitch.length > 0 && (
+              <Button
+                variant="primary"
+                onClick={() => needsSwitch.forEach((script) => toggleLXScript(script.id))}
+              >
+                只开能用的 {workingCount} 个
+              </Button>
+            )}
+          </div>
+        )}
 
         {/* Script Add Modal */}
         {showAddScript && (
@@ -228,7 +288,9 @@ export function LxScriptsTab({ loading, error, onRetry }: LxScriptsTabProps = {}
                         <span className="break-words text-subhead font-semibold text-fg">
                           {script.name}
                         </span>
-                        <span className="text-body text-fg-secondary">v{script.version}</span>
+                        <span className="text-body text-fg-secondary">
+                          {/^\d/.test(script.version) ? `v${script.version}` : script.version}
+                        </span>
                         <span className="break-words text-body text-fg-tertiary">
                           {script.author}
                         </span>
@@ -236,9 +298,18 @@ export function LxScriptsTab({ loading, error, onRetry }: LxScriptsTabProps = {}
                       <p className="mt-1 break-words text-body text-fg-secondary">
                         {script.description}
                       </p>
+                      <ScriptCheckLine check={checks[script.id]} />
                     </div>
 
                     <div className="flex shrink-0 items-center justify-end gap-3">
+                      <Button
+                        variant="secondary"
+                        onClick={() => void checkLxScript(script)}
+                        disabled={checks[script.id]?.running}
+                        aria-label={`试连接 ${script.name}`}
+                      >
+                        {checks[script.id]?.running ? "正在试" : "试连接"}
+                      </Button>
                       <button
                         type="button"
                         role="switch"
@@ -263,5 +334,29 @@ export function LxScriptsTab({ loading, error, onRetry }: LxScriptsTabProps = {}
         )}
       </div>
     </>
+  );
+}
+
+/** 一行说清这个脚本现在能不能用，哪个平台能用、不能用的原因是什么 */
+function ScriptCheckLine({ check }: { check: LxScriptCheckState | undefined }) {
+  if (!check?.result) return null;
+  const { success, message, platforms } = check.result;
+  const failed = platforms.filter((item) => !item.ok);
+  return (
+    <div className="mt-1 text-body" role="status">
+      <p className={success ? "text-success" : "text-danger"}>{message}</p>
+      {failed.length > 0 && (
+        <details className="mt-1 text-fg-tertiary">
+          <summary className="cursor-pointer py-1">{failed.length} 个平台没连上</summary>
+          <ul className="space-y-1 pt-1">
+            {failed.map((item) => (
+              <li key={item.platform} className="break-words">
+                {LX_PLATFORM_LABELS[item.platform]}：{item.message}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
   );
 }

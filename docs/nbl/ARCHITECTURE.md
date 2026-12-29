@@ -133,6 +133,14 @@ src/
 
 ---
 
+### 洛雪（LX Music）自定义源
+
+- 每个脚本跑在自己的后台线程（`src/lib/sources/lx/lxScript.worker.ts`），线程里没有网络、存储和页面数据；接口对齐洛雪桌面版 2.0.0（`session.ts`、`lxUtils.ts`）。
+- 脚本的 `lx.request` 经 `/api/sources/lx/request` 代发，同一瞬间的请求合成一批；每一跳都检查地址，不许访问本机和内网。代理软件给出 198.18.x.x 时，用加密 DNS 查真实地址再判断（`src/lib/audio/publicDns.ts`）。
+- 脚本只负责「编号换链接」，搜歌走 `/api/sources/lx/search`。歌曲 id 写成 `lx:平台:编号`，存盘后仍知道编号属于哪个平台。
+- 放歌时开着的脚本错开启动、谁先给出能听的链接用谁；平台拿不到时换平台找歌名歌手都一致的同一首。
+- 用户导入的脚本（`src/data/lx_sources/import_*`）常带作者密钥，只留在本机，不提交。
+
 ## 4. Store 架构
 
 ### 4.1 Store 分类

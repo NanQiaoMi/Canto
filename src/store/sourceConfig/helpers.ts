@@ -285,5 +285,5 @@ export interface RawBuiltinSource {
   version: string;
   description: string;
   author: string;
-  content?: string;
+  defaultEnabled?: boolean;
 }

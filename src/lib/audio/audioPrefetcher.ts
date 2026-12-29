@@ -5,6 +5,7 @@
  * to eliminate track switching latency and enable zero-delay (< 10ms) playback.
  */
 
+import { keepSongSource } from "@/lib/sources/lx/songId";
 import { MultiSourceResolver } from "@/services/MultiSourceResolver";
 import { Song } from "@/types/song";
 import { patchQueueSongAudio } from "@/store/actions/queueActions";
@@ -84,14 +85,15 @@ class AudioPrefetcher {
 
       throwIfAborted(options.signal);
       if (resolved && resolved.url) {
+        const source = keepSongSource(song.source, resolved.source);
         this.prefetchCache.set(song.id, {
           url: resolved.url,
-          source: resolved.source,
+          source,
           quality: resolved.quality,
         });
 
         // Update queueStore with resolved audioUrl for instant switch
-        patchQueueSongAudio(song.id, { audioUrl: resolved.url, source: resolved.source });
+        patchQueueSongAudio(song.id, { audioUrl: resolved.url, source });
 
         // Preheat HTML5 audio element
         this.preheatAudio(song.id, resolved.url);

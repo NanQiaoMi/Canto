@@ -42,6 +42,7 @@ import {
   DEFAULT_BACKGROUND_CACHE_MIN_BUFFER_SECONDS,
 } from "@/lib/audio/backgroundCacheScheduler";
 import { audioPrefetcher } from "@/lib/audio/audioPrefetcher";
+import { keepSongSource } from "@/lib/sources/lx/songId";
 import { BlobUrlRegistry } from "@/services/BlobUrlRegistry";
 import { isPlatformLoggedIn, PlatformType } from "@/store/userAccountStore";
 import { usePlaybackRuntimeStore } from "@/store/playbackRuntimeStore";
@@ -569,7 +570,7 @@ const attachListeners = (
               currentAudioUrlRef.current = streamUrl;
               // 直接修改对象属性而不创建新引用，避免触发 Playback Effect 重执行导致状态重置
               currentSong.audioUrl = rescued.url;
-              currentSong.source = rescued.source;
+              currentSong.source = keepSongSource(currentSong.source, rescued.source);
               loadedSongIdRef.current = getPlaybackSongIdentity(currentSong);
               loadedSongSourceKeyRef.current = `${currentSong.source || ""}\u0000${currentSong.audioUrl || ""}`;
               useAudioStore.setState({ error: null });
@@ -912,7 +913,7 @@ const attachListeners = (
             currentAudioUrlRef.current = streamUrl;
             // 直接修改属性而不创建新引用，避免触发 Playback Effect 级联重置
             currentSong.audioUrl = rescued.url;
-            currentSong.source = rescued.source;
+            currentSong.source = keepSongSource(currentSong.source, rescued.source);
             loadedSongIdRef.current = getPlaybackSongIdentity(currentSong);
             loadedSongSourceKeyRef.current = `${currentSong.source || ""}\u0000${currentSong.audioUrl || ""}`;
             useAudioStore.setState({ error: null });
@@ -1128,7 +1129,7 @@ export const useAudioPlayer = () => {
               audio.src = streamUrl;
               currentAudioUrlRef.current = streamUrl;
               currentSong.audioUrl = rescued.url;
-              currentSong.source = rescued.source;
+              currentSong.source = keepSongSource(currentSong.source, rescued.source);
               loadedSongIdRef.current = getPlaybackSongIdentity(currentSong);
               loadedSongSourceKeyRef.current = `${currentSong.source || ""}\u0000${currentSong.audioUrl || ""}`;
               useAudioStore.setState({ error: null });
@@ -1556,7 +1557,8 @@ export const useAudioPlayer = () => {
               showToast(`⚡ 正在通过音源引擎嗅探直链: 《${currentSong.title}》...`, "info", 2000);
               audioUrl = firstSound.url;
               currentSong.audioUrl = firstSound.url;
-              if (resolvedSource) currentSong.source = resolvedSource;
+              if (resolvedSource)
+                currentSong.source = keepSongSource(currentSong.source, resolvedSource);
             }
           } else {
             audioUrl = firstSound.url;
