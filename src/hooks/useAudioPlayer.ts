@@ -98,6 +98,9 @@ const currentSourceCleanupRef: { current: (() => void) | null } = { current: nul
 const isPlayingRef: { current: boolean } = { current: false };
 const currentSongIdRef: { current: string | null } = { current: null };
 const loadedSongIdRef: { current: string | null } = { current: null };
+// 打开页面后第一首要加载的歌，就是上次停下的那首。它出声之前，进度留在上次的位置。
+const resumeSongIdRef: { current: string | null } = { current: null };
+const hasPlayedRef: { current: boolean } = { current: false };
 const loadedSongSourceKeyRef: { current: string | null } = { current: null };
 const lastToastSongIdRef: { current: string | null } = { current: null };
 // 最近一次播放尝试的 signal：监听器里的抢救/兜底/后台缓存/预取复用它，
@@ -708,6 +711,7 @@ const attachListeners = (
     }
     stutterRetryCountRef.current = 0;
 
+    hasPlayedRef.current = true;
     setConfirmedPlaybackState(true, false);
     syncPersistedPlaybackProgress(audio);
     // 仅在切歌或新曲目初次播放成功时弹出 Toast 提示（杜绝快进/倒退/拖动进度条 seek 时重复刷屏）
@@ -1262,7 +1266,9 @@ export const useAudioPlayer = () => {
       useAudioStore.setState({ duration: audio.duration });
       usePlayerStore.setState({ duration: audio.duration });
     }
+    // 还没有文件时 audio.currentTime 只是个 0，写进去会把上次停下的位置冲掉
     if (
+      audio.readyState >= HTMLMediaElement.HAVE_METADATA &&
       audio.currentTime !== undefined &&
       !isNaN(audio.currentTime) &&
       Number.isFinite(audio.currentTime)
@@ -1279,7 +1285,9 @@ export const useAudioPlayer = () => {
       }
       playbackClock.handleVisibilityChange();
       const activeAudio = audioElementRef.current;
-      if (activeAudio) syncPersistedPlaybackProgress(activeAudio);
+      if (activeAudio && activeAudio.readyState >= HTMLMediaElement.HAVE_METADATA) {
+        syncPersistedPlaybackProgress(activeAudio);
+      }
     };
     document.addEventListener("visibilitychange", handleVisiblePlaybackResync);
 
@@ -1378,6 +1386,8 @@ export const useAudioPlayer = () => {
       }
 
       const previousSongId = currentSongIdRef.current;
+      resumeSongIdRef.current ??= songId;
+      const isResuming = !hasPlayedRef.current && resumeSongIdRef.current === songId;
       // 同一首歌换音源重新加载，仍算同一次播放。
       if (previousSongId !== songId) finishListening();
       currentSongIdRef.current = songId;
@@ -1418,11 +1428,14 @@ export const useAudioPlayer = () => {
           waitingTimeoutRef.current = null;
         }
         stutterRetryCountRef.current = 0;
-        // 时长也清掉：新文件读到之前（或者读不出来时）用曲库里记的，不留上一首的
-        useAudioStore.setState({ currentTime: 0, duration: 0 });
-        usePlayerStore.setState({ currentTime: 0, duration: 0 });
-        if (audio) {
-          audio.currentTime = 0;
+        // 接着上次的位置放：进度不动，读到文件后由 onLoadedMetadata 跳过去。
+        // 其余情况从头放，时长也清掉：新文件读到之前（或者读不出来时）用曲库里记的，不留上一首的
+        if (!isResuming) {
+          useAudioStore.setState({ currentTime: 0, duration: 0 });
+          usePlayerStore.setState({ currentTime: 0, duration: 0 });
+          if (audio) {
+            audio.currentTime = 0;
+          }
         }
       }
 

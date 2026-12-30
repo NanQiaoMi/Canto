@@ -33,7 +33,6 @@ beforeEach(() => {
   performance.clearMarks();
   useAudioStore.setState({
     currentTime: 0,
-    persistedCurrentTime: 0,
     duration: 0,
     isPlaying: false,
   });

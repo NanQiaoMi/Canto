@@ -28,7 +28,6 @@ export type HeadphonePreset =
 export interface PlaybackSliceState {
   isPlaying: boolean;
   currentTime: number;
-  persistedCurrentTime: number; // 磁盘持久化快照（写盘节流由 storage 层统一处理）
   duration: number;
   loopMode: LoopMode;
   currentSong: Song | null;
@@ -63,7 +62,6 @@ export interface PlaybackSliceState {
   playQueue: (songs: Song[], startIndex?: number) => void;
   appendSongsAndPlay: (songs: Song[]) => void;
   seekTo: (time: number) => void;
-  flushProgressToStorage: () => void;
 
   setFadeInDuration: (duration: number) => void;
   setFadeOutDuration: (duration: number) => void;

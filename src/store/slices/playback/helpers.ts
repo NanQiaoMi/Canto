@@ -55,7 +55,6 @@ export const createTrackStartState = (
 ): Partial<PlaybackSliceState> => ({
   currentSong: song,
   currentTime: 0,
-  persistedCurrentTime: 0,
   isPlaying: false,
   isLoading: true,
   error: null,

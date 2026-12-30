@@ -257,7 +257,6 @@ describe("audioStore playback sync", () => {
     // 拖动进度条触发立即同步
     store.seekTo(30.0);
     expect(useAudioStore.getState().currentTime).toBe(30.0);
-    expect(useAudioStore.getState().persistedCurrentTime).toBe(30.0);
   });
 
   it("exposes no queue/currentIndex mirror or compatibility setters", () => {

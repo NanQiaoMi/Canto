@@ -195,6 +195,72 @@ it("换到读不出来的歌，不留着上一首的时长", async () => {
   expect(player.usePlayerStore.getState().duration).toBe(0);
 });
 
+describe("重新打开后接着上次的位置放", () => {
+  const reopen = async (seconds: number) => {
+    localStorage.setItem(
+      "audio-store-v4",
+      JSON.stringify({
+        state: { currentSong: A, currentTime: seconds, duration: DURATION },
+        version: 0,
+      })
+    );
+    localStorage.setItem("player-store", JSON.stringify({ state: { currentSong: A }, version: 0 }));
+    localStorage.setItem(
+      "queue-store-v5",
+      JSON.stringify({ state: { queue: [A, B], currentIndex: 0 }, version: 0 })
+    );
+    // 真实的 audio 没有文件时 readyState 是 0，load 之后才读到时长
+    class LazyAudio extends FakeAudio {
+      constructor() {
+        super();
+        this.readyState = 0;
+        this.duration = NaN;
+      }
+      load() {
+        super.load();
+        this.readyState = 4;
+        this.duration = DURATION;
+        this.dispatchEvent(new Event("loadedmetadata"));
+      }
+    }
+    vi.stubGlobal("Audio", LazyAudio);
+    const player = await setup();
+    const { hydrateStores } = await import("@/lib/bootstrapStores");
+    await act(
+      async () =>
+        void (await hydrateStores({ owners: ["playerStore", "queueStore", "audioStore"] }))
+    );
+    await act(async () => void (await vi.advanceTimersByTimeAsync(3000)));
+    return player;
+  };
+  const saved = () => JSON.parse(localStorage.getItem("audio-store-v4")!).state.currentTime;
+
+  it("打开时停在上次的位置，不出声；点播放从那里接着放，边放边记", async () => {
+    const player = await reopen(103);
+    const audio = FakeAudio.created[0];
+    expect(audio.paused).toBe(true);
+    expect(audio.currentTime).toBe(103);
+    expect(player.usePlayerStore.getState().currentTime).toBe(103);
+    expect(saved()).toBe(103);
+
+    await player.toggle();
+    expect(audio.paused).toBe(false);
+    expect(audio.currentTime).toBe(103);
+    await player.play(10);
+    expect(saved()).toBeGreaterThan(108);
+  });
+
+  it("换一首从头放，再换回来也从头放", async () => {
+    const player = await reopen(103);
+    const audio = FakeAudio.created[0];
+    await player.start([A, B], 1);
+    expect(audio.currentTime).toBe(0);
+    await player.play(5);
+    await player.start([A, B], 0);
+    expect(audio.currentTime).toBe(0);
+  });
+});
+
 describe("不开面板时的播放记录", () => {
   it("排行、听歌时长、歌手/专辑/歌曲成就都有数据，一次播放只记一次", async () => {
     const player = await setup();
