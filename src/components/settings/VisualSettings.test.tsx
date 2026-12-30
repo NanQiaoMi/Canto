@@ -38,6 +38,8 @@ describe("VisualSettingsPanel", () => {
     expect(html).toContain(`每秒最多 ${CAPPED_FPS} 帧`);
     expect(html).toMatch(/aria-label="用均衡" aria-pressed="true"/);
     expect(html).toContain("先画粗一点");
+    // 旧界面的磨砂、阴影调了没有变化，不摆出来
+    expect(html).not.toMatch(/磨砂|阴影|立体感|恢复默认/);
 
     act(() => {
       root.unmount();

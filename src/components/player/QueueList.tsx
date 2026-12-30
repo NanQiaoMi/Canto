@@ -1,6 +1,7 @@
 "use client";
 
 import React, { memo, useCallback } from "react";
+import { albumBeside } from "@/lib/library/albumName";
 import { SongRow, Word, formatArtist } from "@/components/paper/SideSheet";
 import type { VirtualListHandle } from "@/components/shared/Glass/VirtualList";
 import { featureFlags } from "@/lib/perf/featureFlags";
@@ -26,7 +27,9 @@ interface RowActions {
 }
 
 const noteOf = (song: Song) =>
-  song.album ? `${formatArtist(song.artist)}，《${song.album}》` : formatArtist(song.artist);
+  albumBeside(song)
+    ? `${formatArtist(song.artist)}，《${albumBeside(song)}》`
+    : formatArtist(song.artist);
 
 /** 单独 memo：滚动和拖动时只画变了的几行 */
 const QueueRow = memo(function QueueRow({

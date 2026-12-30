@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { matchPlaylist, parsePlaylistFile } from "@/lib/library/playlistImport";
 import { evaluateSmartPlaylistRules } from "@/lib/smart-playlist/ruleEngine";
 import { Song } from "@/types/song";
 import { useQueueStore } from "./queueStore";
@@ -7,14 +8,10 @@ import { useStatsAchievementsStore } from "./statsAchievementsStore";
 
 import {
   DEFAULT_SMART_PLAYLISTS,
-  findMatchingSong,
   generateM3U,
   generatePLS,
   generateWPL,
   generateXSPF,
-  parseM3UExtInfo,
-  parseXmlAttribute,
-  parseXmlValue,
   withSongCount,
   type PlaylistExportFormat,
   type SmartPlaylist,
@@ -215,56 +212,8 @@ export const useSmartPlaylistStore = create<SmartPlaylistState>()(
         return generateM3U(songs);
       },
 
-      importPlaylist: (content, format, allSongs) => {
-        const matchedSongs: Song[] = [];
-        const lines = content
-          .split(/\r?\n/)
-          .map((line) => line.trim())
-          .filter(Boolean);
-
-        const pushMatch = (song: Song | undefined) => {
-          if (song && !matchedSongs.some((matched) => matched.id === song.id)) {
-            matchedSongs.push(song);
-          }
-        };
-
-        for (let i = 0; i < lines.length; i++) {
-          const line = lines[i];
-
-          if ((format === "m3u" || format === "m3u8") && line.startsWith("#")) {
-            const label = parseM3UExtInfo(line);
-            if (label) pushMatch(findMatchingSong(label, allSongs));
-            continue;
-          }
-
-          if (
-            format === "pls" &&
-            (line.startsWith("Title") || line.startsWith("File")) &&
-            line.includes("=")
-          ) {
-            const value = line.slice(line.indexOf("=") + 1);
-            pushMatch(findMatchingSong(value, allSongs));
-            continue;
-          }
-
-          if (format === "xspf") {
-            const value = parseXmlValue(line, "title") || parseXmlValue(line, "location");
-            if (value) pushMatch(findMatchingSong(value, allSongs));
-            continue;
-          }
-
-          if (format === "wpl" && line.includes("<media")) {
-            const value = parseXmlAttribute(line, "title") || parseXmlAttribute(line, "src");
-            if (value) pushMatch(findMatchingSong(value, allSongs));
-            continue;
-          }
-
-          if (line.startsWith("#") || line.startsWith("<") || line.includes("=")) continue;
-          pushMatch(findMatchingSong(line, allSongs));
-        }
-
-        return matchedSongs;
-      },
+      importPlaylist: (content, format, allSongs) =>
+        matchPlaylist(parsePlaylistFile(content, format), allSongs).songs,
 
       getDefaultSmartPlaylists: () => DEFAULT_SMART_PLAYLISTS,
 

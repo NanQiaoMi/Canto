@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { albumBeside } from "@/lib/library/albumName";
 import { SideSheet, SongRow, formatArtist, sheetStyles } from "@/components/paper/SideSheet";
 import { buildJournalSongRows } from "@/lib/journal/listeningJournal";
 import { listenedText, timeText } from "@/lib/stats/report";
@@ -74,7 +75,7 @@ export function JournalDayPanel({ isOpen, onClose }: JournalDayPanelProps) {
             noCover
             number={index + 1}
             title={song.title}
-            note={[formatArtist(song.artist), song.album, song.missing && "已经不在曲库里"]
+            note={[formatArtist(song.artist), albumBeside(song), song.missing && "已经不在曲库里"]
               .filter(Boolean)
               .join("，")}
             meta={`${song.playCount} 次，${timeText(song.totalMinutes * 60)}`}

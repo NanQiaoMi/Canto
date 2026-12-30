@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState, useEffect, useCallback, useLayoutEffect, useRef } from "react";
+import { albumBeside } from "@/lib/library/albumName";
 import { Waiting } from "@/components/paper/Waiting";
 import { TextTabs } from "@/components/library/hub/TextTabs";
 import { EngravedDisc } from "@/components/paper/EngravedDisc";
@@ -349,7 +350,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                   <PickTitle text={heroSong.title} />
                   <p className={styles.artist}>
                     {formatArtist(heroSong.artist)}
-                    {heroSong.album && `，《${heroSong.album}》`}
+                    {albumBeside(heroSong) && `，《${albumBeside(heroSong)}》`}
                     {renderSource(heroSong)}
                   </p>
                   {reasonsOf(heroSong.id)[0] && (

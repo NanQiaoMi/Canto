@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import { albumBeside } from "@/lib/library/albumName";
 import { formatArtist } from "@/lib/library/artistName";
 import Link from "next/link";
 import { EngravedDisc } from "@/components/paper/EngravedDisc";
@@ -93,7 +94,7 @@ export function PlayerStage() {
           {song ? (
             <>
               <p>{formatArtist(song.artist)}</p>
-              {song.album && <p className={styles.album}>{song.album}</p>}
+              {albumBeside(song) && <p className={styles.album}>{albumBeside(song)}</p>}
               <AppleAudioSourceIndicator className={styles.quality} />
             </>
           ) : (

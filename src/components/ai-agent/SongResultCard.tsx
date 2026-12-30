@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { albumBeside } from "@/lib/library/albumName";
 import { SongRow, Word, formatArtist } from "@/components/paper/SideSheet";
 import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import { useAudioStore } from "@/store/audioStore";
@@ -58,7 +59,7 @@ export const SongResultCard: React.FC<SongResultCardProps> = React.memo(
         note={[
           result.isBestMatch && "最像的一首",
           formatArtist(song.artist),
-          song.album,
+          albumBeside(song),
           SOURCE_NAMES[song.source] || song.source || "网络",
           result.qualityLabel,
         ]

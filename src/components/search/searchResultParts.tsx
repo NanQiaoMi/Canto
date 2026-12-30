@@ -1,6 +1,7 @@
 "use client";
 
 import React, { memo } from "react";
+import { albumBeside } from "@/lib/library/albumName";
 import { Song } from "@/types/song";
 import { SongRow, Word, formatArtist, sheetStyles } from "@/components/paper/SideSheet";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
@@ -20,6 +21,7 @@ const SOURCE_LABEL_ALIASES: Record<string, string> = {
   migu: "咪咕",
   lx: "洛雪源",
   upload: "本地",
+  demo: "示例",
 };
 
 export function getSearchResultKey(song: Song, index: number): string {
@@ -187,7 +189,7 @@ function CompactActions({
 }
 
 const describeSong = (song: Song) =>
-  `${formatArtist(song.artist)}${song.album ? `，《${song.album}》` : ""}，${getSearchSourceLabel(song.source)}`;
+  `${formatArtist(song.artist)}${albumBeside(song) && `，《${albumBeside(song)}》`}，${getSearchSourceLabel(song.source)}`;
 
 /** 搜索面板里的一行 */
 export const CompactSearchResultRow = memo(function CompactSearchResultRow({

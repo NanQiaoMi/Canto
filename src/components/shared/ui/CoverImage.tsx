@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import type { HTMLAttributeReferrerPolicy } from "react";
+import { currentCover } from "@/lib/media/demoCovers";
 import { featureFlags } from "@/lib/perf/featureFlags";
 
 export const DEFAULT_COVER_SRC = "/default-cover.svg";
@@ -51,7 +52,7 @@ export function CoverImage({
   referrerPolicy = "no-referrer",
   blurDataURL,
 }: CoverImageProps) {
-  const finalSrc = cachedSrc || src || DEFAULT_COVER_SRC;
+  const finalSrc = currentCover(cachedSrc || src || DEFAULT_COVER_SRC);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const displaySrc = failedSrc === finalSrc ? DEFAULT_COVER_SRC : finalSrc;
   const enhanced = featureFlags.coverImageV2;

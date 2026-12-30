@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { albumBeside } from "@/lib/library/albumName";
 import { TextTabs } from "@/components/library/hub/TextTabs";
 import { EmptyNote } from "@/components/paper/EmptyArt";
 import { SideSheet, SongRow, Word, formatArtist, sheetStyles } from "@/components/paper/SideSheet";
@@ -133,7 +134,7 @@ export default function LyricsSearchPanel({ isOpen, onClose }: LyricsSearchPanel
       title={lyrics.title}
       note={
         formatArtist(lyrics.artist) +
-        (lyrics.album ? `，《${lyrics.album}》` : "") +
+        (albumBeside(lyrics) && `，《${albumBeside(lyrics)}》`) +
         (lyrics.source ? `，来自${lyrics.source}` : "") +
         (lyrics.score ? `，匹配度 ${lyrics.score}` : "")
       }

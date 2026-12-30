@@ -1,3 +1,5 @@
+export { decodeText as decodeCUE } from "@/lib/text/decodeText";
+
 export interface CUERem {
   title?: string;
   performer?: string;
@@ -40,18 +42,6 @@ export const parseCUEIndex = (indexStr: string): CUEIndex | null => {
     seconds: parseInt(match[3], 10),
     frames: parseInt(match[4], 10),
   };
-};
-
-/** CUE sheets carry no encoding; Chinese rips are usually GBK, newer ones UTF-8 or UTF-16. */
-export const decodeCUE = (bytes: ArrayBuffer): string => {
-  const head = new Uint8Array(bytes.slice(0, 2));
-  if (head[0] === 0xff && head[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
-  if (head[0] === 0xfe && head[1] === 0xff) return new TextDecoder("utf-16be").decode(bytes);
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    return new TextDecoder("gb18030").decode(bytes);
-  }
 };
 
 const unquote = (value: string): string => value.trim().replace(/^"(.*)"$/, "$1");

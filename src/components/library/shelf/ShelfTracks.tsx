@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { albumBeside } from "@/lib/library/albumName";
 import { formatArtist } from "@/lib/library/artistName";
 import { usePlaybackProgress } from "@/components/paper/PaperProgress";
 import { HeartMark } from "@/components/paper/HeartMark";
@@ -79,7 +80,9 @@ export function ShelfTracks({
   const longest = Math.max(1, ...songs.map(({ duration }) => duration || 0));
   const { song } = item;
   const note = song
-    ? [formatArtist(song.artist), song.album && `《${song.album}》`].filter(Boolean).join("，")
+    ? [formatArtist(song.artist), albumBeside(song) && `《${albumBeside(song)}》`]
+        .filter(Boolean)
+        .join("，")
     : `${status === "ready" ? songs.length : item.count} 首，${item.from}`;
 
   const rows = inRows(visible, columns);

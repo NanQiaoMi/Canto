@@ -1,4 +1,5 @@
 import { relayedCover } from "@/lib/media/coverRelay";
+import { currentCover } from "@/lib/media/demoCovers";
 import { createAudioWorker } from "@/lib/audio/workerCapabilities";
 import { COVER_SAMPLES, loudnessOf } from "@/lib/disc/engrave";
 import type { EngraveRequest, EngraveResponse, SpineArtRequest } from "@/lib/disc/engrave.worker";
@@ -148,8 +149,9 @@ function samplePixels(
 }
 
 /** 封面居中裁成正方形取样；图床不允许读像素时，改走本站的图片中转 */
-export async function readCover(cover: string | undefined): Promise<Uint8ClampedArray | null> {
-  if (!isRealCover(cover)) return null;
+export async function readCover(saved: string | undefined): Promise<Uint8ClampedArray | null> {
+  if (!isRealCover(saved)) return null;
+  const cover = currentCover(saved);
   const relay = relayedCover(cover);
   const image = (await loadImage(cover)) ?? (relay ? await loadImage(relay) : null);
   if (!image?.naturalWidth) return null;

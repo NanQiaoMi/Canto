@@ -60,6 +60,18 @@ const MOOD_NAMES: Record<string, string> = {
   melancholy: "忧伤",
 };
 
+const SECTION_NAMES = {
+  week: "最近 7 天",
+  recent: "最近 90 天",
+  clock: "听歌时段",
+  month: "最近 30 天",
+  genre: "流派",
+  quality: "音质",
+  mood: "情绪",
+  tools: "用过的工具",
+  days: "每天",
+};
+
 const playsText = (plays: number, minutes: number) =>
   plays ? `${plays} 次，${timeText(minutes * 60)}` : "没有听歌";
 /** 「每天」先列这么多，再多要点一下 */
@@ -71,20 +83,53 @@ const toItems = (counts: Record<string, number> | undefined, names: Record<strin
     .sort((a, b) => b[1] - a[1])
     .map(([key, value]) => ({ label: names[key] || key.toUpperCase(), value }));
 
-/** 细看：从前「统计」里的总览、分布和每天 */
+const hasCount = (counts: Record<string, number> | undefined) =>
+  Object.values(counts || {}).some((count) => count > 0);
+
+/** 细看：从前「统计」里的总览、分布和每天。没有数据的小节不摆出来，在最后合起来说一句 */
 export function StatsDetail() {
   const stats = useStatsAchievementsStore((state) => state.listeningStats);
+  const recent = useRecentPlays();
+  const lately = (days: number) =>
+    fillRecentDays(stats.dailyPlayData, days).some((day) => day.playCount > 0);
+  const has = {
+    week: lately(7),
+    recent: recent.totalPlayCount > 0,
+    clock: hasCount(stats.hourlyDistribution),
+    month: lately(30),
+    genre: (stats.genreDistribution || []).some(({ count }) => count > 0),
+    quality: hasCount(stats.audioQualityDistribution),
+    mood: hasCount(stats.moodDistribution),
+    tools: hasCount(stats.proToolsUsage),
+    days: (stats.dailyPlayData || []).length > 0,
+  };
+  const missing = (Object.keys(has) as (keyof typeof has)[])
+    .filter((key) => !has[key])
+    .map((key) => SECTION_NAMES[key]);
+
+  if (!stats.totalPlayCount && missing.length === Object.keys(has).length) {
+    return <EmptyNote art="rings" title="还没有记录" hint="放一首歌，这里就会从那天记起。" />;
+  }
   return (
-    <div className={styles.columns}>
-      <section>
-        <Overview stats={stats} />
-      </section>
-      <section>
-        <Insights stats={stats} />
-        <h3 className={sheetStyles.group}>每天</h3>
-        <History stats={stats} />
-      </section>
-    </div>
+    <>
+      <div className={styles.columns}>
+        <section>
+          <Overview stats={stats} recent={recent} hasWeek={has.week} />
+        </section>
+        <section>
+          <Insights stats={stats} has={has} />
+          {has.days && (
+            <>
+              <h3 className={sheetStyles.group}>每天</h3>
+              <History stats={stats} />
+            </>
+          )}
+        </section>
+      </div>
+      {missing.length > 0 && (
+        <p className="pb-10 text-soft">{missing.join("、")}还没有记录，有了就会列在这里。</p>
+      )}
+    </>
   );
 }
 
@@ -124,8 +169,15 @@ function useRecentPlays() {
   }, [eventsByDate, songs]);
 }
 
-function Overview({ stats }: { stats: ListeningStats }) {
-  const recent = useRecentPlays();
+function Overview({
+  stats,
+  recent,
+  hasWeek,
+}: {
+  stats: ListeningStats;
+  recent: ReturnType<typeof useRecentPlays>;
+  hasWeek: boolean;
+}) {
   const recentSummary = summarizeListeningStats({ ...stats, ...recent });
   const { explorationScore, replayScore } = recentSummary;
   const summary = { ...summarizeListeningStats(stats), explorationScore, replayScore };
@@ -144,21 +196,25 @@ function Overview({ stats }: { stats: ListeningStats }) {
         </div>
       </div>
 
-      <h3 className={sheetStyles.group}>最近 7 天</h3>
-      <p className="pb-3 text-soft">
-        放了 {week.totalPlays} 次，{listenedText(week.totalMinutes * 60)}
-      </p>
-      <StatColumns
-        items={week.days.map((day) => ({
-          label: shortDay(day.date),
-          value: day.playCount,
-          title: `${day.date}，${playsText(day.playCount, day.listenMinutes)}`,
-        }))}
-      />
-
-      <h3 className={sheetStyles.group}>最近 90 天</h3>
-      {hasRecent ? (
+      {hasWeek && (
         <>
+          <h3 className={sheetStyles.group}>最近 7 天</h3>
+          <p className="pb-3 text-soft">
+            放了 {week.totalPlays} 次，{listenedText(week.totalMinutes * 60)}
+          </p>
+          <StatColumns
+            items={week.days.map((day) => ({
+              label: shortDay(day.date),
+              value: day.playCount,
+              title: `${day.date}，${playsText(day.playCount, day.listenMinutes)}`,
+            }))}
+          />
+        </>
+      )}
+
+      {hasRecent && (
+        <>
+          <h3 className={sheetStyles.group}>最近 90 天</h3>
           <dl className="flex shrink-0 flex-wrap gap-x-14 gap-y-3 pb-4">
             {buildOverviewMetrics(recent)
               .filter((metric) => ["artists", "albums", "songs"].includes(metric.id))
@@ -182,8 +238,6 @@ function Overview({ stats }: { stats: ListeningStats }) {
           <Row label="反复听" note={recentSummary.metrics[2]?.hint} value={`${replayScore}%`} />
           <Row label="接下来可以" value={getListeningNextAction(summary)} />
         </>
-      ) : (
-        <EmptyNote art="rings" title="最近 90 天还没有记录" hint="放几首歌，这里就会算出来。" />
       )}
 
       <h3 className={sheetStyles.group}>习惯</h3>
@@ -192,10 +246,9 @@ function Overview({ stats }: { stats: ListeningStats }) {
         note={streak.lastActiveDate ? `最近一次是 ${streak.lastActiveDate}` : undefined}
         value={streak.bestDays > 0 && `最长 ${streak.bestDays} 天`}
       />
-      <Row
-        label="最常听的时候"
-        value={window.count > 0 ? `${window.label}，${window.count} 次` : "还没有"}
-      />
+      {window.count > 0 && (
+        <Row label="最常听的时候" value={`${window.label}，${window.count} 次`} />
+      )}
       <Row label="从头听到尾" value={`${summary.completionRate}%`} />
       {hasTrend && (
         <Row
@@ -207,35 +260,69 @@ function Overview({ stats }: { stats: ListeningStats }) {
   );
 }
 
-function Insights({ stats }: { stats: ListeningStats }) {
+function Insights({
+  stats,
+  has,
+}: {
+  stats: ListeningStats;
+  has: Record<"clock" | "month" | "genre" | "quality" | "mood" | "tools", boolean>;
+}) {
   const days = buildDailyHistory({
     dailyPlayData: fillRecentDays(stats.dailyPlayData, 30),
   }).reverse();
+  const bars = [
+    {
+      name: SECTION_NAMES.genre,
+      isShown: has.genre,
+      items: (stats.genreDistribution || []).map(({ genre, count }) => ({
+        label: genre,
+        value: count,
+      })),
+    },
+    {
+      name: SECTION_NAMES.quality,
+      isShown: has.quality,
+      items: toItems(stats.audioQualityDistribution, QUALITY_NAMES),
+    },
+    {
+      name: SECTION_NAMES.mood,
+      isShown: has.mood,
+      items: toItems(stats.moodDistribution, MOOD_NAMES),
+    },
+    {
+      name: SECTION_NAMES.tools,
+      isShown: has.tools,
+      items: toItems(stats.proToolsUsage, TOOL_NAMES),
+    },
+  ];
   return (
     <>
-      <h3 className={sheetStyles.group}>一天里什么时候听</h3>
-      <ListeningClock hourly={stats.hourlyDistribution || {}} />
-      <h3 className={sheetStyles.group}>最近 30 天</h3>
-      <StatColumns
-        items={days.map((day) => ({
-          label: shortDay(day.date),
-          value: day.playCount,
-          title: `${day.date}，${playsText(day.playCount, day.listenMinutes)}`,
-        }))}
-      />
-      <h3 className={sheetStyles.group}>流派</h3>
-      <StatBars
-        items={(stats.genreDistribution || []).map((item) => ({
-          label: item.genre,
-          value: item.count,
-        }))}
-      />
-      <h3 className={sheetStyles.group}>音质</h3>
-      <StatBars items={toItems(stats.audioQualityDistribution, QUALITY_NAMES)} />
-      <h3 className={sheetStyles.group}>情绪</h3>
-      <StatBars items={toItems(stats.moodDistribution, MOOD_NAMES)} />
-      <h3 className={sheetStyles.group}>用过的工具</h3>
-      <StatBars items={toItems(stats.proToolsUsage, TOOL_NAMES)} />
+      {has.clock && (
+        <>
+          <h3 className={sheetStyles.group}>一天里什么时候听</h3>
+          <ListeningClock hourly={stats.hourlyDistribution || {}} />
+        </>
+      )}
+      {has.month && (
+        <>
+          <h3 className={sheetStyles.group}>最近 30 天</h3>
+          <StatColumns
+            items={days.map((day) => ({
+              label: shortDay(day.date),
+              value: day.playCount,
+              title: `${day.date}，${playsText(day.playCount, day.listenMinutes)}`,
+            }))}
+          />
+        </>
+      )}
+      {bars
+        .filter(({ isShown }) => isShown)
+        .map(({ name, items }) => (
+          <React.Fragment key={name}>
+            <h3 className={sheetStyles.group}>{name}</h3>
+            <StatBars items={items} />
+          </React.Fragment>
+        ))}
     </>
   );
 }
@@ -319,9 +406,6 @@ function History({ stats }: { stats: ListeningStats }) {
   const [isAll, setAll] = useState(false);
   const days = buildDailyHistory(stats);
   const shown = isAll ? days : days.slice(0, FEW_DAYS);
-  if (days.length === 0) {
-    return <EmptyNote art="rings" title="还没有记录" hint="放一首歌，这里就会从那天记起。" />;
-  }
   return (
     <>
       {shown.map((day) => (

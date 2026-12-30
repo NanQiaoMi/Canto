@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { albumBeside } from "@/lib/library/albumName";
 import { formatArtist } from "@/lib/library/artistName";
 import { Check, Download, Ellipsis, ListPlus, Pencil, Play, Trash2 } from "lucide-react";
 import { Song } from "@/types/song";
@@ -91,7 +92,7 @@ export const LibrarySongRow = React.memo(function LibrarySongRow({
           {note && `，${note}`}
         </p>
       </div>
-      <span className={`${styles.soft} ${styles.album}`}>{song.album}</span>
+      <span className={`${styles.soft} ${styles.album}`}>{albumBeside(song)}</span>
       <span className={`${styles.soft} ${styles.time}`}>{formatSearchDuration(song.duration)}</span>
       {!isPicking && (
         <>

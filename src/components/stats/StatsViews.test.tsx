@@ -71,8 +71,30 @@ describe("听歌报告里的细看", () => {
     const container = document.createElement("div");
     const root = createRoot(container);
     await act(async () => root.render(<StatsDetail />));
-    expect(container.textContent).toContain("流派还没有记录");
+    expect(container.textContent).toContain("流派、音质、情绪、用过的工具还没有记录");
+    expect(container.textContent!.match(/还没有/g)).toHaveLength(1);
     expect(container.textContent).not.toContain("Electronic");
     await act(async () => root.unmount());
+  });
+
+  it("有数据的才列出来", async () => {
+    const { StatsDetail } = await import("./StatsViews");
+    stats.genreDistribution = [{ genre: "电子", count: 3 }];
+    const html = renderToStaticMarkup(<StatsDetail />);
+    stats.genreDistribution = [];
+    expect(html).toMatch(/<h3[^>]*>流派<\/h3>/);
+    expect(html).toContain("电子");
+    expect(html).not.toMatch(/<h3[^>]*>情绪<\/h3>/);
+    expect(html).toContain("音质、情绪、用过的工具还没有记录");
+  });
+
+  it("什么都没听过时只说一句", async () => {
+    const { StatsDetail } = await import("./StatsViews");
+    const { totalPlayCount, dailyPlayData } = stats;
+    Object.assign(stats, { totalPlayCount: 0, dailyPlayData: [] });
+    const html = renderToStaticMarkup(<StatsDetail />);
+    Object.assign(stats, { totalPlayCount, dailyPlayData });
+    expect(html).toContain("放一首歌，这里就会从那天记起。");
+    expect(html).not.toContain("<h3");
   });
 });

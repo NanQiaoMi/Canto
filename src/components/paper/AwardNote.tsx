@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from "react";
 import { X } from "lucide-react";
+import { hasOpenPanel } from "@/lib/panels/panelExclusivity";
 import { reportStart } from "@/lib/stats/reportStart";
 import { usePanelStore } from "@/store/panelStore";
 import { DEFAULT_ACHIEVEMENTS } from "@/store/statsAchievements/defaults";
@@ -25,12 +26,14 @@ function isSeen(note: HTMLElement): boolean {
 
 /**
  * 拿到成就时，顶栏中间的空处放一张小纸条：那里没有歌，也没有按钮。
+ * 开着面板时先不放，免得被盖住一半，关了面板再出来。
  * 几个一起来就写在同一张上；没看见就一直等着。点开去看成就。
  */
 export function AwardNote() {
   const toasts = useToastStore((state) => state.toasts);
   const dismissToast = useToastStore((state) => state.dismissToast);
   const openPanel = usePanelStore((state) => state.openPanel);
+  const isCovered = usePanelStore((state) => hasOpenPanel(state.panels));
   const noteRef = useRef<HTMLDivElement>(null);
 
   const mine = toasts.filter(
@@ -57,7 +60,7 @@ export function AwardNote() {
 
   return (
     <div role="status" className={styles.place}>
-      {won.length > 0 && (
+      {won.length > 0 && !isCovered && (
         <div ref={noteRef} className={styles.note}>
           <button
             type="button"

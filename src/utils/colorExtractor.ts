@@ -1,4 +1,5 @@
 import { relayedCover } from "@/lib/media/coverRelay";
+import { currentCover } from "@/lib/media/demoCovers";
 import { readCoverInk, type CoverInk } from "@/lib/theme/coverInk";
 
 export interface ThemeColors {
@@ -144,7 +145,7 @@ export function extractColorsFromImage(imageUrl: string): Promise<ThemeColors> {
     };
 
     try {
-      img.src = imageUrl;
+      img.src = currentCover(imageUrl);
     } catch {
       finish(defaultColors);
     }

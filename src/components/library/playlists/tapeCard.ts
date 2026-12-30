@@ -1,4 +1,5 @@
 import { relayedCover } from "@/lib/media/coverRelay";
+import { currentCover } from "@/lib/media/demoCovers";
 import { formatArtist } from "@/lib/library/artistName";
 import { sideText, songSeconds, type TapeSide } from "@/lib/library/mixtape";
 import { dayText } from "@/lib/stats/report";
@@ -304,7 +305,8 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
 }
 
 /** 图床不让读像素时改走本站中转，不然整张图都存不出来 */
-async function loadCover(cover: string): Promise<HTMLImageElement | null> {
+async function loadCover(saved: string): Promise<HTMLImageElement | null> {
+  const cover = currentCover(saved);
   const relay = relayedCover(cover);
   return (await loadImage(cover)) ?? (relay ? loadImage(relay) : null);
 }

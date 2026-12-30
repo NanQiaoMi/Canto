@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { currentCover } from "@/lib/media/demoCovers";
 import { inkPalette, readCoverInk } from "@/lib/theme/coverInk";
 import { engraveCanvas } from "@/services/discEngraver";
 import type { ShelfItem } from "./shelf3dItems";
@@ -71,7 +72,7 @@ function getOrLoadCoverImage(url: string, onLoaded: () => void): HTMLImageElemen
   };
   request.timeoutId = setTimeout(release, PENDING_COVER_TIMEOUT_MS);
   image.crossOrigin = "anonymous";
-  image.src = url;
+  image.src = currentCover(url);
   // 先在后台解码再画，快速翻动时不在绘制那一帧里现解大图
   image.decode().then(
     () => {

@@ -7,12 +7,9 @@ export interface StatItem {
   title?: string;
 }
 
-const Nothing = () => <p className="py-2 text-soft">还没有记录</p>;
-
 /** 横条：名字、长短、数 */
 export function StatBars({ items }: { items: StatItem[] }) {
   const max = Math.max(...items.map((item) => item.value), 1);
-  if (items.length === 0) return <Nothing />;
   return (
     <ul className="shrink-0">
       {items.map((item) => (
@@ -40,7 +37,6 @@ export function StatBars({ items }: { items: StatItem[] }) {
 export function StatColumns({ items }: { items: StatItem[] }) {
   const max = Math.max(...items.map((item) => item.value), 1);
   const isDense = items.length > 10;
-  if (items.length === 0) return <Nothing />;
   return (
     <ul className={`flex h-36 shrink-0 items-end ${isDense ? "gap-1" : "gap-3"}`}>
       {items.map((item, index) => (
@@ -77,8 +73,7 @@ export function StatColumns({ items }: { items: StatItem[] }) {
 /** 一天 24 小时刻成一圈，放得越多刻得越长 */
 export function ListeningClock({ hourly }: { hourly: Record<number, number> }) {
   const counts = Array.from({ length: 24 }, (_, hour) => Number(hourly[hour]) || 0);
-  const max = Math.max(...counts);
-  if (max === 0) return <Nothing />;
+  const max = Math.max(...counts, 1);
   const at = (hour: number, radius: number) => {
     const angle = (hour / 24) * Math.PI * 2 - Math.PI / 2;
     return [130 + radius * Math.cos(angle), 130 + radius * Math.sin(angle)];

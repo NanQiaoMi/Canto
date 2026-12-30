@@ -7,6 +7,7 @@ import { useGlassToast } from "@/components/shared/GlassToast";
 import { CoverImage, DEFAULT_COVER_SRC } from "@/components/shared/ui/CoverImage";
 import type { JournalPlayEvent } from "@/lib/journal/listeningJournal";
 import { relayedCover } from "@/lib/media/coverRelay";
+import { currentCover } from "@/lib/media/demoCovers";
 import { songMenuProps } from "@/lib/songMenu/songMenu";
 import {
   buildMonth,
@@ -57,7 +58,8 @@ const loadImage = (src: string) =>
   });
 
 /** 居中裁成正方形的小图；读不到就用默认封面 */
-async function cutCover(cover: string | undefined): Promise<HTMLCanvasElement | null> {
+async function cutCover(saved: string | undefined): Promise<HTMLCanvasElement | null> {
+  const cover = saved && currentCover(saved);
   const relay = cover ? relayedCover(cover) : null;
   const image =
     (cover ? await loadImage(cover) : null) ??

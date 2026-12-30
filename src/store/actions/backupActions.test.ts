@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { readSavedPlaylists, writeSavedPlaylists } from "@/lib/library/savedPlaylists";
 import { useBackupRestoreStore } from "@/store/backupRestoreStore";
-import { runDueBackup, setAutoBackup } from "./backupActions";
+import { useToastStore } from "@/store/toastStore";
+import { deleteBackupWithUndo, runDueBackup, setAutoBackup } from "./backupActions";
 
 const DAY = 86_400_000;
 const store = () => useBackupRestoreStore.getState();
@@ -10,6 +11,21 @@ const names = () => store().backups.map(({ name }) => name);
 beforeEach(() => {
   localStorage.clear();
   useBackupRestoreStore.setState({ backups: [], schedules: [] });
+});
+
+describe("删除备份", () => {
+  it("撤销后连内容一起回到原来的位置", async () => {
+    for (const name of ["一", "二", "三"]) await store().createBackup("settings", name);
+    const { id } = store().backups[1];
+    const body = localStorage.getItem(`backup-data-${id}`);
+    expect(body).toBeTruthy();
+    deleteBackupWithUndo(id);
+    expect(names()).toEqual(["一", "三"]);
+    expect(localStorage.getItem(`backup-data-${id}`)).toBeNull();
+    useToastStore.getState().toasts.at(-1)!.action!.run();
+    expect(names()).toEqual(["一", "二", "三"]);
+    expect(localStorage.getItem(`backup-data-${id}`)).toBe(body);
+  });
 });
 
 describe("自动备份", () => {

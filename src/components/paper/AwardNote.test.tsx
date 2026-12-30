@@ -81,6 +81,15 @@ describe("成就提示", () => {
     expect(host.textContent).toBe("");
   });
 
+  it("开着面板时先不出来，关了面板再出来", async () => {
+    act(() => usePanelStore.getState().openPanel("queue"));
+    await win("plays-1");
+    await wait(30);
+    expect(host.textContent).toBe("");
+    act(() => usePanelStore.getState().closeAllPanels());
+    expect(host.textContent).toContain("初次见面");
+  });
+
   it("点开直接到听歌报告的成就页", async () => {
     await win("plays-1");
     await act(async () => host.querySelector<HTMLElement>("[title=看成就]")!.click());

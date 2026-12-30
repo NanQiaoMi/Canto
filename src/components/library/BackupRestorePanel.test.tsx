@@ -90,7 +90,7 @@ describe("BackupRestorePanel (S1-2b)", () => {
   async function clickButton(label: string): Promise<void> {
     if (!container) throw new Error("panel not rendered");
     const button = Array.from(container.querySelectorAll("button")).find((candidate) =>
-      (candidate.textContent ?? "").includes(label)
+      [candidate.textContent, candidate.getAttribute("aria-label")].includes(label)
     );
     if (!button) throw new Error("button not found: " + label);
     await act(async () => {
@@ -102,8 +102,7 @@ describe("BackupRestorePanel (S1-2b)", () => {
     registerBackup("legacy", "旧版本备份", "4.0.0", LEGACY_BODY);
     const element = await renderPanel();
 
-    await clickButton("恢复");
-    await clickButton("旧版本备份");
+    await clickButton("恢复旧版本备份");
 
     expect(element.textContent).toContain("这些旧版本的内容不会恢复");
     expect(element.textContent).toContain("旧版睡眠定时");
@@ -114,14 +113,51 @@ describe("BackupRestorePanel (S1-2b)", () => {
     registerBackup("modern", "新备份", "5.0.0", backupV5);
     const element = await renderPanel();
 
-    await clickButton("恢复");
-    await clickButton("新备份");
+    await clickButton("恢复新备份");
 
     expect(element.textContent).toContain("播放设置");
     expect(element.textContent).toContain("接着放和听歌记录");
     expect(element.textContent).not.toContain("旧版手势设置");
     expect(element.textContent).not.toContain("旧版睡眠定时");
     expect(element.textContent).not.toContain("旧版歌单");
+  });
+
+  it("四件事都在一页上，做好的一份马上列出来", async () => {
+    const element = await renderPanel();
+    expect([...element.querySelectorAll("h3")].map((item) => item.textContent)).toEqual([
+      "做一份备份",
+      "已有的备份",
+      "从文件恢复",
+    ]);
+    expect(element.textContent).toContain("自动备份");
+    expect(element.textContent).toContain("还没有。做好的会列在这里。");
+
+    await clickButton("歌单");
+    await clickButton("现在备份");
+    expect(useBackupRestoreStore.getState().backups).toMatchObject([{ type: "playlists" }]);
+    expect(element.textContent).not.toContain("还没有。");
+  });
+
+  it("选了文件先看里面有什么；不是备份就说清楚", async () => {
+    const element = await renderPanel();
+    const pick = async (name: string, body: string) => {
+      const input = element.querySelector<HTMLInputElement>("[type=file]")!;
+      Object.defineProperty(input, "files", {
+        value: [new File([body], name)],
+        configurable: true,
+      });
+      await act(async () => {
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+    };
+    await pick("别的.json", "{}");
+    expect(element.querySelector("[role=alert]")!.textContent).toContain("不是 Canto 的备份");
+
+    await pick("以前的.json", JSON.stringify(backupV5));
+    expect(element.querySelector("[role=alert]")).toBeNull();
+    expect(element.textContent).toContain("会换成备份里的内容");
+    expect(element.textContent).toContain("确认恢复");
   });
 
   it("shows the restore report and reload action after a restore", async () => {
@@ -136,7 +172,6 @@ describe("BackupRestorePanel (S1-2b)", () => {
     });
 
     const element = await renderPanel();
-    await clickButton("恢复");
 
     expect(element.textContent).toContain("已恢复 2 项");
     expect(element.textContent).toContain("1 项未恢复");

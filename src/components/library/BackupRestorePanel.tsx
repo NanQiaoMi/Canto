@@ -1,18 +1,18 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { TextTabs } from "@/components/library/hub/TextTabs";
-import { EmptyNote } from "@/components/paper/EmptyArt";
+import { FileDrop } from "@/components/paper/FileDrop";
 import { ProgressLine, SideSheet, SongRow, Word, sheetStyles } from "@/components/paper/SideSheet";
 import { AutoBackupRows } from "./AutoBackupRows";
 import { usePanelBusy } from "@/components/shared/panelLifecycle";
 import {
-  BackupItem,
-  BackupPreview,
-  BackupType,
+  type BackupPreview,
+  type BackupType,
   useBackupRestoreStore,
 } from "@/store/backupRestoreStore";
 import { PLAYLISTS_KEY } from "@/lib/library/savedPlaylists";
+import { deleteBackupWithUndo } from "@/store/actions/backupActions";
 import { toast } from "@/store/actions/uiActions";
 import type { RestoreReport, RestoreSkipReason } from "@/lib/storage/backupSchema";
 
@@ -21,21 +21,20 @@ interface BackupRestorePanelProps {
   onClose: () => void;
 }
 
-const TABS = [
-  ["backup", "备份"],
-  ["restore", "恢复"],
-  ["history", "已有的备份"],
-  ["schedule", "自动备份"],
-] as const;
-
-type TabId = (typeof TABS)[number][0];
-
 const TYPE_COPY: Record<BackupType, string> = {
   full: "全部",
   settings: "设置",
   playlists: "歌单",
   library: "曲库规则",
   lyrics: "歌词",
+};
+const TYPES = Object.entries(TYPE_COPY) as [BackupType, string][];
+const TYPE_NOTES: Record<BackupType, string> = {
+  full: "设置、歌单、喜欢的歌、听歌统计和情绪标记",
+  settings: "播放、画面和手势",
+  playlists: "歌单、接着放和每日推荐",
+  library: "改名规则、扫描过滤和监控的文件夹",
+  lyrics: "歌词和封面",
 };
 
 /** 备份里的每一份数据，用听歌的人看得懂的名字 */
@@ -84,97 +83,56 @@ const STORE_COPY: Record<string, string> = {
 const storeName = (key: string) => STORE_COPY[key] ?? key;
 const formatDate = (time: number) => new Date(time).toLocaleString("zh-CN");
 
-export const BackupRestorePanel: React.FC<BackupRestorePanelProps> = ({ isOpen, onClose }) => {
-  const [activeTab, setActiveTab] = useState<TabId>("backup");
+function formatSkipReason(reason: RestoreSkipReason): string {
+  if (reason === "missing") return "备份里没有";
+  if (reason === "corrupt") return "数据坏了";
+  return "旧版本的内容";
+}
 
-  // One selector per field (no-whole-store rule; S6-10), including the S1-2 additions.
+/** 备份恢复：做一份、自动做、已有的、从文件恢复，都在一页上 */
+export const BackupRestorePanel: React.FC<BackupRestorePanelProps> = ({ isOpen, onClose }) => {
   const backups = useBackupRestoreStore((state) => state.backups);
   const isBackingUp = useBackupRestoreStore((state) => state.isBackingUp);
   const backupProgress = useBackupRestoreStore((state) => state.backupProgress);
   const isRestoring = useBackupRestoreStore((state) => state.isRestoring);
   const restoreProgress = useBackupRestoreStore((state) => state.restoreProgress);
-  usePanelBusy(isBackingUp || isRestoring);
   const restoreError = useBackupRestoreStore((state) => state.restoreError);
   const restoreReport = useBackupRestoreStore((state) => state.restoreReport);
   const createBackup = useBackupRestoreStore((state) => state.createBackup);
+  const setIsBackingUp = useBackupRestoreStore((state) => state.setIsBackingUp);
   const downloadBackup = useBackupRestoreStore((state) => state.downloadBackup);
-  const deleteBackup = useBackupRestoreStore((state) => state.deleteBackup);
   const restoreBackup = useBackupRestoreStore((state) => state.restoreBackup);
   const uploadBackup = useBackupRestoreStore((state) => state.uploadBackup);
   const getBackupPreview = useBackupRestoreStore((state) => state.getBackupPreview);
   const pruneOrphanBackupBodies = useBackupRestoreStore((state) => state.pruneOrphanBackupBodies);
+  usePanelBusy(isBackingUp || isRestoring);
+
+  const [type, setType] = useState<BackupType>("full");
+  const [openedId, setOpenedId] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const isBusy = isBackingUp || isRestoring;
+  const newestFirst = [...backups].reverse();
+  const isOpened = backups.some(({ id }) => id === openedId);
 
   // S1-2b: one-time cleanup of orphan backup bodies on panel mount.
   useEffect(() => {
     pruneOrphanBackupBodies();
   }, [pruneOrphanBackupBodies]);
 
-  return (
-    <SideSheet isOpen={isOpen} onClose={onClose} title="备份恢复" width={640}>
-      <div className="mt-4 shrink-0">
-        <TextTabs label="备份恢复" value={activeTab} options={TABS} onChange={setActiveTab} />
-      </div>
-      <div className={`${sheetStyles.body} custom-scrollbar pb-6`}>
-        {activeTab === "backup" && (
-          <BackupTab
-            isBackingUp={isBackingUp}
-            backupProgress={backupProgress}
-            onCreateBackup={createBackup}
-          />
-        )}
+  // 从最下面选了文件，或者恢复完了，结果在上面：带人过去看
+  useEffect(() => {
+    if (isOpened) previewRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [isOpened, openedId]);
+  useEffect(() => {
+    if (restoreReport || restoreError) resultRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [restoreReport, restoreError]);
 
-        {activeTab === "history" && (
-          <BackupHistoryTab backups={backups} onDownload={downloadBackup} onDelete={deleteBackup} />
-        )}
-
-        {activeTab === "schedule" && (
-          <>
-            <p className={sheetStyles.sub}>
-              到时间后，下次打开 Canto 会自动做一份全部备份。它也存在这个浏览器里，重要的记得下载。
-            </p>
-            <AutoBackupRows />
-          </>
-        )}
-
-        {activeTab === "restore" && (
-          <RestoreTab
-            isRestoring={isRestoring}
-            restoreProgress={restoreProgress}
-            backups={backups}
-            onRestore={restoreBackup}
-            onUploadBackup={uploadBackup}
-            getBackupPreview={getBackupPreview}
-            restoreError={restoreError}
-            restoreReport={restoreReport}
-          />
-        )}
-      </div>
-    </SideSheet>
-  );
-};
-
-function BackupTab({
-  isBackingUp,
-  backupProgress,
-  onCreateBackup,
-}: {
-  isBackingUp: boolean;
-  backupProgress: number;
-  onCreateBackup: (type: BackupType, name?: string, description?: string) => Promise<BackupItem>;
-}) {
-  const backupTypes: { id: BackupType; name: string; desc: string }[] = [
-    { id: "full", name: "全部", desc: "设置、歌单、喜欢的歌、听歌统计和情绪标记" },
-    { id: "settings", name: "只备份设置", desc: "播放、画面和手势" },
-    { id: "playlists", name: "只备份歌单", desc: "歌单、接着放和每日推荐" },
-    { id: "library", name: "只备份曲库规则", desc: "改名规则、扫描过滤和监控的文件夹" },
-    { id: "lyrics", name: "只备份歌词", desc: "歌词和封面" },
-  ];
-
-  const setIsBackingUp = useBackupRestoreStore((state) => state.setIsBackingUp);
-
-  const handleCreateBackup = async (type: BackupType) => {
+  const backUp = async () => {
     try {
-      await onCreateBackup(type);
+      await createBackup(type);
+      toast.success("备份好了，记得下载一份");
     } catch (error) {
       console.error("Backup failed:", error);
       setIsBackingUp(false);
@@ -182,233 +140,200 @@ function BackupTab({
     }
   };
 
-  return (
-    <>
-      <p className={sheetStyles.sub}>
-        备份先存在这个浏览器里，记得下载一份放到别处。里面没有音乐文件、平台账号、AI
-        密钥和对话，也没有音源脚本。
-      </p>
-      <div className="mt-3">
-        {backupTypes.map((type) => (
-          <SongRow
-            key={type.id}
-            noCover
-            title={type.name}
-            note={type.desc}
-            meta={<Word disabled={isBackingUp}>备份</Word>}
-            onClick={isBackingUp ? undefined : () => void handleCreateBackup(type.id)}
-          />
-        ))}
-      </div>
-      {isBackingUp && <ProgressLine label="正在备份" percent={backupProgress} />}
-    </>
-  );
-}
-
-function BackupHistoryTab({
-  backups,
-  onDownload,
-  onDelete,
-}: {
-  backups: BackupItem[];
-  onDownload: (backupId: string) => void;
-  onDelete: (backupId: string) => void;
-}) {
-  if (backups.length === 0) {
-    return (
-      <EmptyNote art="record" title="还没有备份" hint="到「备份」里做一份，就会出现在这里。" />
-    );
-  }
-
-  return (
-    <div className="pt-3">
-      {backups.map((backup) => (
-        <SongRow
-          key={backup.id}
-          noCover
-          title={backup.name}
-          note={`${formatDate(backup.createdAt)}，${TYPE_COPY[backup.type] ?? backup.type}`}
-          meta={
-            <span className={sheetStyles.acts}>
-              <Word onClick={() => onDownload(backup.id)}>下载</Word>
-              <Word onClick={() => onDelete(backup.id)}>删除</Word>
-            </span>
-          }
-        />
-      ))}
-    </div>
-  );
-}
-
-function formatSkipReason(reason: RestoreSkipReason): string {
-  if (reason === "missing") return "备份里没有";
-  if (reason === "corrupt") return "数据坏了";
-  return "旧版本的内容";
-}
-
-function RestoreTab({
-  isRestoring,
-  restoreProgress,
-  backups,
-  onRestore,
-  onUploadBackup,
-  getBackupPreview,
-  restoreError,
-  restoreReport,
-}: {
-  isRestoring: boolean;
-  restoreProgress: number;
-  backups: BackupItem[];
-  onRestore: (backupId: string) => Promise<void>;
-  onUploadBackup: (file: File) => Promise<BackupItem>;
-  getBackupPreview: (backupId: string) => BackupPreview | null;
-  restoreError: string | null;
-  restoreReport: RestoreReport | null;
-}) {
-  const [isDragging, setIsDragging] = useState(false);
-  const [selectedBackupId, setSelectedBackupId] = useState<string | null>(null);
-  const selectedPreview = selectedBackupId ? getBackupPreview(selectedBackupId) : null;
-  const unsupportedStores = selectedPreview?.unsupportedStores ?? [];
-  const restorable = (selectedPreview?.includedStores ?? []).filter(
-    (key) => !unsupportedStores.includes(key)
-  );
-
-  const handleFileDrop = useCallback(
-    (e: React.DragEvent) => {
-      e.preventDefault();
-      setIsDragging(false);
-      const file = e.dataTransfer.files[0];
-      if (file && file.name.endsWith(".json")) {
-        void onUploadBackup(file);
-      }
-    },
-    [onUploadBackup]
-  );
-
-  const handleFileSelect = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (file) {
-        void onUploadBackup(file);
-      }
-    },
-    [onUploadBackup]
-  );
-
-  const handleRestore = async (backupId: string) => {
+  const readFile = async (file: File) => {
+    setFileError(null);
     try {
-      await onRestore(backupId);
+      setOpenedId((await uploadBackup(file)).id);
+    } catch (error) {
+      setFileError(
+        error instanceof DOMException
+          ? `「${file.name}」存不下，浏览器给的空间满了。先删掉几份旧备份再试`
+          : `「${file.name}」不是 Canto 的备份，或者是更新的版本做的。选当时下载的那个 .json 文件`
+      );
+    }
+  };
+
+  const restore = async (id: string) => {
+    try {
+      await restoreBackup(id);
+      setOpenedId(null);
     } catch (error) {
       console.error("Restore failed:", error);
+      useBackupRestoreStore.setState({ isRestoring: false, restoreError: "没恢复成，再试一次" });
     }
   };
 
   return (
-    <>
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setIsDragging(true);
-        }}
-        onDragLeave={() => setIsDragging(false)}
-        onDrop={handleFileDrop}
-        className={`relative mt-5 flex flex-none flex-wrap items-center justify-between gap-4 border-2 border-dashed p-5 focus-within:border-spot ${
-          isDragging ? "border-spot" : "border-ink/40"
-        }`}
-      >
-        <div>
-          <b className={sheetStyles.name}>用备份文件恢复</b>
-          <span className="text-soft">把 .json 备份文件拖到这里，或者点一下来选</span>
-        </div>
-        <span className={sheetStyles.solid}>选择文件</span>
-        <input
-          type="file"
-          accept=".json"
-          aria-label="选择备份文件"
-          onChange={handleFileSelect}
-          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-          disabled={isRestoring}
-        />
-      </div>
-
-      {isRestoring && <ProgressLine label="正在恢复" percent={restoreProgress} />}
-      {restoreError && (
-        <p role="alert" className={`${sheetStyles.notice} mt-5 text-danger`}>
-          {restoreError}
+    <SideSheet isOpen={isOpen} onClose={onClose} title="备份恢复" width={640}>
+      <div className={`${sheetStyles.body} custom-scrollbar pb-6`}>
+        <p className={sheetStyles.sub}>
+          备份先存在这个浏览器里，记得下载一份放到别处。里面没有音乐文件、平台账号、AI
+          密钥和对话，也没有音源脚本。
         </p>
-      )}
-      {restoreReport && (
-        <div role="status" className={`${sheetStyles.notice} mt-5`}>
-          <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <b className="text-[18px]">
-              已恢复 {restoreReport.restored.length} 项
-              {restoreReport.skipped.length > 0 ? `，${restoreReport.skipped.length} 项未恢复` : ""}
-              {restoreReport.failed.length > 0 ? `，${restoreReport.failed.length} 项失败` : ""}
-            </b>
-            <Word onClick={() => window.location.reload()}>立即刷新</Word>
-          </div>
-          <p className="text-soft">有些内容要刷新页面才会变过来。</p>
-          {[
-            ...restoreReport.skipped.map((item) => ({
-              key: item.key,
-              text: `${storeName(item.key)}：没有恢复，${formatSkipReason(item.reason)}`,
-            })),
-            ...restoreReport.failed.map((item) => ({
-              key: item.key,
-              text: `${storeName(item.key)}：恢复失败，${item.reason}`,
-            })),
-          ].map((item) => (
-            <p key={item.key} className="mt-1">
-              {item.text}
-            </p>
-          ))}
-        </div>
-      )}
 
-      {selectedPreview && selectedBackupId && (
-        <div className={`${sheetStyles.now} mt-5 flex-wrap`}>
-          <div className="min-w-0 flex-1 basis-64">
-            <b className={sheetStyles.big}>
-              {selectedPreview.canRestore ? "会换成备份里的内容" : "这份备份不能用"}
-            </b>
-            <p className="mt-2">
-              {selectedPreview.canRestore
-                ? restorable.map(storeName).join("、")
-                : selectedPreview.error}
-            </p>
-            {unsupportedStores.length > 0 && (
-              <p className="mt-2">
-                这些旧版本的内容不会恢复：{unsupportedStores.map(storeName).join("、")}
-              </p>
-            )}
-          </div>
+        <h3 className={sheetStyles.group}>做一份备份</h3>
+        <TextTabs label="备份什么" value={type} options={TYPES} onChange={setType} />
+        <div className="mt-2 flex flex-none flex-wrap items-center justify-between gap-x-6 gap-y-3 pb-4">
+          <p className="min-w-0 flex-1 basis-56 text-soft">{TYPE_NOTES[type]}</p>
+          {/* 打开了一份备份时，要按的是「确认恢复」 */}
           <button
             type="button"
-            onClick={() => void handleRestore(selectedBackupId)}
-            disabled={isRestoring || !selectedPreview.canRestore}
-            className={sheetStyles.solid}
+            disabled={isBusy}
+            onClick={() => void backUp()}
+            className={isOpened ? sheetStyles.word : sheetStyles.solid}
           >
-            确认恢复
+            现在备份
           </button>
         </div>
-      )}
+        {isBackingUp && <ProgressLine label="正在备份" percent={backupProgress} />}
+        {/* 整页是竖排的弹性盒子，不包一层会被压扁，和下一段叠在一起 */}
+        <div className="flex-none">
+          <AutoBackupRows />
+        </div>
 
-      {backups.length > 0 && (
-        <>
-          <h3 className={sheetStyles.group}>用已有的备份恢复</h3>
-          {backups.slice(0, 5).map((backup) => (
-            <SongRow
-              key={backup.id}
-              noCover
-              title={backup.name}
-              note={formatDate(backup.createdAt)}
-              current={backup.id === selectedBackupId}
-              meta={<Word disabled={isRestoring}>看看里面有什么</Word>}
-              onClick={isRestoring ? undefined : () => setSelectedBackupId(backup.id)}
-            />
-          ))}
-        </>
-      )}
-    </>
+        <h3 className={sheetStyles.group}>已有的备份</h3>
+        <div ref={resultRef} className="flex-none">
+          {isRestoring && <ProgressLine label="正在恢复" percent={restoreProgress} />}
+          {restoreError && (
+            <p role="alert" className={`${sheetStyles.notice} mb-4 text-danger`}>
+              {restoreError}
+            </p>
+          )}
+          {restoreReport && <RestoreResult report={restoreReport} />}
+        </div>
+        {backups.length === 0 && <p className="pb-2 text-soft">还没有。做好的会列在这里。</p>}
+        {newestFirst.map((backup) => {
+          const isShown = backup.id === openedId;
+          return (
+            <React.Fragment key={backup.id}>
+              <SongRow
+                noCover
+                title={backup.name}
+                note={`${formatDate(backup.createdAt)}，${TYPE_COPY[backup.type] ?? backup.type}`}
+                current={isShown}
+                meta={
+                  <span className={sheetStyles.acts}>
+                    <Word
+                      aria-label={`恢复${backup.name}`}
+                      aria-expanded={isShown}
+                      disabled={isRestoring}
+                      onClick={() => setOpenedId(isShown ? null : backup.id)}
+                    >
+                      恢复
+                    </Word>
+                    <Word
+                      aria-label={`下载${backup.name}`}
+                      onClick={() => downloadBackup(backup.id)}
+                    >
+                      下载
+                    </Word>
+                    <Word
+                      aria-label={`删除${backup.name}`}
+                      disabled={isRestoring}
+                      onClick={() => deleteBackupWithUndo(backup.id)}
+                    >
+                      删除
+                    </Word>
+                  </span>
+                }
+              />
+              {isShown && (
+                <div ref={previewRef} className="flex-none">
+                  <Preview
+                    preview={getBackupPreview(backup.id)}
+                    isRestoring={isRestoring}
+                    onRestore={() => void restore(backup.id)}
+                  />
+                </div>
+              )}
+            </React.Fragment>
+          );
+        })}
+
+        <h3 className={sheetStyles.group}>从文件恢复</h3>
+        <FileDrop
+          title="以前下载的备份"
+          note="把 .json 文件拖到这里，或者点一下来选。先给你看里面有什么，再决定恢不恢复。"
+          accept=".json"
+          label="选择备份文件"
+          disabled={isBusy}
+          onFile={(file) => void readFile(file)}
+        />
+        {fileError && (
+          <p role="alert" className={`${sheetStyles.notice} mt-4 text-danger`}>
+            {fileError}
+          </p>
+        )}
+      </div>
+    </SideSheet>
+  );
+};
+
+/** 恢复之前先看里面有什么 */
+function Preview({
+  preview,
+  isRestoring,
+  onRestore,
+}: {
+  preview: BackupPreview | null;
+  isRestoring: boolean;
+  onRestore: () => void;
+}) {
+  if (!preview) return null;
+  const unsupported = preview.unsupportedStores ?? [];
+  const restorable = (preview.includedStores ?? []).filter((key) => !unsupported.includes(key));
+  return (
+    <div className={`${sheetStyles.now} flex-wrap`}>
+      <div className="min-w-0 flex-1 basis-64">
+        <b className={sheetStyles.big}>
+          {preview.canRestore ? "会换成备份里的内容" : "这份备份不能用"}
+        </b>
+        <p className="mt-2">
+          {preview.canRestore ? restorable.map(storeName).join("、") : preview.error}
+        </p>
+        {unsupported.length > 0 && (
+          <p className="mt-2">这些旧版本的内容不会恢复：{unsupported.map(storeName).join("、")}</p>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={onRestore}
+        disabled={isRestoring || !preview.canRestore}
+        className={sheetStyles.solid}
+      >
+        确认恢复
+      </button>
+    </div>
+  );
+}
+
+function RestoreResult({ report }: { report: RestoreReport }) {
+  const lines = [
+    ...report.skipped.map(({ key, reason }) => ({
+      key,
+      text: `${storeName(key)}：没有恢复，${formatSkipReason(reason)}`,
+    })),
+    ...report.failed.map(({ key, reason }) => ({
+      key,
+      text: `${storeName(key)}：恢复失败，${reason}`,
+    })),
+  ];
+  return (
+    <div role="status" className={`${sheetStyles.notice} mb-4`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <b className="text-[18px]">
+          已恢复 {report.restored.length} 项
+          {report.skipped.length > 0 ? `，${report.skipped.length} 项未恢复` : ""}
+          {report.failed.length > 0 ? `，${report.failed.length} 项失败` : ""}
+        </b>
+        <Word onClick={() => window.location.reload()}>立即刷新</Word>
+      </div>
+      <p className="text-soft">有些内容要刷新页面才会变过来。</p>
+      {lines.map(({ key, text }) => (
+        <p key={key} className="mt-1">
+          {text}
+        </p>
+      ))}
+    </div>
   );
 }

@@ -4,11 +4,12 @@ import React, { useMemo, useState } from "react";
 import { TextTabs } from "@/components/library/hub/TextTabs";
 import { CoverStack } from "@/components/library/CoverStack";
 import { EmptyNote } from "@/components/paper/EmptyArt";
+import { FileDrop } from "@/components/paper/FileDrop";
 import { SideSheet, SongRow, Word, sheetStyles } from "@/components/paper/SideSheet";
 import { useEmotionStore } from "@/store/emotionStore";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
-import { playQueue, setPlaybackQueue } from "@/store/actions/playbackActions";
+import { appendSongsToQueue, playQueue, setPlaybackQueue } from "@/store/actions/playbackActions";
 import {
   useSmartPlaylistStore,
   type PlaylistExportFormat,
@@ -26,6 +27,15 @@ import {
   normalizeSmartPlaylistOperator,
   SMART_PLAYLIST_FIELD_OPTIONS,
 } from "@/lib/library/smartPlaylistRules";
+import {
+  matchPlaylist,
+  parsePlaylistFile,
+  PLAYLIST_FILES,
+  playlistFormatOf,
+  type PlaylistFileFormat,
+  type PlaylistMatch,
+} from "@/lib/library/playlistImport";
+import { decodeText } from "@/lib/text/decodeText";
 import { peekListeningHistory } from "@/lib/stats/listeningHistory";
 import { evaluateSmartPlaylistRules } from "@/lib/smart-playlist/ruleEngine";
 import type { Song } from "@/types/song";
@@ -116,7 +126,6 @@ export const SmartPlaylistPanel: React.FC<SmartPlaylistPanelProps> = ({ isOpen, 
   const deleteRule = useSmartPlaylistStore((state) => state.deleteRule);
   const generatePlaylist = useSmartPlaylistStore((state) => state.generatePlaylist);
   const exportPlaylist = useSmartPlaylistStore((state) => state.exportPlaylist);
-  const importPlaylist = useSmartPlaylistStore((state) => state.importPlaylist);
   const getDefaultSmartPlaylists = useSmartPlaylistStore((state) => state.getDefaultSmartPlaylists);
 
   return (
@@ -147,11 +156,7 @@ export const SmartPlaylistPanel: React.FC<SmartPlaylistPanelProps> = ({ isOpen, 
           />
         )}
         {activeTab === "import" && (
-          <ImportExportTab
-            songs={songs}
-            exportPlaylist={exportPlaylist}
-            importPlaylist={importPlaylist}
-          />
+          <ImportExportTab songs={songs} exportPlaylist={exportPlaylist} />
         )}
       </div>
     </SideSheet>
@@ -470,16 +475,11 @@ function CustomRulesTab({
 function ImportExportTab({
   songs,
   exportPlaylist,
-  importPlaylist,
 }: {
   songs: Song[];
   exportPlaylist: (songs: Song[], format: PlaylistExportFormat) => string;
-  importPlaylist: (content: string, format: PlaylistExportFormat, songs: Song[]) => Song[];
 }) {
   const [exportFormat, setExportFormat] = useState<PlaylistExportFormat>("m3u");
-  const [importFormat, setImportFormat] = useState<PlaylistExportFormat>("m3u");
-  const [importText, setImportText] = useState("");
-  const [importedCount, setImportedCount] = useState<number | null>(null);
 
   const exportCurrent = () => {
     const format = FORMAT_OPTIONS.find((item) => item.value === exportFormat) || FORMAT_OPTIONS[0];
@@ -494,17 +494,6 @@ function ImportExportTab({
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
     toast.success(`歌单存成 ${format.label} 文件了`);
-  };
-
-  const previewImport = () => {
-    const matched = importPlaylist(importText, importFormat, songs);
-    setImportedCount(matched.length);
-    if (matched.length > 0) {
-      setPlaybackQueue(matched);
-      toast.success(`${matched.length} 首歌加到了「接着放」`);
-    } else {
-      toast.info("这张歌单里的歌，曲库里一首都没有");
-    }
   };
 
   return (
@@ -526,26 +515,108 @@ function ImportExportTab({
       </div>
 
       <h3 className={sheetStyles.group}>导入歌单</h3>
-      <p className="text-soft">
-        用记事本打开歌单文件，把内容贴到这里。曲库里有的歌会加到「接着放」。
-      </p>
-      <textarea
-        value={importText}
-        onChange={(event) => setImportText(event.target.value)}
-        aria-label="歌单内容"
-        className={`${sheetStyles.box} mt-3 h-36 flex-none resize-none`}
+      <ImportPlaylist songs={songs} />
+    </>
+  );
+}
+
+/** 没找到的先写这么几首，再多只说数 */
+const FEW_MISSED = 12;
+
+/** 选一个歌单文件，或者把内容贴进来，先看找到几首，再决定加不加 */
+function ImportPlaylist({ songs }: { songs: Song[] }) {
+  const [found, setFound] = useState<(PlaylistMatch & { name: string }) | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isPasting, setIsPasting] = useState(false);
+  const [text, setText] = useState("");
+
+  const look = (name: string, content: string, format: PlaylistFileFormat | null) => {
+    const entries = format ? parsePlaylistFile(content, format) : [];
+    setFound(entries.length > 0 ? { ...matchPlaylist(entries, songs), name } : null);
+    setError(
+      entries.length > 0
+        ? null
+        : `${name}里没读到歌。认得的有 M3U、M3U8、PLS、XSPF、WPL，和一行一首「歌手 - 歌名」的 TXT`
+    );
+  };
+  const readFile = async (file: File) => {
+    const name = `「${file.name}」`;
+    try {
+      const content = decodeText(await file.arrayBuffer());
+      look(name, content, playlistFormatOf(file.name, content));
+    } catch {
+      setFound(null);
+      setError(`${name}打不开，看看它还在不在原来的地方，再选一次`);
+    }
+  };
+  const total = found ? found.songs.length + found.missed.length : 0;
+
+  return (
+    <>
+      <FileDrop
+        title="歌单文件"
+        note="把 M3U、M3U8、PLS、XSPF、WPL 或 TXT 拖到这里，或者点一下来选。只认曲库里已经有的歌。"
+        accept={PLAYLIST_FILES.map((format) => `.${format}`).join()}
+        label="选择歌单文件"
+        onFile={(file) => void readFile(file)}
       />
-      <div className={`${sheetStyles.acts} mt-3 items-center`}>
-        <FormatSelect
-          value={importFormat}
-          options={FORMAT_OPTIONS.filter((format) => format.value !== "txt")}
-          onChange={setImportFormat}
-        />
-        <Word onClick={previewImport} disabled={!importText.trim()}>
-          找出这些歌
-        </Word>
-        {importedCount !== null && <span className="text-soft">上次找到 {importedCount} 首</span>}
-      </div>
+      {error && (
+        <p role="alert" className={`${sheetStyles.notice} mt-4 text-danger`}>
+          {error}
+        </p>
+      )}
+      {found && (
+        <div role="status" className={`${sheetStyles.notice} mt-4`}>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+            <b className="min-w-0 flex-1 basis-56 text-[18px]">
+              {found.songs.length > 0
+                ? `${found.name}里 ${total} 首，曲库里找到 ${found.songs.length} 首`
+                : `${found.name}里 ${total} 首，曲库里一首都没有`}
+            </b>
+            {found.songs.length > 0 && (
+              <Word
+                onClick={() => {
+                  appendSongsToQueue(found.songs);
+                  toast.success(`${found.songs.length} 首歌加到了「接着放」`);
+                }}
+              >
+                加到「接着放」
+              </Word>
+            )}
+          </div>
+          {found.missed.length > 0 && (
+            <p className="mt-1 text-soft">
+              没找到的：{found.missed.slice(0, FEW_MISSED).join("、")}
+              {found.missed.length > FEW_MISSED && `，还有 ${found.missed.length - FEW_MISSED} 首`}
+            </p>
+          )}
+        </div>
+      )}
+      <Word
+        className="mt-5 self-start"
+        aria-expanded={isPasting}
+        onClick={() => setIsPasting(!isPasting)}
+      >
+        没有文件，直接贴内容
+      </Word>
+      {isPasting && (
+        <>
+          <textarea
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            aria-label="歌单内容"
+            placeholder="一行一首，例如：歌手 - 歌名"
+            className={`${sheetStyles.box} mt-3 h-36 flex-none resize-none`}
+          />
+          <Word
+            className="mt-3 self-start"
+            disabled={!text.trim()}
+            onClick={() => look("贴的内容", text, playlistFormatOf("", text) ?? "txt")}
+          >
+            找出这些歌
+          </Word>
+        </>
+      )}
     </>
   );
 }

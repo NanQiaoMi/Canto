@@ -1,3 +1,4 @@
+import { currentCover } from "@/lib/media/demoCovers";
 import { isMissingCover } from "@/utils/placeholderCover";
 
 const SIDE = 128;
@@ -45,7 +46,7 @@ export function createCoverThumbs(onReady: () => void) {
         );
       };
       image.onerror = () => finish(url, null);
-      image.src = url;
+      image.src = currentCover(url);
     }
   };
 
