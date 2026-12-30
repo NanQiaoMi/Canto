@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { ease, follow } from "./pace";
 import { EffectContext } from "./types";
 
 // ==========================================
@@ -72,6 +73,7 @@ export const drawCyberpunkParticles = ({
   ctx,
   width,
   height,
+  steps = 1,
   data,
   params,
   time,
@@ -96,15 +98,19 @@ export const drawCyberpunkParticles = ({
 
   refs.smoothBass.current = Math.max(
     0,
-    Math.min(1, refs.smoothBass.current * 0.88 + (isFinite(rawBass) ? rawBass : 0) * 0.12)
+    Math.min(1, follow(refs.smoothBass.current, isFinite(rawBass) ? rawBass : 0, 0.12, steps))
   );
-  const smoothMidVal =
-    (refs.smoothMid ? refs.smoothMid.current : 0) * 0.9 + (isFinite(rawMid) ? rawMid : 0) * 0.1;
+  const smoothMidVal = follow(
+    refs.smoothMid ? refs.smoothMid.current : 0,
+    isFinite(rawMid) ? rawMid : 0,
+    0.1,
+    steps
+  );
   if (!refs.smoothMid) (refs as any).smoothMid = { current: smoothMidVal };
   else refs.smoothMid.current = Math.max(0, Math.min(1, smoothMidVal));
   refs.smoothTreble.current = Math.max(
     0,
-    Math.min(1, refs.smoothTreble.current * 0.93 + (isFinite(rawTreble) ? rawTreble : 0) * 0.07)
+    Math.min(1, follow(refs.smoothTreble.current, isFinite(rawTreble) ? rawTreble : 0, 0.07, steps))
   );
 
   const bass = refs.smoothBass.current;
@@ -290,8 +296,8 @@ export const drawCyberpunkParticles = ({
     ctx.globalCompositeOperation = "screen";
     for (let s = shockwaves.length - 1; s >= 0; s--) {
       const sw = shockwaves[s];
-      sw.radius += sw.speed * (0.6 + dynamicEnergy * 0.4);
-      sw.alpha *= 0.985;
+      sw.radius += sw.speed * (0.6 + dynamicEnergy * 0.4) * steps;
+      sw.alpha *= Math.pow(0.985, steps);
 
       if (sw.radius > sw.maxRadius || sw.alpha < 0.01) {
         shockwaves.splice(s, 1);
@@ -319,16 +325,17 @@ export const drawCyberpunkParticles = ({
   // ==========================================
   const nodes = refs.particles.current;
   const projectedNodes: any[] = [];
+  const valueEase = ease(0.14, steps);
 
   for (let i = 0; i < nodes.length; i++) {
     const n = nodes[i];
 
     // 频段能量注入
     const rawVal = data && data[n.freqIdx] ? data[n.freqIdx] / 255 : 0;
-    n.val = (n.val || 0) * 0.86 + rawVal * 0.14;
+    n.val = (n.val || 0) + (rawVal - (n.val || 0)) * valueEase;
 
     // 柔和天体公转与自律呼吸位移 (恢复原本动力学)
-    n.orbitAngle += (0.003 + treble * 0.008) * n.orbitSpeed * masterSpeed;
+    n.orbitAngle += (0.003 + treble * 0.008) * n.orbitSpeed * masterSpeed * steps;
     const wobble = Math.sin(t * 1.2 + n.seed) * (10 + (n.isHubLeader ? bass * 25 : mid * 15));
 
     if (n.isHubLeader) {
@@ -346,10 +353,8 @@ export const drawCyberpunkParticles = ({
     }
 
     const proj = project3D(n.x, n.y, n.z);
-    projectedNodes.push({
-      ...n,
-      ...proj,
-    });
+    // 每帧都会重新算，直接写在点上，不拷贝对象
+    projectedNodes.push(Object.assign(n, proj));
   }
 
   // ==========================================
@@ -415,6 +420,10 @@ export const drawCyberpunkParticles = ({
   // 4.2 动态距离感应突触纤维 (Proximity-based Synaptic Axons - 针对 240 节点优化)
   const MAX_CONNECT_DIST = 210; // 3D 距离阈值
   const maxEdgesPerNode = 3;
+  const maxDistSquared = MAX_CONNECT_DIST * MAX_CONNECT_DIST;
+  // 连线只有两种颜色，明暗交给 globalAlpha
+  const axonColors = [amberGoldHue, albumHue].map((hue) => `hsl(${hue}, 90%, 75%)`);
+  const photonColor = `hsl(${platinumWhiteHue}, 100%, 95%)`;
 
   for (let i = 0; i < projectedNodes.length; i++) {
     const n1 = projectedNodes[i];
@@ -429,17 +438,18 @@ export const drawCyberpunkParticles = ({
       const dx = n1.x - n2.x;
       const dy = n1.y - n2.y;
       const dz = n1.z - n2.z;
-      const dist3D = Math.hypot(dx, dy, dz);
+      const distSquared = dx * dx + dy * dy + dz * dz;
 
-      if (dist3D < MAX_CONNECT_DIST) {
+      if (distSquared < maxDistSquared) {
         edgeCount++;
+        const dist3D = Math.sqrt(distSquared);
         const distFactor = 1 - dist3D / MAX_CONNECT_DIST;
         const avgAlpha = (n1.depthAlpha + n2.depthAlpha) * 0.5;
         const axonAlpha =
           distFactor * distFactor * (0.1 + mid * 0.25 + (n1.val + n2.val) * 0.25) * avgAlpha;
 
-        const axonHue = (i + j) % 2 === 0 ? amberGoldHue : albumHue;
-        ctx.strokeStyle = `hsla(${axonHue}, 90%, 75%, ${axonAlpha})`;
+        ctx.strokeStyle = axonColors[(i + j) % 2]!;
+        ctx.globalAlpha = Math.min(1, axonAlpha);
         ctx.lineWidth = Math.max(
           0.4,
           (0.6 + bass * 0.6) * ((n1.scale + n2.scale) * 0.5) * distFactor
@@ -455,7 +465,8 @@ export const drawCyberpunkParticles = ({
           const px = n1.x2d + (n2.x2d - n1.x2d) * pt;
           const py = n1.y2d + (n2.y2d - n1.y2d) * pt;
 
-          ctx.fillStyle = `hsla(${platinumWhiteHue}, 100%, 95%, ${axonAlpha * 2})`;
+          ctx.fillStyle = photonColor;
+          ctx.globalAlpha = Math.min(1, axonAlpha * 2);
           ctx.beginPath();
           ctx.arc(px, py, 1.5 * n1.scale, 0, Math.PI * 2);
           ctx.fill();
@@ -470,6 +481,23 @@ export const drawCyberpunkParticles = ({
   // ==========================================
   ctx.save();
   ctx.globalCompositeOperation = "screen";
+
+  // 同一种颜色的光晕共用一份渐变，按半径放大着画
+  const blooms = new Map<string, CanvasGradient>();
+  const bloomOf = (hue: number, isHub: boolean) => {
+    const key = `${hue}|${isHub}`;
+    let bloom = blooms.get(key);
+    if (!bloom) {
+      bloom = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      bloom.addColorStop(0, `hsla(${hue}, 100%, 92%, ${isHub ? 0.85 : 0.55})`);
+      bloom.addColorStop(0.4, `hsla(${hue}, 95%, 70%, ${isHub ? 0.4 : 0.2})`);
+      bloom.addColorStop(1, "transparent");
+      blooms.set(key, bloom);
+    }
+    return bloom;
+  };
+  const coreColor = `hsl(${platinumWhiteHue}, 100%, 98%)`;
+  const base = ctx.getTransform();
 
   for (let i = 0; i < projectedNodes.length; i++) {
     const n = projectedNodes[i];
@@ -488,25 +516,24 @@ export const drawCyberpunkParticles = ({
 
     // 1. 双层柔和发光能量光晕 (Bloom Halo - 精致收敛)
     const haloRadius = dynamicRad * (isHub ? 2.6 : 1.8);
-    const bloomGrad = ctx.createRadialGradient(n.x2d, n.y2d, 0, n.x2d, n.y2d, haloRadius);
-    bloomGrad.addColorStop(0, `hsla(${nodeHue}, 100%, 92%, ${nodeAlpha * (isHub ? 0.85 : 0.55)})`);
-    bloomGrad.addColorStop(0.4, `hsla(${nodeHue}, 95%, 70%, ${nodeAlpha * (isHub ? 0.4 : 0.2)})`);
-    bloomGrad.addColorStop(1, "transparent");
-
-    ctx.fillStyle = bloomGrad;
+    ctx.globalAlpha = nodeAlpha;
+    ctx.fillStyle = bloomOf(nodeHue, isHub);
+    ctx.translate(n.x2d, n.y2d);
+    ctx.scale(haloRadius, haloRadius);
     ctx.beginPath();
-    ctx.arc(n.x2d, n.y2d, haloRadius, 0, Math.PI * 2);
+    ctx.arc(0, 0, 1, 0, Math.PI * 2);
     ctx.fill();
+    ctx.setTransform(base);
 
     // 2. 核心白炽高能亮点 (Incandescent Core - 细致明亮)
-    ctx.fillStyle = `hsla(${platinumWhiteHue}, 100%, 98%, ${nodeAlpha})`;
+    ctx.fillStyle = coreColor;
     ctx.beginPath();
     ctx.arc(n.x2d, n.y2d, Math.max(0.8, dynamicRad * 0.42), 0, Math.PI * 2);
     ctx.fill();
 
     // 3. 主中枢全息旋转光环 (Hub Outer Energy Ring)
     if (isHub) {
-      ctx.strokeStyle = `hsla(${amberGoldHue}, 100%, 85%, ${nodeAlpha * 0.65})`;
+      ctx.strokeStyle = `hsla(${amberGoldHue}, 100%, 85%, 0.65)`;
       ctx.lineWidth = 0.9 * n.scale;
       ctx.beginPath();
       ctx.arc(n.x2d, n.y2d, dynamicRad * 1.45, 0, Math.PI * 2);

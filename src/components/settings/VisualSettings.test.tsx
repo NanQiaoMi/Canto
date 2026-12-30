@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // 测试桩（React/Store mock、部分状态对象）用宽松类型是刻意的，收紧只会引入与被测逻辑无关的噪音
-import React from "react";
+import React, { act } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { renderToStaticMarkup } from "react-dom/server";
+import { createRoot } from "react-dom/client";
 
 vi.mock("framer-motion", () => ({
   motion: new Proxy(
@@ -17,22 +17,31 @@ vi.mock("framer-motion", () => ({
 }));
 
 describe("VisualSettingsPanel", () => {
-  it("renders performance preset controls and their current budget", async () => {
-    const { visualRuntime } = await import("@/runtime/visualRuntime");
+  it("三档说的是真的帧率，自动降档时「正在用」不变", async () => {
+    const { CAPPED_FPS, visualRuntime } = await import("@/runtime/visualRuntime");
     const { VisualSettingsPanel } = await import("./VisualSettings");
 
-    // S6-8c：性能档唯一 owner 是 runtime；面板读取其只读投影。
-    visualRuntime.setQuality("medium");
+    visualRuntime.pickQuality("medium");
+    visualRuntime.setQuality("low");
 
-    const html = renderToStaticMarkup(
-      <VisualSettingsPanel isOpen={true} onClose={() => undefined} />
-    );
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    act(() => root.render(<VisualSettingsPanel isOpen={true} onClose={() => undefined} />));
 
+    const html = container.innerHTML;
     expect(html).toContain("可视化的画质");
     expect(html).toContain("最好看");
     expect(html).toContain("均衡");
     expect(html).toContain("省电");
-    expect(html).toMatch(/现在每秒最多 \d+ 帧/);
-    expect(html).toContain("粒子最多");
+    expect(html).toContain("跟着屏幕全速画");
+    expect(html).toContain(`每秒最多 ${CAPPED_FPS} 帧`);
+    expect(html).toMatch(/aria-label="用均衡" aria-pressed="true"/);
+    expect(html).toContain("先画粗一点");
+
+    act(() => {
+      root.unmount();
+      visualRuntime.pickQuality("high");
+    });
   });
 });

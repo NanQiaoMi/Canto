@@ -1,3 +1,4 @@
+import { ease } from "./pace";
 import { EffectContext } from "./types";
 
 interface WaterRipple {
@@ -270,6 +271,42 @@ function getPetalGradients(ctx: CanvasRenderingContext2D): CanvasGradient[] {
   return gradients;
 }
 
+/** 峰脊金线的颜色，按山层 */
+const CREST_RGB = ["", "", "100, 220, 180", "100, 220, 180", "242, 195, 75", "250, 218, 92"];
+const CREST_FADE = [0, 0, 0.75, 0.75, 0.9, 1];
+const CREST_STEPS = 12;
+/** 峰顶最高大约到这里（相对 fullHeight） */
+const CREST_TOP = 1.3;
+
+/**
+ * 金线的明暗只跟高度有关：越靠近峰顶越亮，山腰以下渐隐。
+ * 所以一层山只描一笔，明暗写进竖着的渐变里，不必一小段一小段地描。
+ */
+function createCrestGradient(
+  ctx: CanvasRenderingContext2D,
+  layer: number,
+  waterY: number,
+  fullHeight: number,
+  strength: number
+): CanvasGradient {
+  const gradient = ctx.createLinearGradient(0, waterY, 0, waterY - fullHeight * CREST_TOP);
+  const alphaAt = (height: number) => Math.min(1, strength * Math.pow(height, 1.35));
+  const stop = (height: number, alpha: number) =>
+    gradient.addColorStop(
+      Math.min(1, height / CREST_TOP),
+      `rgba(${CREST_RGB[layer]}, ${alpha * CREST_FADE[layer]!})`
+    );
+  // 淡到 3% 以下就不画
+  const start = Math.min(CREST_TOP, Math.pow(0.03 / Math.max(strength, 1e-6), 1 / 1.35));
+  stop(0, 0);
+  stop(start, 0);
+  for (let i = 0; i <= CREST_STEPS; i++) {
+    const height = start + ((CREST_TOP - start) * i) / CREST_STEPS;
+    stop(height, alphaAt(height));
+  }
+  return gradient;
+}
+
 function initLivingElements(width: number, height: number) {
   localParticles = [];
   for (let i = 0; i < 45; i++) {
@@ -425,7 +462,7 @@ function initLivingElements(width: number, height: number) {
  * 5. 千里江山经典题跋与金石朱砂“清音”小印。
  */
 export function drawOrientalLandscape(context: EffectContext): void {
-  const { ctx, width, height, data, time, params } = context;
+  const { ctx, width, height, data, time, params, steps = 1 } = context;
   if (!width || !height || width <= 0 || height <= 0) return;
 
   const mountainBreath = params?.mountainBreath ?? 1.0;
@@ -450,10 +487,10 @@ export function drawOrientalLandscape(context: EffectContext): void {
   const rawTreble = trebleSum / ((trebleEnd - midEnd) * 255 || 1);
   const rawEnergy = rawBass * 0.4 + rawMid * 0.4 + rawTreble * 0.2;
 
-  smoothBass += (rawBass - smoothBass) * 0.032;
-  smoothMid += (rawMid - smoothMid) * 0.052;
-  smoothTreble += (rawTreble - smoothTreble) * 0.072;
-  smoothEnergy += (rawEnergy - smoothEnergy) * 0.042;
+  smoothBass += (rawBass - smoothBass) * ease(0.032, steps);
+  smoothMid += (rawMid - smoothMid) * ease(0.052, steps);
+  smoothTreble += (rawTreble - smoothTreble) * ease(0.072, steps);
+  smoothEnergy += (rawEnergy - smoothEnergy) * ease(0.042, steps);
 
   if (context.refs.smoothBass) context.refs.smoothBass.current = smoothBass;
   if (context.refs.smoothMid) context.refs.smoothMid.current = smoothMid;
@@ -539,8 +576,8 @@ export function drawOrientalLandscape(context: EffectContext): void {
   drawSongDynastyMoon(ctx, moonX, moonY, moonR, t, smoothMid);
 
   // ─── 3. 晴空白鹭 · 仙鹤群飞 & 远天落雁阵 (Cranes & Wild Geese) ───
-  drawFlockOfCranes(ctx, localCranes, scrollX, scrollY, scrollW, scrollH, t, smoothTreble);
-  drawWildGeeseFlock(ctx, localGeese, scrollX, scrollY, scrollW, scrollH, t, smoothTreble);
+  drawFlockOfCranes(ctx, localCranes, scrollX, scrollY, scrollW, scrollH, t, smoothTreble, steps);
+  drawWildGeeseFlock(ctx, localGeese, scrollX, scrollY, scrollW, scrollH, t, smoothTreble, steps);
 
   // ─── 4. 6 重宋画《千里江山》重彩矿物青绿层峦 (千峰起伏 · 峰顶泥金 · 高远深远) ───
   const breathFactor = mountainBreath * smoothBass;
@@ -597,30 +634,12 @@ export function drawOrientalLandscape(context: EffectContext): void {
       const baseGoldAlpha = layer === 5 ? 0.42 : layer === 4 ? 0.32 : 0.22;
       const audioGold = (baseGoldAlpha + smoothMid * 0.35) * goldGlow;
 
-      for (let i = 0; i < ptIndex - 1; i++) {
-        const px1 = ptsX[i];
-        const py1 = ptsY[i];
-        const px2 = ptsX[i + 1];
-        const py2 = ptsY[i + 1];
-
-        // 高度衰减权重：只有靠近峰脊上半段才赋有泥金流光，山腰山脚渐隐入深墨
-        const peakRelHeight = Math.max(0, (waterY - py1) / (basePeakHeight * 1.45));
-        const segmentAlpha = Math.min(1.0, audioGold * Math.pow(peakRelHeight, 1.35));
-
-        if (segmentAlpha > 0.03) {
-          ctx.strokeStyle =
-            layer === 5
-              ? `rgba(250, 218, 92, ${segmentAlpha})`
-              : layer === 4
-                ? `rgba(242, 195, 75, ${segmentAlpha * 0.9})`
-                : `rgba(100, 220, 180, ${segmentAlpha * 0.75})`;
-          ctx.lineWidth = layer === 5 ? 1.0 : 0.8;
-          ctx.beginPath();
-          ctx.moveTo(px1, py1);
-          ctx.lineTo(px2, py2);
-          ctx.stroke();
-        }
-      }
+      ctx.strokeStyle = createCrestGradient(ctx, layer, waterY, basePeakHeight * 1.45, audioGold);
+      ctx.lineWidth = layer === 5 ? 1.0 : 0.8;
+      ctx.beginPath();
+      ctx.moveTo(ptsX[0], ptsY[0]);
+      for (let i = 1; i < ptIndex; i++) ctx.lineTo(ptsX[i], ptsY[i]);
+      ctx.stroke();
       ctx.restore();
     }
 
@@ -657,7 +676,17 @@ export function drawOrientalLandscape(context: EffectContext): void {
 
   // ─── 4.1 山脚水汀洲渚与水面晨雾岚气 & 掠水青鸟 (Shoals, Mist & Azure Birds) ───
   drawWaterShoals(ctx, scrollX, scrollW, waterY, t, smoothBass);
-  drawAzureWaterBirds(ctx, localAzureBirds, scrollX, scrollY, scrollW, scrollH, t, smoothMid);
+  drawAzureWaterBirds(
+    ctx,
+    localAzureBirds,
+    scrollX,
+    scrollY,
+    scrollW,
+    scrollH,
+    t,
+    smoothMid,
+    steps
+  );
   drawWaterHorizonMist(ctx, scrollX, scrollW, waterY, t, smoothTreble);
 
   // ─── 5. 水天融界 · 水面镜像倒影与碎金微澜 ───
@@ -732,8 +761,8 @@ export function drawOrientalLandscape(context: EffectContext): void {
   for (let idx = 0; idx < rippleCount; idx++) {
     const rip = localRipples[idx];
     if (!rip) continue;
-    rip.radius += rip.speed;
-    rip.alpha *= 0.965;
+    rip.radius += rip.speed * steps;
+    rip.alpha *= Math.pow(0.965, steps);
 
     if (rip.alpha > 0.02) {
       ctx.strokeStyle = `rgba(110, 231, 183, ${rip.alpha * 0.65})`;
@@ -759,8 +788,8 @@ export function drawOrientalLandscape(context: EffectContext): void {
 
   for (let index = 0; index < localParticles.length; index += 1) {
     const p = localParticles[index]!;
-    p.x += p.vx + Math.sin(t + p.phase) * 0.25;
-    p.y += p.vy;
+    p.x += (p.vx + Math.sin(t + p.phase) * 0.25) * steps;
+    p.y += p.vy * steps;
     if (p.y < scrollY) {
       p.y = scrollY + scrollH + 6;
       p.x = scrollX + Math.random() * scrollW;
@@ -779,9 +808,9 @@ export function drawOrientalLandscape(context: EffectContext): void {
   const petalGradients = getPetalGradients(ctx);
   for (let index = 0; index < localPetals.length; index += 1) {
     const petal = localPetals[index]!;
-    petal.x += petal.vx + Math.sin(t * 1.2 + petal.phase) * 0.35;
-    petal.y += petal.vy;
-    petal.rotation += petal.vRot;
+    petal.x += (petal.vx + Math.sin(t * 1.2 + petal.phase) * 0.35) * steps;
+    petal.y += petal.vy * steps;
+    petal.rotation += petal.vRot * steps;
 
     if (petal.y > scrollY + scrollH + 10) {
       petal.y = scrollY - 10;
@@ -856,12 +885,13 @@ function drawFlockOfCranes(
   scrollW: number,
   scrollH: number,
   t: number,
-  smoothTreble: number
+  smoothTreble: number,
+  steps: number
 ) {
   ctx.save();
   for (let i = 0; i < cranes.length; i++) {
     const c = cranes[i];
-    c.relX += c.speed;
+    c.relX += c.speed * steps;
     if (c.relX > 1.15) c.relX = -0.15;
 
     const normX = c.relX;
@@ -941,12 +971,13 @@ function drawWildGeeseFlock(
   scrollW: number,
   scrollH: number,
   t: number,
-  smoothTreble: number
+  smoothTreble: number,
+  steps: number
 ) {
   ctx.save();
   for (let i = 0; i < geese.length; i++) {
     const g = geese[i];
-    g.relX += g.speed;
+    g.relX += g.speed * steps;
     if (g.relX > 1.2) g.relX = -0.2;
 
     const normX = g.relX;
@@ -1018,12 +1049,13 @@ function drawAzureWaterBirds(
   scrollW: number,
   scrollH: number,
   t: number,
-  smoothMid: number
+  smoothMid: number,
+  steps: number
 ) {
   ctx.save();
   for (let i = 0; i < birds.length; i++) {
     const b = birds[i];
-    b.relX += b.speed;
+    b.relX += b.speed * steps;
     if (b.relX > 1.15) b.relX = -0.15;
 
     const normX = b.relX;

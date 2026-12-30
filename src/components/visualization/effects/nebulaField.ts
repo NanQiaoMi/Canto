@@ -1,3 +1,4 @@
+import { follow } from "./pace";
 import { EffectContext } from "./types";
 
 /**
@@ -8,6 +9,7 @@ export const drawNebulaField = ({
   ctx,
   width,
   height,
+  steps = 1,
   data,
   params,
   time,
@@ -32,9 +34,9 @@ export const drawNebulaField = ({
   const rawMid = data && data[10] ? (data[10] + data[12] + data[14]) / 3 / 255 : 0;
   const rawTreble = data && data[30] ? (data[30] + data[45] + data[60]) / 3 / 255 : 0;
 
-  refs.smoothBass.current = refs.smoothBass.current * 0.82 + rawBass * 0.18;
-  refs.smoothMid.current = refs.smoothMid.current * 0.85 + rawMid * 0.15;
-  refs.smoothTreble.current = refs.smoothTreble.current * 0.88 + rawTreble * 0.12;
+  refs.smoothBass.current = follow(refs.smoothBass.current, rawBass, 0.18, steps);
+  refs.smoothMid.current = follow(refs.smoothMid.current, rawMid, 0.15, steps);
+  refs.smoothTreble.current = follow(refs.smoothTreble.current, rawTreble, 0.12, steps);
 
   const bass = refs.smoothBass.current;
   const mid = refs.smoothMid.current;
@@ -323,7 +325,7 @@ export const drawNebulaField = ({
   // --- 5. STAR TRAVERSAL ---
   const stars = refs.nebulaStars.current;
   const activeStarCount = Math.min(stars.length, effectParams.starCount || 800);
-  const warpForce = (15 + treble * 600) * speedMult;
+  const warpForce = (15 + treble * 600) * speedMult * steps;
   ctx.globalCompositeOperation = "screen";
   // S5-5：逐帧遍历不再 slice 新数组（旧实现每帧一次数组分配）
   for (let i = 0; i < activeStarCount; i += 1) {

@@ -40,6 +40,9 @@ export const LONG_TASK_THRESHOLD_MS = 50;
 /** 长任务降档冷却：避免同一次卡顿里连降多档。 */
 export const LONG_TASK_COOLDOWN_MS = 1000;
 
+/** 「均衡」和「省电」每秒最多画这么多帧。 */
+export const CAPPED_FPS = 30;
+
 const FALLBACK_DELTA_MS = 1000 / 60;
 const MAX_DELTA_MS = 50;
 const MIN_SAMPLE_FRAMES = 10;
@@ -116,6 +119,26 @@ const defaultOnVisibilityChange = (listener: () => void): (() => void) => {
   return () => document.removeEventListener("visibilitychange", listener);
 };
 
+/**
+ * 屏幕每刷一次问一声「这一帧画不画」。按累计的时间算，
+ * 所以 165 Hz 的屏上平均也正好是要的帧率，不会凑整少几帧。
+ */
+export function createFrameGate(getCap: () => number | null): (time: number) => boolean {
+  let next = 0;
+  return (time) => {
+    const cap = getCap();
+    if (cap === null) {
+      next = 0;
+      return true;
+    }
+    // 屏幕刷新的时刻有零点几毫秒的抖动，差一点点也算到了
+    if (time < next - 1) return false;
+    const gap = 1000 / cap;
+    next = time - next < gap ? next + gap : time + gap;
+    return true;
+  };
+}
+
 export class VisualRuntime {
   private readonly scheduler: RafScheduler;
   private readonly isHidden: () => boolean;
@@ -132,6 +155,9 @@ export class VisualRuntime {
   private longTaskObserver: LongTaskObserver | null = null;
   private longTaskObserverUnavailable = false;
   private qualityIndex = 0;
+  /** 用户亲自选的档位；null 表示没选过，由流畅程度自动决定。 */
+  private picked: VisualQuality | null = null;
+  private readonly pickListeners = new Set<(tier: VisualQuality) => void>();
   private stableWindows = 0;
   private frameHandle: number | null = null;
   private lastTime: number | null = null;
@@ -196,14 +222,34 @@ export class VisualRuntime {
   }
 
   /**
-   * S6-8c：用户显式选择档位（唯一外部写入口）。自动自适应仍按 FPS/长任务继续生效，
-   * 因此这里只重置升档计数，不锁定档位。
+   * 直接切到某一档（水合时恢复上次的档位用）。自动自适应仍按 FPS/长任务继续生效，
+   * 因此这里只重置升档计数，不锁定档位；用户自己选的走 pickQuality。
    */
   setQuality(tier: VisualQuality): void {
     const index = VISUAL_QUALITY_PROFILES.findIndex((profile) => profile.tier === tier);
     if (index < 0) return;
     this.stableWindows = 0;
     this.setQualityIndex(index);
+  }
+
+  /** 用户选了一档：卡的时候还会往下降，但不会自己升过这一档。 */
+  pickQuality(tier: VisualQuality): void {
+    this.picked = tier;
+    this.setQuality(tier);
+    for (const listener of this.pickListeners) listener(tier);
+  }
+
+  /** 用户选过的档位变了；返回解除订阅函数。 */
+  onPick(listener: (tier: VisualQuality) => void): () => void {
+    this.pickListeners.add(listener);
+    return () => {
+      this.pickListeners.delete(listener);
+    };
+  }
+
+  /** 每秒最多画几帧；null 是跟着屏幕全速。只有用户选了「均衡」「省电」才限。 */
+  get frameCap(): number | null {
+    return this.picked === null || this.picked === "high" ? null : CAPPED_FPS;
   }
 
   /** 订阅档位变化；返回解除订阅函数。 */
@@ -357,7 +403,8 @@ export class VisualRuntime {
     this.stableWindows += 1;
     if (this.stableWindows < QUALITY_UPGRADE_STABLE_WINDOWS) return;
     this.stableWindows = 0;
-    this.setQualityIndex(this.qualityIndex - 1);
+    const ceiling = VISUAL_QUALITY_PROFILES.findIndex(({ tier }) => tier === this.picked);
+    this.setQualityIndex(Math.max(ceiling, this.qualityIndex - 1));
   }
 
   /** 档位唯一写入口：夹取范围，变化时通知监听者（单个监听者异常不影响其它监听者）。 */

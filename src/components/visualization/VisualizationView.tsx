@@ -22,6 +22,7 @@ import { useAudioPlayer } from "@/hooks/useAudioPlayer";
 import { featureFlags } from "@/lib/perf/featureFlags";
 import { cancelRaf, requestRaf } from "@/lib/perf/rafScheduler";
 import {
+  createFrameGate,
   visualRuntime,
   type VisualFrameHandle,
   type VisualQualityProfile,
@@ -43,6 +44,7 @@ import { followFinger } from "@/lib/touch/followFinger";
 import { isAnyPanelOpen } from "@/store/actions/shellActions";
 import { StageControls } from "./StageControls";
 import * as Effects from "./effects";
+import { ease, stepsFor } from "./effects/pace";
 import { resolveEffectPlugin } from "./effectPlugins";
 import { resizeParticlePool, type EffectParticle } from "./particlePool";
 import type { EffectFrame, EffectPlugin } from "@/runtime/effectPlugin";
@@ -161,7 +163,6 @@ export function VisualizationView() {
   const spectrumStarsRef = useRef<unknown[]>([]);
   const matrixDropsRef = useRef<number[]>([]);
   const timeRef = useRef<number>(0);
-  const smoothDataRef = useRef<Float32Array>(new Float32Array(128));
   const smoothBassRef = useRef(0);
   const smoothMidRef = useRef(0);
   const smoothTrebleRef = useRef(0);
@@ -454,13 +455,6 @@ export function VisualizationView() {
         if (albumArtRef.current) {
           albumArtRef.current.style.transform = `scale(${albumScale})`;
         }
-
-        // Smooth data for visualization
-        const smooth = smoothDataRef.current;
-        const len = Math.min(data.length, smooth.length);
-        for (let i = 0; i < len; i++) {
-          smooth[i] = smooth[i] * 0.7 + (data[i] / 255) * 0.3;
-        }
       }
 
       // Smooth Hue Transitions
@@ -474,9 +468,10 @@ export function VisualizationView() {
         return (curr + diff * factor + 360) % 360;
       };
 
-      active.primary = lerpHueInternal(active.primary, target.primary, 0.05);
-      active.secondary = lerpHueInternal(active.secondary, target.secondary, 0.05);
-      active.accent = lerpHueInternal(active.accent, target.accent, 0.05);
+      const hueEase = ease(0.05, stepsFor(currentEff, dt));
+      active.primary = lerpHueInternal(active.primary, target.primary, hueEase);
+      active.secondary = lerpHueInternal(active.secondary, target.secondary, hueEase);
+      active.accent = lerpHueInternal(active.accent, target.accent, hueEase);
 
       // 不再要求频谱缓冲必须存在：没有音频时用零值频谱继续绘制待机画面，
       // 否则整块绘制被跳过、画布保持空白，看起来像出错
@@ -510,6 +505,7 @@ export function VisualizationView() {
         effectFrame.dpr = dpr;
         effectFrame.quality = visualRuntime.getQuality();
         effectFrame.dt = dt;
+        effectFrame.steps = stepsFor(currentEff, dt);
         const effectCtx = effectFrame;
 
         // --- SAFETY RESET: Ensure each effect starts with a clean slate ---
@@ -613,7 +609,10 @@ export function VisualizationView() {
       : null;
 
     if (featureFlags.visualRuntime) {
-      subscription = visualRuntime.subscribe("visualization", draw);
+      const isDue = createFrameGate(() => visualRuntime.frameCap);
+      subscription = visualRuntime.subscribe("visualization", (time) => {
+        if (isDue(time)) draw(time);
+      });
     } else {
       const legacyLoop = (timestamp: number) => {
         draw(timestamp);

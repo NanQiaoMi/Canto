@@ -1,9 +1,20 @@
+import { drawScanlines, GlyphAtlas } from "./prebaked";
+import { follow } from "./pace";
 import { EffectContext } from "./types";
+
+const GLYPHS =
+  "█▓▒░▏▎▍▌▋▊▉█▄▃▂▁▀▔▕▏▎▍▌▋▊▉┃│└┴┬├─┼┐┘┌┏┓┗┛┣┫┳┻╋┃━┏┓┗┛┣┫┳┻╋┃━┏┓┗┛┣┫┳┻╋┃━0123456789ABCDEFαβγδεζηθικλμνξοπρστυφχψω";
+const glyphFont = (size: number) =>
+  `bold ${size}px "Consolas", "Courier New", "Orbitron", monospace`;
+/** 四层远近各一张；字号一直跟着低音变，每帧重描一千多个字太慢 */
+const atlases = [0.4, 0.8, 1.3, 2.5].map((depth) => ({ depth, atlas: new GlyphAtlas(GLYPHS) }));
 
 export const drawCyberMatrix = ({
   ctx,
   width,
   height,
+  steps = 1,
+  dpr = 1,
   data,
   params,
   time,
@@ -19,8 +30,8 @@ export const drawCyberMatrix = ({
   const rawBass = data && data[0] ? (data[0] + data[1] + data[2] + data[3]) / 4 / 255 : 0;
   const rawTreble = data && data[24] ? (data[24] + data[28] + data[32]) / 3 / 255 : 0;
 
-  refs.smoothBass.current = (refs.smoothBass.current || 0) * 0.85 + rawBass * 0.15;
-  refs.smoothTreble.current = (refs.smoothTreble.current || 0) * 0.88 + rawTreble * 0.12;
+  refs.smoothBass.current = follow(refs.smoothBass.current || 0, rawBass, 0.15, steps);
+  refs.smoothTreble.current = follow(refs.smoothTreble.current || 0, rawTreble, 0.12, steps);
   const bass = refs.smoothBass.current;
   const treble = refs.smoothTreble.current;
   const isPeak = bass > 0.88;
@@ -134,19 +145,23 @@ export const drawCyberMatrix = ({
       .fill(0)
       .map(() => Math.random() * height);
   }
-  const glyphs =
-    "█▓▒░▏▎▍▌▋▊▉█▄▃▂▁▀▔▕▏▎▍▌▋▊▉┃│└┴┬├─┼┐┘┌┏┓┗┛┣┫┳┻╋┃━┏┓┗┛┣┫┳┻╋┃━┏┓┗┛┣┫┳┻╋┃━0123456789ABCDEFαβγδεζηθικλμνξοπρστυφχψω";
+  // 一列字只有明暗不同：颜色只算一次，明暗交给 globalAlpha
+  const glyphColor = `hsl(${matrixHue}, 100%, ${Math.round(65 + treble * 30)}%)`;
+  const ghostColor = `hsl(${matrixHue}, 100%, 75%)`;
   for (let l = 0; l < 4; l++) {
-    const z = [0.4, 0.8, 1.3, 2.5][l];
+    const { depth: z, atlas } = atlases[l]!;
     const alpha = [0.12, 0.28, 0.85, 0.35][l];
     const fSize = Math.floor(18 * z * (1 + bass * 0.15));
-    ctx.font = `bold ${fSize}px "Consolas", "Courier New", "Orbitron", monospace`;
+    ctx.font = glyphFont(fSize);
+    // 按低音最重时的字号写，平时缩着用
+    const atlasSize = Math.ceil(18 * z * 1.2 * dpr);
+    const hasAtlas = atlas.prepare(atlasSize, glyphFont, glyphColor);
     ctx.textAlign = "center";
     for (let i = 0; i < cols; i++) {
       if (i % 4 !== l) continue;
       const surge = 1 + bass * 4.8;
       const x = (i / cols) * width + Math.sin(t * 0.6 + i) * 30;
-      refs.matrixDrops.current[i] += 1.2 + surge + treble * 48 + l * 4;
+      refs.matrixDrops.current[i] += (1.2 + surge + treble * 48 + l * 4) * steps;
       if (refs.matrixDrops.current[i] > height + 600) refs.matrixDrops.current[i] = -600;
       const y = refs.matrixDrops.current[i];
       const len = 14 + l * 10;
@@ -155,7 +170,7 @@ export const drawCyberMatrix = ({
         const cY = y - j * fSize * compression;
         if (cY < -250 || cY > height + 250) continue;
         const cAlpha = (1 - j / len) * alpha * (0.4 + bass * 0.6);
-        let char = glyphs[Math.floor((t * 26 + i + j) % glyphs.length)];
+        let char = GLYPHS[Math.floor((t * 26 + i + j) % GLYPHS.length)]!;
         if (j === 0 && Math.random() > 0.8) char = Math.random() > 0.5 ? "0" : "1";
         if (j === 0) {
           if (isPeak) {
@@ -169,20 +184,26 @@ export const drawCyberMatrix = ({
             ctx.save();
             ctx.globalAlpha = 0.4;
             ctx.fillStyle = `hsla(${secondaryHue}, 100%, 80%, 0.5)`;
-            ctx.fillText(glyphs[Math.floor(Math.random() * 10)], x, cY);
+            ctx.fillText(GLYPHS[Math.floor(Math.random() * 10)]!, x, cY);
             ctx.restore();
           }
         } else {
+          ctx.globalAlpha = cAlpha;
           if (Math.random() > 0.99 && j < 5) {
-            ctx.fillStyle = `hsla(${matrixHue}, 100%, 75%, ${cAlpha})`;
+            ctx.fillStyle = ghostColor;
             ctx.fillText(char, x + 10, cY);
             ctx.fillText(char, x - 10, cY);
+          } else if (hasAtlas) {
+            atlas.draw(ctx, char, x, cY, fSize, atlasSize);
           } else {
-            ctx.fillStyle = `hsla(${matrixHue}, 100%, ${65 + treble * 30}%, ${cAlpha})`;
+            ctx.fillStyle = glyphColor;
             ctx.fillText(char, x, cY);
           }
         }
-        if (j === 0) ctx.fillText(char, x, cY);
+        if (j === 0) {
+          if (hasAtlas) atlas.draw(ctx, char, x, cY, fSize, atlasSize, true);
+          else ctx.fillText(char, x, cY);
+        }
         if (j === 0 && i % 8 === 0) {
           ctx.strokeStyle = `hsla(${matrixHue}, 100%, 80%, ${cAlpha * 0.8})`;
           ctx.beginPath();
@@ -191,6 +212,7 @@ export const drawCyberMatrix = ({
           ctx.stroke();
         }
       }
+      ctx.globalAlpha = 1;
     }
   }
 
@@ -312,6 +334,5 @@ export const drawCyberMatrix = ({
   vigGrd.addColorStop(1, `rgba(0, 0, 0, ${0.9 + Math.sin(t) * 0.05})`);
   ctx.fillStyle = vigGrd;
   ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = "rgba(255,255,255,0.012)";
-  for (let i = 0; i < height; i += 4) ctx.fillRect(0, i, width, 1);
+  drawScanlines(ctx, width, height, dpr, "rgba(255,255,255,0.012)", 4);
 };

@@ -1,9 +1,21 @@
+import { drawFixedText, drawScanlines, LabelSheet } from "./prebaked";
+import { follow } from "./pace";
 import { EffectContext } from "./types";
+
+/** 三角形顶点旁边跟着转的读数 */
+const telemetry = new LabelSheet({
+  font: "800 6px 'JetBrains Mono', monospace",
+  width: 56,
+  lineHeight: 8,
+  lines: 3,
+});
 
 export function drawPrismPulse({
   ctx,
   width,
   height,
+  steps = 1,
+  dpr = 1,
   data,
   time,
   params,
@@ -21,9 +33,9 @@ export function drawPrismPulse({
     data && data[Math.floor(data.length / 2)] ? data[Math.floor(data.length / 2)] / 255 : 0;
   const rawTreble = data && data[data.length - 1] ? data[data.length - 1] / 255 : 0;
 
-  refs.smoothBass.current = (refs.smoothBass.current || 0) * 0.82 + rawBass * 0.18;
-  refs.smoothMid.current = (refs.smoothMid.current || 0) * 0.85 + rawMid * 0.15;
-  refs.smoothTreble.current = (refs.smoothTreble.current || 0) * 0.88 + rawTreble * 0.12;
+  refs.smoothBass.current = follow(refs.smoothBass.current || 0, rawBass, 0.18, steps);
+  refs.smoothMid.current = follow(refs.smoothMid.current || 0, rawMid, 0.15, steps);
+  refs.smoothTreble.current = follow(refs.smoothTreble.current || 0, rawTreble, 0.12, steps);
 
   const bass = refs.smoothBass.current;
   const mid = refs.smoothMid.current;
@@ -68,17 +80,19 @@ export function drawPrismPulse({
   const beamLen = Math.max(width, height) * 1.8;
   const energy = (bass + mid + treble) / 3;
 
+  // 48 束光只有明暗不同：共用一份渐变，明暗交给 globalAlpha
+  const beam = ctx.createRadialGradient(0, 0, 60, 0, 0, beamLen);
+  beam.addColorStop(0, `hsla(${theme.primary}, 100%, 80%, 1)`);
+  beam.addColorStop(0.3, `hsla(${theme.primary}, 100%, 60%, 0.3)`);
+  beam.addColorStop(1, "transparent");
+  ctx.fillStyle = beam;
+
   for (let i = 0; i < beamCount; i++) {
     const angle = (i / beamCount) * Math.PI * 2 + t * 0.05;
-    const bGrd = ctx.createRadialGradient(0, 0, 60, 0, 0, beamLen);
     const bAlpha = (0.04 + energy * 0.35) * (Math.sin(t * 1.2 + i) * 0.5 + 0.5);
     const bWidth = 0.012 + energy * 0.04; // Thin radial sectors
 
-    bGrd.addColorStop(0, `hsla(${theme.primary}, 100%, 80%, ${bAlpha})`);
-    bGrd.addColorStop(0.3, `hsla(${theme.primary}, 100%, 60%, ${bAlpha * 0.3})`);
-    bGrd.addColorStop(1, "transparent");
-
-    ctx.fillStyle = bGrd;
+    ctx.globalAlpha = bAlpha;
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.arc(0, 0, beamLen, angle - bWidth, angle + bWidth);
@@ -183,11 +197,14 @@ export function drawPrismPulse({
 
         // Expanded Telemetry Labels
         if (alpha > 0.5) {
-          ctx.font = "800 6px 'JetBrains Mono', monospace";
-          ctx.fillStyle = `hsla(${hue}, 100%, 90%, ${alpha * 0.5})`;
-          ctx.fillText(`FLUX:${(radius * bass).toFixed(1)}`, v.x + 8, v.y - 4);
-          ctx.fillText(`POS_Z:${(v.x + v.y).toFixed(0)}`, v.x + 8, v.y + 4);
-          ctx.fillText(`TRK_ID:${idx + 100}`, v.x + 8, v.y + 12);
+          ctx.save();
+          ctx.translate(v.x + 8, v.y - 4);
+          telemetry.add(ctx, `hsla(${hue}, 100%, 90%, ${alpha * 0.5})`, [
+            `FLUX:${(radius * bass).toFixed(1)}`,
+            `POS_Z:${(v.x + v.y).toFixed(0)}`,
+            `TRK_ID:${idx + 100}`,
+          ]);
+          ctx.restore();
         }
       });
     }
@@ -209,9 +226,11 @@ export function drawPrismPulse({
     ctx.save();
     ctx.translate(lx, ly);
     ctx.rotate(lAngle + Math.PI / 2);
-    ctx.font = "bold 7px monospace";
-    ctx.fillStyle = `hsla(${theme.primary}, 100%, 80%, ${0.3 * bass})`;
-    ctx.fillText(`[SECTOR_CORE_0${i}]`, 0, 0);
+    ctx.globalAlpha = 0.3 * bass;
+    drawFixedText(ctx, dpr, `[SECTOR_CORE_0${i}]`, 0, 0, {
+      font: "bold 7px monospace",
+      color: `hsl(${Math.round(theme.primary)}, 100%, 80%)`,
+    });
     ctx.restore();
   }
   const coreGrd = ctx.createRadialGradient(0, 0, 0, 0, 0, coreR * 2.5);
@@ -335,6 +354,7 @@ export function drawPrismPulse({
     }
     ctx.restore();
   }
+  telemetry.flush(ctx, dpr);
 
   ctx.restore();
 
@@ -394,6 +414,5 @@ export function drawPrismPulse({
 
   ctx.restore();
 
-  ctx.fillStyle = "rgba(255, 255, 255, 0.012)";
-  for (let i = 0; i < height; i += 4) ctx.fillRect(0, i, width, 1);
+  drawScanlines(ctx, width, height, dpr, "rgba(255, 255, 255, 0.012)", 4);
 }

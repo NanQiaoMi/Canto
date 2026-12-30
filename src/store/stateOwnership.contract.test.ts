@@ -124,7 +124,10 @@ describe("quality tier single source (S6-8c)", () => {
     expect(perf).not.toMatch(/\bactivePreset\s*:/);
     expect(perf).toContain("visualRuntime.onQualityChange(");
     expect(perf).toContain("projectQuality:");
-    expect(perf).toContain("partialize: (state) => ({ config: state.config })");
+    // picked 是用户亲自选的档位，和自动升降的 config.level 不是一回事
+    expect(perf).toContain(
+      "partialize: ({ config, picked }) => (picked ? { config, picked } : { config })"
+    );
   });
 
   it("routes every explicit tier write through visualRuntime.setQuality", () => {

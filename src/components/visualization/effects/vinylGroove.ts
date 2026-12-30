@@ -1,9 +1,17 @@
+import { drawFixedText, LabelSheet } from "./prebaked";
+import { follow } from "./pace";
 import { EffectContext } from "./types";
+
+const RETICLE_FONT = '700 7px "JetBrains Mono"';
+/** 绕着中心转的读数 */
+const reticle = new LabelSheet({ font: RETICLE_FONT, width: 60, lineHeight: 10, lines: 1 });
 
 export const drawVinylGroove = ({
   ctx,
   width,
   height,
+  steps = 1,
+  dpr = 1,
   data,
   params,
   time,
@@ -40,8 +48,8 @@ export const drawVinylGroove = ({
   const safeTreble = isFinite(rawTreble) ? rawTreble : 0;
   const safeMid = isFinite(rawMid) ? rawMid : 0;
 
-  refs.smoothBass.current = (refs.smoothBass.current || 0) * 0.82 + safeBass * 0.18;
-  refs.smoothTreble.current = (refs.smoothTreble.current || 0) * 0.85 + safeTreble * 0.15;
+  refs.smoothBass.current = follow(refs.smoothBass.current || 0, safeBass, 0.18, steps);
+  refs.smoothTreble.current = follow(refs.smoothTreble.current || 0, safeTreble, 0.15, steps);
 
   const bass = refs.smoothBass.current;
   const treble = refs.smoothTreble.current;
@@ -104,7 +112,7 @@ export const drawVinylGroove = ({
     ctx.globalCompositeOperation = "screen";
     const bokehCount = Math.floor(refs.bokeh.current.length * optComp);
     refs.bokeh.current.slice(0, bokehCount).forEach((b) => {
-      const moveFactor = (1 + bass * 2) * (1 + twitch * 2);
+      const moveFactor = (1 + bass * 2) * (1 + twitch * 2) * steps;
       b.x += b.vx * moveFactor;
       b.y += b.vy * moveFactor;
 
@@ -201,7 +209,7 @@ export const drawVinylGroove = ({
   // --- 5.5 QUANTUM STAR FIELD (Twinkling Glows & Glints) ---
   const starCount = Math.floor(300 * optComp);
   refs.particles.current.slice(0, starCount).forEach((p, i) => {
-    p.z -= p.v * (1 + bass * 25);
+    p.z -= p.v * (1 + bass * 25) * steps;
     if (p.z < 1) {
       p.z = 2500;
     }
@@ -299,10 +307,15 @@ export const drawVinylGroove = ({
     if (isCore && optComp > 0.5) {
       ctx.globalCompositeOperation = "screen";
       const shaftCount = 12;
+      const baseLength = (600 + bass * 500) * optComp;
+      const shaftLen = isFinite(baseLength) && baseLength > 0 ? baseLength : 100;
+      // 12 束一样的光，共用一份渐变
+      const shaftLight = ctx.createRadialGradient(0, 0, 0, 0, 0, shaftLen);
+      shaftLight.addColorStop(0, `hsla(${accentHue}, 100%, 80%, ${0.3 * bass})`);
+      shaftLight.addColorStop(0.3, `hsla(${themeHue}, 100%, 50%, ${0.1 * bass})`);
+      shaftLight.addColorStop(1, "transparent");
       for (let i = 0; i < shaftCount; i++) {
         const a = (i / shaftCount) * Math.PI * 2 + t * 0.4;
-        const baseLength = (600 + bass * 500) * optComp;
-        const shaftLen = isFinite(baseLength) && baseLength > 0 ? baseLength : 100;
 
         // Use a wedge/cone shape for volumetric light instead of a simple line
         const spread = 0.1 + bass * 0.15;
@@ -311,12 +324,7 @@ export const drawVinylGroove = ({
         const x2 = Math.cos(a + spread) * shaftLen;
         const y2 = Math.sin(a + spread) * shaftLen;
 
-        const vG = ctx.createRadialGradient(0, 0, 0, 0, 0, shaftLen);
-        vG.addColorStop(0, `hsla(${accentHue}, 100%, 80%, ${0.3 * bass})`);
-        vG.addColorStop(0.3, `hsla(${themeHue}, 100%, 50%, ${0.1 * bass})`);
-        vG.addColorStop(1, "transparent");
-
-        ctx.fillStyle = vG;
+        ctx.fillStyle = shaftLight;
         ctx.beginPath();
         ctx.moveTo(0, 0);
         ctx.lineTo(x1, y1);
@@ -407,15 +415,21 @@ export const drawVinylGroove = ({
   ctx.stroke();
 
   // Rotating Reticle Text
-  ctx.font = '700 7px "JetBrains Mono"';
-  ctx.fillStyle = `hsla(${hudHue}, 100%, 90%, ${hudAlpha * 0.6})`;
+  const flux = [`FLUX_V:${(1200 + bass * 800).toFixed(0)}`];
+  const reticleColor = `hsla(${hudHue}, 100%, 90%, ${hudAlpha * 0.6})`;
   for (let i = 0; i < 8; i++) {
     ctx.save();
     ctx.rotate(i * (Math.PI / 4));
-    ctx.fillText(`FLUX_V:${(1200 + bass * 800).toFixed(0)}`, 190 + bass * 40, 0);
-    ctx.fillText(`THETA:${(i * 45).toFixed(1)}°`, 190 + bass * 40, 10);
+    ctx.translate(190 + bass * 40, 0);
+    reticle.add(ctx, reticleColor, flux);
+    ctx.globalAlpha = hudAlpha * 0.6;
+    drawFixedText(ctx, dpr, `THETA:${(i * 45).toFixed(1)}°`, 0, 10, {
+      font: RETICLE_FONT,
+      color: `hsl(${Math.round(hudHue)}, 100%, 90%)`,
+    });
     ctx.restore();
   }
+  reticle.flush(ctx, dpr);
   ctx.restore();
 
   // 2. Vertical Sidebars (Hex Data Streams)

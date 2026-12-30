@@ -84,6 +84,8 @@ export function applyEffectFrame(target: EffectContext, frame: EffectFrame): voi
   target.params = frame.params;
   target.time = frame.time;
   target.musicTime = frame.musicTime;
+  target.dpr = frame.dpr;
+  target.steps = frame.steps;
   target.theme = frame.theme;
   target.utils = frame.utils;
 }

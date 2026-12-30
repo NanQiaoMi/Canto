@@ -80,7 +80,7 @@ export function presetForLevel(level: PerformanceConfig["level"]): ActiveVisualP
   return presetForTier(level);
 }
 
-/** 用户选择预设：唯一写入口是 runtime（owner），投影 store 只接收订阅回流。 */
+/** 用户选择预设：唯一写入口是 runtime（owner），投影 store 只接收订阅回流。选了就作数，不会自己升回去。 */
 export function applyVisualQualityPreset(preset: VisualPerformancePreset): void {
-  visualRuntime.setQuality(TIER_BY_PRESET[preset]);
+  visualRuntime.pickQuality(TIER_BY_PRESET[preset]);
 }

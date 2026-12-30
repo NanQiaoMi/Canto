@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { BarSlider, SideSheet, Word, sheetStyles } from "@/components/paper/SideSheet";
 import {
   applyVisualQualityPreset,
-  presetForLevel,
+  presetForTier,
   VISUAL_PERFORMANCE_PRESETS,
 } from "@/lib/visualization/quality";
 import { usePerformanceV8Store } from "@/store/performanceV8Store";
@@ -22,9 +22,9 @@ const MODES = [
 ] as const;
 
 const PRESET_COPY: Record<string, { name: string; note: string }> = {
-  cinematic: { name: "最好看", note: "每秒 60 帧，粒子和光效都开满" },
-  balanced: { name: "均衡", note: "每秒 30 帧，流畅，也不太发热" },
-  battery: { name: "省电", note: "每秒 15 帧，用电池时选这个" },
+  cinematic: { name: "最好看", note: "跟着屏幕全速画，最清楚也最顺" },
+  balanced: { name: "均衡", note: "每秒最多 30 帧，清楚，也不太发热" },
+  battery: { name: "省电", note: "每秒最多 30 帧，画得粗一些，用电池时选这个" },
 };
 
 function ChoiceRow({
@@ -66,7 +66,10 @@ export const VisualSettingsPanel: React.FC<VisualSettingsPanelProps> = ({ isOpen
 
   // S6-8c：config 是 visualRuntime 档位的只读投影；activePreset 由 config.level 派生。
   const config = usePerformanceV8Store((state) => state.config);
-  const activePreset = presetForLevel(config.level);
+  // 卡的时候会自动降档，「正在用」仍然是选的那一档
+  const picked = usePerformanceV8Store((state) => state.picked) ?? "high";
+  const activePreset = presetForTier(picked);
+  const isEased = config.level !== picked && config.level !== "high";
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -112,9 +115,9 @@ export const VisualSettingsPanel: React.FC<VisualSettingsPanelProps> = ({ isOpen
             />
           );
         })}
-        <p className="py-3 text-soft">
-          现在每秒最多 {config.targetFPS} 帧，粒子最多 {config.maxParticles.toLocaleString()} 个。
-        </p>
+        {isEased && (
+          <p className="py-3 text-soft">刚才画得有点吃力，先画粗一点，顺了会自己调回来。</p>
+        )}
 
         <h3 className={sheetStyles.group}>以前界面的磨砂和阴影</h3>
         <p className="pb-3 text-soft">现在的界面不用磨砂和阴影了，这几项会记住，但看不出变化。</p>

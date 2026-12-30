@@ -11,7 +11,7 @@
     },
     {
       "file": "src/runtime/visualRuntime.ts",
-      "line": 148,
+      "line": 174,
       "category": "visualRuntime",
       "match": "rafScheduler",
       "reason": "VisualRuntime 绑定共享 rafScheduler 单例作为唯一帧源（S5-1），不创建独立循环。"

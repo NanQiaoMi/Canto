@@ -1,4 +1,326 @@
+import { createLayer, drawFixedText } from "./prebaked";
+import { follow } from "./pace";
 import { EffectContext } from "./types";
+
+interface EmblemLook {
+  emSize: number;
+  cRed: string;
+  cGold: string;
+  isIce: boolean;
+  hudDetail: number;
+}
+
+/** 阴影总往正下方落，不跟着徽章转；转过这么多就重画一张，影子的方向看不出偏 */
+const EMBLEM_TURN = Math.PI / 90;
+/** 比画面密一点，贴的时候才不糊 */
+const EMBLEM_DETAIL = 1.25;
+let emblemCache: { key: string; canvas: HTMLCanvasElement; half: number; angle: number } | null =
+  null;
+
+function getEmblem(look: EmblemLook, dpr: number, angle: number) {
+  const at = Math.round(angle / EMBLEM_TURN) * EMBLEM_TURN;
+  const { emSize, cRed, isIce, hudDetail } = look;
+  const key = [emSize, cRed, isIce, hudDetail, dpr, at].join("|");
+  if (emblemCache?.key === key) return emblemCache;
+  const half = Math.max(emSize * 1.25, emSize * 0.85 + 50) + 30;
+  const scale = dpr * EMBLEM_DETAIL;
+  const layer = createLayer(half * 2 * scale, half * 2 * scale);
+  if (!layer) return null;
+  layer.ctx.setTransform(scale, 0, 0, scale, layer.canvas.width / 2, layer.canvas.height / 2);
+  layer.ctx.rotate(at);
+  drawEmblem(layer.ctx, look, EMBLEM_DETAIL);
+  emblemCache = { key, canvas: layer.canvas, half: layer.canvas.width / 2 / scale, angle: at };
+  return emblemCache;
+}
+
+/** 徽章本身。模糊阴影不随缩放变大，画到更密的图上时要乘上 blur */
+function drawEmblem(
+  ctx: CanvasRenderingContext2D,
+  { emSize, cRed, cGold, isIce, hudDetail }: EmblemLook,
+  blur: number
+): void {
+  // 7.1 THE INDUSTRIAL COGWHEEL (Outer Ring)
+  ctx.save();
+  ctx.lineWidth = 18;
+  ctx.lineJoin = "miter";
+  // CHANGED TO cRed: Solid revolutionary color for the gear
+  ctx.strokeStyle = cRed;
+  ctx.shadowColor = cRed;
+  ctx.shadowBlur = 15 * blur;
+  ctx.beginPath();
+  const gearR = emSize * 0.7;
+  for (let i = 0; i < 24; i++) {
+    const a1 = (i * Math.PI * 2) / 24;
+    const a2 = ((i + 0.5) * Math.PI * 2) / 24;
+    ctx.arc(0, 0, gearR, a1, a2);
+    ctx.lineTo(Math.cos(a2) * (gearR + 25), Math.sin(a2) * (gearR + 25));
+    const a3 = ((i + 1) * Math.PI * 2) / 24;
+    ctx.arc(0, 0, gearR + 25, a2, a3);
+    ctx.lineTo(Math.cos(a3) * gearR, Math.sin(a3) * gearR);
+  }
+  ctx.closePath();
+  ctx.stroke();
+  ctx.restore();
+
+  // 7.15 THE RISING SUN & GLOBE (CLASSIC USSR EMBLEM BACKGROUND)
+  ctx.save();
+  ctx.translate(0, emSize * 0.2);
+  // Golden Sun Core
+  ctx.beginPath();
+  ctx.arc(0, 0, emSize * 0.3, Math.PI, Math.PI * 2);
+  ctx.fillStyle = `oklch(80% 0.18 75 / 0.95)`; // Solid Bright Gold
+  ctx.fill();
+
+  // Sharp Golden Sun Rays
+  ctx.fillStyle = `oklch(80% 0.18 75 / 0.6)`;
+  for (let i = 1; i < 20; i++) {
+    const ang = Math.PI + i * (Math.PI / 20);
+    const rayLength = emSize * (0.6 + (i % 2 === 0 ? 0.4 : 0));
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(ang - 0.02) * rayLength, Math.sin(ang - 0.02) * rayLength);
+    ctx.lineTo(Math.cos(ang + 0.02) * rayLength, Math.sin(ang + 0.02) * rayLength);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // The World Globe (Grid of Longitudes and Latitudes)
+  ctx.save();
+  ctx.translate(0, -emSize * 0.15);
+  ctx.beginPath();
+  ctx.arc(0, 0, emSize * 0.45, 0, Math.PI * 2);
+  // CHANGED TO cRed: The world itself is now revolutionary color
+  ctx.fillStyle = cRed;
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = isIce ? `rgba(200, 220, 255, 0.35)` : `rgba(255, 215, 0, 0.35)`;
+  ctx.stroke();
+  for (let i = 1; i <= 4; i++) {
+    ctx.beginPath();
+    ctx.ellipse(0, 0, emSize * 0.45 * (i / 5), emSize * 0.45, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, emSize * 0.45, emSize * 0.45 * (i / 5), 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // 7.17 ICONIC GOLDEN HAMMER AND SICKLE
+  ctx.save();
+  ctx.fillStyle = cGold;
+  ctx.shadowColor = `rgba(0,0,0,0.5)`;
+  ctx.shadowBlur = 10 * blur;
+  const hsScale = emSize * 0.003;
+  ctx.scale(hsScale, hsScale);
+  ctx.translate(-50, -50);
+  const hsPath = new Path2D(
+    "M86.5,29c-8.7-8.7-22.1-10.4-32.8-5.3l-5,5.1l11,11l3.5-3.5c4.7-2.3,10.6-1.5,14.5,2.4c3.9,3.9,4.7,9.8,2.4,14.5 l18.1,18.1c1.2,1.2,1.2,3.1,0,4.2l-3.5,3.5c-1.2,1.2-3.1,1.2-4.2,0L72.9,56.1c-4.7,2.3-10.6,1.5-14.5-2.4c-3.9-3.9-4.7-9.8-2.4-14.5 l-5.1,5l-11-11l3.5-3.5c2.3-4.7,1.5-10.6-2.4-14.5c-4.9-4.9-12.8-4.9-17.7,0l-14.1,14.1c-4.9,4.9-4.9,12.8,0,17.7l46,46 c4.9,4.9,12.8,4.9,17.7,0l14.1-14.1C91.4,51.1,91.4,43.2,86.5,38.3z"
+  );
+  ctx.fill(hsPath);
+  ctx.restore();
+
+  ctx.restore();
+
+  // 7.18 INDUSTRIAL FACTORY SILHOUETTES (NEW SOVIET ELEMENT)
+  // Factories and chimneys transformed to Golden Glowing Icons
+  ctx.save();
+  ctx.globalAlpha = hudDetail; // Affected by hudDetail
+  ctx.translate(0, emSize * 0.25); // Lower part of the emblem
+  ctx.fillStyle = cGold;
+  ctx.shadowColor = isIce ? `rgba(100, 200, 255, 0.4)` : `rgba(255, 215, 0, 0.4)`;
+  ctx.shadowBlur = 10 * blur;
+  ctx.beginPath();
+  // Left side factories
+  ctx.moveTo(-emSize * 0.4, 0);
+  ctx.lineTo(-emSize * 0.35, -emSize * 0.1);
+  ctx.lineTo(-emSize * 0.25, -emSize * 0.1);
+  ctx.lineTo(-emSize * 0.25, 0);
+  // Heavy Chimney 1
+  ctx.lineTo(-emSize * 0.2, 0);
+  ctx.lineTo(-emSize * 0.18, -emSize * 0.25);
+  ctx.lineTo(-emSize * 0.15, -emSize * 0.25);
+  ctx.lineTo(-emSize * 0.13, 0);
+  // Center Blocks
+  ctx.lineTo(emSize * 0.1, 0);
+  // Heavy Chimney 2
+  ctx.lineTo(emSize * 0.15, 0);
+  ctx.lineTo(emSize * 0.17, -emSize * 0.3);
+  ctx.lineTo(emSize * 0.22, -emSize * 0.3);
+  ctx.lineTo(emSize * 0.24, 0);
+  // Right side factories
+  ctx.lineTo(emSize * 0.3, 0);
+  ctx.lineTo(emSize * 0.35, -emSize * 0.15);
+  ctx.lineTo(emSize * 0.4, -emSize * 0.15);
+  ctx.lineTo(emSize * 0.45, 0);
+  ctx.fill();
+  ctx.restore();
+
+  // 7.19 KREMLIN WALL SILHOUETTE (BOTTOM ANCHOR)
+  ctx.save();
+  ctx.globalAlpha = hudDetail;
+  ctx.translate(0, emSize * 0.5);
+  ctx.fillStyle = cGold;
+  ctx.shadowColor = isIce ? `rgba(100, 200, 255, 0.4)` : `rgba(255, 215, 0, 0.4)`;
+  ctx.shadowBlur = 15 * blur;
+  ctx.beginPath();
+  const kw = emSize * 1.5;
+  ctx.moveTo(-kw / 2, 0);
+  // Teeth of the wall
+  for (let i = 0; i < 10; i++) {
+    const tx = -kw / 2 + i * (kw / 10);
+    ctx.lineTo(tx, -10);
+    ctx.lineTo(tx + kw / 20, -10);
+    ctx.lineTo(tx + kw / 20, 0);
+  }
+  ctx.lineTo(kw / 2, 0);
+  ctx.lineTo(kw / 2, 20);
+  ctx.lineTo(-kw / 2, 20);
+  ctx.fill();
+  ctx.restore();
+
+  // 7.2 THE WHEAT WREATH (GEOMETRIC USSR STYLE KERNELS)
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = `oklch(75% 0.18 75)`; // Bright Golden Bronze
+  ctx.fillStyle = `oklch(75% 0.18 75)`;
+  ctx.shadowColor = `rgba(255, 215, 0, 0.4)`;
+  ctx.shadowBlur = 12 * blur;
+  const wreathR = emSize * 0.85;
+
+  // Base Stems
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(0, 0, wreathR, Math.PI * 0.65, Math.PI * 1.35, false);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, wreathR, Math.PI * 1.65, Math.PI * 2.35, false);
+  ctx.stroke();
+
+  // Wheat Kernels and Awns
+  const drawKernel = (x: number, y: number, angle: number) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    // Diamond kernel
+    ctx.beginPath();
+    ctx.moveTo(0, -12);
+    ctx.lineTo(6, 0);
+    ctx.lineTo(0, 12);
+    ctx.lineTo(-6, 0);
+    ctx.fill();
+    // Awn (wheat hair extending outwards)
+    ctx.beginPath();
+    ctx.moveTo(0, -12);
+    ctx.lineTo(15, -35);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  for (let i = 0; i < 16; i++) {
+    const angL = Math.PI * 0.65 + i * 0.045;
+    drawKernel(Math.cos(angL) * wreathR, Math.sin(angL) * wreathR, angL + Math.PI / 4);
+    drawKernel(
+      Math.cos(angL) * (wreathR - 14),
+      Math.sin(angL) * (wreathR - 14),
+      angL - Math.PI / 4
+    );
+
+    const angR = Math.PI * 1.65 + i * 0.045;
+    drawKernel(Math.cos(angR) * wreathR, Math.sin(angR) * wreathR, angR - Math.PI / 4);
+    drawKernel(
+      Math.cos(angR) * (wreathR - 14),
+      Math.sin(angR) * (wreathR - 14),
+      angR + Math.PI / 4
+    );
+  }
+  ctx.restore();
+
+  // 7.25 RED RIBBONS WRAPPING THE WHEAT
+  ctx.save();
+  ctx.lineWidth = 32; // Thicker ribbons
+  ctx.strokeStyle = cRed;
+  ctx.shadowColor = "rgba(0,0,0,0.95)";
+  ctx.shadowBlur = 15 * blur;
+  ctx.shadowOffsetY = 4 * blur;
+  for (let i = 0; i < 7; i++) {
+    const angL = Math.PI * 0.72 + i * 0.1;
+    ctx.beginPath();
+    ctx.arc(0, 0, wreathR - 5, angL, angL + 0.045);
+    ctx.stroke();
+    const angR = Math.PI * 1.72 + i * 0.1;
+    ctx.beginPath();
+    ctx.arc(0, 0, wreathR - 5, angR, angR + 0.045);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.arc(0, wreathR, 45, 0, Math.PI * 2);
+  ctx.fillStyle = cRed;
+  ctx.fill();
+  ctx.restore();
+
+  // 7.3 THE TOP RED STAR
+  ctx.save();
+  ctx.translate(0, -emSize * 0.85);
+  ctx.beginPath();
+  const starR = emSize * 0.18;
+  for (let i = 0; i < 5; i++) {
+    const a1 = (i * Math.PI * 2) / 5 - Math.PI / 2;
+    const a2 = a1 + Math.PI / 5;
+    ctx.lineTo(Math.cos(a1) * starR, Math.sin(a1) * starR);
+    ctx.lineTo(Math.cos(a2) * (starR * 0.4), Math.sin(a2) * (starR * 0.4));
+  }
+  ctx.closePath();
+  ctx.fillStyle = cRed;
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = cGold;
+  ctx.stroke();
+  ctx.restore();
+
+  // 7.35 CURVED SOVIET SLOGAN
+  ctx.save();
+  ctx.globalAlpha = hudDetail;
+  ctx.fillStyle = cRed;
+  ctx.shadowColor = "rgba(0,0,0,0.6)"; // Text shadow for readability
+  ctx.shadowBlur = 5 * blur;
+  const text = "ПРОЛЕТАРИИ ВСЕХ СТРАН, СОЕДИНЯЙТЕСЬ!"; // Workers of the world, unite!
+  ctx.font = `900 ${emSize * 0.12}px 'Arial Black', Impact, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "bottom";
+  const textR = emSize * 1.05;
+  const totalAngle = Math.PI * 1.2;
+  const startAngle = -Math.PI / 2 - totalAngle / 2;
+  for (let i = 0; i < text.length; i++) {
+    ctx.save();
+    const charAngle = startAngle + (i / (text.length - 1)) * totalAngle;
+    ctx.rotate(charAngle + Math.PI / 2);
+    ctx.translate(0, -textR);
+    ctx.fillText(text[i], 0, 0);
+    ctx.restore();
+  }
+  ctx.restore();
+
+  // 7.4 EXACT CCP EMBLEM (FROM PROVIDED SVG)
+  ctx.save();
+  const pathScale = emSize / 110;
+  ctx.scale(pathScale, pathScale);
+  ctx.translate(-100, -110);
+
+  const emblemPath = new Path2D(
+    "M172 159 c6 7-8 21-15 15 l-83-86-14 14-20-20 32-31 33 6-18 18 m-22 62 -3 3 3 3 c4 4-2 10-6 6 l-3-3 c-5 10-9 14-15 20 -8 8-21-5-13-13 6-6 10-10 20-15 l-3-3 c-4-4 2-10 6-6 l3 3 8-8 h8 c8 12 30 28 57 7 23-18 24-69-26-98 50 4 82 77 41 113 -26 23-64 15-77-9"
+  );
+
+  // Extreme deep contrast shadow to make the emblem pop off the globe
+  ctx.shadowColor = "rgba(0,0,0,0.9)";
+  ctx.shadowBlur = 25 * blur;
+  ctx.shadowOffsetY = 10 * blur;
+
+  // EXACT #A20000 color requested by user, COMPLETELY NO STROKE
+  ctx.fillStyle = `#A20000`;
+  ctx.fill(emblemPath);
+  ctx.restore();
+}
 
 /**
  * SPECTRUM SINGULARITY (V210 - THE RED BASTION)
@@ -9,6 +331,8 @@ export const drawSpectrumRing = ({
   ctx,
   width,
   height,
+  steps = 1,
+  dpr = 1,
   data,
   params,
   time,
@@ -42,8 +366,12 @@ export const drawSpectrumRing = ({
 
   // --- 1. SIGNAL PROCESSING ---
   const getVal = (i: number) => (data && data[i] !== undefined ? data[i] / 255 : 0);
-  refs.smoothBass.current =
-    (refs.smoothBass.current || 0) * 0.85 + ((getVal(0) + getVal(2)) / 2) * 0.15;
+  refs.smoothBass.current = follow(
+    refs.smoothBass.current || 0,
+    (getVal(0) + getVal(2)) / 2,
+    0.15,
+    steps
+  );
   const bass = refs.smoothBass.current;
   const energy = bass * 0.8 + getVal(20) * 0.2;
 
@@ -187,13 +515,18 @@ export const drawSpectrumRing = ({
   ctx.save();
   ctx.globalAlpha = 0.04;
   ctx.globalCompositeOperation = "overlay";
-  // OPTIMIZED: Reduced loop count from 1500 to 400 for better performance
+  // 叠加混合每画一笔都要先读一遍背景，所以 400 颗点并成白、黑两笔
+  const lightGrain = new Path2D();
+  const darkGrain = new Path2D();
   for (let i = 0; i < 400; i++) {
     const gx = Math.random() * sw;
     const gy = Math.random() * sh;
-    ctx.fillStyle = i % 2 === 0 ? "#fff" : "#000";
-    ctx.fillRect(gx, gy, 2, 2); // Larger dots, fewer calls
+    (i % 2 === 0 ? lightGrain : darkGrain).rect(gx, gy, 2, 2);
   }
+  ctx.fillStyle = "#fff";
+  ctx.fill(lightGrain);
+  ctx.fillStyle = "#000";
+  ctx.fill(darkGrain);
   ctx.restore();
 
   // --- 3.9 PISTON ENGINE SUB-SYSTEM (INTERNAL MACHINERY) ---
@@ -238,24 +571,26 @@ export const drawSpectrumRing = ({
   ctx.globalCompositeOperation = "screen";
   // ringCount now affects the density of searchlights
   const rayCount = Math.floor(12 + ringCount * 8);
+  const length = sw * 1.5;
+  // 一明一暗交替，各用一份渐变
+  const rayLights = [0.05, 0.025].map((strength) => {
+    const grd = ctx.createRadialGradient(cx, cy, sh * 0.1, cx, cy, length * 0.9);
+    // flareAmount affects the intensity of the atmosphere
+    const alpha = strength * (1 + bass * 0.8) * flareAmount;
+    grd.addColorStop(0, `oklch(60% 0.35 ${cHue} / ${alpha})`);
+    grd.addColorStop(0.4, `oklch(80% 0.2 ${isIce ? 200 : 85} / ${alpha * 0.6})`);
+    grd.addColorStop(1, "transparent");
+    return grd;
+  });
   for (let i = 0; i < rayCount; i++) {
     const direction = i % 2 === 0 ? 1 : -1;
     const speed = 0.4 + (i % 3) * 0.3;
     const rAng =
       t * speed * direction + i * ((Math.PI * 2) / rayCount) + Math.sin(t * 0.5 + i) * 0.2;
 
-    const length = sw * 1.5;
     const spread = (0.1 + (i % 4) * 0.05 + bass * 0.2) * (haloStyle === 2 ? 1.5 : 1.0);
 
-    const grd = ctx.createRadialGradient(cx, cy, sh * 0.1, cx, cy, length * 0.9);
-    // flareAmount affects the intensity of the atmosphere
-    const alpha = (i % 2 === 0 ? 0.05 : 0.025) * (1 + bass * 0.8) * flareAmount;
-
-    grd.addColorStop(0, `oklch(60% 0.35 ${cHue} / ${alpha})`);
-    grd.addColorStop(0.4, `oklch(80% 0.2 ${isIce ? 200 : 85} / ${alpha * 0.6})`);
-    grd.addColorStop(1, "transparent");
-
-    ctx.fillStyle = grd;
+    ctx.fillStyle = rayLights[i % 2];
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     if (haloStyle === 1) {
@@ -338,11 +673,12 @@ export const drawSpectrumRing = ({
   ctx.font = "900 18px 'Arial Black', Impact, sans-serif";
   ctx.textAlign = "left";
   // Corner status readouts
-  ctx.fillText("КОНТРОЛЬ: АКТИВЕН", -cx + 40, -cy + 60);
-  ctx.fillText("СЕКТОР-7 / МОЩНОСТЬ", -cx + 40, cy - 40);
+  const cornerText = { font: ctx.font, color: cGold };
+  drawFixedText(ctx, dpr, "КОНТРОЛЬ: АКТИВЕН", -cx + 40, -cy + 60, cornerText);
+  drawFixedText(ctx, dpr, "СЕКТОР-7 / МОЩНОСТЬ", -cx + 40, cy - 40, cornerText);
   ctx.textAlign = "right";
   ctx.fillText(`СИСТЕМА: ${Math.floor(bass * 100)}%`, cx - 40, -cy + 60);
-  ctx.fillText("ГОСТ-2024.X", cx - 40, cy - 40);
+  drawFixedText(ctx, dpr, "ГОСТ-2024.X", cx - 40, cy - 40, { ...cornerText, align: "right" });
 
   // Cyrillic Typography Slogans
   ctx.globalAlpha = (0.12 + bass * 0.15) * hudDetail;
@@ -351,14 +687,23 @@ export const drawSpectrumRing = ({
   ctx.textBaseline = "middle";
 
   // Top giant slogan: "GLORY TO LABOR"
-  ctx.font = "900 160px 'Arial Black', Impact, sans-serif";
-  ctx.fillText("СЛАВА ТРУДУ", 0, -sh * 0.4);
+  drawFixedText(ctx, dpr, "СЛАВА ТРУДУ", 0, -sh * 0.4, {
+    font: "900 160px 'Arial Black', Impact, sans-serif",
+    color: cGold,
+    align: "center",
+    baseline: "middle",
+    detail: 1,
+  });
 
   // Bottom industrial stamps
-  ctx.font = "900 70px 'Arial Black', Impact, sans-serif";
-  ctx.letterSpacing = "25px";
-  ctx.fillText("ГОСТ-1917", 0, sh * 0.42);
-  ctx.letterSpacing = "0px";
+  drawFixedText(ctx, dpr, "ГОСТ-1917", 0, sh * 0.42, {
+    font: "900 70px 'Arial Black', Impact, sans-serif",
+    color: cGold,
+    align: "center",
+    baseline: "middle",
+    letterSpacing: "25px",
+    detail: 1,
+  });
 
   ctx.restore();
 
@@ -550,294 +895,22 @@ export const drawSpectrumRing = ({
   }
 
   // Gentle, oppressive rotation
-  ctx.rotate(Math.PI / 12 - t * 0.04);
+  const emblemAngle = Math.PI / 12 - t * 0.04;
 
   // Scale the whole emblem to fit perfectly
   const emSize = Math.min(sw, sh) * 0.35;
   const emScale = 1 + bass * 0.05;
   ctx.scale(emScale, emScale);
 
-  // 7.1 THE INDUSTRIAL COGWHEEL (Outer Ring)
-  ctx.save();
-  ctx.lineWidth = 18;
-  ctx.lineJoin = "miter";
-  // CHANGED TO cRed: Solid revolutionary color for the gear
-  ctx.strokeStyle = cRed;
-  ctx.shadowColor = cRed;
-  ctx.shadowBlur = 15;
-  ctx.beginPath();
-  const gearR = emSize * 0.7;
-  for (let i = 0; i < 24; i++) {
-    const a1 = (i * Math.PI * 2) / 24;
-    const a2 = ((i + 0.5) * Math.PI * 2) / 24;
-    ctx.arc(0, 0, gearR, a1, a2);
-    ctx.lineTo(Math.cos(a2) * (gearR + 25), Math.sin(a2) * (gearR + 25));
-    const a3 = ((i + 1) * Math.PI * 2) / 24;
-    ctx.arc(0, 0, gearR + 25, a2, a3);
-    ctx.lineTo(Math.cos(a3) * gearR, Math.sin(a3) * gearR);
+  // 徽章除了慢慢转都不变，阴影又最费劲：先画成一张图，转过一点再重画
+  const emblem = getEmblem({ emSize, cRed, cGold, isIce, hudDetail }, dpr, emblemAngle);
+  if (emblem) {
+    ctx.rotate(emblemAngle - emblem.angle);
+    ctx.drawImage(emblem.canvas, -emblem.half, -emblem.half, emblem.half * 2, emblem.half * 2);
+  } else {
+    ctx.rotate(emblemAngle);
+    drawEmblem(ctx, { emSize, cRed, cGold, isIce, hudDetail }, 1);
   }
-  ctx.closePath();
-  ctx.stroke();
-  ctx.restore();
-
-  // 7.15 THE RISING SUN & GLOBE (CLASSIC USSR EMBLEM BACKGROUND)
-  ctx.save();
-  ctx.translate(0, emSize * 0.2);
-  // Golden Sun Core
-  ctx.beginPath();
-  ctx.arc(0, 0, emSize * 0.3, Math.PI, Math.PI * 2);
-  ctx.fillStyle = `oklch(80% 0.18 75 / 0.95)`; // Solid Bright Gold
-  ctx.fill();
-
-  // Sharp Golden Sun Rays
-  ctx.fillStyle = `oklch(80% 0.18 75 / 0.6)`;
-  for (let i = 1; i < 20; i++) {
-    const ang = Math.PI + i * (Math.PI / 20);
-    const rayLength = emSize * (0.6 + (i % 2 === 0 ? 0.4 : 0));
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(Math.cos(ang - 0.02) * rayLength, Math.sin(ang - 0.02) * rayLength);
-    ctx.lineTo(Math.cos(ang + 0.02) * rayLength, Math.sin(ang + 0.02) * rayLength);
-    ctx.fill();
-  }
-  ctx.restore();
-
-  // The World Globe (Grid of Longitudes and Latitudes)
-  ctx.save();
-  ctx.translate(0, -emSize * 0.15);
-  ctx.beginPath();
-  ctx.arc(0, 0, emSize * 0.45, 0, Math.PI * 2);
-  // CHANGED TO cRed: The world itself is now revolutionary color
-  ctx.fillStyle = cRed;
-  ctx.fill();
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = isIce ? `rgba(200, 220, 255, 0.35)` : `rgba(255, 215, 0, 0.35)`;
-  ctx.stroke();
-  for (let i = 1; i <= 4; i++) {
-    ctx.beginPath();
-    ctx.ellipse(0, 0, emSize * 0.45 * (i / 5), emSize * 0.45, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(0, 0, emSize * 0.45, emSize * 0.45 * (i / 5), 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  // 7.17 ICONIC GOLDEN HAMMER AND SICKLE
-  ctx.save();
-  ctx.fillStyle = cGold;
-  ctx.shadowColor = `rgba(0,0,0,0.5)`;
-  ctx.shadowBlur = 10;
-  const hsScale = emSize * 0.003;
-  ctx.scale(hsScale, hsScale);
-  ctx.translate(-50, -50);
-  const hsPath = new Path2D(
-    "M86.5,29c-8.7-8.7-22.1-10.4-32.8-5.3l-5,5.1l11,11l3.5-3.5c4.7-2.3,10.6-1.5,14.5,2.4c3.9,3.9,4.7,9.8,2.4,14.5 l18.1,18.1c1.2,1.2,1.2,3.1,0,4.2l-3.5,3.5c-1.2,1.2-3.1,1.2-4.2,0L72.9,56.1c-4.7,2.3-10.6,1.5-14.5-2.4c-3.9-3.9-4.7-9.8-2.4-14.5 l-5.1,5l-11-11l3.5-3.5c2.3-4.7,1.5-10.6-2.4-14.5c-4.9-4.9-12.8-4.9-17.7,0l-14.1,14.1c-4.9,4.9-4.9,12.8,0,17.7l46,46 c4.9,4.9,12.8,4.9,17.7,0l14.1-14.1C91.4,51.1,91.4,43.2,86.5,38.3z"
-  );
-  ctx.fill(hsPath);
-  ctx.restore();
-
-  ctx.restore();
-
-  // 7.18 INDUSTRIAL FACTORY SILHOUETTES (NEW SOVIET ELEMENT)
-  // Factories and chimneys transformed to Golden Glowing Icons
-  ctx.save();
-  ctx.globalAlpha = hudDetail; // Affected by hudDetail
-  ctx.translate(0, emSize * 0.25); // Lower part of the emblem
-  ctx.fillStyle = cGold;
-  ctx.shadowColor = isIce ? `rgba(100, 200, 255, 0.4)` : `rgba(255, 215, 0, 0.4)`;
-  ctx.shadowBlur = 10;
-  ctx.beginPath();
-  // Left side factories
-  ctx.moveTo(-emSize * 0.4, 0);
-  ctx.lineTo(-emSize * 0.35, -emSize * 0.1);
-  ctx.lineTo(-emSize * 0.25, -emSize * 0.1);
-  ctx.lineTo(-emSize * 0.25, 0);
-  // Heavy Chimney 1
-  ctx.lineTo(-emSize * 0.2, 0);
-  ctx.lineTo(-emSize * 0.18, -emSize * 0.25);
-  ctx.lineTo(-emSize * 0.15, -emSize * 0.25);
-  ctx.lineTo(-emSize * 0.13, 0);
-  // Center Blocks
-  ctx.lineTo(emSize * 0.1, 0);
-  // Heavy Chimney 2
-  ctx.lineTo(emSize * 0.15, 0);
-  ctx.lineTo(emSize * 0.17, -emSize * 0.3);
-  ctx.lineTo(emSize * 0.22, -emSize * 0.3);
-  ctx.lineTo(emSize * 0.24, 0);
-  // Right side factories
-  ctx.lineTo(emSize * 0.3, 0);
-  ctx.lineTo(emSize * 0.35, -emSize * 0.15);
-  ctx.lineTo(emSize * 0.4, -emSize * 0.15);
-  ctx.lineTo(emSize * 0.45, 0);
-  ctx.fill();
-  ctx.restore();
-
-  // 7.19 KREMLIN WALL SILHOUETTE (BOTTOM ANCHOR)
-  ctx.save();
-  ctx.globalAlpha = hudDetail;
-  ctx.translate(0, emSize * 0.5);
-  ctx.fillStyle = cGold;
-  ctx.shadowColor = isIce ? `rgba(100, 200, 255, 0.4)` : `rgba(255, 215, 0, 0.4)`;
-  ctx.shadowBlur = 15;
-  ctx.beginPath();
-  const kw = emSize * 1.5;
-  ctx.moveTo(-kw / 2, 0);
-  // Teeth of the wall
-  for (let i = 0; i < 10; i++) {
-    const tx = -kw / 2 + i * (kw / 10);
-    ctx.lineTo(tx, -10);
-    ctx.lineTo(tx + kw / 20, -10);
-    ctx.lineTo(tx + kw / 20, 0);
-  }
-  ctx.lineTo(kw / 2, 0);
-  ctx.lineTo(kw / 2, 20);
-  ctx.lineTo(-kw / 2, 20);
-  ctx.fill();
-  ctx.restore();
-
-  // 7.2 THE WHEAT WREATH (GEOMETRIC USSR STYLE KERNELS)
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.strokeStyle = `oklch(75% 0.18 75)`; // Bright Golden Bronze
-  ctx.fillStyle = `oklch(75% 0.18 75)`;
-  ctx.shadowColor = `rgba(255, 215, 0, 0.4)`;
-  ctx.shadowBlur = 12;
-  const wreathR = emSize * 0.85;
-
-  // Base Stems
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.arc(0, 0, wreathR, Math.PI * 0.65, Math.PI * 1.35, false);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(0, 0, wreathR, Math.PI * 1.65, Math.PI * 2.35, false);
-  ctx.stroke();
-
-  // Wheat Kernels and Awns
-  const drawKernel = (x: number, y: number, angle: number) => {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle);
-    // Diamond kernel
-    ctx.beginPath();
-    ctx.moveTo(0, -12);
-    ctx.lineTo(6, 0);
-    ctx.lineTo(0, 12);
-    ctx.lineTo(-6, 0);
-    ctx.fill();
-    // Awn (wheat hair extending outwards)
-    ctx.beginPath();
-    ctx.moveTo(0, -12);
-    ctx.lineTo(15, -35);
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.restore();
-  };
-
-  for (let i = 0; i < 16; i++) {
-    const angL = Math.PI * 0.65 + i * 0.045;
-    drawKernel(Math.cos(angL) * wreathR, Math.sin(angL) * wreathR, angL + Math.PI / 4);
-    drawKernel(
-      Math.cos(angL) * (wreathR - 14),
-      Math.sin(angL) * (wreathR - 14),
-      angL - Math.PI / 4
-    );
-
-    const angR = Math.PI * 1.65 + i * 0.045;
-    drawKernel(Math.cos(angR) * wreathR, Math.sin(angR) * wreathR, angR - Math.PI / 4);
-    drawKernel(
-      Math.cos(angR) * (wreathR - 14),
-      Math.sin(angR) * (wreathR - 14),
-      angR + Math.PI / 4
-    );
-  }
-  ctx.restore();
-
-  // 7.25 RED RIBBONS WRAPPING THE WHEAT
-  ctx.save();
-  ctx.lineWidth = 32; // Thicker ribbons
-  ctx.strokeStyle = cRed;
-  ctx.shadowColor = "rgba(0,0,0,0.95)";
-  ctx.shadowBlur = 15;
-  ctx.shadowOffsetY = 4;
-  for (let i = 0; i < 7; i++) {
-    const angL = Math.PI * 0.72 + i * 0.1;
-    ctx.beginPath();
-    ctx.arc(0, 0, wreathR - 5, angL, angL + 0.045);
-    ctx.stroke();
-    const angR = Math.PI * 1.72 + i * 0.1;
-    ctx.beginPath();
-    ctx.arc(0, 0, wreathR - 5, angR, angR + 0.045);
-    ctx.stroke();
-  }
-  ctx.beginPath();
-  ctx.arc(0, wreathR, 45, 0, Math.PI * 2);
-  ctx.fillStyle = cRed;
-  ctx.fill();
-  ctx.restore();
-
-  // 7.3 THE TOP RED STAR
-  ctx.save();
-  ctx.translate(0, -emSize * 0.85);
-  ctx.beginPath();
-  const starR = emSize * 0.18;
-  for (let i = 0; i < 5; i++) {
-    const a1 = (i * Math.PI * 2) / 5 - Math.PI / 2;
-    const a2 = a1 + Math.PI / 5;
-    ctx.lineTo(Math.cos(a1) * starR, Math.sin(a1) * starR);
-    ctx.lineTo(Math.cos(a2) * (starR * 0.4), Math.sin(a2) * (starR * 0.4));
-  }
-  ctx.closePath();
-  ctx.fillStyle = cRed;
-  ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = cGold;
-  ctx.stroke();
-  ctx.restore();
-
-  // 7.35 CURVED SOVIET SLOGAN
-  ctx.save();
-  ctx.globalAlpha = hudDetail;
-  ctx.fillStyle = cRed;
-  ctx.shadowColor = "rgba(0,0,0,0.6)"; // Text shadow for readability
-  ctx.shadowBlur = 5;
-  const text = "ПРОЛЕТАРИИ ВСЕХ СТРАН, СОЕДИНЯЙТЕСЬ!"; // Workers of the world, unite!
-  ctx.font = `900 ${emSize * 0.12}px 'Arial Black', Impact, sans-serif`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "bottom";
-  const textR = emSize * 1.05;
-  const totalAngle = Math.PI * 1.2;
-  const startAngle = -Math.PI / 2 - totalAngle / 2;
-  for (let i = 0; i < text.length; i++) {
-    ctx.save();
-    const charAngle = startAngle + (i / (text.length - 1)) * totalAngle;
-    ctx.rotate(charAngle + Math.PI / 2);
-    ctx.translate(0, -textR);
-    ctx.fillText(text[i], 0, 0);
-    ctx.restore();
-  }
-  ctx.restore();
-
-  // 7.4 EXACT CCP EMBLEM (FROM PROVIDED SVG)
-  ctx.save();
-  const pathScale = emSize / 110;
-  ctx.scale(pathScale, pathScale);
-  ctx.translate(-100, -110);
-
-  const emblemPath = new Path2D(
-    "M172 159 c6 7-8 21-15 15 l-83-86-14 14-20-20 32-31 33 6-18 18 m-22 62 -3 3 3 3 c4 4-2 10-6 6 l-3-3 c-5 10-9 14-15 20 -8 8-21-5-13-13 6-6 10-10 20-15 l-3-3 c-4-4 2-10 6-6 l3 3 8-8 h8 c8 12 30 28 57 7 23-18 24-69-26-98 50 4 82 77 41 113 -26 23-64 15-77-9"
-  );
-
-  // Extreme deep contrast shadow to make the emblem pop off the globe
-  ctx.shadowColor = "rgba(0,0,0,0.9)";
-  ctx.shadowBlur = 25;
-  ctx.shadowOffsetY = 10;
-
-  // EXACT #A20000 color requested by user, COMPLETELY NO STROKE
-  ctx.fillStyle = `#A20000`;
-  ctx.fill(emblemPath);
-  ctx.restore();
 
   ctx.restore(); // End Totem Group
 
@@ -890,9 +963,9 @@ export const drawSpectrumRing = ({
     ctx.save();
     ctx.globalCompositeOperation = "screen";
     refs.particles.current.forEach((p, idx) => {
-      p.x += p.vx * 0.6;
-      p.y += p.vy * 0.6 - 1.5;
-      p.life *= 0.93;
+      p.x += p.vx * 0.6 * steps;
+      p.y += (p.vy * 0.6 - 1.5) * steps;
+      p.life *= Math.pow(0.93, steps);
       // Long tail effect
       ctx.strokeStyle = `oklch(65% 0.3 25 / ${p.life})`;
       ctx.lineWidth = p.s * p.life;
@@ -986,9 +1059,11 @@ export const drawSpectrumRing = ({
   ctx.strokeStyle = cRed;
   ctx.lineWidth = 4;
   ctx.strokeRect(-140, -35, 280, 70);
-  ctx.font = "900 24px 'Arial Black', Impact, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("СОВЕРШЕННО СЕКРЕТНО", 0, 10);
+  drawFixedText(ctx, dpr, "СОВЕРШЕННО СЕКРЕТНО", 0, 10, {
+    font: "900 24px 'Arial Black', Impact, sans-serif",
+    color: cRed,
+    align: "center",
+  });
   ctx.restore();
 
   // Technical Data Stream (Left Side)
@@ -1013,9 +1088,6 @@ export const drawSpectrumRing = ({
   ctx.fillStyle = `rgba(162, 0, 0, 0.9)`;
   ctx.fillRect(0, sh - 45, sw, 45);
 
-  ctx.fillStyle = cGold;
-  ctx.font = "900 20px 'Arial Black', Impact, sans-serif";
-  ctx.textBaseline = "middle";
   const slogans = [
     "ПРОЛЕТАРИИ ВСЕХ СТРАН, СОЕДИНЯЙТЕСЬ!",
     "МИР. ТРУД. МАЙ.",
@@ -1027,8 +1099,13 @@ export const drawSpectrumRing = ({
   const tickerText = slogans.join("   •   ");
   const scrollSpeed = 2.5;
   const scrollX = (time * 0.1 * scrollSpeed) % (sw * 3);
-  ctx.fillText(tickerText, sw - scrollX, sh - 22);
-  ctx.fillText(tickerText, sw - scrollX + sw * 3, sh - 22);
+  const tickerLook = {
+    font: "900 20px 'Arial Black', Impact, sans-serif",
+    color: cGold,
+    baseline: "middle",
+  } as const;
+  drawFixedText(ctx, dpr, tickerText, sw - scrollX, sh - 22, tickerLook);
+  drawFixedText(ctx, dpr, tickerText, sw - scrollX + sw * 3, sh - 22, tickerLook);
   ctx.restore();
 
   // --- 11.6 MILITARY COMMAND OVERLAY (CROSSHAIRS) ---

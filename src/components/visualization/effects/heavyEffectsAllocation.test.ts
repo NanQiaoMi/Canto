@@ -275,9 +275,10 @@ describe("heavy effect per-frame allocation (S5-7)", () => {
     expect(counts.newSet).toBe(0);
     expect(counts.newMap).toBe(0);
     expect(counts.newTypedArray).toBe(0);
-    // 24 个静态渐变（环境光/天空/天青/6×山体/14×落英/暗角）已缓存；剩下 11 个/帧
+    // 24 个静态渐变（环境光/天空/天青/6×山体/14×落英/暗角）已缓存；剩下 15 个/帧
     // 是月亮、丝绢烟岚、水渚、晨雾与风灯 —— 色标或坐标带逐帧动画，保留。
-    expect(counts.gradients).toBeLessThanOrEqual(1_100);
+    // 其中 4 个是峰脊金线：每层一份渐变、描一笔，换掉了原来每帧约 1500 笔碎线段。
+    expect(counts.gradients).toBeLessThanOrEqual(1_500);
     // 五个 20 帧窗口的渐变计数完全一致 => 稳态，不随帧数增长。
     expect(new Set(windowTotals).size).toBe(1);
   });

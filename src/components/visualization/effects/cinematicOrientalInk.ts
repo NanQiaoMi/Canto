@@ -1,5 +1,7 @@
 "use client";
 
+import { createLayer, currentFontVersion, type Layer } from "./prebaked";
+import { ease } from "./pace";
 import { EffectContext } from "./types";
 
 // =========================================================================
@@ -283,6 +285,197 @@ function getEmberSprite(size: number, goldGlint: string): HTMLCanvasElement | nu
   return canvas;
 }
 
+/**
+ * 山脊金线的光晕。模糊整条横贯画面的线很费劲，而光晕本来就是糊的，
+ * 所以在一半大的画布上模糊，再放大贴回去。每层山各用一张。
+ */
+const GLOW_SCALE = 0.5;
+const GLOW_MARGIN = 28;
+const glowLayers: (Layer | null)[] = [];
+
+function drawRidgeGlow(
+  ctx: CanvasRenderingContext2D,
+  dpr: number,
+  layerIndex: number,
+  points: readonly { x: number; y: number }[],
+  width: number,
+  look: { line: string; glow: string; lineWidth: number; blur: number }
+): boolean {
+  let top = Infinity;
+  let bottom = -Infinity;
+  for (const { y } of points) {
+    if (y < top) top = y;
+    if (y > bottom) bottom = y;
+  }
+  const scale = dpr * GLOW_SCALE;
+  top = Math.floor(top - GLOW_MARGIN);
+  const pixelW = Math.ceil(width * scale);
+  const pixelH = Math.ceil((bottom + GLOW_MARGIN - top) * scale);
+  let layer = glowLayers[layerIndex] ?? null;
+  // 山在起伏，高度天天变：只在不够高时换大的
+  if (!layer || layer.canvas.width !== pixelW || layer.canvas.height < pixelH) {
+    layer = createLayer(pixelW, pixelH * 1.15);
+    glowLayers[layerIndex] = layer;
+  }
+  if (!layer) return false;
+  const { canvas, ctx: glow } = layer;
+  glow.setTransform(1, 0, 0, 1, 0, 0);
+  glow.clearRect(0, 0, canvas.width, canvas.height);
+  // 线画在画布外面，只让影子落进来；线头会超出画面一点，多挪一些
+  const away = canvas.width + 100;
+  glow.setTransform(scale, 0, 0, scale, -away, -top * scale);
+  glow.shadowOffsetX = away;
+  glow.shadowColor = look.glow;
+  // 山脊用「滤色」混合，浏览器这时会把模糊跟着画面密度放大；这里是普通混合，要自己乘
+  glow.shadowBlur = look.blur * scale;
+  glow.strokeStyle = look.line;
+  glow.lineWidth = look.lineWidth;
+  glow.beginPath();
+  points.forEach(({ x, y }, i) => (i === 0 ? glow.moveTo(x, y) : glow.lineTo(x, y)));
+  glow.stroke();
+  ctx.drawImage(canvas, 0, top, canvas.width / scale, canvas.height / scale);
+  return true;
+}
+
+type KoiPose = Pick<SwimmingKoi, "x" | "y" | "angle" | "length" | "swimPhase">;
+
+/** 一条锦鲤，头朝右画在原点 */
+function drawKoi(ctx: CanvasRenderingContext2D, koi: KoiPose, color: string, alpha: number): void {
+  const wiggle1 = Math.sin(koi.swimPhase) * 3.8;
+  const wiggle2 = Math.sin(koi.swimPhase - 0.8) * 6.2;
+  const wiggle3 = Math.sin(koi.swimPhase - 1.6) * 8.5;
+  ctx.fillStyle = color;
+  ctx.shadowColor = "rgba(255, 205, 120, 0.65)";
+  ctx.shadowBlur = 6;
+  ctx.globalAlpha = alpha;
+
+  // 绘制流线型锦鲤躯体
+  ctx.beginPath();
+  ctx.moveTo(koi.length * 0.55, 0);
+  ctx.quadraticCurveTo(koi.length * 0.2, 4.2, 0, wiggle1 * 0.5);
+  ctx.quadraticCurveTo(-koi.length * 0.4, wiggle1 + 3.0, -koi.length * 0.7, wiggle2);
+  ctx.quadraticCurveTo(-koi.length * 0.95, wiggle3, -koi.length * 1.1, wiggle3 * 1.2);
+  ctx.quadraticCurveTo(-koi.length * 0.7, wiggle2, -koi.length * 0.4, wiggle1 - 3.0);
+  ctx.quadraticCurveTo(0, -wiggle1 * 0.5, koi.length * 0.2, -4.2);
+  ctx.closePath();
+  ctx.fill();
+
+  // 胸鳍展开与轻柔摆动
+  const finWiggle = Math.cos(koi.swimPhase * 1.2) * 2.0;
+  ctx.fillStyle = "rgba(255, 235, 175, 0.70)";
+  ctx.beginPath();
+  ctx.moveTo(koi.length * 0.15, 2);
+  ctx.lineTo(koi.length * 0.05, 7 + finWiggle);
+  ctx.lineTo(-koi.length * 0.1, 4);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(koi.length * 0.15, -2);
+  ctx.lineTo(koi.length * 0.05, -7 - finWiggle);
+  ctx.lineTo(-koi.length * 0.1, -4);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/**
+ * 鱼身和鱼鳍都带光晕，在整屏的画布上模糊每一笔都很费劲，
+ * 所以每条鱼先画在自己的小画布上再贴过去；位置对齐到像素，贴上去和直接画一样。
+ */
+const koiLayers: (Layer | null)[] = [];
+
+function drawKoiLayered(
+  ctx: CanvasRenderingContext2D,
+  dpr: number,
+  index: number,
+  koi: KoiPose,
+  color: string,
+  alpha: number
+): void {
+  // 尾巴最长甩到身长的 1.1 倍，再留出光晕
+  const size = Math.ceil((koi.length * 1.15 + 24) * 2 * dpr);
+  let layer = koiLayers[index] ?? null;
+  if (layer?.canvas.width !== size) {
+    layer = createLayer(size, size);
+    koiLayers[index] = layer;
+  }
+  const target = layer?.ctx ?? ctx;
+  const left = Math.round(koi.x * dpr - size / 2);
+  const top = Math.round(koi.y * dpr - size / 2);
+  target.save();
+  if (layer) {
+    layer.ctx.clearRect(0, 0, size, size);
+    // 混合方式要和画面上一致，光晕的宽窄才一样
+    layer.ctx.globalCompositeOperation = ctx.globalCompositeOperation;
+    layer.ctx.setTransform(dpr, 0, 0, dpr, -left, -top);
+  }
+  target.translate(koi.x, koi.y);
+  target.rotate(koi.angle);
+  drawKoi(target, koi, color, alpha);
+  target.restore();
+  if (!layer) return;
+  // 鱼的明暗已经画在小画布里了
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.drawImage(layer.canvas, left / dpr, top / dpr, size / dpr, size / dpr);
+  ctx.restore();
+}
+
+/** 题跋一首诗要显示十几秒，字和墨影只画一次 */
+const POEM_WIDTH = 120;
+let poemCache: { key: string; canvas: HTMLCanvasElement } | null = null;
+
+function drawPoem(
+  ctx: CanvasRenderingContext2D,
+  poem: (typeof ORIENTAL_POEMS)[number],
+  textX: number,
+  startY: number
+): void {
+  ctx.font = 'normal 400 16px "Noto Serif SC", "Songti SC", "SimSun", serif';
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const charSpacing = 22;
+
+  ctx.shadowColor = "rgba(0, 0, 0, 0.95)";
+  ctx.shadowBlur = 12;
+
+  let curY = startY;
+  ctx.fillStyle = "rgba(240, 235, 220, 0.88)";
+  for (const ch of poem.line) {
+    if (ch === "，" || ch === " " || ch === "、") {
+      curY += charSpacing * 0.6;
+    } else {
+      ctx.fillText(ch, textX, curY);
+      curY += charSpacing;
+    }
+  }
+
+  ctx.font = '300 11px "Noto Serif SC", serif';
+  ctx.fillStyle = "rgba(195, 185, 165, 0.6)";
+  const authorX = textX - 22;
+  let authorY = startY + 20;
+  for (const ch of poem.author) {
+    if (ch === "·" || ch === " ") {
+      authorY += 14;
+    } else {
+      ctx.fillText(ch, authorX, authorY);
+      authorY += 16;
+    }
+  }
+
+  const stampX = authorX;
+  const stampY = authorY + 12;
+  ctx.fillStyle = "rgba(215, 50, 42, 0.85)";
+  ctx.fillRect(stampX - 7, stampY - 7, 14, 14);
+  ctx.strokeStyle = "rgba(255, 210, 190, 0.9)";
+  ctx.lineWidth = 0.8;
+  ctx.strokeRect(stampX - 7, stampY - 7, 14, 14);
+
+  ctx.font = 'bold 8px "Noto Serif SC", serif';
+  ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
+  ctx.fillText("墨", stampX, stampY);
+}
+
 // 流畅温润的宋代青绿远山起伏函数（无生硬折角，自然舒展）
 function dynamicShanShuiRidge(
   normX: number,
@@ -345,7 +538,7 @@ function dynamicShanShuiRidge(
 // =========================================================================
 
 export function drawCinematicOrientalInk(context: EffectContext): void {
-  const { ctx, width, height, data, time, params } = context;
+  const { ctx, width, height, dpr = 1, data, time, params, steps = 1 } = context;
   if (!ctx || width <= 0 || height <= 0) return;
 
   const dt = lastTimestamp ? Math.min((time - lastTimestamp) / 1000, 0.05) : 0.016;
@@ -385,8 +578,8 @@ export function drawCinematicOrientalInk(context: EffectContext): void {
     rawEnergy = rawBass * 0.4 + rawMid * 0.4 + rawTreble * 0.2;
   }
 
-  const attack = 0.05;
-  const decay = 0.025;
+  const attack = ease(0.05, steps);
+  const decay = ease(0.025, steps);
   smoothBass += (rawBass - smoothBass) * (rawBass > smoothBass ? attack : decay);
   smoothMid += (rawMid - smoothMid) * (rawMid > smoothMid ? attack : decay);
   smoothTreble += (rawTreble - smoothTreble) * (rawTreble > smoothTreble ? attack : decay);
@@ -747,11 +940,20 @@ export function drawCinematicOrientalInk(context: EffectContext): void {
       ctx.globalCompositeOperation = "screen";
       ctx.strokeStyle = colors.goldWire;
       ctx.lineWidth = 1.2 + smoothTreble * 0.6;
-      ctx.shadowColor = colors.goldGlint;
-      ctx.shadowBlur = 7 + smoothTreble * 8;
 
       const lightPulse = (Math.sin(timeAccum * 1.5 + layerIndex) + 1) * 0.5;
       ctx.globalAlpha = goldWireAlpha * (0.65 + smoothTreble * 0.35 + lightPulse * 0.25);
+
+      const hasGlow = drawRidgeGlow(ctx, dpr, layerIndex, ridgePoints, width, {
+        line: colors.goldWire,
+        glow: colors.goldGlint,
+        lineWidth: ctx.lineWidth,
+        blur: 7 + smoothTreble * 8,
+      });
+      if (!hasGlow) {
+        ctx.shadowColor = colors.goldGlint;
+        ctx.shadowBlur = 7 + smoothTreble * 8;
+      }
 
       ctx.beginPath();
       for (let i = 0; i < ridgePoints.length; i++) {
@@ -921,7 +1123,7 @@ export function drawCinematicOrientalInk(context: EffectContext): void {
   }
 
   // 4. 游弋变速与流光尾鳍锦鲤 (Burst-and-Glide Swimming Dynamics with Translucent Fins)
-  koisPool.forEach((koi) => {
+  koisPool.forEach((koi, koiIndex) => {
     koi.glideTimer += dt * (1.2 + smoothEnergy * 1.5);
     const strokePhase = Math.sin(koi.glideTimer);
 
@@ -976,47 +1178,7 @@ export function drawCinematicOrientalInk(context: EffectContext): void {
     });
     ctx.restore();
 
-    const wiggle1 = Math.sin(koi.swimPhase) * 3.8;
-    const wiggle2 = Math.sin(koi.swimPhase - 0.8) * 6.2;
-    const wiggle3 = Math.sin(koi.swimPhase - 1.6) * 8.5;
-
-    ctx.save();
-    ctx.translate(koi.x, koi.y);
-    ctx.rotate(koi.angle);
-    ctx.fillStyle = colors.koiColor;
-    ctx.shadowColor = "rgba(255, 205, 120, 0.65)";
-    ctx.shadowBlur = 6;
-    ctx.globalAlpha = koi.alpha * (0.85 + smoothMid * 0.3);
-
-    // 绘制流线型锦鲤躯体
-    ctx.beginPath();
-    ctx.moveTo(koi.length * 0.55, 0);
-    ctx.quadraticCurveTo(koi.length * 0.2, 4.2, 0, wiggle1 * 0.5);
-    ctx.quadraticCurveTo(-koi.length * 0.4, wiggle1 + 3.0, -koi.length * 0.7, wiggle2);
-    ctx.quadraticCurveTo(-koi.length * 0.95, wiggle3, -koi.length * 1.1, wiggle3 * 1.2);
-    ctx.quadraticCurveTo(-koi.length * 0.7, wiggle2, -koi.length * 0.4, wiggle1 - 3.0);
-    ctx.quadraticCurveTo(0, -wiggle1 * 0.5, koi.length * 0.2, -4.2);
-    ctx.closePath();
-    ctx.fill();
-
-    // 胸鳍展开与轻柔摆动
-    const finWiggle = Math.cos(koi.swimPhase * 1.2) * 2.0;
-    ctx.fillStyle = "rgba(255, 235, 175, 0.70)";
-    ctx.beginPath();
-    ctx.moveTo(koi.length * 0.15, 2);
-    ctx.lineTo(koi.length * 0.05, 7 + finWiggle);
-    ctx.lineTo(-koi.length * 0.1, 4);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(koi.length * 0.15, -2);
-    ctx.lineTo(koi.length * 0.05, -7 - finWiggle);
-    ctx.lineTo(-koi.length * 0.1, -4);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.restore();
+    drawKoiLayered(ctx, dpr, koiIndex, koi, colors.koiColor, koi.alpha * (0.85 + smoothMid * 0.3));
   });
 
   ctx.restore();
@@ -1096,56 +1258,29 @@ export function drawCinematicOrientalInk(context: EffectContext): void {
 
     const currentPoem = ORIENTAL_POEMS[poemIndex];
     if (currentPoem && poemAlpha > 0.01) {
+      const left = width - 56 - POEM_WIDTH / 2 - 10;
+      const key = `${poemIndex}|${width}|${height}|${dpr}|${currentFontVersion()}`;
+      if (poemCache?.key !== key) {
+        const layer = createLayer(POEM_WIDTH * dpr, height * dpr);
+        if (layer) {
+          layer.ctx.setTransform(dpr, 0, 0, dpr, -Math.round(left * dpr), 0);
+          drawPoem(layer.ctx, currentPoem, width - 56, height * 0.16);
+        }
+        poemCache = layer && { key, canvas: layer.canvas };
+      }
       ctx.save();
-      ctx.font = 'normal 400 16px "Noto Serif SC", "Songti SC", "SimSun", serif';
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-
-      const textX = width - 56;
-      const startY = height * 0.16;
-      const charSpacing = 22;
-
-      ctx.shadowColor = "rgba(0, 0, 0, 0.95)";
-      ctx.shadowBlur = 12;
-
-      const chars = currentPoem.line.split("");
-      let curY = startY;
-      ctx.fillStyle = `rgba(240, 235, 220, ${poemAlpha * 0.88})`;
-      chars.forEach((ch) => {
-        if (ch === "，" || ch === " " || ch === "、") {
-          curY += charSpacing * 0.6;
-        } else {
-          ctx.fillText(ch, textX, curY);
-          curY += charSpacing;
-        }
-      });
-
-      ctx.font = '300 11px "Noto Serif SC", serif';
-      ctx.fillStyle = `rgba(195, 185, 165, ${poemAlpha * 0.6})`;
-      const authorX = textX - 22;
-      let authorY = startY + 20;
-      const authorChars = currentPoem.author.split("");
-      authorChars.forEach((ch) => {
-        if (ch === "·" || ch === " ") {
-          authorY += 14;
-        } else {
-          ctx.fillText(ch, authorX, authorY);
-          authorY += 16;
-        }
-      });
-
-      const stampX = authorX;
-      const stampY = authorY + 12;
-      ctx.fillStyle = `rgba(215, 50, 42, ${poemAlpha * 0.85})`;
-      ctx.fillRect(stampX - 7, stampY - 7, 14, 14);
-      ctx.strokeStyle = `rgba(255, 210, 190, ${poemAlpha * 0.9})`;
-      ctx.lineWidth = 0.8;
-      ctx.strokeRect(stampX - 7, stampY - 7, 14, 14);
-
-      ctx.font = 'bold 8px "Noto Serif SC", serif';
-      ctx.fillStyle = `rgba(255, 255, 255, ${poemAlpha * 0.95})`;
-      ctx.fillText("墨", stampX, stampY);
-
+      ctx.globalAlpha = poemAlpha;
+      if (poemCache) {
+        ctx.drawImage(
+          poemCache.canvas,
+          Math.round(left * dpr) / dpr,
+          0,
+          poemCache.canvas.width / dpr,
+          poemCache.canvas.height / dpr
+        );
+      } else {
+        drawPoem(ctx, currentPoem, width - 56, height * 0.16);
+      }
       ctx.restore();
     }
   }
