@@ -182,6 +182,19 @@ afterEach(() => {
 const A = song("a", "歌手甲", "专辑一");
 const B = song("b", "歌手乙", "专辑二");
 
+it("换到读不出来的歌，不留着上一首的时长", async () => {
+  const player = await setup();
+  await player.start([A, B]);
+  await player.play(1);
+  expect(player.usePlayerStore.getState().duration).toBe(DURATION);
+  const audio = FakeAudio.created[0];
+  audio.duration = NaN;
+  audio.play = async () => void (audio.paused = false);
+  await player.start([A, B], 1);
+  expect(player.usePlayerStore.getState().currentSong?.id).toBe("b");
+  expect(player.usePlayerStore.getState().duration).toBe(0);
+});
+
 describe("不开面板时的播放记录", () => {
   it("排行、听歌时长、歌手/专辑/歌曲成就都有数据，一次播放只记一次", async () => {
     const player = await setup();

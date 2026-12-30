@@ -1418,8 +1418,9 @@ export const useAudioPlayer = () => {
           waitingTimeoutRef.current = null;
         }
         stutterRetryCountRef.current = 0;
-        useAudioStore.setState({ currentTime: 0 });
-        usePlayerStore.setState({ currentTime: 0 });
+        // 时长也清掉：新文件读到之前（或者读不出来时）用曲库里记的，不留上一首的
+        useAudioStore.setState({ currentTime: 0, duration: 0 });
+        usePlayerStore.setState({ currentTime: 0, duration: 0 });
         if (audio) {
           audio.currentTime = 0;
         }
