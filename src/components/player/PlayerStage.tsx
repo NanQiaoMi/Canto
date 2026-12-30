@@ -8,7 +8,7 @@ import { PaperLyrics } from "@/components/paper/PaperLyrics";
 import { AppleAudioSourceIndicator } from "@/components/player/AppleAudioSourceIndicator";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
 import { PanelErrorBoundary } from "@/components/shared/PanelErrorBoundary";
-import { GlassRadarWidget } from "@/components/widgets/GlassRadarWidget";
+import { MoodMark } from "@/components/widgets/MoodMark";
 import { MusicBackstory } from "@/components/widgets/MusicBackstory";
 import { useCoverSwipe } from "@/hooks/useCoverSwipe";
 import { useLoopMode } from "@/hooks/useLoopMode";
@@ -137,7 +137,7 @@ export function PlayerStage() {
                   歌词海报
                 </button>
                 <PanelErrorBoundary panelName="Player Widgets" silent>
-                  <GlassRadarWidget />
+                  <MoodMark />
                   <MusicBackstory />
                 </PanelErrorBoundary>
                 <button

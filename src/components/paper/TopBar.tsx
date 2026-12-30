@@ -11,6 +11,7 @@ import { useRouteTravel } from "@/hooks/useRouteTravel";
 import { useDayNight } from "@/hooks/useDayNight";
 import { useModKeyLabel } from "@/hooks/useModKeyLabel";
 import { Logo } from "@/components/layout/Logo";
+import { AwardNote } from "./AwardNote";
 import { PaperIcon } from "./icons";
 import { DISCOVER_MENU, TOOLS_MENU, type MenuEntry, type MenuTarget } from "./topBarMenus";
 import styles from "./TopBar.module.css";
@@ -163,6 +164,8 @@ export function TopBar({ page }: TopBarProps) {
           {menuButton("discover", "发现")}
           {menuButton("tools", "工具")}
         </nav>
+
+        <AwardNote />
 
         <div className={styles.right}>
           <button

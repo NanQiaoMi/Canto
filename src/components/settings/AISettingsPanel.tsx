@@ -63,7 +63,7 @@ export const AISettingsPanel: React.FC<AISettingsPanelProps> = ({ isOpen, onClos
     });
     open(newId);
     setView("list");
-    showToast(`已添加 ${preset.name}，填上密钥就能用`, "success");
+    showToast(`加上了 ${preset.name}，填好密钥就能用`, "success");
   };
 
   const handleTest = async (id: string) => {
@@ -93,19 +93,19 @@ export const AISettingsPanel: React.FC<AISettingsPanelProps> = ({ isOpen, onClos
     const newId = duplicateConfig(id);
     if (newId) {
       open(newId);
-      showToast("已复制一份", "success");
+      showToast("复制了一份", "success");
     }
   };
 
   const handleDelete = (id: string) => {
     removeConfig(id);
     open(null);
-    showToast("已删除", "info");
+    showToast("删掉了", "info");
   };
 
   const handleActivate = (id: string) => {
     setActiveConfig(id);
-    showToast("已换成这一家", "success");
+    showToast("换成这一家了", "success");
   };
 
   if (view !== "list") {
@@ -164,7 +164,7 @@ export const AISettingsPanel: React.FC<AISettingsPanelProps> = ({ isOpen, onClos
                 resetToDefaultConfigs();
                 open(undefined);
                 setIsResetting(false);
-                showToast("已换回自带的几家", "success");
+                showToast("换回自带的几家了", "success");
               }}
             >
               换回自带的

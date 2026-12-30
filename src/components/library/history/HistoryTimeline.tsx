@@ -81,7 +81,7 @@ export function HistoryTimeline() {
   const play = (id: string) => {
     const item = findSong(id);
     if (item?.isPlayable) playSong(item.song);
-    else showToast("这首歌的文件找不到了，请重新导入。", "warning");
+    else showToast("这首歌的文件找不到了，要重新导入", "warning");
   };
   /** 同一首放了几遍，只算一首 */
   const playableOf = (ids: readonly string[]): Song[] =>
@@ -92,12 +92,12 @@ export function HistoryTimeline() {
   const replay = (stretch: Stretch) => {
     const songs = playableOf(stretch.plays.map(({ songId }) => songId));
     if (songs.length > 0) playQueue(songs, 0);
-    else showToast("这一段的歌都找不到文件了，请重新导入。", "warning");
+    else showToast("这一段的歌都找不到文件了，要重新导入", "warning");
   };
   const keep = (stretch: Stretch) => {
     const songs = playableOf(stretch.plays.map(({ songId }) => songId));
     if (songs.length === 0) {
-      showToast("这一段的歌都找不到文件了，存不成歌单。", "warning");
+      showToast("这一段的歌都找不到文件了，存不成歌单", "warning");
       return;
     }
     const day = dayName(date!).split(" ")[0];

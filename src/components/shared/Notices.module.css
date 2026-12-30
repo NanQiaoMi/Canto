@@ -62,12 +62,6 @@
   color: rgb(var(--c-ink));
 }
 
-/* 窄的时候成就纸条也在下面一排，通知往上让开它 */
-@media (max-width: 999px) {
-  :global(body:has([data-fly="award"] [role="status"])) .place {
-    margin-bottom: 116px;
-  }
-}
 /* 手机：在底部导航上面；有播放条就在播放条上面，开着面板就让开面板底下的按钮 */
 @media (max-width: 759px) {
   .place {

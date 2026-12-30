@@ -150,7 +150,7 @@ export function HomeStage() {
     (index: number) => {
       const target = songs[index];
       if (!target.audioUrl && target.id.startsWith("demo")) {
-        showToast("这首示例歌曲没有音频文件，请先到曲库导入本地音乐。", "warning");
+        showToast("这首是示例，没有声音。去曲库导入自己的歌", "warning");
         return;
       }
       playQueue(songs, index);

@@ -199,7 +199,7 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
     event.preventDefault();
     setDragging(false);
     if (droppedFiles) {
-      toast.info("上一批还在导入，请稍后再拖");
+      toast.info("上一批还没导完，等一下再拖");
       return;
     }
     setDroppedFiles(Array.from(event.dataTransfer.files));

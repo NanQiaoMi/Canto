@@ -399,7 +399,7 @@ export const FloatingCompactControlsState: React.FC<FloatingCompactControlsState
           </button>
 
           {/* 播放速度图标 (平时为图标，点击展开气泡菜单) */}
-          <FloatingSpeedControl menuPosition="top" buttonSize="sm" />
+          <FloatingSpeedControl />
 
           {/* 收藏红心 */}
           <FastHeartButton songId={currentSong.id} />

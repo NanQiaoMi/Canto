@@ -78,7 +78,7 @@ export default function LyricsSearchPanel({ isOpen, onClose }: LyricsSearchPanel
   const handleSearch = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (!titleInput.trim()) {
-      showToast("请输入歌曲名", "warning");
+      showToast("先写歌名", "warning");
       return;
     }
 
@@ -87,25 +87,28 @@ export default function LyricsSearchPanel({ isOpen, onClose }: LyricsSearchPanel
 
   const handleAutoMatch = async () => {
     if (!currentSong) {
-      showToast("当前没有正在播放的歌曲", "warning");
+      showToast("先放一首歌，才知道给哪首找", "warning");
       return;
     }
 
     await autoMatchLyrics(currentSong.title, currentSong.artist);
     const matched = getMatchedLyrics();
-    showToast(matched ? "歌词匹配成功" : "未找到匹配歌词", matched ? "success" : "info");
+    showToast(
+      matched ? "找到歌词了" : "没找到合适的歌词，改改歌名再搜",
+      matched ? "success" : "info"
+    );
   };
 
   const handleSelectLyrics = (lyrics: LyricSearchResult) => {
     selectLyrics(lyrics);
-    showToast("已选择歌词", "success");
+    showToast("换成这份歌词了", "success");
   };
 
   const handleToggleFavorite = (e: React.MouseEvent, lyrics: LyricSearchResult) => {
     e.stopPropagation();
     const wasFavorite = favoriteLyrics.some((item) => item.id === lyrics.id);
     toggleFavoriteLyrics(lyrics);
-    showToast(wasFavorite ? "已从收藏移除" : "已加入收藏", "success");
+    showToast(wasFavorite ? "不收藏这份歌词了" : "收藏了这份歌词", "success");
   };
 
   const handleSaveEdit = () => {
@@ -113,7 +116,7 @@ export default function LyricsSearchPanel({ isOpen, onClose }: LyricsSearchPanel
 
     editLyrics(currentLyrics.id, editContent);
     setIsEditing(false);
-    showToast("歌词已保存", "success");
+    showToast("歌词存好了", "success");
   };
 
   const openManualImport = () => {

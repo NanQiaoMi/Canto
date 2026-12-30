@@ -26,7 +26,6 @@ vi.mock("@/hooks/useElectron", () => ({ useElectron: vi.fn() }));
 vi.mock("@/lib/bootstrap", () => ({ bootstrapApp: vi.fn().mockResolvedValue(true) }));
 vi.mock("@/lib/bootstrapStores", () => ({ hydrateStores: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("@/lib/storage/safeStorage", () => ({ compactExistingStorage: vi.fn() }));
-vi.mock("@/components/shared/AchievementToast", () => ({ AchievementToastContainer: () => null }));
 vi.mock("@/components/interaction/GestureController", () => ({ GestureController: () => null }));
 vi.mock("@/components/interaction/GestureFeedback", () => ({ GestureFeedback: () => null }));
 vi.mock("@/components/layout/TopEdgeSearchTrigger", () => ({ TopEdgeSearchTrigger: () => null }));

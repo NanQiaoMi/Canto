@@ -164,6 +164,12 @@ describe("UnifiedDataManagerHub", () => {
     await pressEscape();
     expect(onClose).not.toHaveBeenCalled();
 
+    // 播放条上开着倍速时也一样
+    delete layer.dataset.libraryLayer;
+    layer.dataset.widgetPopover = "";
+    await pressEscape();
+    expect(onClose).not.toHaveBeenCalled();
+
     layer.remove();
     await pressEscape();
     expect(onClose).toHaveBeenCalledTimes(1);

@@ -69,9 +69,6 @@ vi.mock("@/lib/bootstrapStores", () => ({
   },
 }));
 vi.mock("@/lib/storage/safeStorage", () => ({ compactExistingStorage: vi.fn() }));
-vi.mock("@/components/shared/AchievementToast", () => ({
-  AchievementToastContainer: () => null,
-}));
 vi.mock("@/components/interaction/GestureController", () => ({ GestureController: () => null }));
 vi.mock("@/components/interaction/GestureFeedback", () => ({ GestureFeedback: () => null }));
 vi.mock("@/components/layout/TopEdgeSearchTrigger", () => ({ TopEdgeSearchTrigger: () => null }));

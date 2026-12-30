@@ -75,9 +75,6 @@
 [data-fly="notice"] {
   --fly: canto-notice;
 }
-[data-fly="award"] {
-  --fly: canto-award;
-}
 [data-fly="library"] {
   --fly: canto-library;
 }

@@ -115,7 +115,7 @@ export function createDefaultPanels(): Record<PanelName, boolean> {
 }
 
 export function notifyPanelBusy(): void {
-  showToast("当前面板有任务在运行，完成或手动关闭后再试", "warning");
+  showToast("打开着的面板还在忙，等它做完，或者先关掉它", "warning");
 }
 
 interface PanelState {

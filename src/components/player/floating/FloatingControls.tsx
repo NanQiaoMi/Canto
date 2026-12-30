@@ -529,9 +529,7 @@ export const FloatingControls: React.FC<FloatingControlsProps> = ({
       )}
 
       {/* 6. Playback Speed Control (Icon by default, click to expand) */}
-      {showSpeedControl && (
-        <FloatingSpeedControl menuPosition="top" buttonSize={compact ? "sm" : "md"} />
-      )}
+      {showSpeedControl && <FloatingSpeedControl />}
 
       {/* 7. Heart Favorite Button */}
       {showFavorite && <HeartFavoriteButton size={compact ? 16 : 18} />}

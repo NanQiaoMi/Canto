@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { TextTabs } from "@/components/library/hub/TextTabs";
 import { EmptyNote } from "@/components/paper/EmptyArt";
 import { SideSheet, Word, sheetStyles } from "@/components/paper/SideSheet";
@@ -8,6 +8,7 @@ import { ReportBooklet } from "@/components/stats/report/ReportBooklet";
 import { WritingText } from "@/components/stats/report/ReportPages";
 import { StatsAwards, StatsDetail } from "@/components/stats/StatsViews";
 import { useReport } from "@/components/stats/report/useReport";
+import { reportStart } from "@/lib/stats/reportStart";
 import { REPORT_SPANS, reportText, type ReportSpan } from "@/lib/stats/report";
 import { usePanelStore } from "@/store/panelStore";
 import { useKnowledgeStore } from "@/store/knowledgeStore";
@@ -42,7 +43,8 @@ const VIEWS = [
 ] as const;
 
 function ReportContent({ onClose }: { onClose: () => void }) {
-  const [view, setView] = useState<ReportView>("booklet");
+  const [view, setView] = useState<ReportView>(reportStart.get);
+  useEffect(() => reportStart.set("booklet"), []);
   const [span, setSpan] = useState<ReportSpan>("all");
   const [isPrinting, setIsPrinting] = useState(false);
   const report = useReport(span);
@@ -97,7 +99,7 @@ function ReportContent({ onClose }: { onClose: () => void }) {
     const parts = [report && reportText(report), written?.join("\n")];
     try {
       await navigator.clipboard.writeText(parts.filter(Boolean).join("\n\n"));
-      showToast("已复制", "success");
+      showToast("复制好了", "success");
     } catch {
       showToast("没复制成，看看浏览器有没有允许复制", "error");
     }

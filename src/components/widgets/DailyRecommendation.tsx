@@ -178,7 +178,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
   const handlePlayAll = () => {
     if (displayedSongs.length > 0) {
       playQueue(displayedSongs, 0);
-      showToast(`正在播放每日推荐（共 ${displayedSongs.length} 首）`, "success", 2500);
+      showToast(`开始放今天推荐的 ${displayedSongs.length} 首`, "success", 2500);
     }
   };
 
@@ -469,10 +469,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                 label="联网补充"
                 note="从账号的每日推荐、公开榜单和同歌手里找；关掉后只用曲库和歌单里的歌"
                 checked={onlineSupplementEnabled}
-                onChange={(next) => {
-                  setOnlineSupplementEnabled?.(next);
-                  showToast(next ? "已开启联网补充" : "已关闭联网补充", "info", 1800);
-                }}
+                onChange={(next) => setOnlineSupplementEnabled?.(next)}
               />
               <div className={sheetStyles.row}>
                 <div className={sheetStyles.text}>
@@ -488,7 +485,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                   disabled={rejected.length === 0}
                   onClick={() => {
                     clearNegativeFeedback();
-                    showToast("已清除，以后会重新推", "success", 2000);
+                    showToast("清掉了，以后会重新推", "success", 2000);
                   }}
                 >
                   清除

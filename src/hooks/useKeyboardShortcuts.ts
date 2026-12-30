@@ -166,11 +166,14 @@ export const useKeyboardShortcuts = () => {
         e.preventDefault();
         const song = playerStore.currentSong;
         if (!song) {
-          showToast("当前没有播放歌曲", "info");
+          showToast("还没有放歌", "info");
           return;
         }
         toggleFavoriteSong(song);
-        showToast(isFavoriteSong(song.id) ? "已收藏" : "已取消收藏", "success");
+        showToast(
+          isFavoriteSong(song.id) ? `喜欢《${song.title}》` : `不再喜欢《${song.title}》`,
+          "success"
+        );
         return;
       }
 
@@ -191,28 +194,26 @@ export const useKeyboardShortcuts = () => {
           single: "单曲循环",
           shuffle: "随机播放",
         };
-        showToast(`播放模式: ${modeNames[nextLoop]}`, "info");
+        showToast(modeNames[nextLoop], "info");
         return;
       }
 
       if (matchKeys(e, bind("toggle-mute"))) {
         e.preventDefault();
         const { isMuted } = playbackCommands.toggleMute();
-        showToast(isMuted ? "已静音" : "已取消静音", "info");
+        showToast(isMuted ? "静音了" : "声音回来了", "info");
         return;
       }
 
       if (matchKeys(e, bind("next-song"))) {
         e.preventDefault();
         playbackCommands.nextTrack();
-        showToast("下一首", "info");
         return;
       }
 
       if (matchKeys(e, bind("prev-song"))) {
         e.preventDefault();
         playbackCommands.prevTrack();
-        showToast("上一首", "info");
         return;
       }
 
@@ -251,7 +252,7 @@ export const useKeyboardShortcuts = () => {
         e.preventDefault();
         const nextRate = Math.min(2.0, Math.round((playerStore.playbackRate + 0.25) * 100) / 100);
         playerStore.setPlaybackRate(nextRate);
-        showToast(`播放速度: ${nextRate.toFixed(2)}x`, "info");
+        showToast(`${nextRate} 倍速`, "info");
         return;
       }
 
@@ -259,7 +260,7 @@ export const useKeyboardShortcuts = () => {
         e.preventDefault();
         const nextRate = Math.max(0.5, Math.round((playerStore.playbackRate - 0.25) * 100) / 100);
         playerStore.setPlaybackRate(nextRate);
-        showToast(`播放速度: ${nextRate.toFixed(2)}x`, "info");
+        showToast(`${nextRate} 倍速`, "info");
         return;
       }
 
@@ -269,7 +270,7 @@ export const useKeyboardShortcuts = () => {
       ) {
         e.preventDefault();
         playerStore.resetPlaybackRate();
-        showToast("播放速度已恢复: 1.00x (原速)", "info");
+        showToast("恢复原速", "info");
         return;
       }
 

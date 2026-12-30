@@ -8,7 +8,7 @@ import { usePlayerStore } from "@/store/playerStore";
 import { useUiShellStore } from "@/store/uiShellStore";
 import { Volume2, VolumeX, Music2, Maximize2 } from "lucide-react";
 import { NowPlayingHalo } from "@/components/player/NowPlayingHalo";
-import { GlassRadarWidget } from "@/components/widgets/GlassRadarWidget";
+import { MoodMark } from "@/components/widgets/MoodMark";
 import { useABLoopStore } from "@/store/abLoopStore";
 import { useNetworkAudioCache } from "@/hooks/useNetworkAudioCache";
 import { usePlaybackClock } from "@/hooks/usePlaybackClock";
@@ -238,7 +238,7 @@ export const GlobalPlayerBar: React.FC = () => {
           </button>
 
           <div className="ml-2">
-            <GlassRadarWidget />
+            <MoodMark />
           </div>
         </div>
       </div>

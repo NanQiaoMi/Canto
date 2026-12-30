@@ -1,0 +1,190 @@
+/* 播放页和播放条上的小弹层：一张小纸条，一块封面色画出现在是什么样 */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.head h3 {
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.block {
+  --row-line: rgb(var(--c-on-field));
+  margin: 12px -20px 0;
+  color: rgb(var(--c-on-field));
+  background: rgb(var(--c-field));
+}
+.block :focus-visible {
+  outline-color: rgb(var(--c-on-field));
+}
+.block button:hover {
+  color: inherit;
+}
+.foot {
+  margin-top: 14px;
+  font-size: 14px;
+  color: rgb(var(--c-soft));
+}
+
+/* 倍速 */
+.speed {
+  display: flex;
+  gap: 16px;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 14px 20px 16px;
+}
+.speed b {
+  font-size: 52px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.speed b small {
+  margin-left: 4px;
+  font-size: 18px;
+  letter-spacing: 0;
+}
+.speed span {
+  font-size: 15px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.presets {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 14px;
+}
+.presets button {
+  min-width: 40px;
+  padding: 6px 0;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  border-bottom: 5px solid transparent;
+}
+.presets button:hover {
+  border-color: rgb(var(--c-ink) / 0.3);
+}
+.presets button[aria-pressed="true"] {
+  font-weight: 900;
+  border-color: rgb(var(--c-spot));
+}
+.fine {
+  margin-top: 8px;
+}
+.fine > div {
+  grid-template-columns: 44px 1fr 44px;
+  gap: 12px;
+}
+
+/* 标情绪：九片和情感矩阵一样排，封面贴在它现在的位置 */
+.mood {
+  padding: 10px 20px 12px;
+  font-size: 14px;
+  text-align: center;
+}
+.moodRow {
+  display: grid;
+  grid-template-columns: 2em minmax(0, 1fr) 2em;
+  gap: 6px;
+  align-items: center;
+}
+.map {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  aspect-ratio: 1.15;
+  margin-block: 6px;
+  border: 2px solid;
+  touch-action: manipulation;
+}
+.map button {
+  min-width: 0;
+  padding: 6px 8px;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  border: 1px solid rgb(var(--c-on-field) / 0.35);
+  display: flex;
+  align-items: flex-start;
+}
+.map button:hover {
+  background: rgb(var(--c-on-field) / 0.1);
+}
+.map button[aria-pressed="true"] {
+  color: rgb(var(--c-field));
+  background: rgb(var(--c-on-field));
+}
+.map button:focus-visible {
+  z-index: 1;
+  outline-offset: -5px;
+}
+.map button[aria-pressed="true"]:focus-visible {
+  outline-color: rgb(var(--c-field));
+}
+.pin {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  overflow: hidden;
+  background: rgb(var(--c-field));
+  outline: 2px solid rgb(var(--c-field));
+  transform: translate(-50%, -50%);
+  transition:
+    left var(--move),
+    top var(--move);
+  pointer-events: none;
+}
+
+/* 歌曲故事 */
+.story {
+  max-height: min(46vh, 340px);
+  padding: 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.quote {
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.plain {
+  font-size: 17px;
+  line-height: 1.6;
+}
+.images li + li {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid;
+}
+.images b {
+  display: block;
+  font-size: 20px;
+  font-weight: 900;
+}
+.solid {
+  margin-top: 16px;
+  padding: 10px 22px;
+  font-size: 17px;
+  font-weight: 700;
+  color: rgb(var(--c-field));
+  background: rgb(var(--c-on-field));
+}
+.block .solid:hover {
+  color: rgb(var(--c-field));
+}
+@media (prefers-reduced-motion: reduce) {
+  .pin {
+    transition: none;
+  }
+}

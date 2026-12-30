@@ -49,7 +49,7 @@ const withoutRepeats = (toasts: ToastMessage[]) =>
 
 export const GlassToastContainer: React.FC = () => {
   const toasts = useToastStore((state) => state.toasts);
-  // S6-8b：成就 toast 由 AchievementToast 按 variant 渲染；同一队列只由一个宿主展示。
+  // S6-8b：成就由顶栏里的 AwardNote 显示，这里不重复。
   // 换歌只在看不到歌名的地方说一声：可视化页。别处的画面、播放条或唱片钟上已经写着。
   const isMainPage = usePathname() === "/";
   const isVisualizer = useUiShellStore((state) => state.currentView === "visualization");

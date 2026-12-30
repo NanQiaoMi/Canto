@@ -74,10 +74,10 @@ describe("useKeyboardShortcuts isPlaying consumer", () => {
     useFavoritesStore.setState(useFavoritesStore.getInitialState(), true);
     await press({ key: "d", ctrlKey: true });
     expect(isFavoriteSong("shortcut-song")).toBe(true);
-    expect(lastToast()).toBe("已收藏");
+    expect(lastToast()).toContain("喜欢《");
     await press({ key: "d", ctrlKey: true });
     expect(isFavoriteSong("shortcut-song")).toBe(false);
-    expect(lastToast()).toBe("已取消收藏");
+    expect(lastToast()).toContain("不再喜欢《");
   });
 
   it("Ctrl+K opens search and follows a custom binding", async () => {

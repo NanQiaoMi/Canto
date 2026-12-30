@@ -88,7 +88,7 @@ function playlistSummary(playlist: SmartPlaylist) {
 
 function playSongs(songs: Song[]) {
   if (songs.length === 0) {
-    toast.info("没有匹配的歌曲");
+    toast.info("现在没有合条件的歌");
     return;
   }
   setPlaybackQueue(songs);
@@ -264,13 +264,13 @@ function CustomRulesTab({
   const createPlaylist = () => {
     const name = newPlaylistName.trim();
     if (!name) {
-      toast.warning("请输入歌单名称");
+      toast.warning("先给歌单起个名字");
       return;
     }
     const playlist = createSmartPlaylist(name, "custom");
     setSelectedId(playlist.id);
     setNewPlaylistName("");
-    toast.success("已创建歌单");
+    toast.success(`「${name}」建好了，加上条件就会自己挑歌`);
   };
 
   const updateDraftField = (field: RuleField) => {
@@ -284,16 +284,16 @@ function CustomRulesTab({
 
   const saveRule = () => {
     if (!selectedPlaylist) {
-      toast.warning("请先创建歌单");
+      toast.warning("先建一张歌单，再加条件");
       return;
     }
     if (draftRule.value === "") {
-      toast.warning("请输入规则的值");
+      toast.warning("条件还没填完");
       return;
     }
     addRule(selectedPlaylist.id, buildSmartPlaylistRule(nextRuleId(), draftRule));
     setDraftRule(DEFAULT_SMART_PLAYLIST_RULE_DRAFT);
-    toast.success("已添加规则");
+    toast.success("条件加上了");
   };
 
   const operator = normalizeSmartPlaylistOperator(draftRule.field, draftRule.operator);
@@ -353,7 +353,7 @@ function CustomRulesTab({
               onClick={() => {
                 deleteSmartPlaylist(selectedPlaylist.id);
                 setSelectedId(null);
-                toast.success("已删除歌单");
+                toast.success(`「${selectedPlaylist.name}」删掉了，曲库里的歌都在`);
               }}
             >
               删除歌单
@@ -473,7 +473,7 @@ function ImportExportTab({
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    toast.success(`已导出 ${format.label} 歌单`);
+    toast.success(`歌单存成 ${format.label} 文件了`);
   };
 
   const previewImport = () => {
@@ -483,7 +483,7 @@ function ImportExportTab({
       setPlaybackQueue(matched);
       toast.success(`${matched.length} 首歌加到了「接着放」`);
     } else {
-      toast.info("曲库中没有与导入歌单匹配的歌曲");
+      toast.info("这张歌单里的歌，曲库里一首都没有");
     }
   };
 

@@ -991,7 +991,7 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
       const cached = cloudTracks[cur.cloudId];
       const songs = Array.isArray(cached) ? cached : await loadCloudTracks(cur);
       if (songs?.length) playFrom(songs, songs[0]);
-      else toast.error(songs ? "这个歌单里没有歌曲" : "歌单没有读取出来，请稍后重试");
+      else toast.error(songs ? "这张歌单里没有歌" : "歌单没读出来，等一会儿再试");
     },
     [activeShelfItems, cloudTracks, currentPlayingSong, loadCloudTracks, playFrom, togglePlay]
   );

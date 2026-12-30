@@ -5,11 +5,12 @@
  * 兼容：uiStore 仍保留 showToast/removeToast deprecated 转发器，状态读取走 useToastStore。
  */
 import { create } from "zustand";
+import { keepRecent } from "@/lib/toast/keepRecent";
 import type { ToastAction, ToastKind } from "@/lib/toast/toastFormat";
 
 export type ToastType = "success" | "error" | "info" | "warning";
 
-/** S6-8b：variant 区分来源；achievement 走成就样式，其余走 GlassToast。 */
+/** S6-8b：variant 区分来源；achievement 在顶栏的 AwardNote，其余走 GlassToast。 */
 export type ToastVariant = "toast" | "achievement";
 
 /** 成就 toast 的最小载荷（结构兼容 statsAchievementsStore 的 Achievement）。 */
@@ -65,7 +66,7 @@ export const useToastStore = create<ToastState>()((set, get) => ({
     if (options?.achievement) extra.achievement = options.achievement;
     if (options?.action) extra.action = options.action;
     set((state) => ({
-      toasts: [...state.toasts, { id, message, type, duration, ...extra }].slice(-MAX_TOASTS),
+      toasts: keepRecent([...state.toasts, { id, message, type, duration, ...extra }], MAX_TOASTS),
     }));
 
     if (duration > 0) {

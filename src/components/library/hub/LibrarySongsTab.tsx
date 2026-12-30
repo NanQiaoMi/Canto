@@ -84,7 +84,7 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
   const handleQueueNext = useCallback(
     (song: Song) => {
       insertNext(song);
-      setFeedback(`已将《${song.title}》设为下一首播放`);
+      setFeedback(`下一首放《${song.title}》`);
     },
     [insertNext]
   );

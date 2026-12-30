@@ -101,7 +101,7 @@ export const AIAgentPanel: React.FC<AIAgentPanelProps> = ({ isOpen, onClose }) =
     (id: string, text: string) => {
       navigator.clipboard.writeText(text);
       setCopiedId(id);
-      showToast("已复制", "success");
+      showToast("复制好了", "success");
       setTimeout(() => setCopiedId(null), 2000);
     },
     [showToast]
@@ -112,7 +112,7 @@ export const AIAgentPanel: React.FC<AIAgentPanelProps> = ({ isOpen, onClose }) =
       const songs = songResults.map((sr) => sr.song).filter(Boolean);
       if (songs.length === 0) return;
       playQueue(songs, 0);
-      showToast(`正在播放这 ${songs.length} 首`, "success");
+      showToast(`开始放这 ${songs.length} 首`, "success");
     },
     [playQueue, showToast]
   );
@@ -122,7 +122,7 @@ export const AIAgentPanel: React.FC<AIAgentPanelProps> = ({ isOpen, onClose }) =
       const songs = songResults.map((sr) => sr.song).filter(Boolean);
       if (songs.length === 0) return;
       songs.forEach((s) => addToQueue(s));
-      showToast(`${songs.length} 首已加到「接着放」`, "success");
+      showToast(`${songs.length} 首加到「接着放」了`, "success");
     },
     [addToQueue, showToast]
   );

@@ -45,7 +45,7 @@ describe("achievement toast ownership (S6-8b)", () => {
     expect(toasts).toHaveLength(1);
     expect(toasts[0]).toMatchObject({
       type: "success",
-      duration: 4000,
+      duration: 0,
       variant: "achievement",
       achievement: {
         id: achievement.id,
@@ -60,9 +60,9 @@ describe("achievement toast ownership (S6-8b)", () => {
     useStatsAchievementsStore.getState().unlockAchievement(achievement.id);
     expect(useToastStore.getState().toasts).toHaveLength(1);
 
-    // 自动消失由 toastStore 的 duration 定时器负责（拆前是组件内 4000ms 定时器）。
-    vi.advanceTimersByTime(4000);
-    expect(useToastStore.getState().toasts).toEqual([]);
+    // 不按时间自己消失：顶栏里真的看见了，AwardNote 才收起它。
+    vi.advanceTimersByTime(60_000);
+    expect(useToastStore.getState().toasts).toHaveLength(1);
   });
 });
 

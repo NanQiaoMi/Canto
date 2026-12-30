@@ -946,11 +946,7 @@ const attachListeners = (
 
     if (songKey && lastToastSongIdRef.current !== `error-${songKey}`) {
       lastToastSongIdRef.current = `error-${songKey}`;
-      showToast(
-        `❌ 播放失败: 无法解析《${currentSong?.title || "此歌曲"}》的音频流，请尝试更换音源`,
-        "error",
-        4000
-      );
+      showToast(`《${currentSong?.title || "这首歌"}》放不出来，换个音源试试`, "error", 4000);
     }
   };
 
@@ -1189,11 +1185,7 @@ export const useAudioPlayer = () => {
       });
       if (songKey && lastToastSongIdRef.current !== `error-${songKey}`) {
         lastToastSongIdRef.current = `error-${songKey}`;
-        showToast(
-          `❌ 播放失败: 无法解析《${currentSong?.title || "此歌曲"}》的音频流，请尝试更换音源`,
-          "error",
-          4000
-        );
+        showToast(`《${currentSong?.title || "这首歌"}》放不出来，换个音源试试`, "error", 4000);
       }
     },
     [setError, setIsLoading]
@@ -1558,7 +1550,6 @@ export const useAudioPlayer = () => {
               !failedUrlsRef.current.has(firstSound.url) &&
               !failedUrlsRef.current.has(resolvedStreamUrl)
             ) {
-              showToast(`⚡ 正在通过音源引擎嗅探直链: 《${currentSong.title}》...`, "info", 2000);
               audioUrl = firstSound.url;
               currentSong.audioUrl = firstSound.url;
               if (resolvedSource)

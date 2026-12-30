@@ -74,7 +74,7 @@ export const SongResultCard: React.FC<SongResultCardProps> = React.memo(
             <Word
               onClick={() => {
                 addToQueue(song);
-                showToast(`《${song.title}》已加到「接着放」`, "success");
+                showToast(`《${song.title}》加到「接着放」了`, "success");
               }}
             >
               接着放

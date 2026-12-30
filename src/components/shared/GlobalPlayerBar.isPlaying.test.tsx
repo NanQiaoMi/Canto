@@ -32,7 +32,7 @@ vi.mock("next/image", () => ({
 }));
 
 vi.mock("@/components/player/NowPlayingHalo", () => ({ NowPlayingHalo: () => null }));
-vi.mock("@/components/widgets/GlassRadarWidget", () => ({ GlassRadarWidget: () => null }));
+vi.mock("@/components/widgets/MoodMark", () => ({ MoodMark: () => null }));
 vi.mock("@/components/shared/GlobalPlayerProgressBar", () => ({
   GlobalPlayerProgressBar: () => null,
 }));

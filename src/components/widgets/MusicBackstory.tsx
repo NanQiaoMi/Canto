@@ -1,183 +1,162 @@
-﻿"use client";
+"use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { X, RotateCcw } from "lucide-react";
+import { TextTabs } from "@/components/library/hub/TextTabs";
 import { Waiting } from "@/components/paper/Waiting";
-import { useKnowledgeStore } from "@/store/knowledgeStore";
-import { usePlayerStore } from "@/store/playerStore";
-import { useLyricsCoverStore } from "@/store/lyricsCoverStore";
+import { Word } from "@/components/paper/SideSheet";
 import { WidgetPopover } from "@/components/widgets/WidgetPopover";
+import { useAIStore } from "@/store/aiStore";
+import { useKnowledgeStore } from "@/store/knowledgeStore";
+import { useLyricsCoverStore } from "@/store/lyricsCoverStore";
+import { usePanelStore } from "@/store/panelStore";
+import { usePlayerStore } from "@/store/playerStore";
+import styles from "./Widgets.module.css";
+
+type Tab = "story" | "images";
+const TABS = [
+  ["story", "故事"],
+  ["images", "歌词里的画面"],
+] as const;
+const MAX_LYRICS = 1200;
+
+/** 没写成时说人话。reason 是 AI 那边回的原话 */
+function whyFailed(reason = ""): string {
+  if (/failed: 40[13]/.test(reason)) return "AI 不认这个密钥，去 AI 设置里换一个。";
+  if (/failed: 429/.test(reason)) return "问得太勤了，等一会儿再试。";
+  if (/failed|fetch|network/i.test(reason)) return "没连上 AI，看看网络再试。";
+  return "AI 这次没写出能用的，再试一次。";
+}
 
 export const MusicBackstory: React.FC = () => {
-  const currentSong = usePlayerStore((state) => state.currentSong);
+  const song = usePlayerStore((state) => state.currentSong);
   const backstories = useKnowledgeStore((state) => state.backstories);
   const metaphors = useKnowledgeStore((state) => state.metaphors);
   const isLoading = useKnowledgeStore((state) => state.isLoading);
+  const lastReply = useKnowledgeStore((state) => state.lastRawResponse);
   const fetchBackstory = useKnowledgeStore((state) => state.fetchBackstory);
   const fetchMetaphors = useKnowledgeStore((state) => state.fetchMetaphors);
-  const lastRawResponse = useKnowledgeStore((state) => state.lastRawResponse);
   const loadLyric = useLyricsCoverStore((state) => state.loadLyric);
+  const openPanel = usePanelStore((state) => state.openPanel);
+  const isEnabled = useAIStore((state) => state.isEnabled);
+  const hasKey = useAIStore((state) =>
+    Boolean(state.configs.find(({ id }) => id === state.activeConfigId)?.apiKey)
+  );
 
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const close = useCallback(() => setAnchor(null), []);
-  const isVisible = anchor !== null;
-  const [activeTab, setActiveTab] = useState<"backstory" | "metaphors">("backstory");
-  const [showDebug, setShowDebug] = useState(false);
+  const isOpen = anchor !== null;
+  const [tab, setTab] = useState<Tab>("story");
 
-  const currentKey = currentSong ? `${currentSong.artist}-${currentSong.title}`.toLowerCase() : "";
-  const backstoryData = backstories[currentKey];
-  const metaphorData = metaphors[currentKey] || [];
-  const hasActiveData =
-    activeTab === "backstory" ? Boolean(backstoryData?.content) : metaphorData.length > 0;
+  const title = song?.title ?? "";
+  const artist = song?.artist ?? "";
+  const key = `${artist}-${title}`.toLowerCase();
+  const story = backstories[key]?.content;
+  const images = metaphors[key] ?? [];
+  const hasText = tab === "story" ? Boolean(story) : images.length > 0;
 
-  // --- DERIVE LYRICS ---
-  const lyricsText = useMemo(() => {
-    if (!currentSong) return "";
-    if (
-      currentSong.lyrics &&
-      typeof currentSong.lyrics === "string" &&
-      currentSong.lyrics.length > 5
-    ) {
-      return currentSong.lyrics.slice(0, 1200);
-    }
-    const lyricData = loadLyric(currentSong.id);
-    if (lyricData && lyricData.lines && lyricData.lines.length > 0) {
-      return lyricData.lines
-        .map((l) => l.text)
-        .join("\n")
-        .slice(0, 1200);
-    }
-    return "";
-  }, [currentSong, loadLyric]);
+  const lyrics = useMemo(() => {
+    if (!song) return "";
+    if (song.lyrics && song.lyrics.length > 5) return song.lyrics.slice(0, MAX_LYRICS);
+    const lines = loadLyric(song.id)?.lines ?? [];
+    return lines
+      .map(({ text }) => text)
+      .join("\n")
+      .slice(0, MAX_LYRICS);
+  }, [song, loadLyric]);
 
-  const handleFetch = useCallback(
-    (force = false) => {
-      if (currentSong) {
-        if (activeTab === "backstory") {
-          fetchBackstory(currentSong.title, currentSong.artist, force);
-        } else {
-          fetchMetaphors(currentSong.title, currentSong.artist, lyricsText, force);
-        }
-      }
+  const canAsk = isEnabled && hasKey && (tab === "story" || lyrics.length > 0);
+  const ask = useCallback(
+    (isAgain = false) => {
+      if (tab === "story") void fetchBackstory(title, artist, isAgain);
+      else void fetchMetaphors(title, artist, lyrics, isAgain);
     },
-    [activeTab, currentSong, fetchBackstory, fetchMetaphors, lyricsText]
+    [tab, title, artist, lyrics, fetchBackstory, fetchMetaphors]
   );
-
+  // 写过的直接看，没写过的打开时问一次
   useEffect(() => {
-    if (isVisible) {
-      handleFetch();
-    }
-  }, [handleFetch, isVisible]);
+    if (isOpen && title && canAsk) ask();
+  }, [isOpen, title, canAsk, ask]);
 
-  if (!currentSong) return null;
+  if (!song) return null;
 
-  const tabClass = (active: boolean) =>
-    `rounded-control px-3 py-1.5 text-body transition-colors ${
-      active ? "bg-ink text-paper" : "text-fg-tertiary hover:text-fg"
-    }`;
+  const goToSettings = () => {
+    close();
+    openPanel("aiSettings");
+  };
+
+  let body: React.ReactNode;
+  if (isLoading && canAsk) {
+    body = <Waiting className={styles.plain}>AI 正在写</Waiting>;
+  } else if (hasText) {
+    body =
+      tab === "story" ? (
+        <p className={styles.quote}>{story}</p>
+      ) : (
+        <ul className={styles.images}>
+          {images.map(({ term, meaning }, index) => (
+            <li key={index}>
+              <b>{term}</b>
+              {meaning}
+            </li>
+          ))}
+        </ul>
+      );
+  } else if (!isEnabled || !hasKey) {
+    body = (
+      <>
+        <p className={styles.quote}>
+          {isEnabled ? "还没设置 AI，写不了这首歌的故事" : "AI 现在是关着的"}
+        </p>
+        <button type="button" className={styles.solid} onClick={goToSettings}>
+          {isEnabled ? "去设置 AI" : "去打开 AI"}
+        </button>
+      </>
+    );
+  } else if (tab === "images" && !lyrics) {
+    body = <p className={styles.plain}>这首歌没有歌词，看不出写了什么。</p>;
+  } else {
+    body = (
+      <>
+        <p className={styles.plain}>{whyFailed(lastReply)}</p>
+        <div className="mt-3 flex flex-wrap gap-5">
+          <Word onClick={() => ask(true)}>再试一次</Word>
+          <Word onClick={goToSettings}>看 AI 设置</Word>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
       <button
         type="button"
-        aria-expanded={isVisible}
+        aria-expanded={isOpen}
         className="word-line"
-        onClick={(e) => {
-          const button = e.currentTarget;
-          setAnchor((prev) => (prev ? null : button));
+        onClick={(event) => {
+          const button = event.currentTarget;
+          setAnchor((open) => (open ? null : button));
         }}
       >
         歌曲故事
       </button>
 
-      <WidgetPopover anchor={anchor} label="歌曲故事" width={340} height={380} onClose={close}>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            aria-pressed={activeTab === "backstory"}
-            onClick={() => setActiveTab("backstory")}
-            className={tabClass(activeTab === "backstory")}
-          >
-            故事
-          </button>
-          <button
-            type="button"
-            aria-pressed={activeTab === "metaphors"}
-            onClick={() => setActiveTab("metaphors")}
-            className={tabClass(activeTab === "metaphors")}
-          >
-            意象
-          </button>
-          <button
-            type="button"
-            aria-label="重新生成"
-            title="重新生成"
-            disabled={isLoading}
-            onClick={() => handleFetch(true)}
-            className="ml-auto rounded-control p-2 text-fg-tertiary hover:text-fg hover:bg-ink/10 disabled:opacity-35"
-          >
-            <RotateCcw className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            aria-label="关闭"
-            title="关闭"
-            onClick={close}
-            className="rounded-control p-2 text-fg-tertiary hover:text-fg hover:bg-ink/10"
-          >
-            <X className="w-4 h-4" />
-          </button>
+      <WidgetPopover anchor={anchor} label="歌曲故事" width={380} height={380} onClose={close}>
+        <div className={styles.head}>
+          <h3>歌曲故事</h3>
+          <Word onClick={close}>关闭</Word>
         </div>
-
-        <div className="flex min-h-[140px] flex-col justify-center py-4">
-          {isLoading ? (
-            <Waiting className="justify-center text-body text-fg-tertiary">正在生成</Waiting>
-          ) : activeTab === "backstory" ? (
-            <p
-              className={
-                backstoryData?.content
-                  ? "text-subhead leading-relaxed text-fg"
-                  : "text-center text-body text-fg-tertiary"
-              }
-            >
-              {backstoryData?.content || "还没有这首歌的故事，需要先配置 AI 服务"}
-            </p>
-          ) : metaphorData.length > 0 ? (
-            <ul className="space-y-3">
-              {metaphorData.map((m, i) => (
-                <li key={i}>
-                  <p className="text-body font-semibold text-fg">{m.term}</p>
-                  <p className="mt-0.5 text-body leading-relaxed text-fg-secondary">{m.meaning}</p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-center text-body text-fg-tertiary">
-              {lyricsText.length === 0
-                ? "这首歌没有歌词，无法分析意象"
-                : "还没有意象分析，需要先配置 AI 服务"}
-            </p>
-          )}
-
-          {!isLoading && !hasActiveData && lastRawResponse && (
-            <button
-              type="button"
-              onClick={() => setShowDebug(!showDebug)}
-              className="mx-auto mt-3 rounded-control px-3 py-1.5 text-caption text-fg-secondary hover:text-fg hover:bg-ink/10"
-            >
-              {showDebug ? "收起 AI 原始响应" : "查看 AI 原始响应"}
-            </button>
-          )}
-          {showDebug && !hasActiveData && lastRawResponse && (
-            <pre className="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap break-all rounded-card border border-line p-3 text-caption text-fg-tertiary">
-              {lastRawResponse}
-            </pre>
-          )}
+        <div className="mt-2">
+          <TextTabs label="看什么" value={tab} options={TABS} onChange={setTab} />
         </div>
-
-        <p className="border-t border-line pt-3 text-caption text-fg-tertiary">
-          内容由 AI 生成，仅供参考
-        </p>
+        <div className={`${styles.block} ${styles.story}`} aria-live="polite">
+          {body}
+        </div>
+        {hasText && !isLoading && (
+          <div className={`${styles.head} ${styles.foot}`}>
+            <span>AI 写的，可能不准</span>
+            {canAsk && <Word onClick={() => ask(true)}>换一段</Word>}
+          </div>
+        )}
       </WidgetPopover>
     </>
   );

@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useLayoutEffect } from "react";
-import { AchievementToastContainer } from "@/components/shared/AchievementToast";
 import { useAudioPlayer } from "@/hooks/useAudioPlayer";
 import { useMediaSession } from "@/hooks/useMediaSession";
 import { useCoverInk } from "@/hooks/useCoverInk";
@@ -72,7 +71,6 @@ export function GlobalClientComponents() {
       {/* 开屏：SSR 首帧即覆盖全屏，播完后自行卸载；是否播放由 <head> 引导脚本决定 */}
       <CantoSplashScreen />
       <TopEdgeSearchTrigger />
-      <AchievementToastContainer />
       {/* 全局唯一 toast 宿主（layout 级，覆盖 / 与 /data-manager 等全部路由）。
           toast 是非必要 UI：崩溃时静默降级，绝不拖垮主界面与播放。 */}
       <div data-global-host="toast">

@@ -10,7 +10,6 @@ describe("FloatingSpeedControl", () => {
   let root: Root;
 
   beforeEach(() => {
-    vi.useFakeTimers();
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -24,7 +23,6 @@ describe("FloatingSpeedControl", () => {
       root.unmount();
     });
     container.remove();
-    vi.useRealTimers();
   });
 
   it("renders trigger button in collapsed state initially", () => {
@@ -34,7 +32,7 @@ describe("FloatingSpeedControl", () => {
 
     const trigger = container.querySelector('[data-testid="floating-speed-trigger"]');
     expect(trigger).toBeTruthy();
-    expect(container.querySelector('[data-testid="floating-speed-menu"]')).toBeNull();
+    expect(document.querySelector("[data-widget-popover]")).toBeNull();
   });
 
   it("expands speed menu when trigger button is clicked", () => {
@@ -47,13 +45,12 @@ describe("FloatingSpeedControl", () => {
     ) as HTMLButtonElement;
     act(() => {
       trigger.click();
-      vi.advanceTimersByTime(300);
     });
 
-    const menu = container.querySelector('[data-testid="floating-speed-menu"]');
+    const menu = document.querySelector("[data-widget-popover]");
     expect(menu).toBeTruthy();
-    expect(container.textContent).toContain("播放速度");
-    expect(container.textContent).toContain("1.00x");
+    expect(menu!.textContent).toContain("播放速度");
+    expect(menu!.textContent).toContain("1倍");
   });
 
   it("switches speed when preset chip is clicked", () => {
@@ -66,10 +63,9 @@ describe("FloatingSpeedControl", () => {
     ) as HTMLButtonElement;
     act(() => {
       trigger.click();
-      vi.advanceTimersByTime(300);
     });
 
-    const chip125 = container.querySelector(
+    const chip125 = document.querySelector(
       '[data-testid="speed-preset-1.25"]'
     ) as HTMLButtonElement;
     expect(chip125).toBeTruthy();
@@ -95,12 +91,11 @@ describe("FloatingSpeedControl", () => {
     ) as HTMLButtonElement;
     act(() => {
       trigger.click();
-      vi.advanceTimersByTime(300);
     });
 
-    const resetButton = container.querySelector(
-      '[data-testid="speed-reset-button"]'
-    ) as HTMLButtonElement;
+    const resetButton = [...document.querySelectorAll("button")].find(
+      (button) => button.textContent === "恢复原速"
+    )!;
     expect(resetButton).toBeTruthy();
 
     act(() => {
@@ -111,7 +106,7 @@ describe("FloatingSpeedControl", () => {
     expect(usePlayerStore.getState().playbackRate).toBe(1.0);
   });
 
-  it("closes the menu when clicking outside", () => {
+  it("closes the menu when clicking outside", async () => {
     act(() => {
       root.render(<FloatingSpeedControl />);
     });
@@ -121,50 +116,34 @@ describe("FloatingSpeedControl", () => {
     ) as HTMLButtonElement;
     act(() => {
       trigger.click();
-      vi.advanceTimersByTime(300);
     });
 
-    expect(container.querySelector('[data-testid="floating-speed-menu"]')).toBeTruthy();
+    expect(document.querySelector("[data-widget-popover]")).toBeTruthy();
 
     act(() => {
-      document.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      document.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
     });
 
-    expect(container.querySelector('[data-testid="floating-speed-menu"]')).toBeNull();
+    await vi.waitFor(() => expect(document.querySelector("[data-widget-popover]")).toBeNull());
   });
 
-  it("adjusts speed with micro-step buttons (+/- 0.05x)", () => {
+  it("点一下马上打开；双击回到原速", () => {
+    usePlayerStore.setState({
+      playbackRate: 1.5,
+      currentSong: { id: "a", title: "a", artist: "b", duration: 180, source: "local" },
+    });
     act(() => {
       root.render(<FloatingSpeedControl />);
     });
-
-    const trigger = container.querySelector(
-      '[data-testid="floating-speed-trigger"]'
-    ) as HTMLButtonElement;
+    const trigger = container.querySelector<HTMLButtonElement>("button")!;
+    act(() => trigger.click());
+    expect(document.querySelector("[data-widget-popover]")!.textContent).toContain(
+      "这首放完要 2:00"
+    );
     act(() => {
-      trigger.click();
-      vi.advanceTimersByTime(300);
+      trigger.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     });
-
-    const plusBtn = container.querySelector('[data-testid="speed-step-plus"]') as HTMLButtonElement;
-    expect(plusBtn).toBeTruthy();
-
-    act(() => {
-      plusBtn.click();
-    });
-
-    expect(useAudioStore.getState().playbackRate).toBe(1.05);
-
-    const minusBtn = container.querySelector(
-      '[data-testid="speed-step-minus"]'
-    ) as HTMLButtonElement;
-    expect(minusBtn).toBeTruthy();
-
-    act(() => {
-      minusBtn.click();
-      minusBtn.click();
-    });
-
-    expect(useAudioStore.getState().playbackRate).toBe(0.95);
+    expect(usePlayerStore.getState().playbackRate).toBe(1);
+    usePlayerStore.setState({ currentSong: null });
   });
 });

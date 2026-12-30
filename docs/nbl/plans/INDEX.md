@@ -34,4 +34,4 @@
 ## 2026-10-20 Handwritten MV refinement
 
 [Editorial refinement implementation and evidence](2026-10-20-handwritten-mv-editorial-refinement.md): implementation and browser/static verification complete; local integration receipts are recorded in the plan. [Latest visual design](../specs/2026-10-19-handwritten-lyric-mv-design.md) includes the v4 update. Device/fullscreen/audio-output acceptance remains separate.
-| 2026-12-29 | [唱片架展台和日常细节](./2026-12-29-canto-shelf-stage.md) | 进行中 | 六步；第 1–3 步已做完。 |
+| 2026-12-29 | [唱片架展台和日常细节](./2026-12-29-canto-shelf-stage.md) | 进行中 | 六步；第 1–4 步已做完。 |

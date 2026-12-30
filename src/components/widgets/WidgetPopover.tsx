@@ -41,6 +41,9 @@ const PopoverBody: React.FC<WidgetPopoverProps & { anchor: HTMLElement }> = ({
     };
   });
 
+  // 面板挂在 body 末尾：焦点跟进来，键盘才走得到里面
+  useEffect(() => ref.current?.focus({ preventScroll: true }), []);
+
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
@@ -70,12 +73,13 @@ const PopoverBody: React.FC<WidgetPopoverProps & { anchor: HTMLElement }> = ({
       role="dialog"
       aria-label={label}
       data-widget-popover
+      tabIndex={-1}
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 8 }}
       transition={{ duration: 0.18, ease: "easeOut" }}
-      className="paper fixed z-[90] overflow-y-auto border-t-4 border-spot bg-sheet p-4 text-ink shadow-float"
-      style={{ ...position, maxHeight: `calc(100dvh - ${EDGE * 2}px)` }}
+      className="paper fixed z-[90] overflow-y-auto border-t-4 border-spot bg-sheet p-5 text-ink shadow-float"
+      style={{ ...position, outline: "none", maxHeight: `calc(100dvh - ${EDGE * 2}px)` }}
     >
       {children}
     </motion.div>
@@ -84,7 +88,10 @@ const PopoverBody: React.FC<WidgetPopoverProps & { anchor: HTMLElement }> = ({
 
 /** 从操作行按钮上方弹出的小面板；挂到 body，避免被播放页的裁切和变换影响定位 */
 export const WidgetPopover: React.FC<WidgetPopoverProps> = (props) => {
-  if (typeof document === "undefined") return null;
+  // 没打开过就什么都不挂：播放条每一页都有，也会在服务器上先画一遍
+  const [wasOpen, setWasOpen] = useState(false);
+  if (props.anchor && !wasOpen) setWasOpen(true);
+  if (!wasOpen) return null;
   return createPortal(
     <AnimatePresence>
       {props.anchor && <PopoverBody key="body" {...props} anchor={props.anchor} />}

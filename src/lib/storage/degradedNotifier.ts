@@ -14,7 +14,7 @@ export interface StorageDegradedDetail {
 }
 
 export const STORAGE_DEGRADED_EVENT = "mimi:storage-degraded";
-export const STORAGE_DEGRADED_TOAST = "存储空间不足，已保留上一次有效数据";
+export const STORAGE_DEGRADED_TOAST = "浏览器给的空间满了，刚才的改动没存上。去「存储」清一清";
 
 export function reportStorageDegraded(detail: StorageDegradedDetail): void {
   if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
