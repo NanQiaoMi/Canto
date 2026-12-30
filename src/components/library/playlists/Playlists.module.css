@@ -181,16 +181,6 @@
 .soft {
   color: rgb(var(--c-soft));
 }
-.empty {
-  max-width: 30em;
-  margin-top: 28px;
-}
-.empty b {
-  display: block;
-  margin-bottom: 8px;
-  font-size: 22px;
-  font-weight: 900;
-}
 .filter {
   display: flex;
   gap: 8px;

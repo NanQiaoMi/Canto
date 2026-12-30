@@ -19,6 +19,7 @@ import {
 } from "@/lib/library/hubTabs";
 import { whenScreenSettled } from "@/lib/theme/screenChange";
 import { DataDashboardTab } from "./hub/DataDashboardTab";
+import { StorageSection } from "./hub/StorageSection";
 import { PageShown } from "@/hooks/useGradualCount";
 import { LibrarySongsTab } from "./hub/LibrarySongsTab";
 import { AutoSavedSongs } from "./hub/AutoSavedSongs";
@@ -29,7 +30,6 @@ import { PlaylistHubTab } from "./hub/PlaylistHubTab";
 import { SavedOnlineSongs } from "./hub/SavedOnlineSongs";
 import { SavedMixPlaylistsSection } from "./hub/SavedMixPlaylistsSection";
 import { HealthStorageTab } from "./hub/HealthStorageTab";
-import { StorageSection } from "./hub/StorageSection";
 import { TextTabs } from "./hub/TextTabs";
 import { LocalMusicManager } from "./LocalMusicManager";
 import styles from "./LibraryHub.module.css";
@@ -270,7 +270,9 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
         {shouldRenderTab("local") && (
           <PageShown.Provider value={activeTab === "local"}>
             <div data-tab="local" hidden={activeTab !== "local"}>
-              <LocalMusicManager droppedFiles={droppedFiles} onDropHandled={clearDroppedFiles} />
+              <StorageSection place="import">
+                <LocalMusicManager droppedFiles={droppedFiles} onDropHandled={clearDroppedFiles} />
+              </StorageSection>
             </div>
           </PageShown.Provider>
         )}
@@ -278,11 +280,13 @@ export const UnifiedDataManagerHub: React.FC<UnifiedDataManagerHubProps> = ({
         {shouldRenderTab("songs") && (
           <PageShown.Provider value={activeTab === "songs"}>
             <div data-tab="songs" hidden={activeTab !== "songs"}>
-              <LibrarySongsTab
-                subView={songsSubView}
-                onChangeSubView={persistSongsSubView}
-                onGoToImport={() => handleSelectTab("local")}
-              />
+              <StorageSection place="songs">
+                <LibrarySongsTab
+                  subView={songsSubView}
+                  onChangeSubView={persistSongsSubView}
+                  onGoToImport={() => handleSelectTab("local")}
+                />
+              </StorageSection>
             </div>
           </PageShown.Provider>
         )}

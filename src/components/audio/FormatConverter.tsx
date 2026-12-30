@@ -259,7 +259,7 @@ const FormatConverter: React.FC<FormatConverterProps> = ({ isOpen, onClose }) =>
           <SongPicker songs={songs} picked={picked} onPick={setPicked} />
           <div className={sheetStyles.foot}>
             <span className={`${styles.withKeys} text-soft`}>
-              按住 Shift 点另一首，中间的一起选
+              {songs.length > 0 && "按住 Shift 点另一首，中间的一起选"}
             </span>
             <button
               type="button"

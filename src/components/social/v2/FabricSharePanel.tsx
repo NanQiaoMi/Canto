@@ -2,6 +2,7 @@
 
 import React, { useState, useCallback } from "react";
 import { SideSheet, Word, sheetStyles } from "@/components/paper/SideSheet";
+import { NothingPlaying } from "@/components/library/EmptyLibrary";
 import { toast } from "@/components/shared/GlassToast";
 import { usePlayerStore } from "@/store/playerStore";
 import { PosterSheet } from "../PosterSheet";
@@ -67,7 +68,7 @@ export const FabricSharePanel: React.FC<FabricSharePanelProps> = ({
   if (!currentSong) {
     return (
       <SideSheet isOpen={isOpen} onClose={onClose} title="自由摆放">
-        <p className="mt-6 text-soft">先放一首歌，再给它做海报。</p>
+        <NothingPlaying hint="海报上印的是正在放的这首，先放一首。" />
       </SideSheet>
     );
   }

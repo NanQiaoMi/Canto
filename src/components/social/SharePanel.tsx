@@ -11,17 +11,17 @@ import {
   formatArtist,
   sheetStyles,
 } from "@/components/paper/SideSheet";
+import { NothingPlaying } from "@/components/library/EmptyLibrary";
 import { toPng } from "html-to-image";
 import { toast } from "@/components/shared/GlassToast";
 import { posterLines } from "@/lib/lyrics/pickedLines";
 import { usePlayerStore } from "@/store/playerStore";
 import {
-  DEFAULT_POSTER_CONFIG,
   POSTER_ASPECT_RATIO_PRESETS,
   POSTER_QUICK_PRESETS,
   POSTER_RESOLUTION_PRESETS,
-  POSTER_TEMPLATE_META,
   POSTER_THEME_COLORS,
+  START_POSTER_CONFIG,
   applyPosterPreset,
   createPosterFileName,
   getPosterExportMeta,
@@ -30,11 +30,13 @@ import {
   isPaperTemplate,
   withTemplate,
 } from "@/utils/posterWorkshop";
-import type { PosterConfig } from "@/utils/posterWorkshop";
+import type { PosterConfig, PosterTemplate } from "@/utils/posterWorkshop";
 import { PosterPreview, parseLyrics } from "./PosterTemplates";
 import { engravePosterDisc } from "./PaperPosters";
 import { ColorInput, ControlGroup, Swatches } from "./PosterControls";
+import { PosterLyrics } from "./PosterLyrics";
 import { PosterSheet } from "./PosterSheet";
+import { PosterStyles } from "./PosterStyles";
 import dynamic from "next/dynamic";
 const FabricSharePanel = dynamic(
   () => import("./v2/FabricSharePanel").then((m) => m.FabricSharePanel),
@@ -75,7 +77,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({ isOpen, onClose }) => {
   const [customLyric, setCustomLyric] = useState<string>("");
   const [isEditingLyric, setIsEditingLyric] = useState(false);
   const [selectedLyricLines, setSelectedLyricLines] = useState<string[]>([]);
-  const [config, setConfig] = useState<PosterConfig>(DEFAULT_POSTER_CONFIG);
+  const [config, setConfig] = useState<PosterConfig>(START_POSTER_CONFIG);
   const [resolution, setResolution] = useState<number>(2);
 
   const previewContainerRef = useRef<HTMLDivElement>(null);
@@ -179,6 +181,11 @@ export const SharePanel: React.FC<SharePanelProps> = ({ isOpen, onClose }) => {
     setConfig((prev) => applyPosterPreset(prev, presetId));
   }, []);
 
+  const pickTemplate = useCallback(
+    (id: PosterTemplate) => setConfig((prev) => withTemplate(prev, id)),
+    []
+  );
+
   const drawPoster = async (poster: HTMLElement) => {
     // 唱片在后台刻，没刻好就存会是空的
     if (posterSong && isPaperTemplate(config.template)) await engravePosterDisc(posterSong);
@@ -274,7 +281,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({ isOpen, onClose }) => {
   if (!currentSong) {
     return (
       <SideSheet isOpen={isOpen} onClose={onClose} title="歌词海报">
-        <p className="mt-6 text-soft">先放一首歌，再给它做海报。</p>
+        <NothingPlaying hint="海报上印的是正在放的这首，先放一首。" />
       </SideSheet>
     );
   }
@@ -287,7 +294,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({ isOpen, onClose }) => {
       actions={
         <>
           <Word onClick={() => setIsV2(true)}>自由摆放</Word>
-          <Word onClick={() => setConfig(DEFAULT_POSTER_CONFIG)}>恢复默认</Word>
+          <Word onClick={() => setConfig(START_POSTER_CONFIG)}>恢复默认</Word>
         </>
       }
       preview={
@@ -296,7 +303,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({ isOpen, onClose }) => {
           className="flex h-full w-full items-center justify-center overflow-hidden"
         >
           <div
-            className="shrink-0"
+            className="shrink-0 outline outline-1 outline-line"
             style={{
               width: RENDER_WIDTH,
               height: renderHeight,
@@ -343,18 +350,18 @@ export const SharePanel: React.FC<SharePanelProps> = ({ isOpen, onClose }) => {
           }}
         />
         <p className="mt-2 text-body text-soft">
-          {activePreset?.descriptionZh ?? "按下面的设置，自己配的"}
+          {activePreset?.descriptionZh ?? "点一个，样子、形状和字号一起配好。"}
         </p>
       </ControlGroup>
 
       <ControlGroup title="样子">
-        <TextTabs
-          label="样子"
-          value={config.template}
-          options={POSTER_TEMPLATE_META.map((item) => [item.id, item.nameZh] as const)}
-          onChange={(id) => setConfig((prev) => withTemplate(prev, id))}
+        <PosterStyles
+          song={posterSong ?? currentSong}
+          lyric={displayLyric}
+          config={config}
+          onPick={pickTemplate}
         />
-        <p className="mt-2 text-body text-soft">{template.descriptionZh}</p>
+        <p className="mt-3 text-body text-soft">{template.descriptionZh}</p>
         {template.supportsThemeColor && (
           <Swatches
             colors={POSTER_THEME_COLORS}
@@ -385,27 +392,13 @@ export const SharePanel: React.FC<SharePanelProps> = ({ isOpen, onClose }) => {
             className={`${sheetStyles.box} mt-3 resize-none !bg-sheet`}
           />
         ) : parsedLyrics.length > 0 ? (
-          <div className="custom-scrollbar mt-3 max-h-[300px] overflow-y-auto pr-1">
-            {parsedLyrics.map((line, index) => {
-              const isPicked = effectiveSelectedLyricLines.includes(line);
-              return (
-                <button
-                  key={index}
-                  type="button"
-                  role="checkbox"
-                  aria-checked={isPicked}
-                  disabled={!isPicked && effectiveSelectedLyricLines.length >= config.maxLyricLines}
-                  onClick={() => toggleLyricLine(line)}
-                  className="flex w-full items-center gap-3 border-t border-line py-2 text-left disabled:opacity-45"
-                >
-                  <span aria-hidden="true" className={sheetStyles.tick}>
-                    {isPicked ? "✓" : ""}
-                  </span>
-                  <span className="min-w-0 break-words">{line}</span>
-                </button>
-              );
-            })}
-          </div>
+          <PosterLyrics
+            key={currentSong.id}
+            lines={parsedLyrics}
+            picked={effectiveSelectedLyricLines}
+            max={config.maxLyricLines}
+            onToggle={toggleLyricLine}
+          />
         ) : (
           <p className="mt-3 text-soft">这首歌没有歌词，可以自己写。</p>
         )}

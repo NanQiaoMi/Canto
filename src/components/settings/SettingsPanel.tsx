@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { EmptyNote } from "@/components/paper/EmptyArt";
 import { BarSlider, SideSheet, SwitchRow, Word, sheetStyles } from "@/components/paper/SideSheet";
 import { useDayNight } from "@/hooks/useDayNight";
 import { pauseWhenAway, setPauseWhenAway } from "@/lib/playback/pauseWhenAway";
@@ -278,7 +279,11 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         ))}
         <SettingsSearchResults results={elsewhere} onLeave={onClose} />
         {shown.length + elsewhere.length === 0 && (
-          <p className="py-6 text-soft">没有叫「{keyword}」的设置，换个说法试试。</p>
+          <EmptyNote
+            art="lens"
+            title={`没有叫「${keyword}」的设置`}
+            hint="换个说法试试，别的面板里的设置也能在这里找到。"
+          />
         )}
         <p className="mt-8 text-soft">Canto 0.2</p>
       </div>

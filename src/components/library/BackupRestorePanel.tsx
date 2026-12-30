@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { TextTabs } from "@/components/library/hub/TextTabs";
+import { EmptyNote } from "@/components/paper/EmptyArt";
 import { ProgressLine, SideSheet, SongRow, Word, sheetStyles } from "@/components/paper/SideSheet";
 import { AutoBackupRows } from "./AutoBackupRows";
 import { usePanelBusy } from "@/components/shared/panelLifecycle";
@@ -214,7 +215,9 @@ function BackupHistoryTab({
   onDelete: (backupId: string) => void;
 }) {
   if (backups.length === 0) {
-    return <p className="py-6 text-soft">还没有备份。到「备份」里做一份，就会出现在这里。</p>;
+    return (
+      <EmptyNote art="record" title="还没有备份" hint="到「备份」里做一份，就会出现在这里。" />
+    );
   }
 
   return (

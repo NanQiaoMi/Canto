@@ -50,8 +50,7 @@ export const DEFAULT_SUGGESTED_PROMPTS = [
 export const INITIAL_GREETING_MESSAGE: AgentMessage = {
   id: "greeting",
   role: "assistant",
-  content:
-    "你好！我是 MIMI 音乐策展人 🎵\n在音符流转间与你相遇。无论是某句朦胧歌词、此时此刻的心境流转，还是探索小众宝藏与黑胶意境，我都能为你全网淘取并即刻开播！",
+  content: "说歌名、一句歌词或想要的感觉，我去曲库和网上找。",
   timestamp: Date.now(),
   status: "done",
 };
@@ -64,7 +63,7 @@ export const DEFAULT_INITIAL_SESSION: AgentSessionMeta = {
   createdAt: Date.now(),
   updatedAt: Date.now(),
   messageCount: 1,
-  lastSnippet: "你好！我是 MIMI 音乐策展人 🎵",
+  lastSnippet: "还没开始聊",
 };
 
 export function extractLyricsSnippet(lyrics: string, currentTime: number): string {

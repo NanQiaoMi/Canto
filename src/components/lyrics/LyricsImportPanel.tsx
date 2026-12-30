@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { EmptyLibrary } from "@/components/library/EmptyLibrary";
+import { EmptyNote } from "@/components/paper/EmptyArt";
 import { SideSheet, SongRow, Word, formatArtist, sheetStyles } from "@/components/paper/SideSheet";
 import { VirtualList } from "@/components/shared/Glass/VirtualList";
 import { useKnownCovers } from "@/hooks/useMissingCovers";
@@ -182,9 +184,17 @@ export const LyricsImportPanel: React.FC<LyricsImportPanelProps> = ({ isOpen, on
             className={`${sheetStyles.field} mb-3 mt-5 shrink-0`}
           />
           {listed.length === 0 ? (
-            <p className="flex-1 py-4 text-soft">
-              {songs.length === 0 ? "曲库里还没有歌，先导入音乐。" : "没有找到这首歌。"}
-            </p>
+            <div className="flex-1">
+              {songs.length === 0 ? (
+                <EmptyLibrary hint="歌词要贴给曲库里的一首歌，先导入几首。" />
+              ) : (
+                <EmptyNote
+                  art="lens"
+                  title="没有找到这首歌"
+                  hint="换个词试试，歌名和歌手都能找。"
+                />
+              )}
+            </div>
           ) : (
             <VirtualList
               items={listed}

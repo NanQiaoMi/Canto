@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { TextTabs } from "@/components/library/hub/TextTabs";
+import { EmptyNote } from "@/components/paper/EmptyArt";
 import { SongRow, Word, sheetStyles } from "@/components/paper/SideSheet";
 import type { AIConfig } from "@/store/aiStore";
 import { detectProviderFromUrl, findPresetById } from "./providerPresets";
@@ -100,9 +101,15 @@ export const AIEndpointList: React.FC<AIEndpointListProps> = ({
         );
       })}
       {shown.length === 0 && (
-        <p className="py-6 text-soft">
-          {configs.length === 0 ? "还没有填过。先添加一家。" : "没有找到。"}
-        </p>
+        <EmptyNote
+          art={configs.length === 0 ? "record" : "lens"}
+          title={configs.length === 0 ? "还没有填过 AI 服务" : "没有找到"}
+          hint={
+            configs.length === 0
+              ? "先添加一家，填上它给你的密钥就能用。"
+              : "换个词，或者看全部分类。"
+          }
+        />
       )}
     </>
   );

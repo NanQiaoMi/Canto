@@ -17,6 +17,8 @@ describe("去「存储」", () => {
     ["autosaved", "downloads"],
     ["tidy", "health_storage"],
     ["gaps", "health_storage"],
+    ["import", "local"],
+    ["songs", "songs"],
   ] as const)("%s 落到对的分页，挡在前面的面板都收起来", (place, tab) => {
     usePanelStore.getState().openPanel("professionalTools");
     useSourceConfigStore.getState().openManagementModal("matrix");

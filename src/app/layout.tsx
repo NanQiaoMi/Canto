@@ -8,7 +8,7 @@ import { CantoSplashBootScript } from "@/components/layout/splash/splashBoot";
 import { PanelErrorBoundary } from "@/components/shared/PanelErrorBoundary";
 
 export const metadata: Metadata = {
-  title: "MIMI Music Player",
+  title: "Canto",
   description: "沉浸式音乐播放器",
   icons: {
     icon: "/logo.svg",

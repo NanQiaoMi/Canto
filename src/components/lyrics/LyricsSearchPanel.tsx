@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { TextTabs } from "@/components/library/hub/TextTabs";
+import { EmptyNote } from "@/components/paper/EmptyArt";
 import { SideSheet, SongRow, Word, formatArtist, sheetStyles } from "@/components/paper/SideSheet";
 import { useLyricsSearchStore, LyricSourceState } from "@/store/lyricsSearchStore";
 import { getMatchedLyrics } from "@/store/actions/lyricsActions";
@@ -257,16 +258,26 @@ export default function LyricsSearchPanel({ isOpen, onClose }: LyricsSearchPanel
 
             {activeTab === "favorites" &&
               (favoriteLyrics.length === 0 ? (
-                <p className="py-6 text-soft">
-                  还没有收藏的歌词。在搜索结果里点「收藏」就会放到这里。
-                </p>
+                <EmptyNote
+                  art="broken"
+                  title="还没有收藏的歌词"
+                  hint="在搜到的歌词里点「收藏」，就会放到这里。"
+                >
+                  <Word onClick={() => setActiveTab("search")}>去找歌词</Word>
+                </EmptyNote>
               ) : (
                 <div className="pt-4">{favoriteLyrics.map(renderLyrics)}</div>
               ))}
 
             {activeTab === "history" &&
               (searchHistory.length === 0 ? (
-                <p className="py-6 text-soft">还没有搜索过。</p>
+                <EmptyNote
+                  art="lens"
+                  title="还没有找过歌词"
+                  hint="找过的歌名会列在这里，点一下就能再找一次。"
+                >
+                  <Word onClick={() => setActiveTab("search")}>去找歌词</Word>
+                </EmptyNote>
               ) : (
                 <>
                   <p className={sheetStyles.sub}>

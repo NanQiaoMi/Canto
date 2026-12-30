@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { EmptyLibrary } from "@/components/library/EmptyLibrary";
 import { TextTabs } from "@/components/library/hub/TextTabs";
 import { SideSheet, Word, sheetStyles } from "@/components/paper/SideSheet";
 import { useIntegratedAudioPipeline } from "@/lib/audio/useIntegratedAudioPipeline";
@@ -295,7 +296,7 @@ const EmotionMatrixView: React.FC<EmotionMatrixViewProps> = ({ isOpen, onClose }
         className={`${sheetStyles.field} ${styles.extra} mt-3 shrink-0`}
       />
       {songs.length === 0 ? (
-        <p className="py-6 text-soft">导入歌曲后，会按节拍、调式和歌词给每首歌找一个位置。</p>
+        <EmptyLibrary hint="导入歌曲后，会按节拍、调式和歌词给每首歌找一个位置。" />
       ) : (
         <>
           <div className={styles.tools}>

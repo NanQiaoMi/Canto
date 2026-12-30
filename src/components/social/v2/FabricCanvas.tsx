@@ -5,18 +5,17 @@ import * as fabric from "fabric";
 import { usePosterV2Store } from "@/store/posterV2Store";
 import { formatArtist } from "@/components/paper/SideSheet";
 import { parseLyrics } from "../PosterTemplates";
+import { isCreditLine } from "@/lib/lyrics/creditLines";
 import { Song } from "@/types/song";
 
 /** 新版 fabric 默认按中心点定位，这里的坐标都是左上角 */
 const FROM_CORNER = { originX: "left", originY: "top" } as const;
-/** 作词、作曲这类署名行 */
-const CREDIT_LINE = /^[^:：]{0,6}[词曲编制作唱录混母][^:：]{0,4}[:：]/;
 
 /** 开头两句；没有歌词就留一句提示，双击可以改 */
 function getOpeningLines(lyrics?: string): string {
   const lines = lyrics
     ? parseLyrics(lyrics)
-        .filter((line) => !CREDIT_LINE.test(line))
+        .filter((line) => !isCreditLine(line))
         .slice(0, 2)
     : [];
   return lines.length > 0 ? lines.join("\n") : "双击这里写一句";

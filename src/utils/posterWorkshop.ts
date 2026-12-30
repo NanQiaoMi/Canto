@@ -196,6 +196,7 @@ export function withTemplate(config: PosterConfig, template: PosterTemplate): Po
   return { ...next, ...Object.fromEntries(untouched) };
 }
 
+/** 各项的标准值；换样子时拿它认哪些没改过 */
 export const DEFAULT_POSTER_CONFIG: PosterConfig = {
   template: "apple",
   coverScale: 1.05,
@@ -219,6 +220,9 @@ export const DEFAULT_POSTER_CONFIG: PosterConfig = {
   lyricFont: "sans",
   textEffect: "shadow",
 };
+
+/** 打开时的样子 */
+export const START_POSTER_CONFIG = withTemplate(DEFAULT_POSTER_CONFIG, "paper");
 
 export const POSTER_ASPECT_RATIO_PRESETS = [
   { name: "1:1 Square", nameZh: "1:1 方形", value: 1 },

@@ -89,11 +89,15 @@ export function TopBar({ page }: TopBarProps) {
     },
     {
       label: gestureOn ? "关闭隔空手势" : "隔空手势",
-      desc: "用摄像头识别手势控制播放",
+      desc: "对着摄像头挥手切歌、调音量",
       target: { run: "gesture" },
     },
-    { label: "键盘快捷键", desc: "查看和修改按键", target: { panel: "keyboardShortcuts" } },
-    { label: "偏好设置", desc: "播放、界面与 AI", target: { panel: "settings" } },
+    {
+      label: "键盘快捷键",
+      desc: "看有哪些按键，也能改成顺手的",
+      target: { panel: "keyboardShortcuts" },
+    },
+    { label: "偏好设置", desc: "想调什么都在这里，能搜", target: { panel: "settings" } },
   ];
   const entries =
     menu === "discover" ? DISCOVER_MENU : menu === "tools" ? TOOLS_MENU : settingsMenu;

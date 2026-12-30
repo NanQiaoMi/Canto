@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { TextTabs } from "@/components/library/hub/TextTabs";
 import { CoverStack } from "@/components/library/CoverStack";
+import { EmptyNote } from "@/components/paper/EmptyArt";
 import { SideSheet, SongRow, Word, sheetStyles } from "@/components/paper/SideSheet";
 import { useEmotionStore } from "@/store/emotionStore";
 import { usePlaylistStore } from "@/store/playlistStore";
@@ -328,7 +329,11 @@ function CustomRulesTab({
       ))}
 
       {!selectedPlaylist ? (
-        <p className="py-2 text-soft">先起个名字建一张歌单，再告诉它要挑什么样的歌。</p>
+        <EmptyNote
+          art="record"
+          title="还没有自己定的歌单"
+          hint="在上面写个名字，点「新建歌单」，再告诉它要挑什么样的歌。"
+        />
       ) : (
         <>
           <div className={`${sheetStyles.now} mt-4 flex-wrap`}>

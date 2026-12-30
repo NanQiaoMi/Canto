@@ -2,6 +2,7 @@
 
 import React, { useDeferredValue, useMemo, useRef, useState } from "react";
 import { SongRow, Word, formatArtist, sheetStyles } from "@/components/paper/SideSheet";
+import { EmptyLibrary } from "@/components/library/EmptyLibrary";
 import { EmptyNote } from "@/components/paper/EmptyArt";
 import { VirtualList } from "@/components/shared/Glass/VirtualList";
 import { describeBytes } from "@/lib/audio/formatConversion";
@@ -71,7 +72,11 @@ export function SongPicker({
   };
 
   if (songs.length === 0) {
-    return <EmptyNote art="record" title="曲库里还没有歌" hint="先到曲库里导入音乐，再回来选。" />;
+    return (
+      <div className="flex-1">
+        <EmptyLibrary hint="这里选的是曲库里的歌，先导入几首。" />
+      </div>
+    );
   }
 
   return (

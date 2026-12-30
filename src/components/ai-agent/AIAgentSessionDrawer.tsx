@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { EmptyNote } from "@/components/paper/EmptyArt";
 import { SongRow, Word, sheetStyles } from "@/components/paper/SideSheet";
 import { useAIAgentStore } from "@/store/useAIAgentStore";
 
@@ -18,6 +19,12 @@ function formatRelativeTime(timestamp: number): string {
 }
 
 /** 聊过的：换掉整张纸的内容，选一段就回到对话 */
+/** 以前存下的开场白里还是旧名字，不拿出来 */
+const noteOf = ({ lastSnippet, messageCount }: { lastSnippet?: string; messageCount: number }) =>
+  lastSnippet?.startsWith("你好！我是 MIMI")
+    ? "还没开始聊"
+    : lastSnippet || `${messageCount} 条消息`;
+
 export const AIAgentSessionDrawer: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const sessions = useAIAgentStore((state) => state.sessions);
   const currentSessionId = useAIAgentStore((state) => state.currentSessionId);
@@ -78,7 +85,7 @@ export const AIAgentSessionDrawer: React.FC<{ onClose: () => void }> = ({ onClos
               key={session.id}
               noCover
               title={session.title}
-              note={session.lastSnippet || `${session.messageCount} 条消息`}
+              note={noteOf(session)}
               current={session.id === currentSessionId}
               meta={formatRelativeTime(session.updatedAt)}
               onClick={() => {
@@ -103,9 +110,15 @@ export const AIAgentSessionDrawer: React.FC<{ onClose: () => void }> = ({ onClos
           )
         )}
         {shown.length === 0 && (
-          <p className="py-6 text-soft">
-            {sessions.length === 0 ? "还没有聊过。" : "没有找到这样的对话。"}
-          </p>
+          <EmptyNote
+            art={sessions.length === 0 ? "rings" : "lens"}
+            title={sessions.length === 0 ? "还没有聊过" : "没有找到这样的对话"}
+            hint={
+              sessions.length === 0
+                ? "说一句想听什么，这次对话就会留在这里。"
+                : "换个词试试，找的是对话的名字。"
+            }
+          />
         )}
       </div>
       {sessions.length > 0 && (

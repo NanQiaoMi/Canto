@@ -334,6 +334,8 @@
 }
 /* 开头那段：连着标题和分页一起露出来 */
 .place[data-place="offline"],
-.place[data-place="tidy"] {
+.place[data-place="tidy"],
+.place[data-place="import"],
+.place[data-place="songs"] {
   scroll-margin-top: 260px;
 }

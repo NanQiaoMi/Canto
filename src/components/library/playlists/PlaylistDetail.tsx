@@ -8,6 +8,7 @@ import { useGradualCount } from "@/hooks/useGradualCount";
 import { useSongSounds } from "@/hooks/useSongSounds";
 import { artKindOf, drawnSongs } from "@/lib/library/playlistArt";
 import { restorePlaylists } from "@/lib/library/playlistUndo";
+import { openStorage } from "@/store/actions/storageActions";
 import { showUndo } from "@/store/actions/undoActions";
 import { hasCover, useKnownCovers } from "@/hooks/useMissingCovers";
 import { DEFAULT_COVER_SRC } from "@/components/shared/ui/CoverImage";
@@ -41,7 +42,7 @@ interface PlaylistDetailProps {
 
 const NO_SONGS: Song[] = [];
 const EMPTY_HINT: Record<PlaylistKind, string> = {
-  library: "点「导入音乐」，电脑里的歌就会排在这里。",
+  library: "导入电脑里的音乐，就会排在这里。",
   downloads: "下载好的歌会排在这里。",
   own: "在任意一首歌上点右键，手机上长按，选「加进歌单」。",
 };
@@ -298,10 +299,13 @@ export function PlaylistDetail({
       )}
 
       {!hasSongs ? (
-        <p data-state="empty" className={styles.empty}>
-          <b>{kind === "library" ? "曲库还是空的" : "这张歌单还没有歌"}</b>
-          <span className={styles.soft}>{EMPTY_HINT[kind]}</span>
-        </p>
+        <EmptyNote
+          art="record"
+          title={kind === "library" ? "曲库还是空的" : "这张歌单还没有歌"}
+          hint={EMPTY_HINT[kind]}
+        >
+          {kind === "library" && <Word onClick={() => openStorage("import")}>去导入音乐</Word>}
+        </EmptyNote>
       ) : tapeFrom ? (
         <>
           {isReordered && (
