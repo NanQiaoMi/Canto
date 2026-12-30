@@ -187,10 +187,15 @@ describe("MultiSourceResolver.resolvePlayableAudio 并发改造", () => {
       { match: "/api/song/url", delayMs: 0, body: { url: "http://fallback.example/bounded.mp3" } },
     ]);
 
-    for (let i = 0; i < 305; i += 1) {
-      await resolver.resolvePlayableAudio(
-        { title: `bounded-${i}`, artist: "测试", source: "netease" },
-        false
+    // 一批一批同时解析：一首接一首要等好几秒，电脑忙时会超时
+    for (let start = 0; start < 305; start += 61) {
+      await Promise.all(
+        Array.from({ length: 61 }, (_, i) =>
+          resolver.resolvePlayableAudio(
+            { title: `bounded-${start + i}`, artist: "测试", source: "netease" },
+            false
+          )
+        )
       );
     }
 

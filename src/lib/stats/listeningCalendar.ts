@@ -1,5 +1,5 @@
 import type { JournalPlayEvent } from "@/lib/journal/listeningJournal";
-import { timeText } from "@/lib/stats/report";
+import { listenedText, timeText } from "@/lib/stats/report";
 import { localDay } from "@/lib/stats/viewModels";
 
 /** 听歌日历：一格是一天，听得越久印得越满。画面和存成的图片共用这一份算法 */
@@ -149,7 +149,7 @@ export const monthDayText = (date: string): string => {
 export function summaryLines({ days, seconds, busiest }: CalendarSummary): string[] {
   if (!busiest) return [];
   return [
-    `记下了 ${days} 天，一共听了 ${timeText(seconds)}。`,
+    `记下了 ${days} 天，一共${listenedText(seconds)}。`,
     ...(days > 1 ? [`最久的是 ${monthDayText(busiest.date)}，${timeText(busiest.seconds)}。`] : []),
   ];
 }

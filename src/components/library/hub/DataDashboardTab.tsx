@@ -5,7 +5,7 @@ import { EmptyNote } from "@/components/paper/EmptyArt";
 import { Word } from "@/components/paper/SideSheet";
 import { Waiting } from "@/components/paper/Waiting";
 import { useSlow } from "@/hooks/useSlow";
-import { shareText } from "@/lib/disc/storageRings";
+import { shareText, usedText } from "@/lib/disc/storageRings";
 import { libraryFacts } from "@/lib/library/libraryFacts";
 import type { StorageSubView } from "@/lib/library/hubTabs";
 import { openStorage } from "@/store/actions/storageActions";
@@ -113,7 +113,7 @@ export function DataDashboardTab({ onNavigateTab, onChangeSubView }: DataDashboa
           <p className={styles.soft}>
             都存在这个浏览器里
             {details.quotaBytes > 0 &&
-              `，最多能用 ${formatStorageBytes(details.quotaBytes)}，已用 ${shareText(total, details.quotaBytes)}`}
+              `，最多能用 ${formatStorageBytes(details.quotaBytes)}，${usedText(total, details.quotaBytes)}`}
             。
           </p>
           <ul className={styles.parts}>

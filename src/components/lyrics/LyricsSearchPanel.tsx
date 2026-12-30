@@ -70,7 +70,7 @@ export default function LyricsSearchPanel({ isOpen, onClose }: LyricsSearchPanel
     setCurrentSongId(currentSong?.id ?? null);
     if (currentSong) {
       setTitleInput(currentSong.title);
-      setArtistInput(currentSong.artist);
+      setArtistInput(currentSong.artist ? formatArtist(currentSong.artist) : "");
     }
   }, [currentSong, isOpen, setCurrentSongId]);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -298,7 +298,7 @@ export default function LyricsSearchPanel({ isOpen, onClose }: LyricsSearchPanel
                       }}
                       className={`${sheetStyles.row} w-full !min-h-[52px] font-bold hover:text-spot`}
                     >
-                      {query}
+                      {query.replace(/[;；]\s*/g, "、")}
                     </button>
                   ))}
                 </>

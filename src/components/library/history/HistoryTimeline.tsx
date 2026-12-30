@@ -15,7 +15,7 @@ import {
   type Stretch,
   type TimelinePlay,
 } from "@/lib/history/dayTimeline";
-import { timeText } from "@/lib/stats/report";
+import { listenedText } from "@/lib/stats/report";
 import { clearPlayRecords } from "@/store/actions/historyActions";
 import { createPlaylistOf } from "@/store/actions/songMenuActions";
 import { useAudioStore } from "@/store/audioStore";
@@ -152,7 +152,7 @@ export function HistoryTimeline() {
             <div className={styles.dayWords}>
               <b className={sheetStyles.big}>{dayName(date)}</b>
               <span>
-                放了 {plays.length} 次{total > 0 && `，听了 ${timeText(total)}`}
+                放了 {plays.length} 次{total > 0 && `，${listenedText(total)}`}
                 {plays.length >= PLAYS_KEPT && `。一天只留最后 ${PLAYS_KEPT} 次，更早的没记住`}
               </span>
             </div>

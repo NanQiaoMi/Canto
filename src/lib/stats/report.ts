@@ -89,6 +89,10 @@ export function timeText(seconds: number): string {
   return `${Math.floor(minutes / 60)} 小时${rest ? ` ${rest} 分钟` : ""}`;
 }
 
+/** 「听了 3 分钟」「听了不到 1 分钟」：汉字和数字之间才留空格 */
+export const listenedText = (seconds: number): string =>
+  `听了 ${timeText(seconds)}`.replace("了 不", "了不");
+
 export function hourText(hour: number): string {
   const part =
     hour < 5
@@ -203,7 +207,7 @@ export function reportText(report: ListeningReport): string {
   const title = REPORT_SPANS.find(([id]) => id === report.span)![1];
   return [
     `听歌报告（${title}，${report.range}）`,
-    `放了 ${report.plays} 次，听了 ${timeText(report.seconds)}`,
+    `放了 ${report.plays} 次，${listenedText(report.seconds)}`,
     songs.length > 0 && "",
     songs.length > 0 && "放得最多的歌",
     ...songs.map(

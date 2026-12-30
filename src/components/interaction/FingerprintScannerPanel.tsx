@@ -77,7 +77,7 @@ export const FingerprintScannerPanel: React.FC<FingerprintScannerPanelProps> = (
   return (
     <SideSheet isOpen={isOpen} onClose={onClose} title="音频指纹" width={600}>
       <p className={`${sheetStyles.notice} mt-5`}>
-        这个功能还没做好：现在扫描只会把曲库数一遍，不会真的听声音，也找不出重复的歌。想找重复的，先用「曲库体检」。
+        这个功能还没做好：现在扫描只会把曲库数一遍，不会真的听声音，也找不出重复的歌。想找重复的，先用「专业工具」里的「整理曲库」。
       </p>
       <div className="mb-3 mt-4 shrink-0">
         <TextTabs label="音频指纹" value={activeTab} options={TABS} onChange={setActiveTab} />

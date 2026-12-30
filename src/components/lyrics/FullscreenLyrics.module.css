@@ -78,6 +78,7 @@
   gap: 24px;
 }
 .foot {
+  --reach: 10px;
   bottom: 22px;
 }
 .row {
@@ -136,5 +137,12 @@
   .row {
     grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 10px;
+  }
+}
+
+/* 横线上面是歌词留的空，手指多一点余量 */
+@media (pointer: coarse) {
+  .foot {
+    --reach: 28px;
   }
 }

@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { SideSheet, SongRow, formatArtist, sheetStyles } from "@/components/paper/SideSheet";
 import { buildJournalSongRows } from "@/lib/journal/listeningJournal";
+import { listenedText, timeText } from "@/lib/stats/report";
 import { useListeningJournalStore } from "@/store/listeningJournalStore";
 import { usePlaylistStore } from "@/store/playlistStore";
 
@@ -53,7 +54,11 @@ export function JournalDayPanel({ isOpen, onClose }: JournalDayPanelProps) {
       <div className={`${sheetStyles.body} mt-4 pb-6`}>
         <div className={sheetStyles.now}>
           <div className={sheetStyles.text}>
-            <b className={sheetStyles.big}>听了 {day?.totalMinutes ?? 0} 分钟</b>
+            <b className={sheetStyles.big}>
+              {topSongs.length || day?.totalMinutes
+                ? listenedText((day?.totalMinutes ?? 0) * 60)
+                : "没有听歌"}
+            </b>
             {day?.dominantMood && (
               <span>多半是{MOOD_NAMES[day.dominantMood] || day.dominantMood}的歌</span>
             )}
@@ -72,7 +77,7 @@ export function JournalDayPanel({ isOpen, onClose }: JournalDayPanelProps) {
             note={[formatArtist(song.artist), song.album, song.missing && "已经不在曲库里"]
               .filter(Boolean)
               .join("，")}
-            meta={`${song.playCount} 次，${song.totalMinutes} 分钟`}
+            meta={`${song.playCount} 次，${timeText(song.totalMinutes * 60)}`}
           />
         ))}
 

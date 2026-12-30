@@ -18,7 +18,7 @@ import {
   summaryLines,
   type CalendarDay,
 } from "@/lib/stats/listeningCalendar";
-import { timeText } from "@/lib/stats/report";
+import { listenedText, timeText } from "@/lib/stats/report";
 import { localDay } from "@/lib/stats/viewModels";
 import type { Song } from "@/types/song";
 import styles from "./CalendarPage.module.css";
@@ -115,7 +115,7 @@ export function prepareCalendarCovers(
 }
 
 const dayLine = (day: CalendarDay) =>
-  day.seconds > 0 ? `听了 ${timeText(day.seconds)}` : "没有听歌的记录";
+  day.seconds > 0 ? listenedText(day.seconds) : "没有听歌的记录";
 
 function DayFace({ day, cover }: { day: CalendarDay; cover: React.ReactNode }) {
   return (

@@ -26,12 +26,13 @@
   line-height: 1;
   text-indent: 6px;
 }
-/* 透明的原生滑块负责点按、拖动、键盘和读屏；上下多出的部分是手指的余量 */
+/* 透明的原生滑块负责点按、拖动、键盘和读屏；上下多出的部分是手指的余量，
+   上面有空处的页面用 --reach 再加高，凑够 44 像素 */
 .input {
   position: absolute;
-  inset: -10px 0;
+  inset: calc(var(--reach, 10px) * -1) 0 -10px;
   width: 100%;
-  height: calc(100% + 20px);
+  height: calc(100% + 10px + var(--reach, 10px));
   margin: 0;
   appearance: none;
   opacity: 0;

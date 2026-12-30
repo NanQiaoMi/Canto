@@ -54,6 +54,11 @@
 .progress {
   --bar: 10px;
 }
+@media (pointer: coarse) {
+  .progress {
+    --reach: 24px;
+  }
+}
 .rule {
   height: 10px;
   background: rgb(var(--c-spot));

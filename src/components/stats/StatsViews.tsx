@@ -28,6 +28,7 @@ import {
   getTopTimeWindow,
   summarizeListeningStats,
 } from "@/utils/listeningInsights";
+import { listenedText, timeText } from "@/lib/stats/report";
 
 const CATEGORIES: readonly (readonly [Achievement["category"], string])[] = [
   ["listening", "听歌"],
@@ -59,8 +60,8 @@ const MOOD_NAMES: Record<string, string> = {
   melancholy: "忧伤",
 };
 
-const formatMinutes = (minutes: number) =>
-  minutes >= 60 ? `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分钟` : `${minutes} 分钟`;
+const playsText = (plays: number, minutes: number) =>
+  plays ? `${plays} 次，${timeText(minutes * 60)}` : "没有听歌";
 /** 「每天」先列这么多，再多要点一下 */
 const FEW_DAYS = 14;
 /** 2026-05-08 → 5/8 */
@@ -139,19 +140,19 @@ function Overview({ stats }: { stats: ListeningStats }) {
       <div className={sheetStyles.now}>
         <div className={sheetStyles.text}>
           <b className={sheetStyles.big}>放过 {stats.totalPlayCount || 0} 次</b>
-          <span>一共听了 {formatMinutes(Math.round((stats.totalListenTime || 0) / 60))}</span>
+          <span>一共{listenedText(stats.totalListenTime || 0)}</span>
         </div>
       </div>
 
       <h3 className={sheetStyles.group}>最近 7 天</h3>
       <p className="pb-3 text-soft">
-        放了 {week.totalPlays} 次，听了 {formatMinutes(week.totalMinutes)}
+        放了 {week.totalPlays} 次，{listenedText(week.totalMinutes * 60)}
       </p>
       <StatColumns
         items={week.days.map((day) => ({
           label: shortDay(day.date),
           value: day.playCount,
-          title: `${day.date}，${day.playCount} 次，${day.listenMinutes} 分钟`,
+          title: `${day.date}，${playsText(day.playCount, day.listenMinutes)}`,
         }))}
       />
 
@@ -219,7 +220,7 @@ function Insights({ stats }: { stats: ListeningStats }) {
         items={days.map((day) => ({
           label: shortDay(day.date),
           value: day.playCount,
-          title: `${day.date}，${day.playCount} 次，${day.listenMinutes} 分钟`,
+          title: `${day.date}，${playsText(day.playCount, day.listenMinutes)}`,
         }))}
       />
       <h3 className={sheetStyles.group}>流派</h3>
@@ -324,11 +325,7 @@ function History({ stats }: { stats: ListeningStats }) {
   return (
     <>
       {shown.map((day) => (
-        <Row
-          key={day.date}
-          label={day.date}
-          value={`${day.playCount} 次，${formatMinutes(day.listenMinutes)}`}
-        />
+        <Row key={day.date} label={day.date} value={playsText(day.playCount, day.listenMinutes)} />
       ))}
       {shown.length < days.length && (
         <Word className="mt-4 self-start" onClick={() => setAll(true)}>

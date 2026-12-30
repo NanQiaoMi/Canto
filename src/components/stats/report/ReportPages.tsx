@@ -10,6 +10,7 @@ import {
   REPORT_SPANS,
   dayText,
   hourText,
+  listenedText,
   timeText,
   type ListeningReport,
   type ReportSong,
@@ -115,7 +116,7 @@ export function TopSongPage({
       </p>
       <p className={styles.text}>{formatArtist(song.artist)}</p>
       <p className={styles.text}>
-        放了 {plays} 次。从开始记到现在，一共听了 {timeText(report.topSeconds)}。
+        放了 {plays} 次。从开始记到现在，一共{listenedText(report.topSeconds)}。
       </p>
       {onPlay && (
         <p className={styles.acts}>

@@ -24,6 +24,12 @@ export function storageRings(parts: readonly { id: string; bytes: number }[]): S
   });
 }
 
+/** 数字前面留空格，「不到 1%」前面不留 */
+export const usedText = (bytes: number, total: number): string => {
+  const text = shareText(bytes, total);
+  return /^\d/.test(text) ? `已用 ${text}` : `已用${text}`;
+};
+
 export const shareText = (bytes: number, total: number): string => {
   if (bytes <= 0 || total <= 0) return "没有";
   const share = bytes / total;
