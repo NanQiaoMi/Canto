@@ -5,7 +5,9 @@
   display: flex;
   flex: none;
   flex-direction: column;
+  align-items: stretch;
   justify-content: center;
+  gap: 4px;
   min-height: 164px;
   margin-top: 20px;
   overflow: hidden;
@@ -38,19 +40,52 @@
   font-size: 32px;
   font-weight: 700;
 }
-.preset {
+/* 样张：这句歌词按各种样子印一遍，左边一道竖线标出在用的 */
+.sample {
+  display: block;
   width: 100%;
-  padding: 10px 0;
+  padding: 14px 0 12px 16px;
+  text-align: left;
+  border-top: 1px solid rgb(var(--c-ink) / 0.16);
+  box-shadow: inset 0 0 0 rgb(var(--c-spot));
+  transition: box-shadow var(--touch);
 }
-.preset:hover b,
-.preset[aria-pressed="true"] b {
+.sample[aria-pressed="true"] {
+  box-shadow: inset 5px 0 0 rgb(var(--c-spot));
+}
+.lines,
+.lines span {
+  display: block;
+}
+.lines {
+  overflow: hidden;
+}
+.lines span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.faint {
+  color: rgb(var(--c-soft));
+}
+.caption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin-top: 6px;
+  color: rgb(var(--c-soft));
+}
+.caption b {
+  color: rgb(var(--c-ink));
+}
+.sample:hover b {
   color: rgb(var(--c-spot));
 }
-.chip {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  border: 2px solid rgb(var(--c-ink));
+.caption em {
+  margin-left: auto;
+  color: rgb(var(--c-spot));
+  font-style: normal;
+  font-weight: 700;
 }
 .swatches {
   display: flex;

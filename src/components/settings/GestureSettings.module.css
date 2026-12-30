@@ -1,0 +1,63 @@
+/* 顶上那幅图：现在认出来的手 */
+.seen {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.seenHand {
+  --hand-paper: rgb(var(--c-field));
+  flex: none;
+  width: 104px;
+  height: 116px;
+  overflow: visible;
+}
+.seenHand[data-idle] {
+  opacity: 0.5;
+}
+.seen p {
+  margin-top: 6px;
+}
+
+.gesture {
+  display: grid;
+  flex: none;
+  grid-template-columns: 92px minmax(0, 1fr) minmax(0, 200px);
+  align-items: center;
+  gap: 4px 20px;
+  min-height: 116px;
+  padding: 10px 0 10px 12px;
+  border-top: 1px solid rgb(var(--c-ink) / 0.16);
+  box-shadow: inset 0 0 0 rgb(var(--c-spot));
+  transition: box-shadow var(--touch);
+}
+.gesture[data-lit],
+.gesture[data-ready] {
+  box-shadow: inset 5px 0 0 rgb(var(--c-spot));
+}
+.gesture[data-lit] b {
+  color: rgb(var(--c-spot));
+}
+.figure {
+  height: 92px;
+}
+.gesture select {
+  width: 100%;
+}
+
+@media (max-width: 559px) {
+  .seen {
+    gap: 18px;
+  }
+  .seenHand {
+    width: 76px;
+    height: 88px;
+  }
+  .gesture {
+    grid-template-columns: 76px minmax(0, 1fr);
+    column-gap: 14px;
+  }
+  .figure {
+    grid-row: span 2;
+    height: 80px;
+  }
+}

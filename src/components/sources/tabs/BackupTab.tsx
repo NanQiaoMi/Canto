@@ -1,154 +1,110 @@
 "use client";
 
-import { useState, useCallback } from "react";
-import { useSourceConfigStore, PRESET_SCHEMES } from "@/store/sourceConfigStore";
-import { useLiveStoreValue } from "@/hooks/useLiveStoreValue";
-import { ErrorBanner } from "@/components/ui/settings";
-import { EmptyState } from "@/components/shared/Glass/EmptyState";
-import { LoadingSkeleton } from "@/components/shared/Glass/LoadingSkeleton";
-import { Button } from "@/components/ui/base";
+import { useState } from "react";
+import { AskFirst } from "@/components/paper/AskFirst";
+import { Word, sheetStyles } from "@/components/paper/SideSheet";
+import { PRESET_SCHEMES, useSourceConfigStore } from "@/store/sourceConfigStore";
 
-interface BackupTabProps {
-  /** 预设/备份数据拉取中。缺省（undefined）时保持原有渲染，由外壳 Task 10 接线。 */
-  loading?: boolean;
-  /** 拉取失败文案。缺省时不渲染错误态。 */
-  error?: string | null;
-  /** 错误态「重试」回调。缺省时按钮仍渲染但为空操作。 */
-  onRetry?: () => void;
-}
-
-export function BackupTab({ loading, error, onRetry }: BackupTabProps = {}) {
-  // 逐个订阅本组件用到的字段；动作是稳定引用。
+export function BackupTab() {
   const activePreset = useSourceConfigStore((state) => state.activePreset);
   const exportConfigJson = useSourceConfigStore((state) => state.exportConfigJson);
   const importConfigJson = useSourceConfigStore((state) => state.importConfigJson);
   const resetToDefaults = useSourceConfigStore((state) => state.resetToDefaults);
   const applyPreset = useSourceConfigStore((state) => state.applyPreset);
-  // 音源表用 SSR-live 选择器读「此刻」的 store：renderToStaticMarkup 下 zustand
-  // 原生 hook 的服务端快照取自 getInitialState，空态判据会失真（S6-10b）。
-  const sources = useLiveStoreValue(useSourceConfigStore, (state) => state.sources);
+  const sources = useSourceConfigStore((state) => state.sources);
 
-  const [importJsonText, setImportJsonText] = useState("");
-  const [importFeedback, setImportFeedback] = useState<string | null>(null);
-  const [copyFeedback, setCopyFeedback] = useState(false);
+  const [text, setText] = useState("");
+  const [imported, setImported] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
 
-  // Copy JSON config
-  const handleCopyConfig = useCallback(() => {
-    const json = exportConfigJson();
-    navigator.clipboard.writeText(json);
-    setCopyFeedback(true);
-    setTimeout(() => setCopyFeedback(false), 2000);
-  }, [exportConfigJson]);
+  // 选了方案以后又动过开关或洛雪的音质，就不再算在用
+  const isInUse = (scheme: (typeof PRESET_SCHEMES)[number]) =>
+    activePreset === scheme.id &&
+    Object.values(sources).every((source) => {
+      const wanted = scheme.config[source.id];
+      return (
+        source.id === "local" ||
+        !wanted ||
+        (wanted.enabled === source.enabled &&
+          (source.id !== "lx_custom" || wanted.qualityPreference === source.qualityPreference))
+      );
+    });
 
-  // Import JSON config
-  const handleImportConfig = useCallback(() => {
-    if (!importJsonText.trim()) return;
-    const ok = importConfigJson(importJsonText);
-    if (ok) {
-      setImportFeedback("导入好了，已经用上。");
-      setImportJsonText("");
-    } else {
-      setImportFeedback("这份内容读不懂，没有导入。");
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(exportConfigJson());
+      setCopied("复制好了，找个地方存起来");
+    } catch {
+      setCopied("没能复制，浏览器不让用剪贴板");
     }
-  }, [importConfigJson, importJsonText]);
-
-  // 三态分派（优先级 loading > 横幅 + （空态 | 正常）），全部由可选 props / 本组件 sources 推导。
-  // 错误不再阻断：横幅可与空态或正常备份面板同时出现。
-  if (loading) {
-    return (
-      <div data-skeleton="true" className="space-y-3">
-        <LoadingSkeleton count={4} variant="card" />
-      </div>
-    );
-  }
-
-  const errorBanner = error ? <ErrorBanner message={error} onRetry={onRetry} /> : null;
-
-  if (Object.keys(sources).length === 0) {
-    return (
-      <>
-        {errorBanner}
-        <EmptyState
-          title="还没有任何可用音源"
-          description="恢复默认，就能选方案和导出"
-          actionLabel="恢复默认"
-          onAction={resetToDefaults}
-        />
-      </>
-    );
-  }
+  };
 
   return (
     <>
-      {errorBanner}
-      {/* TAB 4: 预设方案与备份 */}
-      <div className="space-y-5">
-        <div>
-          <h3 className="text-subhead font-semibold text-fg mb-2.5">现成的方案</h3>
-          <div className="">
-            {PRESET_SCHEMES.map((scheme) => {
-              const isActive = activePreset === scheme.id;
-              return (
-                <div
-                  key={scheme.id}
-                  className="flex items-center justify-between gap-5 border-t border-line py-3"
-                >
-                  <div>
-                    <div className="text-subhead font-semibold text-fg">{scheme.name}</div>
-                    <p className="text-body text-fg-tertiary mt-1 leading-relaxed">
-                      {scheme.description}
-                    </p>
-                  </div>
-                  <Button
-                    variant={isActive ? "primary" : "secondary"}
-                    onClick={() => applyPreset(scheme.id)}
-                    className="shrink-0"
-                  >
-                    {isActive ? "正在用" : "用这个"}
-                  </Button>
-                </div>
-              );
-            })}
+      <h3 className={sheetStyles.group}>现成的方案</h3>
+      {PRESET_SCHEMES.map((scheme) => (
+        <div key={scheme.id} className={`${sheetStyles.row} py-2`}>
+          <div className={sheetStyles.text}>
+            <b className={sheetStyles.name}>{scheme.name}</b>
+            <span className={sheetStyles.note}>{scheme.description}</span>
           </div>
+          {isInUse(scheme) ? (
+            <b className="text-spot">在用</b>
+          ) : (
+            <Word aria-label={`用「${scheme.name}」`} onClick={() => applyPreset(scheme.id)}>
+              用这个
+            </Word>
+          )}
         </div>
+      ))}
 
-        {/* Export & Import */}
-        <div className="space-y-3 border-t border-line pt-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h4 className="text-subhead font-semibold text-fg">备份音源设置</h4>
-              <p className="text-body text-fg-tertiary">复制出来存好，换电脑时贴回来就行</p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <Button variant="secondary" onClick={handleCopyConfig}>
-                {copyFeedback ? "已复制" : "复制设置"}
-              </Button>
-              <Button variant="danger" onClick={resetToDefaults}>
-                恢复默认
-              </Button>
-            </div>
-          </div>
-
-          <div>
-            <textarea
-              rows={3}
-              placeholder="把之前复制的设置贴到这里"
-              value={importJsonText}
-              onChange={(e) => setImportJsonText(e.target.value)}
-              className="w-full bg-surface-base border border-line rounded-control p-2.5 font-mono text-body text-fg placeholder:text-fg-tertiary focus:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 focus-visible:border-emphasis/50"
-            />
-            <div className="flex items-center justify-between mt-2 gap-3">
-              <span className="text-body text-fg-secondary">{importFeedback}</span>
-              <Button
-                variant="primary"
-                onClick={handleImportConfig}
-                disabled={!importJsonText.trim()}
-              >
-                导入
-              </Button>
-            </div>
-          </div>
+      <h3 className={sheetStyles.group}>备份音源设置</h3>
+      <div className={`${sheetStyles.row} py-2`}>
+        <div className={sheetStyles.text}>
+          <b className={sheetStyles.name}>复制出来</b>
+          <span role="status" className={sheetStyles.note}>
+            {copied ?? "开关、接口地址和脚本的名单；换电脑时贴回来就行"}
+          </span>
         </div>
+        <Word onClick={() => void copy()}>复制设置</Word>
+      </div>
+      <div className="border-t border-line py-4">
+        <label>
+          <b className={sheetStyles.name}>贴回来</b>
+          <textarea
+            rows={3}
+            spellCheck={false}
+            placeholder="把之前复制的设置贴到这里"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            className={`${sheetStyles.box} mt-2 font-mono`}
+          />
+        </label>
+        <div className={`${sheetStyles.sub} mt-2`}>
+          <span role="status">{imported}</span>
+          <Word
+            disabled={!text.trim()}
+            onClick={() => {
+              const isDone = importConfigJson(text);
+              setImported(isDone ? "导入好了，已经用上" : "这份内容读不懂，没有导入");
+              if (isDone) setText("");
+            }}
+          >
+            导入
+          </Word>
+        </div>
+      </div>
+      <div className={`${sheetStyles.row} flex-wrap py-2`}>
+        <div className={sheetStyles.text}>
+          <b className={sheetStyles.name}>恢复默认</b>
+          <span className={sheetStyles.note}>平台的开关和接口地址回到最初，脚本不动</span>
+        </div>
+        <AskFirst
+          label="恢复默认"
+          question="各个平台的开关、接口地址和洛雪的音质会回到最初的样子。"
+          yes="恢复默认"
+          onYes={resetToDefaults}
+        />
       </div>
     </>
   );

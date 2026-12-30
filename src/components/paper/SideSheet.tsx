@@ -164,7 +164,7 @@ export function BarSlider({
 }: BarSliderProps) {
   const percent = Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
   return (
-    <div className={styles.slider}>
+    <div data-setting className={styles.slider}>
       <span>{label}</span>
       <div className={styles.bar}>
         <div className={styles.fill} style={{ width: `${percent}%` }} />
@@ -193,7 +193,7 @@ interface SwitchRowProps {
 
 export function SwitchRow({ label, note, checked, disabled, onChange }: SwitchRowProps) {
   return (
-    <div className={styles.row}>
+    <div data-setting className={styles.row}>
       <div className={styles.text}>
         <b className={styles.name}>{label}</b>
         {note && <span className={styles.note}>{note}</span>}

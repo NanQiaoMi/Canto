@@ -9,6 +9,7 @@ import { useCrossfadeStore } from "@/store/crossfadeStore";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
 import { TextTabs } from "@/components/library/hub/TextTabs";
+import { useWantedTab } from "@/hooks/useWantedTab";
 import {
   BarSlider,
   ProgressLine,
@@ -67,6 +68,7 @@ const CrossfadeMixer: React.FC<CrossfadeMixerProps> = ({ isOpen, onClose }) => {
 
   const songs = usePlaylistStore(selectSongs);
   const [activeTab, setActiveTab] = useState<"analyze" | "queue" | "settings">("analyze");
+  useWantedTab<"analyze" | "queue" | "settings">("crossfadeMixer", setActiveTab);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const selectedSongs = useMemo(() => [...picked], [picked]);
   const [pair, setPair] = useState<{ from: string; to: string } | null>(null);

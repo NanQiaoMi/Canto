@@ -625,7 +625,7 @@ export class MultiSourceResolver {
         format: "flac",
         bitrate: 2842000,
         isTrial: false,
-        name: "本地母带直通源 (Local Master)",
+        name: "本地音乐",
       });
     }
 

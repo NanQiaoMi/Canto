@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { BarSlider, SideSheet, SwitchRow, Word, sheetStyles } from "@/components/paper/SideSheet";
+import { useDayNight } from "@/hooks/useDayNight";
 import { pauseWhenAway, setPauseWhenAway } from "@/lib/playback/pauseWhenAway";
 import { showToast } from "@/store/actions/uiActions";
 import { useAudioStore } from "@/store/audioStore";
@@ -9,6 +10,7 @@ import { usePlayerStore } from "@/store/playerStore";
 import { usePanelStore, type PanelName } from "@/store/panelStore";
 import { useRecommendationStore } from "@/store/recommendationStore";
 import { useUiShellStore } from "@/store/uiShellStore";
+import { SettingsSearchResults, matchesSetting, searchElsewhere } from "./SettingsSearchResults";
 
 interface SettingsPanelProps {
   isOpen: boolean;
@@ -74,6 +76,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const setOnlineSupplementEnabled = useRecommendationStore(
     (state) => state.setOnlineSupplementEnabled
   );
+  const { isNight, toggle: toggleDayNight } = useDayNight();
   const [search, setSearch] = useState("");
   const pausesWhenAway = pauseWhenAway.use();
 
@@ -216,6 +219,18 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     {
       title: "界面与操作",
       settings: [
+        {
+          label: "夜间",
+          keywords: "白天 深色 浅色 主题 暗色 dark light theme",
+          render: () => (
+            <SwitchRow
+              label="夜间"
+              note="深棕灰底，晚上不刺眼"
+              checked={isNight}
+              onChange={toggleDayNight}
+            />
+          ),
+        },
         link("歌词样式", "字体、排版和动效", "lyrics 显示", panel("lyricSettings")),
         link("全屏可视化", "跟着音乐动的画面", "visual 舞台", () =>
           setCurrentView("visualization")
@@ -227,26 +242,28 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     },
   ];
 
-  const keyword = search.trim().toLowerCase();
+  const keyword = search.trim();
   const shown = groups
     .map(({ title, settings }) => ({
       title,
       settings: settings.filter(
         (item) =>
           !keyword ||
-          `${title} ${item.label} ${item.note ?? ""} ${item.keywords}`
-            .toLowerCase()
-            .includes(keyword)
+          matchesSetting(keyword, `${title} ${item.label} ${item.note ?? ""} ${item.keywords}`)
       ),
     }))
     .filter((group) => group.settings.length > 0);
+  const elsewhere = searchElsewhere(
+    keyword,
+    new Set(shown.flatMap((group) => group.settings.map((item) => item.label)))
+  );
 
   return (
     <SideSheet isOpen={isOpen} onClose={onClose} title="设置">
       <input
         value={search}
         onChange={(event) => setSearch(event.target.value)}
-        placeholder="找一项设置"
+        placeholder="找一项设置，别的面板里的也能找到"
         aria-label="找一项设置"
         className={`${sheetStyles.field} mt-5 shrink-0`}
       />
@@ -259,7 +276,10 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             ))}
           </section>
         ))}
-        {shown.length === 0 && <p className="py-6 text-soft">没有叫「{search.trim()}」的设置。</p>}
+        <SettingsSearchResults results={elsewhere} onLeave={onClose} />
+        {shown.length + elsewhere.length === 0 && (
+          <p className="py-6 text-soft">没有叫「{keyword}」的设置，换个说法试试。</p>
+        )}
         <p className="mt-8 text-soft">Canto 0.2</p>
       </div>
     </SideSheet>

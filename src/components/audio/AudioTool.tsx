@@ -173,7 +173,7 @@ export function SelectRow<T extends string | number>({
   onChange,
 }: SelectRowProps<T>) {
   return (
-    <div className={sheetStyles.row}>
+    <div data-setting className={sheetStyles.row}>
       <div className={sheetStyles.text}>
         <b className={sheetStyles.name}>{label}</b>
         {note && <span className={sheetStyles.note}>{note}</span>}

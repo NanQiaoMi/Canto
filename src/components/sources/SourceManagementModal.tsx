@@ -1,25 +1,20 @@
 "use client";
 
-import { useState, useCallback, useMemo, useEffect } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { TextTabs } from "@/components/library/hub/TextTabs";
 import { SideSheet, Word, sheetStyles } from "@/components/paper/SideSheet";
 import { openStorage } from "@/store/actions/storageActions";
 import { useSourceConfigStore } from "@/store/sourceConfigStore";
 import { checkLxScripts } from "@/hooks/useLxScriptChecks";
-import { SourceMatrixTab } from "./tabs/SourceMatrixTab";
-import { LxScriptsTab } from "./tabs/LxScriptsTab";
-import { DiagnosticsTab } from "./tabs/DiagnosticsTab";
+import { SourceList } from "./SourceList";
 import { BackupTab } from "./tabs/BackupTab";
 
 const TABS = [
   ["matrix", "音源"],
-  ["lx_scripts", "洛雪脚本"],
-  ["diagnostics", "测速"],
   ["backup", "方案和备份"],
 ] as const;
 
 export function SourceManagementModal() {
-  const sources = useSourceConfigStore((state) => state.sources);
   const lxScripts = useSourceConfigStore((state) => state.lxScripts);
   const isManagementModalOpen = useSourceConfigStore((state) => state.isManagementModalOpen);
   const activeManagementTab = useSourceConfigStore((state) => state.activeManagementTab);
@@ -29,14 +24,12 @@ export function SourceManagementModal() {
   );
   const closeManagementModal = useSourceConfigStore((state) => state.closeManagementModal);
   const setActiveManagementTab = useSourceConfigStore((state) => state.setActiveManagementTab);
-  const _setSourceCredentials = useSourceConfigStore((state) => state.setSourceCredentials);
-  const _updateLXScript = useSourceConfigStore((state) => state.updateLXScript);
 
   // Local states
   const [isDiagnosing, setIsDiagnosing] = useState(false);
   const [diagnoseMessage, setDiagnoseMessage] = useState<string | null>(null);
 
-  // 三态接线：把「即发即忘」的同步包成带 loading/error 的可重试任务，再传给 5 个 Tab。
+  // 自带的脚本从服务器读，没读到要说出来并能重试
   const [sourcesLoading, setSourcesLoading] = useState(false);
   const [sourcesError, setSourcesError] = useState<string | null>(null);
 
@@ -61,14 +54,17 @@ export function SourceManagementModal() {
   // Run full health check
   const handleRunDiagnose = useCallback(async () => {
     setIsDiagnosing(true);
-    setDiagnoseMessage("正在挨个连接，稍等一下。");
+    setDiagnoseMessage(null);
     try {
       const res = await fetch("/api/sources/diagnose");
       const data = await res.json();
       if (data.health) {
         const startedAt = Date.now();
+        // 平台先有结果先给人看，脚本要一个个慢慢试；开着的先试，关着的也试，才知道能换谁
+        updateAllHealth(data.health);
         const scripts = lxScripts.filter((script) => script.enabled);
-        const results = await checkLxScripts(scripts);
+        const others = lxScripts.filter((script) => !script.enabled);
+        const results = (await checkLxScripts([...scripts, ...others])).slice(0, scripts.length);
         const working = results.filter((result) => result.success);
         const latencies = working.flatMap((result) =>
           result.platforms.filter((item) => item.ok).map((item) => item.latencyMs)
@@ -85,18 +81,18 @@ export function SourceManagementModal() {
                 : "没有开着的脚本",
           },
         });
-        setDiagnoseMessage("测完了，下面是最新结果。");
+        setDiagnoseMessage("试完了，下面是刚才的结果");
       } else {
-        setDiagnoseMessage("这次没测出来，再试一次。");
+        setDiagnoseMessage("这次没试出来，再试一次");
       }
     } catch {
-      setDiagnoseMessage("没连上，检查一下网络再试。");
+      setDiagnoseMessage("没连上，检查一下网络再试");
     } finally {
       setIsDiagnosing(false);
     }
   }, [updateAllHealth, lxScripts]);
 
-  const sourceList = useMemo(() => Object.values(sources), [sources]);
+  const isBackup = activeManagementTab === "backup";
 
   return (
     <SideSheet
@@ -110,41 +106,24 @@ export function SourceManagementModal() {
       <div className="mt-4 shrink-0">
         <TextTabs
           label="音源管理"
-          value={activeManagementTab}
+          value={isBackup ? "backup" : "matrix"}
           options={TABS}
           onChange={setActiveManagementTab}
         />
       </div>
-      <div className={`${sheetStyles.body} custom-scrollbar pb-6 pt-5`}>
-        {activeManagementTab === "matrix" && (
-          <SourceMatrixTab
-            sourceList={sourceList}
-            isDiagnosing={isDiagnosing}
-            onRunDiagnose={handleRunDiagnose}
-            loading={sourcesLoading}
+      <div className={`${sheetStyles.body} custom-scrollbar pb-6`}>
+        {isBackup ? (
+          <BackupTab />
+        ) : (
+          <SourceList
+            isTesting={isDiagnosing}
+            message={diagnoseMessage}
+            onTest={() => void handleRunDiagnose()}
+            isLoading={sourcesLoading}
             error={sourcesError}
-            onRetry={runSourceSync}
+            onRetry={() => void runSourceSync()}
+            atScripts={activeManagementTab === "lx_scripts"}
           />
-        )}
-
-        {activeManagementTab === "lx_scripts" && (
-          <LxScriptsTab loading={sourcesLoading} error={sourcesError} onRetry={runSourceSync} />
-        )}
-
-        {activeManagementTab === "diagnostics" && (
-          <DiagnosticsTab
-            sourceList={sourceList}
-            isDiagnosing={isDiagnosing}
-            diagnoseMessage={diagnoseMessage}
-            onRunDiagnose={handleRunDiagnose}
-            loading={sourcesLoading}
-            error={sourcesError}
-            onRetry={runSourceSync}
-          />
-        )}
-
-        {activeManagementTab === "backup" && (
-          <BackupTab loading={sourcesLoading} error={sourcesError} onRetry={runSourceSync} />
         )}
       </div>
     </SideSheet>

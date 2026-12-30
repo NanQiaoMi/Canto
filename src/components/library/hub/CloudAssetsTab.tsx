@@ -10,6 +10,7 @@ import { hasCover } from "@/hooks/useMissingCovers";
 import { useOpenedPlaylist } from "@/hooks/useOpenedPlaylist";
 import { useSavedOrigins } from "@/hooks/useSavedOrigins";
 import { songKey } from "@/hooks/useSongPicking";
+import { openAccount } from "@/store/actions/accountActions";
 import {
   playlistKey,
   readPlaylistTracks,
@@ -18,7 +19,6 @@ import {
 } from "@/store/actions/playlistImportActions";
 import { showToast } from "@/store/actions/uiActions";
 import { useAudioStore } from "@/store/audioStore";
-import { usePanelStore } from "@/store/panelStore";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
 import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
@@ -256,8 +256,6 @@ export const CloudAssetsTab: React.FC = () => {
   const isLoading = useUserAccountStore((state) => state.isLoadingPlaylists);
   const playlistsError = useUserAccountStore((state) => state.playlistsError);
   const fetchUserPlaylists = useUserAccountStore((state) => state.fetchUserPlaylists);
-  const setActivePlatform = useUserAccountStore((state) => state.setActivePlatform);
-  const openPanel = usePanelStore((state) => state.openPanel);
   const playQueue = useAudioStore((state) => state.playQueue);
   const addBatchDownloads = useOfflineDownloadStore((state) => state.addBatchDownloads);
   const saved = useSavedOrigins();
@@ -271,11 +269,6 @@ export const CloudAssetsTab: React.FC = () => {
     kugou: kugouUser,
     kuwo: kuwoUser,
     qishui: qishuiUser,
-  };
-
-  const openAccount = (platform: PlatformType) => {
-    setActivePlatform(platform);
-    openPanel("accountCenter");
   };
 
   const refresh = () => {

@@ -18,12 +18,12 @@ import {
   SEARCH_PLACES,
   type SearchSort,
 } from "@/lib/search/webSearch";
+import { openAccount } from "@/store/actions/accountActions";
 import { useAudioStore } from "@/store/audioStore";
-import { usePanelStore } from "@/store/panelStore";
 import { useSearchStore } from "@/store/searchStore";
 import { useSourceConfigStore } from "@/store/sourceConfigStore";
 import { useDataManagerStore } from "@/store/useDataManagerStore";
-import { useUserAccountStore, type PlatformType } from "@/store/userAccountStore";
+import type { PlatformType } from "@/store/userAccountStore";
 import { PlaylistCover } from "../playlists/PlaylistCover";
 import styles from "./Online.module.css";
 import { OnlinePlaylist } from "./OnlinePlaylist";
@@ -56,8 +56,6 @@ export const LxMusicSearchTab: React.FC = () => {
   const resolutionMode = useSourceConfigStore((state) => state.resolutionMode);
   const setResolutionMode = useSourceConfigStore((state) => state.setResolutionMode);
   const openManagementModal = useSourceConfigStore((state) => state.openManagementModal);
-  const setActivePlatform = useUserAccountStore((state) => state.setActivePlatform);
-  const openPanel = usePanelStore((state) => state.openPanel);
   const playQueue = useAudioStore((state) => state.playQueue);
   const { opened, open, close, pageRef } = useOpenedPlaylist<OnlinePlaylistResult>();
 
@@ -68,10 +66,8 @@ export const LxMusicSearchTab: React.FC = () => {
   const isMarked = useMemo(() => hasQualityMarks(songResults), [songResults]);
 
   const login = () => {
-    if (place !== "all" && place !== "lx_custom" && place !== "migu") {
-      setActivePlatform(place satisfies PlatformType);
-    }
-    openPanel("accountCenter");
+    const isPlatform = place !== "all" && place !== "lx_custom" && place !== "migu";
+    openAccount(isPlatform ? place : null);
   };
   const submit = () => {
     if (block === "login") login();

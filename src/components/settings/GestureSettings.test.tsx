@@ -78,7 +78,7 @@ describe("GestureSettings", () => {
     }
   });
 
-  it("渲染 5 个命令手势与含「不绑定」的动作下拉", () => {
+  it("渲染 5 个命令手势与含「什么都不做」的动作下拉", () => {
     const html = renderSettings();
 
     expect(html).toContain("张开手掌左滑");
@@ -87,7 +87,7 @@ describe("GestureSettings", () => {
     expect(html).toContain("张开手掌下滑");
     expect(html).toContain("握拳停顿");
     expect(html).toContain("下一首");
-    expect(html).toContain("不绑定");
+    expect(html).toContain("什么都不做");
   });
 
   it("实时状态渲染运行中的模型、手部与帧率", () => {
@@ -111,6 +111,28 @@ describe("GestureSettings", () => {
     expect(html).toContain("食指指向");
     expect(html).toContain("指针");
     expect(html).toContain("每秒 30 帧");
+  });
+
+  it("认出手掌时四个挥手的行都准备好，认出动作时只亮那一行", () => {
+    useGestureSettingsStore.setState({ enabled: true });
+    useGestureStore.setState({ status: "running", handPresent: true, posture: "open_palm" });
+    const ready = renderSettings();
+    expect(ready.match(/data-ready/g)).toHaveLength(4);
+    expect(ready).toContain('data-pose="open_palm"');
+    expect(ready).not.toContain("data-lit");
+
+    useGestureStore.setState({ posture: "fist", dwell: { command: "fist_hold", progress: 0.5 } });
+    const holding = renderSettings();
+    expect(holding.match(/data-ready/g)).toHaveLength(1);
+    expect(holding).toContain('data-pose="fist"');
+    expect(holding).toContain('data-live="true"');
+  });
+
+  it("没打开时不假装看到了手", () => {
+    useGestureStore.setState({ handPresent: true, posture: "open_palm" });
+    const html = renderSettings();
+    expect(html).toContain("还没打开");
+    expect(html).toContain("data-idle");
   });
 
   it("运行错误时展示中文错误与提示", () => {

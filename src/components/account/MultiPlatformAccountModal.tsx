@@ -3,13 +3,13 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
-import { TextTabs } from "@/components/library/hub/TextTabs";
 import { SideSheet, SongRow, Word, sheetStyles } from "@/components/paper/SideSheet";
-import { useUserAccountStore, PlatformType } from "@/store/userAccountStore";
+import { useUserAccountStore, type PlatformType, type UserProfile } from "@/store/userAccountStore";
 import { useAudioStore } from "@/store/audioStore";
 import { useQueueStore } from "@/store/queueStore";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { useIntegratedAudioPipeline } from "@/lib/audio/useIntegratedAudioPipeline";
+import { accountPlace } from "@/store/actions/accountActions";
 import { appendSongsToQueue } from "@/store/actions/playbackActions";
 import styles from "./MultiPlatformAccountModal.module.css";
 
@@ -21,6 +21,88 @@ const PLATFORMS: Record<PlatformType, { name: string; short: string; example: st
   qishui: { name: "汽水音乐", short: "汽水", example: "session_id=xxx; token=xxx" },
 };
 
+const PLATFORM_IDS = Object.keys(PLATFORMS) as PlatformType[];
+
+interface OverviewProps {
+  users: Record<PlatformType, UserProfile>;
+  counts: Record<PlatformType, number>;
+  isLoading: boolean;
+  onPick: (platform: PlatformType) => void;
+}
+
+/** 五个平台一张总表：谁登录了、有几张歌单 */
+function Overview({ users, counts, isLoading, onPick }: OverviewProps) {
+  const loggedIn = PLATFORM_IDS.filter((id) => users[id].loggedIn);
+  const total = loggedIn.reduce((sum, id) => sum + counts[id], 0);
+
+  const noteOf = (id: PlatformType) => {
+    const user = users[id];
+    if (user.loggedIn) {
+      const lists = counts[id] ? `${counts[id]} 张歌单` : isLoading ? "正在取歌单" : "还没取到歌单";
+      return user.nickname ? `已登录，${user.nickname}，${lists}` : `已登录，${lists}`;
+    }
+    if (id === "qishui") return "还接不上，它没有公开的登录方式";
+    if (id === "kugou" || id === "kuwo")
+      return user.hasCookie ? "存着 Cookie，没办法核对，也读不到歌单" : "没登录，只能粘贴 Cookie";
+    return id === "netease" ? "没登录，扫码就行" : "没登录，粘贴 Cookie";
+  };
+  const wordOf = (id: PlatformType) => {
+    if (users[id].loggedIn) return "看歌单";
+    if (id === "qishui") return "为什么";
+    return users[id].hasCookie ? "看看" : "登录";
+  };
+
+  return (
+    <>
+      <div className={`${sheetStyles.now} mt-6`}>
+        <div>
+          <b className={sheetStyles.big}>
+            {loggedIn.length > 0 ? `登录了 ${loggedIn.length} 家` : "还没登录"}
+          </b>
+          <p className="mt-1.5">
+            {loggedIn.length === 0
+              ? "登录以后，能把自己的歌单搬过来"
+              : total > 0
+                ? `一共 ${total} 张歌单`
+                : isLoading
+                  ? "正在取歌单"
+                  : "还没取到歌单"}
+          </p>
+        </div>
+      </div>
+      <div className="mt-3" role="group" aria-label="音乐平台">
+        {PLATFORM_IDS.map((id) => (
+          <SongRow
+            key={id}
+            title={PLATFORMS[id].name}
+            note={noteOf(id)}
+            lead={<Portrait user={users[id]} fallback={PLATFORMS[id].name[0]} size={50} />}
+            meta={wordOf(id)}
+            onClick={() => onPick(id)}
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Portrait({ user, fallback, size }: { user: UserProfile; fallback: string; size: number }) {
+  const hasPhoto = user.loggedIn && user.avatarUrl;
+  return (
+    <span
+      className={styles.avatar}
+      data-on={user.loggedIn || undefined}
+      style={{ "--avatar": `${size}px` } as React.CSSProperties}
+    >
+      {hasPhoto ? (
+        <Image src={user.avatarUrl!} alt="" fill sizes={`${size}px`} className="object-cover" />
+      ) : (
+        fallback
+      )}
+    </span>
+  );
+}
+
 interface MultiPlatformAccountModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -30,7 +112,9 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
   isOpen,
   onClose,
 }) => {
-  const activePlatform = useUserAccountStore((state) => state.activePlatform);
+  const place = accountPlace.use();
+  const storedPlatform = useUserAccountStore((state) => state.activePlatform);
+  const activePlatform = place ?? storedPlatform;
   const setActivePlatform = useUserAccountStore((state) => state.setActivePlatform);
   const neteaseUser = useUserAccountStore((state) => state.neteaseUser);
   const qqUser = useUserAccountStore((state) => state.qqUser);
@@ -75,23 +159,25 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
     }
   }, [isOpen, fetchLoginStatus]);
 
-  // 当切换到网易云且未登录时，自动生成二维码并开始轮询
+  // 在总表里点了网易云、又还没登录时，才生成二维码并开始轮询
   useEffect(() => {
     if (!isOpen) {
       if (pollTimerRef.current) clearInterval(pollTimerRef.current);
       if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
       stopQrPolling();
+      // 下次打开先看总表
+      accountPlace.set(null);
       return;
     }
 
-    if (activePlatform === "netease" && !neteaseUser.loggedIn) {
+    if (place === "netease" && !neteaseUser.loggedIn) {
       generateNeteaseQr();
     }
-  }, [isOpen, activePlatform, neteaseUser.loggedIn, generateNeteaseQr, stopQrPolling]);
+  }, [isOpen, place, neteaseUser.loggedIn, generateNeteaseQr, stopQrPolling]);
 
   // 二维码轮询与倒计时
   useEffect(() => {
-    if (!isPollingQr || !isOpen || activePlatform !== "netease" || neteaseUser.loggedIn) {
+    if (!isPollingQr || !isOpen || place !== "netease" || neteaseUser.loggedIn) {
       if (pollTimerRef.current) clearInterval(pollTimerRef.current);
       if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
       return;
@@ -122,7 +208,7 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
       if (pollTimerRef.current) clearInterval(pollTimerRef.current);
       if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
     };
-  }, [isPollingQr, isOpen, activePlatform, neteaseUser.loggedIn, checkNeteaseQr]);
+  }, [isPollingQr, isOpen, place, neteaseUser.loggedIn, checkNeteaseQr]);
 
   const handleCookieSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -188,6 +274,9 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
   const platform = PLATFORMS[activePlatform];
   const isNetease = activePlatform === "netease";
   const myPlaylists = userPlaylists.filter((playlist) => playlist.source === activePlatform);
+  const counts = Object.fromEntries(
+    PLATFORM_IDS.map((id) => [id, userPlaylists.filter(({ source }) => source === id).length])
+  ) as Record<PlatformType, number>;
   // 酷狗、酷我的 Cookie 没有公开的办法核对，只能存着用
   const isUnverified = activePlatform === "kugou" || activePlatform === "kuwo";
   // 除了网易云，别的平台只能粘贴 Cookie，直接把输入框摆出来
@@ -199,34 +288,33 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
       isOpen={isOpen}
       onClose={onClose}
       title="账号"
+      actions={
+        place && (
+          <Word autoFocus onClick={() => accountPlace.set(null)}>
+            全部平台
+          </Word>
+        )
+      }
       footer={<span className="text-soft">登录信息只存在这台电脑上</span>}
     >
-      <div className="mt-6 shrink-0">
-        <TextTabs
-          label="音乐平台"
-          value={activePlatform}
-          options={(Object.keys(PLATFORMS) as PlatformType[]).map(
-            (key) =>
-              [
-                key,
-                users[key].loggedIn ? `${PLATFORMS[key].short}（已登录）` : PLATFORMS[key].short,
-              ] as const
-          )}
-          onChange={setActivePlatform}
-        />
-      </div>
-
       <div className={`${sheetStyles.body} custom-scrollbar pb-4`}>
-        {user.loggedIn ? (
+        {!place ? (
+          <Overview
+            users={users}
+            counts={counts}
+            isLoading={isLoadingPlaylists}
+            onPick={(id) => {
+              setCookieInput("");
+              setCookieError(null);
+              setShowCookieDrawer(false);
+              setActivePlatform(id);
+              accountPlace.set(id);
+            }}
+          />
+        ) : user.loggedIn ? (
           <>
             <div className={`${sheetStyles.now} mt-6`}>
-              <span className={styles.avatar}>
-                {user.avatarUrl ? (
-                  <Image src={user.avatarUrl} alt="" fill sizes="84px" className="object-cover" />
-                ) : (
-                  user.nickname?.slice(0, 1) || "我"
-                )}
-              </span>
+              <Portrait user={user} fallback={user.nickname?.slice(0, 1) || "我"} size={84} />
               <div className="min-w-0">
                 <b className={sheetStyles.big}>{user.nickname || "已登录"}</b>
                 <div className="mt-1.5">

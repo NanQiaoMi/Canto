@@ -1,0 +1,101 @@
+import { act } from "react";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { findSetting, revealSetting } from "@/lib/settings/revealSetting";
+import { wantedTab } from "@/store/actions/settingActions";
+import { usePanelStore } from "@/store/panelStore";
+import { SETTING_PLACES } from "./settingsIndex";
+import { SettingsPanel } from "./SettingsPanel";
+
+const sourceOf = (dir: string): string =>
+  readdirSync(dir, { withFileTypes: true })
+    .map((entry) => {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) return sourceOf(path);
+      const isPage = /\.tsx$/.test(entry.name) && !/\.test\.|SettingsSearch/.test(entry.name);
+      return isPage ? readFileSync(path, "utf8") : "";
+    })
+    .join("\n");
+
+describe("设置搜索", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  const onClose = vi.fn();
+  const search = (text: string) =>
+    act(async () => {
+      const input = container.querySelector<HTMLInputElement>('[aria-label="找一项设置"]')!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+  beforeEach(async () => {
+    usePanelStore.setState(usePanelStore.getInitialState(), true);
+    onClose.mockClear();
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () =>
+      root.render(<SettingsPanel isOpen onClose={onClose} onOpenEQ={() => undefined} />)
+    );
+  });
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+  });
+
+  it("索引里的名字和界面上写的一字不差", () => {
+    const text = sourceOf(join(process.cwd(), "src/components"));
+    for (const { items, sheet } of SETTING_PLACES) {
+      for (const [label] of items) expect(text, label).toContain(label);
+      if (sheet) expect(text, sheet).toContain(`title="${sheet}"`);
+    }
+  });
+
+  it("别的面板里的也能找到，点了到那一页", async () => {
+    expect(container.textContent).not.toContain("在别的地方");
+    await search("描边");
+    expect(container.textContent).toContain("文字描边");
+    expect(container.textContent).toContain("在歌词样式，效果");
+    const go = container.querySelector<HTMLElement>('[aria-label^="去看文字描边"]');
+    await act(async () => go?.click());
+    expect(onClose).toHaveBeenCalled();
+    expect(usePanelStore.getState().panels.lyricSettings).toBe(true);
+    expect(wantedTab.get()).toEqual({ panel: "lyricSettings", tab: "effects" });
+  });
+
+  it("用平常说的话也能搜到，几个词不论先后", async () => {
+    await search("恢复出厂");
+    expect(container.textContent).toContain("清空设置和记录");
+    await search("歌词 字体");
+    expect(container.textContent).toContain("字号");
+    await search("格式转换");
+    expect(container.querySelector('[aria-label^="去看格式转换"]')).not.toBeNull();
+  });
+
+  it("都没有时说没有", async () => {
+    await search("洗衣机");
+    expect(container.textContent).toContain("没有叫「洗衣机」的设置");
+  });
+});
+
+describe("指给人看", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("等面板出来再找，标出那一行，焦点放到能调的东西上", () => {
+    vi.useFakeTimers();
+    revealSetting("歌词", "字号");
+    const sheet = document.createElement("div");
+    sheet.innerHTML = `<div role="dialog" aria-label="歌词"><div data-setting><input aria-label="字号"></div></div>`;
+    document.body.appendChild(sheet);
+    vi.advanceTimersByTime(100);
+    const row = sheet.querySelector<HTMLElement>("[data-setting]")!;
+    expect(row.dataset.found).toBe("");
+    expect(document.activeElement).toBe(sheet.querySelector("input"));
+    vi.advanceTimersByTime(3000);
+    expect(row.dataset.found).toBeUndefined();
+    expect(findSetting(sheet, "没有的")).toBeNull();
+    sheet.remove();
+  });
+});

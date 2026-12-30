@@ -1,21 +1,17 @@
 "use client";
 
 import React, { useState } from "react";
-import { useShallow } from "zustand/react/shallow";
 import {
   useLyricSettingsStore,
-  lyricPresets,
   type LyricAlignment,
   type LyricAnimationType,
   type LyricFontFamily,
 } from "@/store/lyricSettingsStore";
 import { TextTabs } from "@/components/library/hub/TextTabs";
 import { BarSlider, SideSheet, SwitchRow, Word, sheetStyles } from "@/components/paper/SideSheet";
-import { useBilingualLyricParser } from "@/hooks/useBilingualLyricParser";
-import { usePlaybackClock } from "@/hooks/usePlaybackClock";
-import { customLyricColor, lyricFontClass, printedLyricColor } from "@/lib/lyrics/lyricLayout";
-import { LYRIC_READABILITY_PRESETS, LyricReadabilityPreset } from "@/lib/lyrics/readabilityPresets";
-import { usePlayerStore } from "@/store/playerStore";
+import { useWantedTab } from "@/hooks/useWantedTab";
+import { customLyricColor, lyricFontClass } from "@/lib/lyrics/lyricLayout";
+import { LyricPreview, LyricSamples } from "./LyricSamples";
 import styles from "./LyricSettingsPanel.module.css";
 
 interface LyricSettingsPanelProps {
@@ -53,122 +49,13 @@ const ANIMATIONS: [LyricAnimationType, string][] = [
   ["rhythm", "跟着节拍"],
 ];
 
-const READING_COPY: Record<string, { title: string; note: string }> = {
-  cinema: { title: "影院", note: "大字，其余句子更暗" },
-  reading: { title: "阅读", note: "行距宽松，显示译文" },
-  karaoke: { title: "卡拉OK", note: "当前句暖黄发光，显示译文" },
-};
-
 /** 白色等于“跟随页面的墨色”，见 customLyricColor */
 const FOLLOW_PAGE = "#FFFFFF";
 const QUICK_COLORS = ["#00F5FF", "#A855F7", "#FFD700", "#FF6B81", "#34C759"];
 
-/** 用正在播放的歌词预览；没有歌词时用歌名和歌手 */
-function LyricPreview() {
-  const currentSong = usePlayerStore((state) => state.currentSong);
-  const settings = useLyricSettingsStore(
-    useShallow((state) => ({
-      showTranslation: state.showTranslation,
-      showTransliteration: state.showTransliteration,
-      fontSize: state.fontSize,
-      lineHeight: state.lineHeight,
-      fontFamily: state.fontFamily,
-      fontWeight: state.fontWeight,
-      alignment: state.alignment,
-      currentLineColor: printedLyricColor(state.currentLineColor),
-      inactiveLineColor: printedLyricColor(state.inactiveLineColor),
-      translationColor: printedLyricColor(state.translationColor),
-      textShadow:
-        state.textShadow && customLyricColor(state.currentLineColor)
-          ? `0 0 ${state.textShadowBlur}px ${state.textShadowColor}`
-          : undefined,
-      textStroke: state.textStroke
-        ? `${state.textStrokeWidth}px ${state.textStrokeColor}`
-        : undefined,
-    }))
-  );
-  const { lyrics, getCurrentLyricIndex } = useBilingualLyricParser(
-    currentSong?.lyrics,
-    currentSong?.translationLyrics,
-    currentSong?.transliterationLyrics
-  );
-  const index = usePlaybackClock((state) => Math.max(0, getCurrentLyricIndex(state.currentTime)));
-
-  const current = lyrics.merged[index];
-  const next = current ? lyrics.merged[index + 1]?.original : currentSong?.artist;
-  const size = settings.fontSize * 1.7;
-
-  return (
-    <div
-      data-lyric-preview
-      className={`${sheetStyles.now} ${styles.preview} ${lyricFontClass(settings.fontFamily)}`}
-      style={{
-        alignItems: "stretch",
-        gap: 4,
-        textAlign: settings.alignment,
-        lineHeight: settings.lineHeight,
-      }}
-    >
-      <p
-        style={{
-          color: settings.currentLineColor,
-          fontSize: size,
-          fontWeight: settings.fontWeight,
-          textShadow: settings.textShadow,
-          WebkitTextStroke: settings.textStroke,
-        }}
-      >
-        {current?.original || currentSong?.title || "播放一首歌即可预览"}
-      </p>
-      {settings.showTransliteration && current?.transliteration && <p>{current.transliteration}</p>}
-      {settings.showTranslation && current?.translation && (
-        <p style={{ color: settings.translationColor }}>{current.translation}</p>
-      )}
-      {next && (
-        <p
-          className={settings.inactiveLineColor ? undefined : styles.side}
-          style={{ color: settings.inactiveLineColor, fontSize: size * 0.64 }}
-        >
-          {next}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function PresetRow({
-  title,
-  note,
-  color,
-  selected,
-  onSelect,
-}: {
-  title: string;
-  note: string;
-  color?: string;
-  selected?: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onSelect}
-      className={`${sheetStyles.row} ${styles.preset}`}
-    >
-      {color && <span className={styles.chip} style={{ backgroundColor: color }} />}
-      <span className={sheetStyles.text}>
-        <b className={sheetStyles.name}>{title}</b>
-        <span className={sheetStyles.note}>{note}</span>
-      </span>
-      {selected && <span className={sheetStyles.meta}>在用</span>}
-    </button>
-  );
-}
-
 export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, onClose }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>("presets");
-  const [activeReadablePreset, setActiveReadablePreset] = useState<string | null>(null);
+  useWantedTab<SettingsTab>("lyricSettings", setActiveTab);
 
   const showTranslation = useLyricSettingsStore((state) => state.showTranslation);
   const showTransliteration = useLyricSettingsStore((state) => state.showTransliteration);
@@ -193,7 +80,6 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
   const setLineHeight = useLyricSettingsStore((state) => state.setLineHeight);
   const setFontFamily = useLyricSettingsStore((state) => state.setFontFamily);
   const setFontWeight = useLyricSettingsStore((state) => state.setFontWeight);
-  const setOpacity = useLyricSettingsStore((state) => state.setOpacity);
   const setAlignment = useLyricSettingsStore((state) => state.setAlignment);
   const setAnimationType = useLyricSettingsStore((state) => state.setAnimationType);
   const setAnimationSpeed = useLyricSettingsStore((state) => state.setAnimationSpeed);
@@ -202,38 +88,10 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
   const setInactiveLineColor = useLyricSettingsStore((state) => state.setInactiveLineColor);
   const setTranslationColor = useLyricSettingsStore((state) => state.setTranslationColor);
   const setTextShadow = useLyricSettingsStore((state) => state.setTextShadow);
-  const setTextShadowColor = useLyricSettingsStore((state) => state.setTextShadowColor);
   const setTextShadowBlur = useLyricSettingsStore((state) => state.setTextShadowBlur);
   const setTextStroke = useLyricSettingsStore((state) => state.setTextStroke);
   const setTextStrokeWidth = useLyricSettingsStore((state) => state.setTextStrokeWidth);
-  const applyPreset = useLyricSettingsStore((state) => state.applyPreset);
   const resetSettings = useLyricSettingsStore((state) => state.resetSettings);
-
-  const applyReadablePreset = (preset: LyricReadabilityPreset) => {
-    setActiveReadablePreset(preset.id);
-    setFontSize(preset.fontSize);
-    setLineHeight(preset.lineHeight);
-    setFontWeight(preset.weight);
-    setOpacity(1);
-    setShowTranslation(preset.showTranslation);
-    setShowTransliteration(false);
-    setCurrentLineColor(preset.id === "karaoke" ? "#fff7ad" : "#ffffff");
-    setInactiveLineColor(`rgba(255,255,255,${preset.contrast})`);
-    setTranslationColor("rgba(255,255,255,0.82)");
-    setTextShadow(preset.glow > 0);
-    setTextShadowColor(
-      preset.id === "karaoke" ? "rgba(255,210,90,0.35)" : "rgba(255,255,255,0.22)"
-    );
-    setTextShadowBlur(preset.glow);
-  };
-
-  /** 动过任何一项，就不再算是在用那个方案 */
-  const custom =
-    <T,>(set: (value: T) => void) =>
-    (value: T) => {
-      setActiveReadablePreset(null);
-      set(value);
-    };
 
   return (
     <SideSheet
@@ -244,14 +102,7 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
       footer={
         <>
           <span className="text-soft">改动立即生效</span>
-          <Word
-            onClick={() => {
-              resetSettings();
-              setActiveReadablePreset(null);
-            }}
-          >
-            恢复默认
-          </Word>
+          <Word onClick={resetSettings}>恢复默认</Word>
         </>
       }
     >
@@ -261,33 +112,7 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
       </div>
 
       <div className={`${sheetStyles.body} custom-scrollbar pb-4`}>
-        {activeTab === "presets" && (
-          <>
-            <h3 className={sheetStyles.group}>阅读方案</h3>
-            {LYRIC_READABILITY_PRESETS.map((preset) => (
-              <PresetRow
-                key={preset.id}
-                title={READING_COPY[preset.id]?.title ?? preset.name}
-                note={READING_COPY[preset.id]?.note ?? preset.description}
-                selected={activeReadablePreset === preset.id}
-                onSelect={() => applyReadablePreset(preset)}
-              />
-            ))}
-            <h3 className={sheetStyles.group}>配色</h3>
-            {lyricPresets.map((preset) => (
-              <PresetRow
-                key={preset.name}
-                title={preset.name}
-                note={preset.description}
-                color={customLyricColor(preset.settings.currentLineColor) ?? "rgb(var(--c-ink))"}
-                onSelect={() => {
-                  setActiveReadablePreset(null);
-                  applyPreset(preset);
-                }}
-              />
-            ))}
-          </>
-        )}
+        {activeTab === "presets" && <LyricSamples />}
 
         {activeTab === "typography" && (
           <>
@@ -312,7 +137,7 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
               max={24}
               value={fontSize}
               display={fontSize}
-              onChange={custom(setFontSize)}
+              onChange={setFontSize}
             />
             <BarSlider
               label="行距"
@@ -321,7 +146,7 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
               step={0.1}
               value={lineHeight}
               display={lineHeight.toFixed(1)}
-              onChange={custom(setLineHeight)}
+              onChange={setLineHeight}
             />
             <BarSlider
               label="粗细"
@@ -330,7 +155,7 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
               step={100}
               value={fontWeight}
               display={fontWeight}
-              onChange={custom(setFontWeight)}
+              onChange={setFontWeight}
             />
             <h3 className={sheetStyles.group}>对齐</h3>
             <TextTabs label="对齐" value={alignment} options={ALIGNMENTS} onChange={setAlignment} />
@@ -343,13 +168,13 @@ export const LyricSettingsPanel: React.FC<LyricSettingsPanelProps> = ({ isOpen, 
               label="显示译文"
               note="歌词带译文时，显示在原文下方"
               checked={showTranslation}
-              onChange={custom(setShowTranslation)}
+              onChange={setShowTranslation}
             />
             <SwitchRow
               label="显示音译"
               note="歌词带拼音或罗马音时显示"
               checked={showTransliteration}
-              onChange={custom(setShowTransliteration)}
+              onChange={setShowTransliteration}
             />
             {MOTION_CONTROLS_READY && (
               <>

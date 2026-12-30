@@ -79,3 +79,9 @@
     transition: none;
   }
 }
+
+/* 从设置搜索跳过来：要找的那一项亮一下 */
+[data-found] {
+  outline: 3px solid rgb(var(--c-spot));
+  outline-offset: 4px;
+}

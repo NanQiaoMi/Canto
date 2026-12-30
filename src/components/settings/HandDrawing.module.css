@@ -1,0 +1,72 @@
+.figure {
+  --hand-paper: rgb(var(--c-sheet));
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* 静止时手停在挥到头的位置，身后拖着线 */
+.hand {
+  --away-x: 0px;
+  --away-y: 0px;
+  transform: translate(calc(var(--away-x) * -0.4), calc(var(--away-y) * -0.4));
+}
+[data-way="swipe_left"] .hand {
+  --away-x: 34px;
+}
+[data-way="swipe_right"] .hand {
+  --away-x: -34px;
+}
+[data-way="swipe_up"] .hand {
+  --away-y: 34px;
+}
+[data-way="swipe_down"] .hand {
+  --away-y: -34px;
+}
+.trails {
+  fill: none;
+  stroke: rgb(var(--c-spot));
+  stroke-width: 4;
+  stroke-dasharray: 1;
+}
+.ringBase,
+.ring {
+  fill: none;
+  stroke-width: 4;
+}
+.ringBase {
+  stroke: rgb(var(--c-ink) / 0.16);
+}
+.ring {
+  stroke: rgb(var(--c-spot));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(:global([data-play]):hover, :global([data-play]):focus-within, :global([data-lit])) .hand {
+    animation: wave 0.8s cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  :is(:global([data-play]):hover, :global([data-play]):focus-within, :global([data-lit]))
+    .trails
+    path {
+    animation: trail 0.8s cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  :is(:global([data-play]):hover, :global([data-play]):focus-within) .ring:not([data-live]) {
+    animation: hold 0.9s linear;
+  }
+}
+@keyframes wave {
+  from {
+    transform: translate(var(--away-x), var(--away-y));
+  }
+}
+@keyframes trail {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes hold {
+  from {
+    stroke-dashoffset: 364px;
+  }
+}
