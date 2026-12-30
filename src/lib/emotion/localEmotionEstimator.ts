@@ -424,6 +424,17 @@ function describeLocalEstimate(x: number, y: number): string {
   return "舒缓明亮 · 本地估算";
 }
 
+/** 按节奏、曲风和歌词估一首歌多带劲，0 到 1；这些都没有就是 null，不凑数 */
+export function estimateEnergy(song: Song, bpmInfo?: BPMInfo): number | null {
+  const words = `${song.title ?? ""} ${song.album ?? ""} ${song.genre ?? ""} ${song.lyrics ?? ""}`;
+  const hits = countLexiconHits(words);
+  const hasClue =
+    resolveTrustedBPM(song, bpmInfo) !== null ||
+    GENRE_HINTS.some(({ pattern }) => pattern.test(`${song.genre ?? ""} ${song.album ?? ""}`)) ||
+    hits.high !== hits.low;
+  return hasClue ? (estimateSongEmotion(song, { bpmInfo }).y + 1) / 2 : null;
+}
+
 /**
  * Compute deterministic 2D emotion coordinates (x = valence, y = energy/arousal)
  * locally from BPM, optional loudness, musical key/mode, genre, title, album, and lyrics.

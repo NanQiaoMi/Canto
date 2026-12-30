@@ -221,7 +221,8 @@ interface SongRowProps extends React.HTMLAttributes<HTMLDivElement> {
   noCover?: boolean;
   /** 正在用的那一行 */
   current?: boolean;
-  number?: number;
+  /** 最左边的序号或时间 */
+  number?: React.ReactNode;
   /** 平时右边的字，一般是时长 */
   meta?: React.ReactNode;
   /** 移上去时换成的几个词 */

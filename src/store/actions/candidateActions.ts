@@ -1,7 +1,9 @@
 /** 收集推荐和混音的候选歌。读的都是「此刻」的曲库、记录和账号，所以放在动作层。 */
 import { readSavedPlaylists } from "@/lib/library/savedPlaylists";
 import { isDetectedBPM } from "@/lib/audio/bpmInfo";
+import { estimateEnergy } from "@/lib/emotion/localEmotionEstimator";
 import type { SongFeel } from "@/lib/mix/flowOrder";
+import type { SongLevel } from "@/lib/mix/mixShape";
 import { rankForMix, type SmartMixKnobs } from "@/lib/mix/sessionBuilder";
 import {
   arrangeDaily,
@@ -11,7 +13,12 @@ import {
 } from "@/lib/recommendation/candidates";
 import { fetchOnlineSupplementCandidates } from "@/lib/recommendation/onlineSupplement";
 import { formatLocalDateKey } from "@/lib/recommendation/freshness";
-import { peekListeningHistory } from "@/lib/stats/listeningHistory";
+import {
+  peekListeningHistory,
+  readArtistPlays,
+  readHeardSongIds,
+} from "@/lib/stats/listeningHistory";
+import { specificReasons, type ReasonFacts } from "@/lib/recommendation/specificReason";
 import type { Song } from "@/types/song";
 import {
   scoreSongForRecommendation,
@@ -107,14 +114,10 @@ export async function collectCandidates(options: {
     [
       library.map((song) => ({ song, kind: "library", reason: "" })),
       online.account,
-      getFavoriteSongs().map((song) => ({ song, kind: "favorite", reason: "你喜欢过这首" })),
+      getFavoriteSongs().map((song) => ({ song, kind: "favorite", reason: "" })),
       Object.values(peekListeningHistory())
         .filter(({ playCount }) => playCount >= 2)
-        .map(({ song, playCount }) => ({
-          song,
-          kind: "history",
-          reason: `你放过 ${playCount} 次`,
-        })),
+        .map(({ song }) => ({ song, kind: "history", reason: "" })),
       ...readSavedPlaylists().map(({ title, songs }) =>
         sampleEvenly(songs ?? [], PER_PLAYLIST).map(
           (song): Candidate => ({ song, kind: "playlist", reason: `在你的歌单「${title}」里` })
@@ -177,6 +180,28 @@ export async function rankDaily(options: {
   };
 }
 
+/** 逐首说清楚为什么推，最说明问题的在前。origins 是从哪里找来的 */
+export function explainSongs(
+  songs: readonly Song[],
+  origins: Readonly<Record<string, string>>
+): Map<string, string[]> {
+  const facts: ReasonFacts = {
+    records: peekListeningHistory(),
+    artistPlays: new Map(readArtistPlays().map((item) => [item.artist, item.playCount])),
+    heardIds: readHeardSongIds(),
+    favoriteIds: new Set(getFavoriteSongs().map(({ id }) => id)),
+    now: Date.now(),
+  };
+  const library = new Map(usePlaylistStore.getState().songs.map((song) => [song.id, song]));
+  // 存下来的推荐不带加进曲库的时间，借曲库里那一份
+  return new Map(
+    songs.map((song) => [
+      song.id,
+      specificReasons(library.get(song.id) ?? song, facts, origins[song.id]),
+    ])
+  );
+}
+
 /** 量过的速度，和 AI 或手动标过的情绪；按歌名猜的（local）不算 */
 export function getSongFeel(song: Song): SongFeel {
   const info = useCrossfadeStore.getState().getBPMInfo(song.id);
@@ -185,6 +210,15 @@ export function getSongFeel(song: Song): SongFeel {
     bpm: (isDetectedBPM(info) ? info.bpm : undefined) || song.bpm || undefined,
     mood: mood && mood.source !== "local" ? { x: mood.x, y: mood.y } : undefined,
   };
+}
+
+/** 这首歌多带劲：标过的情绪最准，其次是量过的节奏，再就是按曲风和歌词估 */
+export function getSongLevel(song: Song): SongLevel {
+  const { bpm, mood } = getSongFeel(song);
+  if (mood) return { kind: "known", level: (mood.y + 1) / 2 };
+  if (bpm) return { kind: "known", level: Math.max(0, Math.min(1, (bpm - 60) / 110)) };
+  const level = estimateEnergy(song);
+  return { kind: level === null ? "none" : "guess", level };
 }
 
 /** 最近放过的歌，最近的在前 */
@@ -249,11 +283,15 @@ export async function rankMix(options: {
   const explain = ({ song, reason }: Candidate): string => {
     if (song.artist === seed.artist) return "和第一首同一位歌手";
     if (song.genre && song.genre === seed.genre) return `和第一首同样是${song.genre}`;
-    return reason || "曲库里的歌";
+    return reason;
   };
+  const facts = explainSongs(
+    candidates.map(({ song }) => song),
+    Object.fromEntries(candidates.map((item) => [item.song.id, explain(item)]))
+  );
   return {
     candidates: [...first, ...later],
     problems: pool.problems,
-    reasons: Object.fromEntries(candidates.map((item) => [item.song.id, explain(item)])),
+    reasons: Object.fromEntries([...facts].map(([id, reasons]) => [id, reasons[0] ?? ""])),
   };
 }

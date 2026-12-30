@@ -12,16 +12,16 @@ import { usePanelStore } from "@/store/panelStore";
 import { useStatsAchievementsStore } from "@/store/statsAchievementsStore";
 import { summarizeListeningStats } from "@/utils/listeningInsights";
 import { EmptyNote } from "@/components/paper/EmptyArt";
-import { RecentPlaysTab } from "./RecentPlaysTab";
+import { HistoryTimeline } from "./history/HistoryTimeline";
 
 interface ListeningHistoryProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-/** PR-4：听歌记录 = 最近播放（原 HistoryPanel）+ 排行（原 Listening Rankings）。 */
+/** 听歌记录：一天天的时间线，和放得最多的排行 */
 const TABS = [
-  ["recent", "最近播放"],
+  ["days", "一天天看"],
   ["rankings", "排行"],
 ] as const;
 const VIEWS = [
@@ -57,22 +57,26 @@ export const ListeningHistory: React.FC<ListeningHistoryProps> = ({ isOpen, onCl
     setSelectedDate(getIsoDate());
     openPanel("listeningJournal");
   };
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>("recent");
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>("days");
 
   return (
     <SideSheet
       isOpen={isOpen}
       onClose={onClose}
       title="听歌记录"
-      width={620}
-      actions={<Word onClick={openToday}>今天</Word>}
+      width={720}
+      actions={<Word onClick={openToday}>写今天的日记</Word>}
     >
       <div className="mt-4 shrink-0">
         <TextTabs label="听歌记录" value={tab} options={TABS} onChange={setTab} />
       </div>
-      <div className={`${sheetStyles.body} custom-scrollbar pb-6`}>
-        {tab === "recent" ? <RecentPlaysTab /> : <Rankings />}
-      </div>
+      {tab === "days" ? (
+        <HistoryTimeline />
+      ) : (
+        <div className={`${sheetStyles.body} custom-scrollbar pb-6`}>
+          <Rankings />
+        </div>
+      )}
     </SideSheet>
   );
 };

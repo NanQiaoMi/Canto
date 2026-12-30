@@ -1,0 +1,128 @@
+/* 一天的听歌时间线：上面一条刻线是全天，下面一段一段排开 */
+.day {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.dayWords {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.dayWords span {
+  display: block;
+  margin-top: 4px;
+}
+.strip {
+  margin-top: 16px;
+}
+.lines {
+  position: relative;
+  height: 64px;
+  border-bottom: 1px solid rgb(var(--c-on-field));
+}
+.lines button {
+  position: absolute;
+  bottom: 0;
+  height: 100%;
+}
+/* 一段再短，手指也点得到 */
+.lines button::before {
+  content: "";
+  position: absolute;
+  inset: 0 -8px;
+}
+.lines button[data-pointed] {
+  background: rgb(var(--c-on-field) / 0.14);
+}
+.lines i {
+  position: absolute;
+  bottom: 0;
+  width: 2px;
+  background: rgb(var(--c-on-field));
+}
+.hours {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.find {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  align-items: flex-end;
+  margin-top: 14px;
+}
+.find input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.stretch {
+  flex: none;
+  padding-top: 20px;
+  scroll-margin-top: 0;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.head h3 {
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.stretch[data-pointed] .head h3 {
+  color: rgb(var(--c-spot));
+}
+/* 封面按先后排开，听得久的占得宽 */
+.covers {
+  display: flex;
+  gap: 2px;
+  height: 84px;
+  margin-bottom: 4px;
+}
+.covers button {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  background: rgb(var(--c-ink) / 0.1);
+  transition: min-width var(--touch) ease-out;
+}
+.covers button:hover {
+  min-width: 84px;
+}
+.when {
+  display: inline-block;
+  min-width: 40px;
+}
+.gap {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  color: rgb(var(--c-soft));
+}
+
+@media (max-width: 759px) {
+  .lines {
+    height: 48px;
+  }
+  .covers {
+    height: 60px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .covers button {
+    transition: none;
+  }
+}

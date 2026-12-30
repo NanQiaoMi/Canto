@@ -72,6 +72,26 @@ describe("usePanelEscape", () => {
     expect(panels().shelf3D).toBe(true);
   });
 
+  it("面板里有更上一层时先让它收：正在问话、搜着字、拖着东西", () => {
+    usePanelStore.getState().openPanel("backupRestore");
+    const input = document.body.appendChild(document.createElement("input"));
+    input.dataset.takesEscape = "";
+    input.focus();
+    pressEscape();
+    expect(panels().backupRestore).toBe(true);
+    expect(downstream).toHaveBeenCalledTimes(1);
+
+    input.blur();
+    pressEscape();
+    expect(panels().backupRestore).toBe(false);
+
+    usePanelStore.getState().openPanel("backupRestore");
+    input.dataset.takesEscape = "drag";
+    pressEscape();
+    expect(panels().backupRestore).toBe(true);
+    input.remove();
+  });
+
   it("keeps a panel open while its task runs", async () => {
     usePanelStore.getState().openPanel("formatConverter");
     await act(async () => root.render(<Host busy />));

@@ -1,13 +1,12 @@
 "use client";
 
-import React, { memo, useCallback, useMemo, useRef, useState } from "react";
+import React, { memo, useCallback } from "react";
 import { SongRow, Word, formatArtist } from "@/components/paper/SideSheet";
-import { VirtualList, type VirtualListHandle } from "@/components/shared/Glass/VirtualList";
-import { useRowDrag } from "@/hooks/useRowDrag";
+import type { VirtualListHandle } from "@/components/shared/Glass/VirtualList";
 import { featureFlags } from "@/lib/perf/featureFlags";
 import type { Song } from "@/types/song";
 import { formatTime } from "@/utils/formatTime";
-import styles from "./QueuePanel.module.css";
+import { DragList } from "./DragList";
 
 /** 和 SideSheet 里歌曲行的高度一致 */
 const QUEUE_ROW_HEIGHT = 70;
@@ -81,7 +80,7 @@ interface QueueListProps extends RowActions {
 
 const rowKey = (item: QueueEntry) => item.key;
 
-/** 「接着放」的歌曲列表：能拖动排序（hooks/useRowDrag.ts） */
+/** 「接着放」的歌曲列表：能拖动排序 */
 export function QueueList({
   rows,
   nowIndex,
@@ -94,92 +93,50 @@ export function QueueList({
   onMoveLast,
   onReorder,
 }: QueueListProps) {
-  const boxRef = useRef<HTMLDivElement>(null);
-  const liftedRef = useRef<HTMLDivElement>(null);
-  const [said, setSaid] = useState("");
-  const keys = useMemo(() => rows.map(rowKey), [rows]);
-
   const handleMove = useCallback(
-    (from: number, to: number) => {
-      const target = rows[to].originalIndex;
-      onReorder(rows[from].originalIndex, target);
-      setSaid(`${rows[from].song.title}，移到第 ${target + 1} 首`);
-    },
+    (from: number, to: number) => onReorder(rows[from].originalIndex, rows[to].originalIndex),
     [rows, onReorder]
   );
-  const drag = useRowDrag({
-    boxRef,
-    liftedRef,
-    rowHeight: QUEUE_ROW_HEIGHT,
-    keys,
-    isEnabled: canReorder && featureFlags.virtualListQueue,
-    onMove: handleMove,
-  });
-
-  const shiftOf = (index: number) => {
-    if (!drag || index === drag.from) return 0;
-    if (index > drag.from && index <= drag.to) return -QUEUE_ROW_HEIGHT;
-    if (index < drag.from && index >= drag.to) return QUEUE_ROW_HEIGHT;
-    return 0;
-  };
-  const renderRow = (item: QueueEntry, index: number) => {
-    const shift = shiftOf(index);
-    return (
-      <div
-        className={styles.slot}
-        data-lifted={drag?.from === index || undefined}
-        style={shift ? { transform: `translateY(${shift}px)` } : undefined}
-      >
-        <QueueRow
-          song={item.song}
-          index={item.originalIndex}
-          isCurrent={item.originalIndex === nowIndex}
-          onPlay={onPlay}
-          onRemove={onRemove}
-          onMoveNext={onMoveNext}
-          onMoveLast={onMoveLast}
-        />
-      </div>
-    );
-  };
+  const sayMoved = useCallback(
+    (item: QueueEntry, to: number) => `${item.song.title}，移到第 ${rows[to].originalIndex + 1} 首`,
+    [rows]
+  );
+  const renderRow = (item: QueueEntry) => (
+    <QueueRow
+      song={item.song}
+      index={item.originalIndex}
+      isCurrent={item.originalIndex === nowIndex}
+      onPlay={onPlay}
+      onRemove={onRemove}
+      onMoveNext={onMoveNext}
+      onMoveLast={onMoveLast}
+    />
+  );
 
   if (!featureFlags.virtualListQueue) {
-    return rows.map((item, index) => (
-      <React.Fragment key={item.key}>{renderRow(item, index)}</React.Fragment>
-    ));
+    return rows.map((item) => <React.Fragment key={item.key}>{renderRow(item)}</React.Fragment>);
   }
 
-  const lifted = drag ? rows[drag.from] : undefined;
   return (
-    <div
-      ref={boxRef}
-      className={styles.list}
-      data-reorder={canReorder || undefined}
-      data-dragging={drag ? "" : undefined}
-    >
-      <VirtualList
-        items={rows}
-        itemHeight={QUEUE_ROW_HEIGHT}
-        initialIndex={initialIndex}
-        handleRef={handleRef}
-        getItemKey={rowKey}
-        className={`custom-scrollbar ${styles.scroll}`}
-        renderItem={renderRow}
-      />
-      <div ref={liftedRef} className={styles.lifted} hidden={!lifted} aria-hidden="true">
-        {lifted && (
-          <SongRow
-            title={lifted.song.title}
-            note={noteOf(lifted.song)}
-            cover={lifted.song.cover}
-            number={lifted.originalIndex + 1}
-            meta={formatTime(lifted.song.duration || 0)}
-          />
-        )}
-      </div>
-      <span role="status" className="sr-only">
-        {said}
-      </span>
-    </div>
+    <DragList
+      rows={rows}
+      rowHeight={QUEUE_ROW_HEIGHT}
+      keyOf={rowKey}
+      initialIndex={initialIndex}
+      handleRef={handleRef}
+      canReorder={canReorder}
+      onMove={handleMove}
+      sayMoved={sayMoved}
+      renderRow={renderRow}
+      renderLifted={(item) => (
+        <SongRow
+          title={item.song.title}
+          note={noteOf(item.song)}
+          cover={item.song.cover}
+          number={item.originalIndex + 1}
+          meta={formatTime(item.song.duration || 0)}
+        />
+      )}
+    />
   );
 }

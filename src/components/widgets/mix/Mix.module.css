@@ -1,0 +1,124 @@
+/* 智能混音：一组歌的起伏线，刻线越高越有劲 */
+.curve {
+  position: relative;
+  height: 190px;
+  margin-top: 12px;
+  touch-action: pan-y;
+  user-select: none;
+}
+.curve svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.curve path {
+  fill: none;
+  stroke: rgb(var(--c-on-field));
+  vector-effect: non-scaling-stroke;
+}
+.lines {
+  stroke-width: 1;
+  opacity: 0.5;
+}
+.crest {
+  stroke-width: 2.5;
+}
+.curve button {
+  position: absolute;
+  width: min(44px, calc(92% / var(--count)));
+  aspect-ratio: 1;
+  overflow: hidden;
+  cursor: grab;
+  background: rgb(var(--c-field));
+  outline: 2px solid rgb(var(--c-on-field));
+  transform: translate(-50%, -50%);
+  transition:
+    left var(--touch) ease-out,
+    top var(--touch) ease-out;
+}
+.curve button[data-kind="guess"] {
+  outline-style: dashed;
+}
+.curve button[data-kind="none"] {
+  outline-width: 1px;
+}
+.curve button[data-kind="none"] img {
+  opacity: 0.4;
+}
+.curve button[aria-current] {
+  z-index: 1;
+  outline-width: 4px;
+}
+.curve button:focus-visible {
+  outline-width: 5px;
+}
+.curve[data-dragging] button {
+  cursor: grabbing;
+}
+.curve button[data-held] {
+  z-index: 2;
+  transition: top var(--touch) ease-out;
+}
+.caption {
+  display: flex;
+  gap: 8px 24px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.caption > div {
+  min-width: 0;
+}
+.caption span {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+.name {
+  display: block;
+  overflow: hidden;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.legend {
+  margin-top: 10px;
+}
+.shapes {
+  flex: none;
+  margin: 14px 0 4px;
+}
+.shapes > div {
+  margin-top: 6px;
+}
+
+@media (max-width: 759px) {
+  .curve {
+    height: 140px;
+  }
+  .name {
+    font-size: 20px;
+  }
+}
+@media (max-height: 620px) {
+  .curve {
+    height: 110px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .curve button,
+  .curve button[data-held] {
+    transition: none;
+  }
+}
+
+/* 播放、换一组、起名字、存：一行放得下就一行 */
+.foot {
+  justify-content: flex-start;
+}
+.foot input {
+  flex: 1 1 160px;
+  width: auto;
+  min-width: 0;
+}

@@ -25,6 +25,7 @@ vi.mock("@/store/playlistStore", () => ({
 vi.mock("@/store/actions/candidateActions", () => ({
   getRecentSongIds: () => [],
   getSongFeel: () => ({}),
+  getSongLevel: () => ({ kind: "none", level: null }),
   collectCandidates: async () => ({
     candidates: songs.map((song) => ({ song, kind: "library", reason: "" })),
     problems: [],

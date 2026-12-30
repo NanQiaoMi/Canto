@@ -14,21 +14,18 @@ import {
   sheetStyles,
 } from "@/components/paper/SideSheet";
 import { useKnownCovers, useMissingCovers } from "@/hooks/useMissingCovers";
-import { buildRecommendationReasonDisplay } from "@/lib/recommendation/reasonDisplay";
 import { getSongSourceLabel } from "@/lib/recommendation/onlineSupplement";
 import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import { useQueueStore } from "@/store/queueStore";
 import { useRecommendationStore } from "@/store/recommendationStore";
-import { useStatsAchievementsStore } from "@/store/statsAchievementsStore";
 import { useFavoritesStore } from "@/store/favoritesStore";
 import { useUIStore } from "@/store/uiStore";
 import type { Song } from "@/types/song";
-import {
-  generateExplainableRecommendations,
-  AVAILABLE_RECOMMENDATION_MODES,
-} from "@/utils/recommendationLogic";
+import { rejectRecommendation } from "@/store/actions/rejectActions";
+import { createPlaylistOf } from "@/store/actions/songMenuActions";
+import { AVAILABLE_RECOMMENDATION_MODES } from "@/utils/recommendationLogic";
 import { useDailyRecommendation } from "@/hooks/useDailyRecommendation";
 import { EmptyArt } from "@/components/paper/EmptyArt";
 import styles from "./DailyRecommendation.module.css";
@@ -85,7 +82,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
     refreshRecommendation,
     switchMode,
     recommendationMode,
-    onlineReasons,
+    reasons,
     failedCount,
     problems,
   } = useDailyRecommendation(isOpen);
@@ -100,11 +97,9 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
   const showToast = useUIStore((state) => state.showToast);
   // memo：handlePlaySong 与快捷键 effect 都依赖它，每轮新建会让监听反复重绑
   const togglePlay = useCallback(() => togglePlaybackIntent(), [togglePlaybackIntent]);
-  const listeningStats = useStatsAchievementsStore((state) => state.listeningStats);
-  const addNegativeFeedback = useRecommendationStore((state) => state.addNegativeFeedback);
+  const rejected = useRecommendationStore((state) => state.negativeFeedback);
   const clearNegativeFeedback = useRecommendationStore((state) => state.clearNegativeFeedback);
   const playHistory = useRecommendationStore((state) => state.playHistory);
-  const storedRecommendations = useRecommendationStore((state) => state.recommendations);
   const onlineSupplementEnabled = useRecommendationStore(
     (state) => state.onlineSupplementEnabled ?? true
   );
@@ -116,14 +111,15 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
   const isFavorite = (songId: string) => favorites.some((song) => song.id === songId);
   const toggleFavorite = useFavoritesStore((state) => state.toggleFavorite);
 
-  const [dismissedSongIds, setDismissedSongIds] = useState<Set<string>>(new Set());
   const [pinnedExplanationId, setPinnedExplanationId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
 
-  const visibleRecommendation = useMemo(
-    () => recommendation.filter((song) => !dismissedSongIds.has(song.id)),
-    [dismissedSongIds, recommendation]
-  );
+  // 说过不推的，连同今天已经挑好的一起拿掉
+  const visibleRecommendation = useMemo(() => {
+    const songIds = new Set(rejected.map(({ songId }) => songId));
+    const artists = new Set(rejected.flatMap(({ artist }) => artist || []));
+    return recommendation.filter(({ id, artist }) => !songIds.has(id) && !artists.has(artist));
+  }, [rejected, recommendation]);
 
   // 行内实时检索过滤
   const recommendedSongs = useKnownCovers(visibleRecommendation);
@@ -160,67 +156,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
     return { artistCount: artists.size, unplayedCount: unplayed };
   }, [displayedSongs, history, playHistory]);
 
-  const { recommendationReasons, primaryReasonLabels } = useMemo(() => {
-    const topArtists = (listeningStats.topArtists || []).slice(0, 5).map((item) => item.artist);
-    const topGenres = (listeningStats.genreDistribution || [])
-      .slice(0, 5)
-      .map((item) => item.genre);
-    const recentSongs = history.slice(0, 20).map((song) => ({
-      id: song.id,
-      title: song.title,
-      artist: song.artist,
-      album: song.album,
-      duration: song.duration,
-      cover: song.cover,
-      source: "local" as const,
-    }));
-    const playCounts = new Map(
-      (listeningStats.topSongs || []).map((item) => [item.song.id, item.playCount])
-    );
-
-    const storedReasonMap = new Map(
-      (storedRecommendations || []).map((item) => [item.song.id, item.reasons])
-    );
-
-    const songsWithPlayCount = visibleRecommendation.map((song) => ({
-      ...song,
-      playCount: playCounts.get(song.id) || song.playCount || 0,
-    }));
-
-    const generated = generateExplainableRecommendations(
-      songsWithPlayCount,
-      {
-        recentSongs,
-        topArtists,
-        topGenres,
-        skippedSongIds: new Set(),
-        mode: recommendationMode || undefined,
-      },
-      Math.max(visibleRecommendation.length, 20)
-    );
-    const generatedReasonMap = new Map(generated.map((item) => [item.song.id, item.reasons]));
-
-    const displayMap = new Map<string, ReturnType<typeof buildRecommendationReasonDisplay>>();
-    const summaryMap = new Map<string, string>();
-
-    for (const song of visibleRecommendation) {
-      const stored = storedReasonMap.get(song.id);
-      const rawReasons =
-        stored && stored.length > 0 ? stored : generatedReasonMap.get(song.id) || [];
-      const display = buildRecommendationReasonDisplay(rawReasons.slice(0, 3));
-      displayMap.set(song.id, display);
-      summaryMap.set(song.id, onlineReasons[song.id] || display[0]?.label || "");
-    }
-
-    return { recommendationReasons: displayMap, primaryReasonLabels: summaryMap };
-  }, [
-    history,
-    listeningStats,
-    visibleRecommendation,
-    recommendationMode,
-    storedRecommendations,
-    onlineReasons,
-  ]);
+  const reasonsOf = (songId: string) => reasons.get(songId) ?? [];
 
   // Top Hero Track (Rank 01)
   const heroSong = displayedSongs[0] || null;
@@ -229,7 +165,6 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
   const subTracks = displayedSongs.slice(1);
 
   const handleRefresh = useCallback(() => {
-    setDismissedSongIds(new Set());
     setPinnedExplanationId(null);
     refreshRecommendation();
   }, [refreshRecommendation]);
@@ -259,19 +194,6 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
     [currentSong?.id, togglePlay, playQueue, displayedSongs]
   );
 
-  const handleDismiss = (songId: string) => {
-    setDismissedSongIds((current) => new Set([...current, songId]));
-    setPinnedExplanationId((current) => (current === songId ? null : current));
-    showToast("已从当前推荐中忽略", "info", 1800);
-  };
-
-  // 未接线的负反馈入口，_ 前缀标记保留
-  const _handleNegativeFeedback = (song: Song) => {
-    addNegativeFeedback(song);
-    handleDismiss(song.id);
-    showToast("已记录，将减少类似风格推荐", "info", 2000);
-  };
-
   const toggleExplanation = useCallback((songId: string) => {
     setPinnedExplanationId((current) => (current === songId ? null : songId));
   }, []);
@@ -279,29 +201,13 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
   const handleSaveAsPlaylist = () => {
     if (displayedSongs.length === 0) return;
     const now = new Date();
-    const dateStr = `${now.getMonth() + 1}月${now.getDate()}日`;
-    const modeStr = recommendationMode?.name || "精选";
-    const playlistTitle = `${dateStr}的每日推荐，${modeStr}`;
-
-    try {
-      const STORAGE_KEY = "vibe_custom_playlists_v1";
-      const raw = localStorage.getItem(STORAGE_KEY);
-      const list = raw ? JSON.parse(raw) : [];
-      const newPlaylist = {
-        id: `pl-daily-${Date.now()}`,
-        title: playlistTitle,
-        cover: displayedSongs[0]?.cover || "/default-cover.svg",
-        songs: displayedSongs,
-        createdAt: Date.now(),
-      };
-      list.unshift(newPlaylist);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-      showToast(`已保存为歌单《${playlistTitle}》`, "success", 2500);
-    } catch {
-      showToast("转存歌单失败，请重试", "error", 2000);
+    const title = `${now.getMonth() + 1}月${now.getDate()}日的每日推荐，${recommendationMode?.name || "精选"}`;
+    if (!createPlaylistOf(title, displayedSongs, `存成了歌单「${title}」`)) {
+      showToast("没存成，浏览器的空间可能满了", "error");
     }
   };
 
+  const hasHeroMore = heroSong !== null && reasonsOf(heroSong.id).length > 1;
   // 快捷键：空格 播放/暂停首推，R 换一批，? 看推荐理由；Esc 由纸页自己管
   useEffect(() => {
     if (!isOpen) return;
@@ -316,7 +222,7 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
         if (e.target instanceof HTMLElement && e.target.matches("button:focus-visible")) return;
         e.preventDefault();
         handlePlaySong(heroSong, 0);
-      } else if (e.key === "?" && heroSong) {
+      } else if (e.key === "?" && heroSong && hasHeroMore) {
         e.preventDefault();
         toggleExplanation(heroSong.id);
       } else if (e.key === "r" || e.key === "R") {
@@ -327,44 +233,41 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, heroSong, handlePlaySong, handleRefresh, toggleExplanation]);
+  }, [isOpen, heroSong, hasHeroMore, handlePlaySong, handleRefresh, toggleExplanation]);
 
-  const renderReasons = (songId: string) => (
-    <ul
-      id={`recommendation-reasons-${songId}`}
-      hidden={pinnedExplanationId !== songId}
-      className={styles.reasons}
-    >
-      {(recommendationReasons.get(songId) ?? []).map((reason) => (
-        <li key={reason.code}>
-          <div>
-            <b>{reason.label}</b> <span>{reason.detail}</span>
-          </div>
-          <span title="这一条给它加的分">{reason.weightLabel}</span>
-        </li>
-      ))}
-      {!recommendationReasons.get(songId)?.length && (
-        <li>{onlineReasons[songId] ?? "没有更多理由。"}</li>
-      )}
-    </ul>
-  );
+  /** 只有一条理由时已经写在歌手旁边，不用再点开 */
+  const hasMore = (songId: string) => reasonsOf(songId).length > 1;
+  const renderReasons = (songId: string) =>
+    hasMore(songId) && (
+      <ul
+        id={`recommendation-reasons-${songId}`}
+        hidden={pinnedExplanationId !== songId}
+        className={styles.reasons}
+      >
+        {reasonsOf(songId).map((reason) => (
+          <li key={reason}>{reason}</li>
+        ))}
+      </ul>
+    );
 
   const renderSource = (song: Song) => {
     const label = getSongSourceLabel(song);
     // 理由里已经写了平台（例如「网易云热歌榜」）就不再说一遍
-    if (!label || primaryReasonLabels.get(song.id)?.includes(label)) return null;
+    if (!label || reasonsOf(song.id)[0]?.includes(label)) return null;
     return <span data-testid={`recommendation-source-${song.id}`}>，来自{label}</span>;
   };
 
   const renderWords = (song: Song) => (
     <>
-      <Word
-        aria-expanded={pinnedExplanationId === song.id}
-        aria-controls={`recommendation-reasons-${song.id}`}
-        onClick={() => toggleExplanation(song.id)}
-      >
-        为什么
-      </Word>
+      {hasMore(song.id) && (
+        <Word
+          aria-expanded={pinnedExplanationId === song.id}
+          aria-controls={`recommendation-reasons-${song.id}`}
+          onClick={() => toggleExplanation(song.id)}
+        >
+          为什么
+        </Word>
+      )}
       <Word aria-pressed={isFavorite(song.id)} onClick={() => toggleFavorite(song)}>
         {isFavorite(song.id) ? "已喜欢" : "喜欢"}
       </Word>
@@ -375,6 +278,9 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
         }}
       >
         下一首放
+      </Word>
+      <Word title="以后不推这首" onClick={() => rejectRecommendation(song, "song")}>
+        不推了
       </Word>
     </>
   );
@@ -446,12 +352,12 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                     {heroSong.album && `，《${heroSong.album}》`}
                     {renderSource(heroSong)}
                   </p>
-                  {primaryReasonLabels.get(heroSong.id) && (
+                  {reasonsOf(heroSong.id)[0] && (
                     <p
                       data-testid={`recommendation-reason-${heroSong.id}`}
                       className={styles.because}
                     >
-                      推荐理由：{primaryReasonLabels.get(heroSong.id)}
+                      推荐理由：{reasonsOf(heroSong.id)[0]}
                     </p>
                   )}
                   <div className={styles.buttons}>
@@ -496,18 +402,28 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
                 <React.Fragment key={song.id}>
                   <SongRow
                     song={song}
+                    menu={{
+                      after: [
+                        { label: "不推这首", run: () => rejectRecommendation(song, "song") },
+                        { label: "不推这位歌手", run: () => rejectRecommendation(song, "artist") },
+                      ],
+                    }}
                     number={index + 2}
                     title={song.title}
                     cover={song.cover}
                     note={
                       <>
                         {formatArtist(song.artist)}
-                        {primaryReasonLabels.get(song.id) && (
-                          <span data-testid={`recommendation-reason-${song.id}`}>
-                            ，{primaryReasonLabels.get(song.id)}
+                        {renderSource(song)}
+                        {reasonsOf(song.id)[0] && (
+                          <span
+                            data-testid={`recommendation-reason-${song.id}`}
+                            className={styles.rowReason}
+                          >
+                            <i>，</i>
+                            {reasonsOf(song.id)[0]}
                           </span>
                         )}
-                        {renderSource(song)}
                       </>
                     }
                     meta={
@@ -560,14 +476,19 @@ export const DailyRecommendation: React.FC<DailyRecommendationProps> = ({ isOpen
               />
               <div className={sheetStyles.row}>
                 <div className={sheetStyles.text}>
-                  <b className={sheetStyles.name}>不感兴趣的记录</b>
-                  <span className={sheetStyles.note}>清除后，之前少推的歌会重新出现</span>
+                  <b className={sheetStyles.name}>说过不推的</b>
+                  <span className={sheetStyles.note}>
+                    {rejected.length > 0
+                      ? `记着 ${rejected.length} 条，清除后会重新出现`
+                      : "还没有。点「不推了」，或在歌上点右键选「不推这位歌手」"}
+                  </span>
                 </div>
                 <Word
-                  aria-label="清除不感兴趣的记录"
+                  aria-label="清除说过不推的"
+                  disabled={rejected.length === 0}
                   onClick={() => {
                     clearNegativeFeedback();
-                    showToast("已清除不感兴趣的记录", "success", 2000);
+                    showToast("已清除，以后会重新推", "success", 2000);
                   }}
                 >
                   清除

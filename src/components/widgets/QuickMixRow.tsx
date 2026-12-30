@@ -48,10 +48,13 @@ export function QuickMixRow({ onPlayed }: { onPlayed?: () => void }) {
   );
 
   return (
-    <section aria-label="随手来一组" className={`${sheetStyles.now} flex-wrap`}>
+    <section
+      aria-label="随手来一组"
+      className="mt-10 flex shrink-0 flex-wrap items-end justify-between gap-x-10 gap-y-3 border-t border-line pt-5"
+    >
       <div className={`${sheetStyles.text} !basis-56`}>
-        <b className={sheetStyles.big}>随手来一组</b>
-        <span role="status">
+        <h3 className={`${sheetStyles.group} !mt-0`}>随手来一组</h3>
+        <span role="status" className="text-soft">
           {progress ?? "先挑没听过和很久没听的，同一位歌手不会挤在一起。每首都先试过能放。"}
         </span>
       </div>

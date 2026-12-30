@@ -123,6 +123,10 @@ function mostRecent(history: ListeningHistoryMap, limit: number): ListeningHisto
   );
 }
 
+/** 听过的歌的名单，比排行留得久 */
+export const readHeardSongIds = (): Set<string> =>
+  new Set(readJson<SeenLists>(SEEN_KEY)?.songs ?? []);
+
 export function saveListeningHistory(history: ListeningHistoryMap): void {
   if (typeof window === "undefined") return;
   writeJson(HISTORY_KEY, [

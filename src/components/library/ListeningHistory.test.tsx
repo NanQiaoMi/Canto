@@ -34,6 +34,7 @@ let container: HTMLDivElement | null = null;
 
 beforeEach(() => {
   localStorage.clear();
+  useListeningJournalStore.setState({ eventsByDate: {} });
   useQueueStore.setState({
     history: [
       {
@@ -76,11 +77,11 @@ function tab(label: string) {
 }
 
 describe("ListeningHistory (merged 听歌记录 panel)", () => {
-  it("opens on the recent-plays tab with queue history", async () => {
+  it("一打开就是最近有记录的那天", async () => {
     const view = await renderPanel();
 
     expect(view.textContent).toContain("听歌记录");
-    expect(tab("最近播放").getAttribute("aria-pressed")).toBe("true");
+    expect(tab("一天天看").getAttribute("aria-pressed")).toBe("true");
     expect(view.textContent).toContain("Recently Played Song");
   });
 
@@ -92,27 +93,55 @@ describe("ListeningHistory (merged 听歌记录 panel)", () => {
     expect(view.textContent).toContain("还没有听歌记录");
     expect(view.textContent).not.toContain("Recently Played Song");
 
-    await act(async () => tab("最近播放").click());
+    await act(async () => tab("一天天看").click());
     expect(view.textContent).toContain("Recently Played Song");
   });
 
-  it("clears play history from the recent tab", async () => {
-    const view = await renderPanel();
-    const clear = Array.from(view.querySelectorAll("button")).find(
-      (el) => el.textContent === "清空"
-    );
+  const word = (label: string) =>
+    Array.from(container!.querySelectorAll("button")).find((el) => el.textContent === label)!;
 
-    await act(async () => clear!.click());
+  it("清空要先问一句，只清几点放了什么，每天的时长和写的话留着", async () => {
+    const day = { date: "2026-05-20", note: "写过的话" };
+    useListeningJournalStore.setState({
+      eventsByDate: {
+        "2026-05-20": [{ songId: "h1", playedAt: Date.now(), listenSeconds: 90 }],
+      },
+      days: { "2026-05-20": day },
+    } as never);
+    const view = await renderPanel();
+
+    await act(async () => word("清空").click());
+    expect(useQueueStore.getState().history).toHaveLength(1);
+    await act(async () => word("清空").click());
     expect(useQueueStore.getState().history).toEqual([]);
+    expect(useListeningJournalStore.getState().eventsByDate).toEqual({});
+    expect(useListeningJournalStore.getState().days["2026-05-20"]).toEqual(day);
     expect(view.textContent).toContain("还没有放过歌");
   });
 
-  it("「今天」打开今天的日记，不停在上次看的那天；页面开着过了零点也对", async () => {
+  it("断开的地方说隔了多久；没有时间的旧记录单独列，不编时间", async () => {
+    const at = (hour: number) => new Date(2026, 4, 20, hour).getTime();
+    const song = { title: "甲", artist: "某人", duration: 200 };
+    useQueueStore.setState({
+      history: [
+        { ...song, id: "h1", playedAt: at(9) },
+        { ...song, id: "h2", title: "乙", playedAt: at(12) },
+        { ...song, id: "h3", title: "丙", playedAt: Number.NaN },
+      ],
+    });
+    const view = await renderPanel();
+
+    expect(view.textContent).toContain("隔了 3 小时");
+    expect(view.textContent).toContain("上午 9:00");
+    expect(view.textContent).toMatch(/没记下时间的.*丙/);
+  });
+
+  it("「写今天的日记」打开今天的日记，不停在上次看的那天；页面开着过了零点也对", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 4, 20, 23, 50) });
     useListeningJournalStore.setState({ selectedDate: "2026-05-01" });
     const view = await renderPanel();
     const today = Array.from(view.querySelectorAll("button")).find(
-      (el) => el.textContent === "今天"
+      (el) => el.textContent === "写今天的日记"
     );
 
     await act(async () => today!.click());

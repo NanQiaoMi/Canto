@@ -61,7 +61,13 @@ export function AskFirst({
     );
   }
   return (
-    <div data-library-layer="" role="group" aria-label={label} className={styles.ask}>
+    <div
+      data-library-layer=""
+      data-takes-escape=""
+      role="group"
+      aria-label={label}
+      className={styles.ask}
+    >
       <p>{question}</p>
       <button
         type="button"

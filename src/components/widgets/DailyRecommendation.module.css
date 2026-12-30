@@ -121,9 +121,21 @@
     overflow: visible;
   }
 }
+/* 窄屏上歌手一长就把理由挤没了，理由另起一行 */
 @media (max-width: 759px) {
   .page {
     margin-inline: -20px;
     padding-inline: 20px;
+  }
+  .column > :has(.rowReason) {
+    height: auto;
+    padding-block: 10px;
+  }
+  .rowReason {
+    display: block;
+    white-space: normal;
+  }
+  .rowReason i {
+    display: none;
   }
 }

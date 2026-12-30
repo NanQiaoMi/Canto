@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toSavedSong } from "@/lib/library/savedPlaylists";
 import { formatLocalDateKey } from "@/lib/recommendation/freshness";
 import { pickPlayable } from "@/lib/recommendation/pickPlayable";
 import type { Candidate } from "@/lib/recommendation/candidates";
 import { canPlay } from "@/services/playability";
-import { rankDaily } from "@/store/actions/candidateActions";
+import { explainSongs, rankDaily } from "@/store/actions/candidateActions";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { useRecommendationStore } from "@/store/recommendationStore";
 import type { Song } from "@/types/song";
@@ -29,6 +29,7 @@ export interface DailyRecommendation {
 
 const RECOMMENDATION_KEY = "daily_recommendation";
 export const DAILY_COUNT = 12;
+const NO_SONGS: Song[] = [];
 
 interface Batch {
   songs: Song[];
@@ -166,9 +167,12 @@ export const useDailyRecommendation = (isOpen: boolean) => {
     [pick]
   );
 
+  /** 每首能查到的理由；查不到的是空的 */
+  const reasons = useMemo(() => explainSongs(batch?.songs ?? [], batch?.reasons ?? {}), [batch]);
+
   return {
-    recommendation: batch?.songs ?? [],
-    onlineReasons: batch?.reasons ?? {},
+    recommendation: batch?.songs ?? NO_SONGS,
+    reasons,
     failedCount: batch?.failed ?? 0,
     recommendationMode: batch?.mode ?? null,
     /** 还在找歌；已经找到的会先出现 */

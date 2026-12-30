@@ -194,7 +194,9 @@ export async function fetchOnlineSupplementCandidates(
 
       const sourceLabel = getRecommendationSourceLabel(song.source) ?? song.source;
       const reasonLabel =
-        seed.kind === "artist" ? `也是 ${seed.label} 的歌` : `和《${seed.label}》同一张专辑`;
+        seed.kind === "artist"
+          ? `也是 ${seed.label.replace(/;/g, "、")} 的歌`
+          : `和《${seed.label}》同一张专辑`;
 
       seenIds.add(song.id);
       seenTrackKeys.add(trackKey);

@@ -237,6 +237,30 @@
   -webkit-line-clamp: 2;
 }
 
+/* 面板顶上的一幅图：画出这里正在说的事，铺到纸边。它就是这张纸的那块色块 */
+.scene {
+  --row-line: rgb(var(--c-on-field));
+  flex: none;
+  margin: 14px -40px 0;
+  padding: 20px 40px 16px;
+  color: rgb(var(--c-on-field));
+  background: rgb(var(--c-field));
+}
+.scene :focus-visible {
+  outline-color: rgb(var(--c-on-field));
+}
+.scene .word:hover {
+  color: inherit;
+}
+/* 屏幕矮的时候列表不会被挤没：留够高度，整张纸往下滚 */
+.sheet:has(> .scene) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.scene ~ .body {
+  flex: 1 0 230px;
+}
+
 /* 一行：封面、两行字、右边的数或词 */
 .row {
   position: relative;
@@ -435,6 +459,10 @@
   .body {
     margin-inline: -20px;
     padding-inline: 20px;
+  }
+  .scene {
+    margin-inline: -20px;
+    padding: 14px 20px 12px;
   }
   .now {
     gap: 16px;

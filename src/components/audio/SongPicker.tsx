@@ -82,6 +82,7 @@ export function SongPicker({
           aria-label="搜曲库里的歌"
           placeholder="搜歌名、歌手或专辑"
           value={query}
+          data-takes-escape={query ? "" : undefined}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
             if (event.key !== "Escape" || !query) return;

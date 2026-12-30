@@ -53,6 +53,7 @@ vi.mock("@/store/playlistStore", () => ({
 vi.mock("@/store/actions/candidateActions", () => ({
   getRecentSongIds: () => [],
   getSongFeel: () => ({}),
+  getSongLevel: ({ bpm }: Song) => ({ kind: "known", level: ((bpm ?? 60) - 60) / 110 }),
   collectCandidates: async () => ({
     candidates: songs.map((song) => ({ song, kind: "library", reason: "" })),
     problems: [],
@@ -105,7 +106,7 @@ describe("SmartMixSessionCard", () => {
       startButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
 
-    const status = container.querySelector('[role="status"]');
+    const status = container.querySelector('p[role="status"]');
     expect(status?.textContent).toContain("从《Midnight City》排出了 3 首");
     expect(container.textContent).toContain("Midnight City");
     expect(container.textContent).toContain("A Real Hero");
@@ -153,7 +154,7 @@ describe("SmartMixSessionCard", () => {
       regenerateButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
 
-    const status = container.querySelector('[role="status"]');
+    const status = container.querySelector('p[role="status"]');
     expect(status?.textContent).toContain("换了一组，3 首");
 
     await act(async () => {
@@ -189,7 +190,7 @@ describe("SmartMixSessionCard", () => {
       saveButton?.click();
     });
 
-    const status = container.querySelector('[role="status"]');
+    const status = container.querySelector('p[role="status"]');
     const savedGroup = usePlaylistGroupStore
       .getState()
       .groups.find((group) => group.name.includes("Midnight City"));
@@ -201,5 +202,35 @@ describe("SmartMixSessionCard", () => {
     await act(async () => {
       root.unmount();
     });
+  });
+
+  it("挑一种走法、按 Alt 加方向键，都能换先后；第一种走法里开头那首不动", async () => {
+    const { SmartMixSessionCard } = await import("./SmartMixSessionCard");
+    const { useSmartMixStore } = await import("@/store/smartMixStore");
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    const order = () => useSmartMixStore.getState().currentSession?.songs.map(({ id }) => id);
+    const click = (label: string) =>
+      act(async () =>
+        Array.from(container.querySelectorAll("button"))
+          .find((button) => button.textContent === label)!
+          .click()
+      );
+    await act(async () => root.render(<SmartMixSessionCard />));
+    await click("排一组");
+    await click("越来越有劲");
+    expect(order()).toEqual(["seed", "track-2", "track-3"]);
+    await click("越来越安静");
+    expect(order()).toEqual(["seed", "track-3", "track-2"]);
+
+    const first = container.querySelector('[data-mix-id="seed"]')!;
+    await act(async () => {
+      first.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", altKey: true, bubbles: true })
+      );
+    });
+    expect(order()).toEqual(["track-3", "seed", "track-2"]);
+    await act(async () => root.unmount());
   });
 });
