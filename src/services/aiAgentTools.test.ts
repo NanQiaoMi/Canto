@@ -15,6 +15,7 @@ import { usePlayerStore } from "@/store/playerStore";
 import { useFavoritesStore } from "@/store/favoritesStore";
 import { useQueueStore } from "@/store/queueStore";
 import { useVisualizationStore } from "@/store/visualizationStore";
+import { visualPack } from "@/lib/visualization/visualPack";
 import { useSleepTimerStore } from "@/store/sleepTimerStore";
 import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
 import { Song } from "@/types/song";
@@ -133,6 +134,7 @@ vi.mock("@/store/useOfflineDownloadStore", () => {
 
 describe("aiAgentTools - Complete Player Tools Suite", () => {
   beforeEach(() => {
+    visualPack.set(true);
     vi.clearAllMocks();
     clearSongCache();
     usePlayerStore.setState({
@@ -238,6 +240,17 @@ describe("aiAgentTools - Complete Player Tools Suite", () => {
   });
 
   describe("换可视化画面", () => {
+    it("没添加可视化时说要先添加，不动现在的", async () => {
+      const { setCurrentEffect } = useVisualizationStore.getState();
+      vi.mocked(setCurrentEffect).mockClear();
+      visualPack.set(false);
+      const res = await executeTool("switch_visualizer", { effect: "唱片纹" });
+      expect(res).toMatchObject({ success: false, needsVisualPack: true });
+      expect(res.message).toContain("拓展");
+      expect(setCurrentEffect).not.toHaveBeenCalled();
+      visualPack.set(true);
+    });
+
     it.each([
       ["唱片纹", "vinylGroove"],
       ["粒子场", "cyberpunkParticles"],

@@ -12,6 +12,7 @@ import {
   effectName,
   type VisualizationEffect,
 } from "@/lib/visualization/effects";
+import { effectImage } from "@/lib/visualization/visualPack";
 import { useStageAwake } from "@/hooks/useStageAwake";
 import { usePlayerStore } from "@/store/playerStore";
 import { useRecordingStore } from "@/store/recordingStore";
@@ -111,7 +112,7 @@ export function EffectStrip({ current, onPick }: EffectStripProps) {
           className={styles.frame}
         >
           <Image
-            src={`/visualizations/${effect.id}.webp`}
+            src={effectImage(effect.id)}
             alt=""
             width={128}
             height={80}

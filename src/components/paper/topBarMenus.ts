@@ -24,6 +24,7 @@ export const DISCOVER_MENU: MenuEntry[] = [
   { label: "听歌记录", desc: "哪天听了什么，哪些放得最多", target: { panel: "listeningHistory" } },
   { label: "音源管理", desc: "去哪里找歌，哪些现在能用", target: { sources: true } },
   { label: "唱片架", desc: "按书脊翻歌单和歌曲", target: { panel: "shelf3D" } },
+  { label: "拓展", desc: "可视化这类功能，用得上再添加", target: { panel: "extensions" } },
 ];
 
 export const TOOLS_MENU: MenuEntry[] = [

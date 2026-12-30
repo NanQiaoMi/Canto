@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findSetting, revealSetting } from "@/lib/settings/revealSetting";
+import { visualPack } from "@/lib/visualization/visualPack";
 import { wantedTab } from "@/store/actions/settingActions";
 import { usePanelStore } from "@/store/panelStore";
 import { SETTING_PLACES } from "./settingsIndex";
@@ -72,6 +73,20 @@ describe("设置搜索", () => {
     expect(container.textContent).toContain("字号");
     await search("格式转换");
     expect(container.querySelector('[aria-label^="去看格式转换"]')).not.toBeNull();
+  });
+
+  it("没添加可视化：设置里没有它，搜得到去哪里添加；添加了就都在", async () => {
+    expect(container.textContent).not.toContain("全屏可视化");
+    await search("可视化");
+    expect(container.textContent).not.toContain("可视化的画质");
+    await act(async () =>
+      container.querySelector<HTMLElement>('[aria-label^="去看拓展"]')!.click()
+    );
+    expect(usePanelStore.getState().panels.extensions).toBe(true);
+    await act(async () => visualPack.set(true));
+    expect(container.textContent).toContain("可视化的画质");
+    expect(container.textContent).toContain("全屏可视化");
+    visualPack.set(false);
   });
 
   it("音量和速度在前，五个音效单独一组", () => {

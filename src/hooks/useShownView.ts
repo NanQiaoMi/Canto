@@ -7,6 +7,7 @@ import {
 } from "@/lib/theme/screenChange";
 import { markField, markIris } from "@/lib/theme/screenMarks";
 import { isStageReady, loadStage } from "@/lib/visualization/stageLoader";
+import { visualPack } from "@/lib/visualization/visualPack";
 import { getUiShellSnapshot, isAnyPanelOpen } from "@/store/actions/shellActions";
 import { showToast } from "@/store/actions/uiActions";
 import { useUiShellStore, type ViewType } from "@/store/uiShellStore";
@@ -86,11 +87,23 @@ function fetchStage(onReady: () => void): void {
     });
 }
 
+/** 停在可视化页，但这个包没添加或已经移除 */
+const isStageMissing = () => live().view === "visualization" && !visualPack.get();
+/** 回播放页，不留黑屏 */
+function leaveMissingStage(): void {
+  if (isStageMissing()) getUiShellSnapshot().setCurrentView("player");
+}
+
 /** 首页、播放页、全屏歌词之间搬家；进出可视化收成圆；其余直接换。只在主页面挂一次。 */
 export function useViewTravel(): void {
   useEffect(() => {
     const follow = () => {
       const next = live();
+      if (isStageMissing()) {
+        // 等这一轮通知发完再改，不然排在后面的会记下旧的页面
+        queueMicrotask(leaveMissingStage);
+        return;
+      }
       if (!shown || isSame(shown, next)) return;
       if (next.view === "visualization" && !isStageReady()) {
         fetchStage(follow);
@@ -124,6 +137,8 @@ export function useViewTravel(): void {
         setShown(next);
       }
     };
+    // 页面挂上之前，上次的页面可能已经恢复好了
+    leaveMissingStage();
     setShown(live());
     // 一打开就停在可视化：没有旧画面可留，直接下载
     if (live().view === "visualization" && !isStageReady()) fetchStage(() => undefined);

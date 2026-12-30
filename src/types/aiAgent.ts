@@ -60,6 +60,8 @@ export interface AgentMessage {
   toolCalls?: ToolCall[];
   toolCallId?: string;
   songResults?: SongResult[];
+  /** 要先添加可视化才能做，回答下面给一个去添加的按钮 */
+  needsVisualPack?: boolean;
   status?: AgentMessageStatus;
   error?: string;
 }
@@ -71,6 +73,8 @@ export interface ToolExecutionResult {
   error?: string;
   songs?: Song[];
   songResults?: SongResult[];
+  /** 要先添加可视化才能做，回答下面给一个去添加的按钮 */
+  needsVisualPack?: boolean;
 }
 
 export type ToolExecutorFn = (

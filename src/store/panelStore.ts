@@ -55,7 +55,8 @@ export type PanelName =
   | "recordClock"
   | "shelf3D"
   | "accountCenter"
-  | "dataManager";
+  | "dataManager"
+  | "extensions";
 
 export const PANEL_NAMES: readonly PanelName[] = [
   "queue",
@@ -94,6 +95,7 @@ export const PANEL_NAMES: readonly PanelName[] = [
   "shelf3D",
   "accountCenter",
   "dataManager",
+  "extensions",
 ];
 
 /** 全屏面板：打开时会关闭全屏歌词（壳域，见文件头）。 */

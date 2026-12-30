@@ -1,9 +1,8 @@
 "use client";
 
 import { createElement, useSyncExternalStore } from "react";
-import { getStage, setStageSource, subscribeStage } from "@/lib/visualization/stageLoader";
-
-setStageSource(() => import("./VisualizationView").then((m) => m.VisualizationView));
+import { getStage, subscribeStage } from "@/lib/visualization/stageLoader";
+import "./stageSource";
 
 const nothing = () => null;
 

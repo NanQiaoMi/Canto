@@ -37,5 +37,12 @@ export function loadStage(): Promise<void> {
   return pending;
 }
 
+/** 不要了：从页面上拿掉，下次用到再装回来 */
+export function dropStage(): void {
+  if (!stage) return;
+  stage = null;
+  listeners.forEach((listener) => listener());
+}
+
 /** 指到入口就先下载，点下去不用等；没下载成也不吭声，真点的时候再说 */
 export const preloadStage = (): void => void loadStage().catch(() => undefined);

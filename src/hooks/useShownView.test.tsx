@@ -2,6 +2,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setStageSource } from "@/lib/visualization/stageLoader";
+import { visualPack } from "@/lib/visualization/visualPack";
 import { usePanelStore } from "@/store/panelStore";
 import { useToastStore } from "@/store/toastStore";
 import { useUiShellStore } from "@/store/uiShellStore";
@@ -31,6 +32,7 @@ describe("useShownView", () => {
     start.mockClear();
     skip.mockClear();
     vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    visualPack.set(true);
     Object.assign(document, { startViewTransition: start });
     usePanelStore.getState().closeAllPanels();
     useUiShellStore.setState({ currentView: "home", fullscreenSurface: "none" });
@@ -151,6 +153,37 @@ describe("useShownView", () => {
       await act(async () => shell().setCurrentView("visualization"));
       await flush();
       expect(source).toHaveBeenCalledTimes(2);
+    } finally {
+      setStageSource(null);
+    }
+  });
+
+  it("上次停在可视化、但没有这个包：回播放页，不去下载", async () => {
+    const source = vi.fn(() => new Promise<() => null>(() => undefined));
+    setStageSource(source);
+    visualPack.set(false);
+    try {
+      await act(async () => useUiShellStore.setState({ currentView: "visualization" }));
+      await flush();
+      expect(shell().currentView).toBe("player");
+      expect(host.textContent).toBe("player");
+      expect(source).not.toHaveBeenCalled();
+    } finally {
+      setStageSource(null);
+    }
+  });
+
+  it("挂上之前就已经恢复到可视化、但没有这个包：也回播放页", async () => {
+    const source = vi.fn(() => new Promise<() => null>(() => undefined));
+    setStageSource(source);
+    visualPack.set(false);
+    try {
+      await act(async () => root.unmount());
+      useUiShellStore.setState({ currentView: "visualization" });
+      root = createRoot(host);
+      await act(async () => root.render(<Probe />));
+      expect(host.textContent).toBe("player");
+      expect(source).not.toHaveBeenCalled();
     } finally {
       setStageSource(null);
     }

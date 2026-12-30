@@ -1,6 +1,7 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { visualPack } from "@/lib/visualization/visualPack";
 import { useAudioStore } from "@/store/audioStore";
 import { useFavoritesStore } from "@/store/favoritesStore";
 import { usePanelStore } from "@/store/panelStore";
@@ -48,6 +49,7 @@ describe("PlayerStage", () => {
   afterEach(async () => {
     await act(async () => root.unmount());
     host.remove();
+    visualPack.set(false);
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -68,6 +70,8 @@ describe("PlayerStage", () => {
     expect(button("歌曲故事")).toBeDefined();
     await click(button("歌词海报"));
     expect(usePanelStore.getState().panels.share).toBe(true);
+    expect(button("可视化")).toBeUndefined();
+    await act(async () => visualPack.set(true));
     await click(button("可视化"));
     expect(useUiShellStore.getState().currentView).toBe("visualization");
   });

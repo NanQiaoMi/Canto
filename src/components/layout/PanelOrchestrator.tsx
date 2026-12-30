@@ -101,6 +101,7 @@ const FACTORIES = {
     import("@/components/library/UnifiedDataManagerHub").then((m) => ({
       default: m.UnifiedDataManagerHub,
     })),
+  extensions: () => import("@/components/extensions/ExtensionsPanel"),
 };
 
 export { FACTORIES };
@@ -147,6 +148,7 @@ export const KEEPALIVE_CONFIG = {
   shelf3D: "always",
   accountCenter: "lru",
   dataManager: "never",
+  extensions: "lru",
 } as const satisfies Record<PanelName, PanelKeepAlive>;
 
 const PANEL_COMPONENTS = Object.fromEntries(
@@ -504,6 +506,12 @@ export function PanelOrchestrator() {
           onClose={() => closePanel("dataManager")}
           component={PANEL_COMPONENTS.dataManager}
           keepAlive={KEEPALIVE_CONFIG.dataManager}
+        />
+        <LazyPanel
+          name="extensions"
+          isOpen={panels.extensions}
+          onClose={() => closePanel("extensions")}
+          component={PANEL_COMPONENTS.extensions}
         />
       </>
     </PanelRetentionProvider>

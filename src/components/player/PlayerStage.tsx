@@ -17,6 +17,7 @@ import { useShownSong } from "@/hooks/useShownSong";
 import { useViewportSize } from "@/hooks/useViewportSize";
 import { describePlaybackError } from "@/lib/audio/describePlaybackError";
 import { preloadStage } from "@/lib/visualization/stageLoader";
+import { visualPack } from "@/lib/visualization/visualPack";
 import { useAudioStore } from "@/store/audioStore";
 import { useFavoritesStore } from "@/store/favoritesStore";
 import { useLyricSettingsStore } from "@/store/lyricSettingsStore";
@@ -62,6 +63,7 @@ export function PlayerStage() {
   const coverRef = useRef<HTMLSpanElement>(null);
   useCoverSwipe(coverRef, song?.id);
   const [showMore, setShowMore] = useState(false);
+  const hasVisuals = visualPack.use();
 
   const currentSize = (width < PHONE_WIDTH ? 28 : 34) * (lyricSize / DEFAULT_LYRIC_SIZE);
 
@@ -115,15 +117,17 @@ export function PlayerStage() {
             <button type="button" onClick={() => setFullscreenLyrics(true)} className="word-line">
               全屏歌词
             </button>
-            <button
-              type="button"
-              onPointerEnter={preloadStage}
-              onFocus={preloadStage}
-              onClick={() => setCurrentView("visualization")}
-              className="word-line"
-            >
-              可视化
-            </button>
+            {hasVisuals && (
+              <button
+                type="button"
+                onPointerEnter={preloadStage}
+                onFocus={preloadStage}
+                onClick={() => setCurrentView("visualization")}
+                className="word-line"
+              >
+                可视化
+              </button>
+            )}
             <button type="button" onClick={() => openPanel("eq")} className="word-line">
               均衡器
             </button>

@@ -22,10 +22,17 @@ export const matchesSetting = (keyword: string, text: string): boolean => {
     .every((word) => haystack.includes(word));
 };
 
-/** 设置页以外的面板里有哪些对得上；shown 是设置页自己已经列出来的 */
-export function searchElsewhere(keyword: string, shown: ReadonlySet<string>): Result[] {
+/** 设置页以外的面板里有哪些对得上；没添加可视化就不列它的设置；shown 是设置页自己已经列出来的 */
+export function searchElsewhere(
+  keyword: string,
+  hasVisuals: boolean,
+  shown: ReadonlySet<string>
+): Result[] {
   if (!keyword) return [];
-  const settings = SETTING_PLACES.flatMap(({ sheet, where, target, items }) =>
+  const places = SETTING_PLACES.filter(
+    ({ target }) => hasVisuals || !("panel" in target && target.panel === "visualSettings")
+  );
+  const settings = places.flatMap(({ sheet, where, target, items }) =>
     items
       .filter(([label, keywords]) => matchesSetting(keyword, `${label} ${where} ${keywords}`))
       .map(([label]) => ({

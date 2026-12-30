@@ -402,6 +402,7 @@ export async function runAgentConversation({
   const maxIterations = 5;
   let supportsTools = true;
   let accumulatedSongResults: SongResult[] = [];
+  let needsVisualPack = false;
 
   for (let iteration = 0; iteration < maxIterations; iteration++) {
     if (abortSignal?.aborted) {
@@ -605,6 +606,8 @@ export async function runAgentConversation({
 
         const toolResult = await executeTool(toolName, parsedArgs, { abortSignal });
 
+        if (toolResult.needsVisualPack) needsVisualPack = true;
+
         let songResults: SongResult[] | undefined = toolResult.songResults;
         if (!songResults && toolResult.songs && toolResult.songs.length > 0) {
           songResults = toolResult.songs.map((s) => ({
@@ -649,6 +652,8 @@ export async function runAgentConversation({
     let finalContent = sanitizedContent.trim();
     if (!finalContent && accumulatedSongResults.length > 0) {
       finalContent = `为你找到了《**${accumulatedSongResults[0].song.title}**》等 ${accumulatedSongResults.length} 首契合氛围的曲目 🎵，可以直接在下方列表中点击播放：`;
+    } else if (!finalContent && needsVisualPack) {
+      finalContent = "换画面要先添加可视化。";
     } else if (!finalContent && iteration > 0) {
       finalContent = `已为你完成操作。`;
     }
@@ -659,6 +664,7 @@ export async function runAgentConversation({
       content: finalContent,
       timestamp: Date.now(),
       songResults: accumulatedSongResults.length > 0 ? accumulatedSongResults : undefined,
+      ...(needsVisualPack && { needsVisualPack }),
       status: "done",
     };
 

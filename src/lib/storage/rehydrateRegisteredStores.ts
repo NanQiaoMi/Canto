@@ -1,4 +1,5 @@
 import { PLAYLISTS_KEY, PLAYLISTS_RESTORED } from "@/lib/library/savedPlaylists";
+import { readVisualPack } from "@/lib/visualization/visualPack";
 
 export type RehydrateHandle = () => void | Promise<void>;
 
@@ -151,5 +152,7 @@ export async function rehydrateRegisteredStores(
     }
   }
 
+  // 备份里带着可视化的设置，而这里没选过要不要，就当已经添加
+  readVisualPack();
   return result;
 }

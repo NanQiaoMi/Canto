@@ -5,6 +5,7 @@ import { EmptyNote } from "@/components/paper/EmptyArt";
 import { BarSlider, SideSheet, SwitchRow, Word, sheetStyles } from "@/components/paper/SideSheet";
 import { useDayNight } from "@/hooks/useDayNight";
 import { pauseWhenAway, setPauseWhenAway } from "@/lib/playback/pauseWhenAway";
+import { visualPack } from "@/lib/visualization/visualPack";
 import { showToast } from "@/store/actions/uiActions";
 import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -80,6 +81,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const { isNight, toggle: toggleDayNight } = useDayNight();
   const [search, setSearch] = useState("");
   const pausesWhenAway = pauseWhenAway.use();
+  const hasVisuals = visualPack.use();
 
   const effect = (
     label: string,
@@ -238,9 +240,13 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           ),
         },
         link("歌词样式", "字体、排版和动效", "lyrics 显示", panel("lyricSettings")),
-        link("全屏可视化", "跟着音乐动的画面", "visual 舞台", () =>
-          setCurrentView("visualization")
-        ),
+        ...(hasVisuals
+          ? [
+              link("全屏可视化", "跟着音乐动的画面", "visual 舞台", () =>
+                setCurrentView("visualization")
+              ),
+            ]
+          : []),
         link("唱片架", "把歌单当唱片一张张抽出来看", "3d shelf 歌单", panel("shelf3D")),
         link("隔空手势", "用摄像头切歌、调音量", "gesture hand 交互", panel("gestureSettings")),
         link("键盘快捷键", "查看和修改", "keyboard shortcut 交互", panel("keyboardShortcuts")),
@@ -261,6 +267,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     .filter((group) => group.settings.length > 0);
   const elsewhere = searchElsewhere(
     keyword,
+    hasVisuals,
     new Set(shown.flatMap((group) => group.settings.map((item) => item.label)))
   );
 

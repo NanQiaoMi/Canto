@@ -2,6 +2,8 @@
 
 import React from "react";
 import { Word } from "@/components/paper/SideSheet";
+import { visualPack } from "@/lib/visualization/visualPack";
+import { usePanelStore } from "@/store/panelStore";
 import type { AgentMessage, SongResult } from "@/types/aiAgent";
 import type { Song } from "@/types/song";
 import { AIMarkdownRenderer } from "./AIMarkdownRenderer";
@@ -48,6 +50,18 @@ function Results({
         />
       ))}
     </section>
+  );
+}
+
+/** 换画面要先有可视化；已经添加了就不再显示 */
+function AddVisualsWord() {
+  const hasVisuals = visualPack.use();
+  const openPanel = usePanelStore((state) => state.openPanel);
+  if (hasVisuals) return null;
+  return (
+    <div className="mt-2">
+      <Word onClick={() => openPanel("extensions")}>去添加可视化</Word>
+    </div>
   );
 }
 
@@ -98,6 +112,7 @@ export const AgentMessageItem: React.FC<AgentMessageItemProps> = React.memo(
             </div>
           </div>
         )}
+        {message.needsVisualPack && <AddVisualsWord />}
         {results && <Results results={results} {...actions} />}
       </div>
     );

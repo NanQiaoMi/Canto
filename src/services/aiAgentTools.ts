@@ -5,6 +5,7 @@ import { createPlaybackCommands } from "@/domain/playback/playbackCommands";
 import { defaultPlaybackPorts, type PlaybackPorts } from "@/domain/playback/ports";
 import type { LoopMode } from "@/store/playerStore";
 import { EFFECTS, effectName, isEffect } from "@/lib/visualization/effects";
+import { visualPack } from "@/lib/visualization/visualPack";
 import {
   addFavoriteSong,
   appendSongToQueue,
@@ -735,6 +736,15 @@ export async function executeTool(
       }
 
       case "switch_visualizer": {
+        if (!visualPack.get()) {
+          return {
+            success: false,
+            message:
+              "没有换成：可视化还没添加。告诉用户先在「发现」的「拓展」里添加，这条回答下面有去添加的按钮",
+            error: "Visual pack not added",
+            needsVisualPack: true,
+          };
+        }
         const rawEffect = typeof args.effect === "string" ? args.effect : "";
         if (!rawEffect) {
           return {
