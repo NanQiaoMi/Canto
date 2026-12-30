@@ -35,3 +35,4 @@
 
 [Editorial refinement implementation and evidence](2026-10-20-handwritten-mv-editorial-refinement.md): implementation and browser/static verification complete; local integration receipts are recorded in the plan. [Latest visual design](../specs/2026-10-19-handwritten-lyric-mv-design.md) includes the v4 update. Device/fullscreen/audio-output acceptance remains separate.
 | 2026-12-29 | [唱片架展台和日常细节](./2026-12-29-canto-shelf-stage.md) | 已完成 | 六步都已做完。 |
+| 2026-12-30 | [可视化拓展包、性能和剩下的细节](./2026-12-30-canto-visual-pack-and-speed.md) | 待确认 | 六步；先量后改，画面效果不变。 |

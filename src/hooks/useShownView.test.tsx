@@ -1,7 +1,9 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setStageSource } from "@/lib/visualization/stageLoader";
 import { usePanelStore } from "@/store/panelStore";
+import { useToastStore } from "@/store/toastStore";
 import { useUiShellStore } from "@/store/uiShellStore";
 import { useShownView, useViewTravel } from "./useShownView";
 
@@ -116,6 +118,42 @@ describe("useShownView", () => {
     expect(probe.dataset.arriving).toBe("true");
     await act(async () => finish());
     expect(probe.dataset.arriving).toBe("false");
+  });
+
+  it("可视化还没下载时画面停在原处，下载好再进；下载不成回到原来那页并说明", async () => {
+    let done: (stage: () => null) => void = () => undefined;
+    let fail: () => void = () => undefined;
+    const source = vi.fn(
+      () =>
+        new Promise<() => null>((resolve, reject) => {
+          done = resolve;
+          fail = () => reject(new Error("offline"));
+        })
+    );
+    setStageSource(source);
+    try {
+      await act(async () => shell().setCurrentView("visualization"));
+      await act(async () => shell().setIsNavMenuOpen(true));
+      expect(host.textContent).toBe("home");
+      expect(start).not.toHaveBeenCalled();
+      await act(async () => fail());
+      expect(shell().currentView).toBe("home");
+      expect(useToastStore.getState().toasts.at(-1)?.message).toContain("没下载下来");
+
+      await act(async () => shell().setCurrentView("visualization"));
+      expect(source).toHaveBeenCalledTimes(2);
+      await act(async () => done(() => null));
+      await flush();
+      expect(host.textContent).toBe("visualization");
+
+      await act(async () => shell().setCurrentView("home"));
+      await flush();
+      await act(async () => shell().setCurrentView("visualization"));
+      await flush();
+      expect(source).toHaveBeenCalledTimes(2);
+    } finally {
+      setStageSource(null);
+    }
   });
 
   it("开着面板、减少动态效果时直接换", async () => {

@@ -6,7 +6,9 @@ import {
   whenScreenSettled,
 } from "@/lib/theme/screenChange";
 import { markField, markIris } from "@/lib/theme/screenMarks";
+import { isStageReady, loadStage } from "@/lib/visualization/stageLoader";
 import { getUiShellSnapshot, isAnyPanelOpen } from "@/store/actions/shellActions";
+import { showToast } from "@/store/actions/uiActions";
 import { useUiShellStore, type ViewType } from "@/store/uiShellStore";
 
 /**
@@ -63,13 +65,37 @@ export function useShownView(): ShownView {
 
 const isStage = ({ view }: ShownView) => view === "home" || view === "player";
 
+/** 等这么久还没下载好，就说一声正在下载 */
+const STAGE_NOTE_MS = 600;
+let isFetching = false;
+
+/** 可视化还没下载：画面先停在原处，下载好再走；下载不成就回到原来那页 */
+function fetchStage(onReady: () => void): void {
+  if (isFetching) return;
+  isFetching = true;
+  const note = setTimeout(() => showToast("正在下载可视化的画面"), STAGE_NOTE_MS);
+  loadStage()
+    .finally(() => {
+      isFetching = false;
+      clearTimeout(note);
+    })
+    .then(onReady, () => {
+      if (live().view !== "visualization") return;
+      getUiShellSnapshot().setCurrentView(shown && isStage(shown) ? shown.view : "player");
+      showToast("可视化的画面没下载下来，请检查网络后再点一次", "error");
+    });
+}
+
 /** 首页、播放页、全屏歌词之间搬家；进出可视化收成圆；其余直接换。只在主页面挂一次。 */
 export function useViewTravel(): void {
   useEffect(() => {
-    setShown(live());
-    const unsubscribe = useUiShellStore.subscribe(() => {
+    const follow = () => {
       const next = live();
       if (!shown || isSame(shown, next)) return;
+      if (next.view === "visualization" && !isStageReady()) {
+        fetchStage(follow);
+        return;
+      }
       const stages = Number(isStage(shown)) + Number(isStage(next));
       const views = [shown.view, next.view];
       if (stages === 0 || !canAnimate() || isAnyPanelOpen()) {
@@ -97,7 +123,11 @@ export function useViewTravel(): void {
         finishScreenChange();
         setShown(next);
       }
-    });
+    };
+    setShown(live());
+    // 一打开就停在可视化：没有旧画面可留，直接下载
+    if (live().view === "visualization" && !isStageReady()) fetchStage(() => undefined);
+    const unsubscribe = useUiShellStore.subscribe(follow);
     return () => {
       unsubscribe();
       setShown(null);

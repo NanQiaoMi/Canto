@@ -17,16 +17,13 @@ import { TopBar } from "@/components/paper/TopBar";
 import { Apple3DQueueDrawer } from "@/components/player/Apple3DQueueDrawer";
 import { PanelOrchestrator } from "@/components/layout/PanelOrchestrator";
 import { LibraryLoadErrorBanner } from "@/components/library/LibraryLoadErrorBanner";
+import { StageSlot } from "@/components/visualization/StageSlot";
 import { VisualTokens } from "@/components/layout/VisualTokens";
 import { PanelErrorBoundary } from "@/components/shared/PanelErrorBoundary";
 
 // Heavy Views (Lazy Loaded)
 const PlayerView = dynamic(
   () => import("@/components/layout/PlayerView").then((m) => m.PlayerView),
-  { ssr: false }
-);
-const VisualizationView = dynamic(
-  () => import("@/components/visualization/VisualizationView").then((m) => m.VisualizationView),
   { ssr: false }
 );
 
@@ -103,10 +100,10 @@ export default function Home() {
       {view === "player" && <PlayBar />}
 
       {/* ─── Global Visualization & HUD ───────────────────────────── */}
-      {/* 常驻挂载，由 VisualizationView 内部用透明度 / 可见性切换。
+      {/* 第一次用到时才下载；之后常驻挂载，由 VisualizationView 内部用透明度 / 可见性切换。
           条件挂载会让每次切入都整块重建画布、粒子与特效初始化，切换时必然卡一下。 */}
       <PanelErrorBoundary panelName="3D Visualization Engine">
-        <VisualizationView />
+        <StageSlot />
       </PanelErrorBoundary>
       <DesktopLyrics />
       <MusicLibrarySyncProvider />

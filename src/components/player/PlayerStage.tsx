@@ -16,6 +16,7 @@ import { useLoopMode } from "@/hooks/useLoopMode";
 import { useShownSong } from "@/hooks/useShownSong";
 import { useViewportSize } from "@/hooks/useViewportSize";
 import { describePlaybackError } from "@/lib/audio/describePlaybackError";
+import { preloadStage } from "@/lib/visualization/stageLoader";
 import { useAudioStore } from "@/store/audioStore";
 import { useFavoritesStore } from "@/store/favoritesStore";
 import { useLyricSettingsStore } from "@/store/lyricSettingsStore";
@@ -116,6 +117,8 @@ export function PlayerStage() {
             </button>
             <button
               type="button"
+              onPointerEnter={preloadStage}
+              onFocus={preloadStage}
               onClick={() => setCurrentView("visualization")}
               className="word-line"
             >

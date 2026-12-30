@@ -16,8 +16,7 @@ import { runDueBackup } from "@/store/actions/backupActions";
 import { watchLibrary } from "@/store/actions/libraryHealthActions";
 import { compactExistingStorage } from "@/lib/storage/safeStorage";
 
-import { GestureController } from "@/components/interaction/GestureController";
-import { GestureFeedback } from "@/components/interaction/GestureFeedback";
+import { GestureHost } from "@/components/interaction/GestureHost";
 import { TopEdgeSearchTrigger } from "@/components/layout/TopEdgeSearchTrigger";
 import { CantoSplashScreen } from "@/components/layout/splash/CantoSplashScreen";
 import { PanelErrorBoundary } from "@/components/shared/PanelErrorBoundary";
@@ -81,8 +80,7 @@ export function GlobalClientComponents() {
       <PanelErrorBoundary panelName="Song Menu" silent>
         <SongMenu />
       </PanelErrorBoundary>
-      <GestureController />
-      <GestureFeedback />
+      <GestureHost />
       {/* 全局唯一音源管理宿主：开合由 sourceConfigStore.isManagementModalOpen 守护。 */}
       <div data-global-host="source-modal">
         <SourceManagementModal />
