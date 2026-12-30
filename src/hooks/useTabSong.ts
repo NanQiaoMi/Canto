@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import { usePathname } from "next/navigation";
 import { engraveDisc, type DiscSong } from "@/services/discEngraver";
 import { usePlayerStore } from "@/store/playerStore";
@@ -36,7 +37,7 @@ export function useTabSong() {
 
   useEffect(() => {
     if (!title) return;
-    const text = artist ? `${title}，${artist.replace(/;/g, "、")}` : title;
+    const text = artist ? `${title}，${formatArtist(artist)}` : title;
     let original = document.title;
     const apply = () => {
       if (document.title === text) return;

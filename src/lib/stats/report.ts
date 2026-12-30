@@ -1,4 +1,5 @@
 import { MOOD_AREAS, areaAt, type MoodArea, type Spot } from "@/lib/emotion/moodMap";
+import { formatArtist } from "@/lib/library/artistName";
 import { readStreak } from "@/lib/stats/listeningStreak";
 import {
   isKnownName,
@@ -110,7 +111,7 @@ const sum = (values: number[]) => values.reduce((total, value) => total + value,
 function countArtists(rows: { artist: string; playCount: number }[]) {
   const plays = new Map<string, number>();
   for (const { artist, playCount } of rows) {
-    const names = new Set(artist.split(/[;；]/).map((name) => name.trim()));
+    const names = new Set(artist.split(/[;；、]/).map((name) => name.trim()));
     for (const name of names) {
       if (isKnownName(name)) plays.set(name, (plays.get(name) ?? 0) + playCount);
     }
@@ -207,7 +208,7 @@ export function reportText(report: ListeningReport): string {
     songs.length > 0 && "放得最多的歌",
     ...songs.map(
       ({ song, plays }, index) =>
-        `${index + 1}. ${song.title}，${(song.artist || "未知歌手").replace(/;/g, "、")}，${plays} 次`
+        `${index + 1}. ${song.title}，${formatArtist(song.artist)}，${plays} 次`
     ),
     artists.length > 0 && "",
     artists.length > 0 && `放得最多的歌手：${artists.map(({ name }) => name).join("、")}`,

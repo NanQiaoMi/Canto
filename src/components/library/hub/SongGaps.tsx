@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useMemo, useState } from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import { AskFirst } from "@/components/paper/AskFirst";
 import { SwitchRow, Word } from "@/components/paper/SideSheet";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
@@ -57,7 +58,7 @@ function GapList({ issues, byId, onEdit }: GapListProps) {
             </span>
             <div>
               <b title={title}>{title}</b>
-              <p>{song.artist || "没有歌手"}</p>
+              <p>{song.artist ? formatArtist(song.artist) : "没有歌手"}</p>
             </div>
             <span className={styles.words}>
               {type !== "missing_file" && (

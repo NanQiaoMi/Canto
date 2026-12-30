@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import { Play, Plus, Search, Shuffle, X } from "lucide-react";
 import { Waiting } from "@/components/paper/Waiting";
 import { HeartMark } from "@/components/paper/HeartMark";
@@ -158,7 +159,11 @@ export function Shelf3DTrackPanel({
                         : "hover:bg-fg/[0.06]"
                     }`}
                     title={song.title}
-                    subtitle={isCurrent && isPlaying ? `正在播放，${song.artist}` : song.artist}
+                    subtitle={
+                      isCurrent && isPlaying
+                        ? `正在播放，${formatArtist(song.artist)}`
+                        : formatArtist(song.artist)
+                    }
                     active={isCurrent}
                     onClick={() => onPlay(songs, song)}
                     leading={

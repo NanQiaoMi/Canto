@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import { useShallow } from "zustand/react/shallow";
 import { sheetStyles } from "@/components/paper/SideSheet";
 import { useBilingualLyricParser } from "@/hooks/useBilingualLyricParser";
@@ -53,7 +54,11 @@ function useLyricLines(): LyricLines {
   );
   const index = usePlaybackClock((state) => Math.max(0, getCurrentLyricIndex(state.currentTime)));
   const line = lyrics.merged[index];
-  if (!line) return { current: song?.title || "放一首歌，这里换成它的歌词", next: song?.artist };
+  if (!line)
+    return {
+      current: song?.title || "放一首歌，这里换成它的歌词",
+      next: song ? formatArtist(song.artist) : undefined,
+    };
   return {
     // 间奏那几秒是空行，用歌名顶上
     current: line.original || song?.title || "",

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import { songMenuProps } from "@/lib/songMenu/songMenu";
 import { SleeveFront } from "./Sleeve";
 import { spineLook, spineWidth, type ShelfRecordItem } from "./shelfSections";
@@ -64,7 +65,7 @@ export function ShelfRecord({
   }, [isOut]);
 
   const width = spineWidth(item);
-  const count = item.song ? item.song.artist : `${item.count} 首`;
+  const count = item.song ? formatArtist(item.song.artist) : `${item.count} 首`;
   return (
     <div
       ref={ref}

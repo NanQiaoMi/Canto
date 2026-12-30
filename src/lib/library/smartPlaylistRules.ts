@@ -1,3 +1,4 @@
+import { isOldTimeRule } from "@/lib/smart-playlist/ruleEngine";
 import type { SmartPlaylistRule } from "@/store/smartPlaylistStore";
 
 export type SmartPlaylistRuleField = SmartPlaylistRule["field"];
@@ -37,7 +38,7 @@ export const DEFAULT_SMART_PLAYLIST_RULE_DRAFT: SmartPlaylistRuleDraft = {
   value: "",
 };
 
-function isNumericField(field: SmartPlaylistRuleField): boolean {
+export function isNumericField(field: SmartPlaylistRuleField): boolean {
   return field === "duration" || field === "playCount" || field === "addedTime";
 }
 
@@ -46,6 +47,7 @@ export function canUseSmartPlaylistOperator(
   operator: SmartPlaylistRuleOperator
 ): boolean {
   if (field === "emotion") return operator === "inQuadrant";
+  if (field === "addedTime") return operator === "lessThan" || operator === "greaterThan";
   if (isNumericField(field)) {
     return (
       operator === "equals" ||
@@ -69,6 +71,7 @@ export function normalizeSmartPlaylistOperator(
 ): SmartPlaylistRuleOperator {
   if (canUseSmartPlaylistOperator(field, operator)) return operator;
   if (field === "emotion") return "inQuadrant";
+  if (field === "addedTime") return "lessThan";
   if (isNumericField(field)) return "greaterThan";
   return "contains";
 }
@@ -86,7 +89,31 @@ export function getSmartPlaylistOperatorOptions(
 ): SmartPlaylistRuleOption<SmartPlaylistRuleOperator>[] {
   return SMART_PLAYLIST_OPERATOR_OPTIONS.filter((operator) =>
     canUseSmartPlaylistOperator(field, operator.value)
-  );
+  ).map((operator) => ({ ...operator, label: operatorLabel(field, operator.value) }));
+}
+
+/** 时间说「最近」「早于」，别的说「大于」「小于」 */
+function operatorLabel(field: SmartPlaylistRuleField, operator: SmartPlaylistRuleOperator): string {
+  if (field === "addedTime" && operator === "lessThan") return "最近";
+  if (field === "addedTime" && operator === "greaterThan") return "早于";
+  return SMART_PLAYLIST_OPERATOR_OPTIONS.find(({ value }) => value === operator)?.label ?? operator;
+}
+
+/** 一条规则怎么念：前半句是比什么，后半句是比的那个数 */
+export function describeSmartPlaylistRule({
+  field,
+  operator,
+  value,
+}: SmartPlaylistRuleDraft): [what: string, value: string] {
+  const name =
+    SMART_PLAYLIST_FIELD_OPTIONS.find((option) => option.value === field)?.label ?? field;
+  if (field !== "addedTime") return [`${name} ${operatorLabel(field, operator)}`, String(value)];
+  if (isOldTimeRule(Number(value))) {
+    const how = operator === "greaterThan" ? "晚于" : operator === "lessThan" ? "早于" : "";
+    return [`${name} ${how}`.trim(), new Date(Number(value)).toLocaleDateString("zh-CN")];
+  }
+  const when = operator === "greaterThan" ? `${value} 天前` : `${value} 天`;
+  return [`${name} ${operatorLabel(field, operator)}`, when];
 }
 
 export function buildSmartPlaylistRule(

@@ -1,4 +1,5 @@
 import React from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import { EngravedDisc } from "@/components/paper/EngravedDisc";
 import { songMenuProps } from "@/lib/songMenu/songMenu";
 import type { Song } from "@/types/song";
@@ -23,13 +24,13 @@ export function RecordWall({ songs, currentSongId, onPlay }: RecordWallProps) {
             data-row-main
             aria-label={`播放 ${song.title}`}
             aria-current={song.id === currentSongId ? "true" : undefined}
-            title={`${song.title} - ${song.artist}`}
+            title={`${song.title}，${formatArtist(song.artist)}`}
             onClick={() => onPlay(index)}
             className={styles.record}
           >
             <EngravedDisc song={song} lazy className={styles.disc} />
             <span className={styles.name}>{song.title}</span>
-            <span className={styles.who}>{song.artist.replace(/;/g, "、")}</span>
+            <span className={styles.who}>{formatArtist(song.artist)}</span>
           </button>
         </li>
       ))}

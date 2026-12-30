@@ -41,6 +41,30 @@ describe("SharePanel", () => {
     expect(html).toContain("First line");
   });
 
+  it("关掉再开还是上次选的样子；带几句进来不算自己调的", async () => {
+    localStorage.clear();
+    const { SharePanel } = await import("./SharePanel");
+    const select = (host: HTMLElement) =>
+      host.querySelector<HTMLSelectElement>("select[aria-label=对齐]")!;
+    const open = async (then?: (host: HTMLElement) => void) => {
+      const host = document.createElement("div");
+      const root = createRoot(host);
+      await act(async () => root.render(<SharePanel isOpen={true} onClose={() => undefined} />));
+      if (then) await act(async () => then(host));
+      const picked = select(host).value;
+      await act(async () => root.unmount());
+      return picked;
+    };
+    expect(await open()).toBe("left");
+    expect(localStorage.getItem("canto_poster_look")).toBeNull();
+    await open((host) => {
+      select(host).value = "right";
+      select(host).dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(await open()).toBe("right");
+    localStorage.clear();
+  });
+
   it("从全屏歌词带来的几句直接选上；别的歌的不要", async () => {
     const { SharePanel } = await import("./SharePanel");
     const { posterLines } = await import("@/lib/lyrics/pickedLines");

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import { Word } from "@/components/paper/SideSheet";
 import { getSearchSourceLabel } from "@/components/search/SearchResultsList";
 import { useGradualCount } from "@/hooks/useGradualCount";
@@ -93,7 +94,7 @@ export function OnlineSongList({ songs, children, noteOf, onSearchArtist }: Onli
       items.push({
         label: "复制歌名和歌手",
         run: () => {
-          navigator.clipboard.writeText(`${song.title} - ${song.artist}`).then(
+          navigator.clipboard.writeText(`${song.title} - ${formatArtist(song.artist)}`).then(
             () => showToast("复制好了", "success"),
             () => showToast("没复制成，再试一次", "error")
           );

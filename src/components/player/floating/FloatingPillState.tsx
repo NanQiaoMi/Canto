@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useState, useEffect } from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import Image from "next/image";
 import { motion } from "framer-motion";
 import { usePlayerStore } from "@/store/playerStore";
@@ -181,7 +182,7 @@ export const FloatingPillState: React.FC<FloatingPillStateProps> = ({
 
           {/* Artist */}
           <p className="text-[#98989d] text-[12px] font-normal tracking-[-0.01em] truncate leading-tight mt-0.5">
-            {(currentSong.artist || "未知歌手").replace(/;/g, ", ")}
+            {formatArtist(currentSong.artist)}
           </p>
         </div>
 

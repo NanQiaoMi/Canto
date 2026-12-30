@@ -20,10 +20,11 @@ import { toast } from "@/components/shared/GlassToast";
 import {
   buildSmartPlaylistRule,
   DEFAULT_SMART_PLAYLIST_RULE_DRAFT,
+  describeSmartPlaylistRule,
   getSmartPlaylistOperatorOptions,
+  isNumericField,
   normalizeSmartPlaylistOperator,
   SMART_PLAYLIST_FIELD_OPTIONS,
-  SMART_PLAYLIST_OPERATOR_OPTIONS,
 } from "@/lib/library/smartPlaylistRules";
 import { peekListeningHistory } from "@/lib/stats/listeningHistory";
 import { evaluateSmartPlaylistRules } from "@/lib/smart-playlist/ruleEngine";
@@ -277,8 +278,17 @@ function CustomRulesTab({
     setDraftRule((current) => ({
       ...current,
       field,
-      operator: normalizeSmartPlaylistOperator(field, current.operator),
-      value: field === "emotion" ? "Q1" : current.field === "emotion" ? "" : current.value,
+      // 换到添加时间先给「最近」；字和数字不能互相留着用
+      operator:
+        field === "addedTime"
+          ? "lessThan"
+          : normalizeSmartPlaylistOperator(field, current.operator),
+      value:
+        field === "emotion"
+          ? "Q1"
+          : isNumericField(field) || isNumericField(current.field) || current.field === "emotion"
+            ? ""
+            : current.value,
     }));
   };
 
@@ -289,6 +299,10 @@ function CustomRulesTab({
     }
     if (draftRule.value === "") {
       toast.warning("条件还没填完");
+      return;
+    }
+    if (isNumericField(draftRule.field) && !(Number(draftRule.value) >= 0)) {
+      toast.warning("这一项要填数字");
       return;
     }
     addRule(selectedPlaylist.id, buildSmartPlaylistRule(nextRuleId(), draftRule));
@@ -367,12 +381,11 @@ function CustomRulesTab({
           {selectedPlaylist.rules.map((rule) => (
             <div key={rule.id} className={`${sheetStyles.row} !min-h-[52px] justify-between`}>
               <span className="min-w-0 truncate">
-                {optionLabel(SMART_PLAYLIST_FIELD_OPTIONS, rule.field)}{" "}
-                {optionLabel(SMART_PLAYLIST_OPERATOR_OPTIONS, rule.operator)}{" "}
+                {describeSmartPlaylistRule(rule)[0]}{" "}
                 <b>
                   {rule.field === "emotion"
                     ? optionLabel(EMOTION_OPTIONS, String(rule.value))
-                    : String(rule.value)}
+                    : describeSmartPlaylistRule(rule)[1]}
                 </b>
               </span>
               <Word onClick={() => deleteRule(selectedPlaylist.id, rule.id)}>去掉</Word>
@@ -432,7 +445,14 @@ function CustomRulesTab({
                   setDraftRule((current) => ({ ...current, value: event.target.value }))
                 }
                 aria-label="和什么比"
-                placeholder="填一个词或数字"
+                inputMode={isNumericField(draftRule.field) ? "numeric" : undefined}
+                placeholder={
+                  draftRule.field === "addedTime"
+                    ? "几天，比如 30"
+                    : isNumericField(draftRule.field)
+                      ? "填数字"
+                      : "填一个词"
+                }
                 className={sheetStyles.box}
               />
             )}

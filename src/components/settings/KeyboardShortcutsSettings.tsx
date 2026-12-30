@@ -167,7 +167,7 @@ export const KeyboardShortcutsSettings: React.FC = () => {
                   >
                     <div className={sheetStyles.text}>
                       <b className={sheetStyles.name}>{binding.label}</b>
-                      {binding.description !== binding.label && (
+                      {binding.description && (
                         <span className={sheetStyles.note}>{binding.description}</span>
                       )}
                     </div>

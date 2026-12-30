@@ -1,4 +1,5 @@
 import { relayedCover } from "@/lib/media/coverRelay";
+import { formatArtist } from "@/lib/library/artistName";
 import { sideText, songSeconds, type TapeSide } from "@/lib/library/mixtape";
 import { dayText } from "@/lib/stats/report";
 import { formatTime } from "@/utils/formatTime";
@@ -182,7 +183,7 @@ function layoutSide(
     // 歌名旁边还有地方才写歌手
     if (song.artist && room - used > 110)
       text(
-        song.artist.replace(/;/g, "、"),
+        formatArtist(song.artist),
         { x: cx + 60 + used + 18, y: baseline, width: room - used - 18 },
         [26, 400, SOFT]
       );

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import { Search } from "lucide-react";
 import { AskFirst } from "@/components/paper/AskFirst";
 import { EmptyNote } from "@/components/paper/EmptyArt";
@@ -82,7 +83,7 @@ function Task({ task }: { task: DownloadTask }) {
       <div>
         <b title={song.title}>{song.title}</b>
         <p>
-          {song.artist}，{stateOf(task)}
+          {formatArtist(song.artist)}，{stateOf(task)}
         </p>
       </div>
       <span className={styles.words}>

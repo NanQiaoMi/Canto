@@ -66,8 +66,7 @@ describe("SongMenu", () => {
       "下一首放",
       "加到最后",
       "加进歌单",
-      "看歌手甲",
-      "看歌手乙",
+      "看歌手2 位",
     ]);
     expect(document.activeElement).toBe(items()[0]);
     await pick("下一首放");
@@ -80,7 +79,9 @@ describe("SongMenu", () => {
 
   it("看歌手打开这位歌手的那一页，从那里再去网上找", async () => {
     await open();
-    await pick("看歌手乙");
+    await pick("看歌手2 位");
+    expect(items().map((item) => item.textContent)).toEqual(["返回", "甲", "乙"]);
+    await pick("乙");
     expect(shownArtist.get()).toBe("乙");
     expect(usePanelStore.getState().panels.artist).toBe(true);
     await act(async () => searchArtist("乙"));

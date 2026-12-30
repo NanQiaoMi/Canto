@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import { Search } from "lucide-react";
 import { EmptyNote } from "@/components/paper/EmptyArt";
 import { sheetStyles, Word } from "@/components/paper/SideSheet";
@@ -62,7 +63,7 @@ function topArtists(songs: Song[]): string {
     .filter(([, count]) => count > 1)
     .sort((a, b) => b[1] - a[1])
     .slice(0, TOP_ARTISTS)
-    .map(([artist, count]) => `${artist} ${count} 首`)
+    .map(([artist, count]) => `${formatArtist(artist)} ${count} 首`)
     .join("，");
 }
 

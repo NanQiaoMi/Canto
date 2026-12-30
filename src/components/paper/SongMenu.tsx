@@ -16,14 +16,13 @@ import styles from "./SongMenu.module.css";
 
 /** 离屏幕边最少留这么多 */
 const MARGIN = 8;
-const ARTISTS_MAX = 4;
 
 const close = () => songMenu.set(null);
 
 const artistsOf = (artist?: string) =>
-  [...new Set((artist ?? "").split(/[;、]/).map((name) => name.trim()))]
-    .filter((name) => name && name !== "未知歌手" && name !== "未知艺术家")
-    .slice(0, ARTISTS_MAX);
+  [...new Set((artist ?? "").split(/[;；、]/).map((name) => name.trim()))].filter(
+    (name) => name && name !== "未知歌手" && name !== "未知艺术家"
+  );
 
 function Item({
   label,
@@ -101,7 +100,8 @@ function Playlists({ request, onBack }: { request: SongMenuRequest; onBack: () =
 function Menu({ request }: { request: SongMenuRequest }) {
   const { song, x, y, options } = request;
   const ref = useRef<HTMLDivElement>(null);
-  const [isPicking, setIsPicking] = useState(false);
+  /** 进到了哪一层：选歌单，或选是哪位歌手 */
+  const [picking, setPicking] = useState<"playlist" | "artist" | null>(null);
 
   // 从点的地方往右下展开，放不下就往回收
   useLayoutEffect(() => {
@@ -112,7 +112,7 @@ function Menu({ request }: { request: SongMenuRequest }) {
     menu.style.left = `${fit(x, menu.offsetWidth, window.innerWidth)}px`;
     menu.style.top = `${fit(y, menu.offsetHeight, window.innerHeight)}px`;
     menu.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
-  }, [x, y, isPicking]);
+  }, [x, y, picking]);
 
   useEffect(() => {
     window.addEventListener("resize", close);
@@ -124,7 +124,7 @@ function Menu({ request }: { request: SongMenuRequest }) {
     event.stopPropagation();
     if (event.key === "Tab") {
       event.preventDefault();
-      if (!isPicking) return close();
+      if (!picking) return close();
     }
     const stops = [
       ...ref.current!.querySelectorAll<HTMLElement>('[role="menuitem"], input, [type="submit"]'),
@@ -140,7 +140,7 @@ function Menu({ request }: { request: SongMenuRequest }) {
     else if (isTyping) return;
     else if (event.key === "Home") go(0);
     else if (event.key === "End") go(stops.length - 1);
-    else if (event.key === "ArrowLeft" && isPicking) setIsPicking(false);
+    else if (event.key === "ArrowLeft" && picking) setPicking(null);
   };
 
   const { before = [], after = [], playNext, playLast } = options;
@@ -171,10 +171,25 @@ function Menu({ request }: { request: SongMenuRequest }) {
       >
         <p className={styles.song}>
           <b>{song.title}</b>
-          <span>{isPicking ? "加进哪张歌单" : formatArtist(song.artist)}</span>
+          <span>
+            {picking === "playlist"
+              ? "加进哪张歌单"
+              : picking === "artist"
+                ? "看哪位歌手"
+                : formatArtist(song.artist)}
+          </span>
         </p>
-        {isPicking ? (
-          <Playlists request={request} onBack={() => setIsPicking(false)} />
+        {picking === "playlist" ? (
+          <Playlists request={request} onBack={() => setPicking(null)} />
+        ) : picking === "artist" ? (
+          <>
+            <Item label="返回" onPick={() => setPicking(null)} />
+            <div className={`custom-scrollbar ${styles.lists}`}>
+              {artists.map((name) => (
+                <Item key={name} label={name} onPick={act(() => showArtist(name))} />
+              ))}
+            </div>
+          </>
         ) : (
           <>
             {before.map(({ label, run }) => (
@@ -186,15 +201,17 @@ function Menu({ request }: { request: SongMenuRequest }) {
             {playLast !== null && (
               <Item label="加到最后" onPick={act(playLast ?? (() => queueLast(song)))} />
             )}
-            <Item label="加进歌单" onPick={() => setIsPicking(true)} />
-            {artists.map((name) => (
+            <Item label="加进歌单" onPick={() => setPicking("playlist")} />
+            {artists.length === 1 && (
+              <Item label="看歌手" onPick={act(() => showArtist(artists[0]))} />
+            )}
+            {artists.length > 1 && (
               <Item
-                key={name}
                 label="看歌手"
-                note={artists.length > 1 ? name : undefined}
-                onPick={act(() => showArtist(name))}
+                note={`${artists.length} 位`}
+                onPick={() => setPicking("artist")}
               />
-            ))}
+            )}
             {after.map(({ label, run }) => (
               <Item key={label} label={label} onPick={act(run)} />
             ))}

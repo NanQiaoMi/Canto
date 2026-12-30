@@ -66,6 +66,22 @@ describe("evaluateSmartPlaylistRules", () => {
     ).toBe(false);
   });
 
+  it("添加时间按天算，用真实的导入时间；不知道哪天加的都不算", () => {
+    const daysAgo = (days: number) => ({ ...song, addedAt: Date.now() - days * 86_400_000 });
+    const fits = (from: Song, operator: SmartPlaylistRule["operator"], value: number) =>
+      evaluateSmartPlaylistRules(from, [rule({ field: "addedTime", operator, value })], {});
+    expect(fits(daysAgo(3), "lessThan", 7)).toBe(true);
+    expect(fits(daysAgo(8), "lessThan", 7)).toBe(false);
+    expect(fits(daysAgo(8), "greaterThan", 7)).toBe(true);
+    expect(fits(daysAgo(3), "greaterThan", 7)).toBe(false);
+    expect(fits(song, "lessThan", 7)).toBe(false);
+    expect(fits(song, "greaterThan", 7)).toBe(false);
+    // 早先存下的具体时刻照旧认
+    const moment = Date.now() - 5 * 86_400_000;
+    expect(fits(daysAgo(3), "greaterThan", moment)).toBe(true);
+    expect(fits(daysAgo(8), "greaterThan", moment)).toBe(false);
+  });
+
   it("requires all rules to match", () => {
     expect(
       evaluateSmartPlaylistRules(

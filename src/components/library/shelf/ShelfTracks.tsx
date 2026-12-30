@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import { usePlaybackProgress } from "@/components/paper/PaperProgress";
 import { HeartMark } from "@/components/paper/HeartMark";
 import { sheetStyles, Word } from "@/components/paper/SideSheet";
@@ -78,7 +79,7 @@ export function ShelfTracks({
   const longest = Math.max(1, ...songs.map(({ duration }) => duration || 0));
   const { song } = item;
   const note = song
-    ? [song.artist || "未知歌手", song.album && `《${song.album}》`].filter(Boolean).join("，")
+    ? [formatArtist(song.artist), song.album && `《${song.album}》`].filter(Boolean).join("，")
     : `${status === "ready" ? songs.length : item.count} 首，${item.from}`;
 
   const rows = inRows(visible, columns);
@@ -105,9 +106,9 @@ export function ShelfTracks({
         )}
         <button type="button" data-row-main onClick={() => onPlaySong(track)}>
           <i>{index + 1}</i>
-          <span title={`${track.title}，${track.artist}`}>
+          <span title={`${track.title}，${formatArtist(track.artist)}`}>
             <b>{track.title}</b>
-            {!song && track.artist}
+            {!song && formatArtist(track.artist)}
           </span>
           <i>{track.duration > 0 ? formatTime(track.duration) : ""}</i>
         </button>

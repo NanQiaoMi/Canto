@@ -317,6 +317,6 @@ export function Word({ className = "", ...props }: React.ComponentProps<"button"
 }
 
 /** 曲库里多位歌手用分号隔开，显示时换成顿号 */
-export const formatArtist = (artist?: string) => (artist || "未知歌手").replace(/;/g, "、");
+export { formatArtist } from "@/lib/library/artistName";
 
 export { styles as sheetStyles };

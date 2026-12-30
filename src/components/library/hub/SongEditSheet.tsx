@@ -138,6 +138,9 @@ function EditFrame({
   );
 }
 
+/** 框里的歌手也写成「、」；没动过就不写回去，文件里的原样还在 */
+const artistNow = (song: Song) => known(formatArtist(song.artist));
+
 interface EditProps {
   isOpen: boolean;
   onClose: () => void;
@@ -145,7 +148,7 @@ interface EditProps {
 
 function OneSong({ song, isOpen, onClose }: EditProps & { song: Song }) {
   const [title, setTitle] = useState(song.title);
-  const [artist, setArtist] = useState(known(song.artist));
+  const [artist, setArtist] = useState(artistNow(song));
   const [album, setAlbum] = useState(known(song.album));
   const [lyrics, setLyrics] = useState(song.lyrics ?? "");
   const [cover, setCover] = useState(song.cover);
@@ -160,7 +163,7 @@ function OneSong({ song, isOpen, onClose }: EditProps & { song: Song }) {
   const isStored = song.audioUrl?.startsWith("stored://");
   const isDirty =
     title !== song.title ||
-    artist !== known(song.artist) ||
+    artist !== artistNow(song) ||
     album !== known(song.album) ||
     lyrics !== (song.lyrics ?? "") ||
     cover !== song.cover ||
@@ -224,7 +227,7 @@ function OneSong({ song, isOpen, onClose }: EditProps & { song: Song }) {
     if (wrong.title || wrong.lyrics) return false;
     const edit: SongEdit = { title: title.trim(), cover, duration };
     // 没动过的「未知」保持原样
-    if (artist !== known(song.artist)) edit.artist = artist.trim();
+    if (artist !== artistNow(song)) edit.artist = artist.trim();
     if (album !== known(song.album)) edit.album = album.trim();
     if (isNewLyrics) edit.lyrics = lyrics.trim();
     editSongs([song], () => edit);
@@ -362,15 +365,15 @@ function OneSong({ song, isOpen, onClose }: EditProps & { song: Song }) {
 }
 
 /** 几首都一样才有；有一首不同就是 null */
-const shared = (songs: Song[], field: "artist" | "album") => {
-  const first = known(songs[0]?.[field]);
-  return songs.every((song) => known(song[field]) === first) ? first : null;
+const shared = (songs: Song[], read: (song: Song) => string) => {
+  const first = songs[0] ? read(songs[0]) : "";
+  return songs.every((song) => read(song) === first) ? first : null;
 };
 
 function ManySongs({ songs, isOpen, onClose }: EditProps & { songs: Song[] }) {
   const [was] = useState(() => ({
-    artist: shared(songs, "artist"),
-    album: shared(songs, "album"),
+    artist: shared(songs, artistNow),
+    album: shared(songs, (song) => known(song.album)),
   }));
   const [artist, setArtist] = useState(was.artist ?? "");
   const [album, setAlbum] = useState(was.album ?? "");
@@ -380,7 +383,7 @@ function ManySongs({ songs, isOpen, onClose }: EditProps & { songs: Song[] }) {
   if (artist.trim()) wanted.artist = artist.trim();
   if (album.trim()) wanted.album = album.trim();
   const willChange = (song: Song) =>
-    (wanted.artist !== undefined && wanted.artist !== song.artist) ||
+    (wanted.artist !== undefined && wanted.artist !== artistNow(song)) ||
     (wanted.album !== undefined && wanted.album !== (song.album ?? ""));
   const count = songs.filter(willChange).length;
   const covers = [...new Set(songs.map(({ cover }) => cover).filter(isRealCover))].slice(0, 4);

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useRouteTravel } from "@/hooks/useRouteTravel";
@@ -170,7 +171,7 @@ export function PlayBar() {
                   {status}
                 </span>
               ) : (
-                (currentSong.artist || "未知歌手").replace(/;/g, "、")
+                formatArtist(currentSong.artist)
               )}
             </span>
           </span>

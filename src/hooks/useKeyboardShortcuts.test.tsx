@@ -102,6 +102,6 @@ describe("useKeyboardShortcuts isPlaying consumer", () => {
     expect(validateShortcutMap({ a: ["Q", "Ctrl+L"], b: ["ctrl+l"] }).conflicts).toEqual([
       ["a", "b"],
     ]);
-    expect(setBinding("play-pause", ["ctrl+k"]).conflicts).toEqual(["全局搜索"]);
+    expect(setBinding("play-pause", ["ctrl+k"]).conflicts).toEqual(["搜索"]);
   });
 });

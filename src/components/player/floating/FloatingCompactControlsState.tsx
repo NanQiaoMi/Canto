@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useState, memo } from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useAudioStore } from "@/store/audioStore";
@@ -67,7 +68,7 @@ const SyncedMiniLyric = memo(function SyncedMiniLyric({ song }: { song: Song | n
         }
         className="text-white/60 text-[11.5px] font-normal tracking-[-0.01em] truncate leading-tight mt-0.5"
       >
-        {activeLyric?.original || (song?.artist || "未知歌手").replace(/;/g, ", ")}
+        {activeLyric?.original || formatArtist(song?.artist)}
       </motion.p>
     </AnimatePresence>
   );

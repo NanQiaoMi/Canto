@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useCallback } from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import { usePlayerStore } from "@/store/playerStore";
 import { getPlaybackClockSnapshot } from "@/lib/playback/playbackClock";
 import {
@@ -31,7 +32,7 @@ export const useMediaSession = () => {
         : [];
       navigator.mediaSession.metadata = new MediaMetadata({
         title: currentSong.title || "Unknown Title",
-        artist: currentSong.artist || "Unknown Artist",
+        artist: formatArtist(currentSong.artist),
         album: currentSong.album || "Unknown Album",
         artwork,
       });

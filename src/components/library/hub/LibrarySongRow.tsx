@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import { Check, Download, Ellipsis, ListPlus, Pencil, Play, Trash2 } from "lucide-react";
 import { Song } from "@/types/song";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
@@ -85,7 +86,7 @@ export const LibrarySongRow = React.memo(function LibrarySongRow({
           <span className="word-line">{song.title}</span>
         </button>
         <p className={styles.soft}>
-          {song.artist}
+          {formatArtist(song.artist)}
           {!isLocalSong(song) && `（${getSearchSourceLabel(song.source)}）`}
           {note && `，${note}`}
         </p>

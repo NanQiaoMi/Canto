@@ -88,7 +88,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     onChange: (value: number) => void
   ): Setting => ({
     label,
-    keywords: `音效 effects ${keywords}`,
+    keywords: `声音 effects ${keywords}`,
     render: () => (
       <BarSlider label={label} value={value} display={`${value}%`} onChange={onChange} />
     ),
@@ -134,6 +134,11 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           ),
         },
         {
+          label: "静音",
+          keywords: "音量 volume mute",
+          render: () => <SwitchRow label="静音" checked={isMuted} onChange={toggleMute} />,
+        },
+        {
           label: "播放速度",
           keywords: "倍速 原速 playback speed rate",
           render: () => (
@@ -170,17 +175,17 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             </>
           ),
         },
+      ],
+    },
+    {
+      title: "音效",
+      settings: [
         effect("重低音", "增强 bass", bassBoost, setBassBoost),
         effect("高音", "透亮 treble", trebleBoost, setTrebleBoost),
         effect("人声", "凸显 vocal", vocalEnhance, setVocalEnhance),
         effect("空间环绕", "surround", surroundSound, setSurroundSound),
         effect("立体声展宽", "stereo", stereoEnhance, setStereoEnhance),
-        {
-          label: "静音",
-          keywords: "音量 volume mute",
-          render: () => <SwitchRow label="静音" checked={isMuted} onChange={toggleMute} />,
-        },
-        link("均衡器", "十段调节和预设", "eq 音效 预设", onOpenEQ),
+        link("均衡器", "十段调节和预设", "eq 声音 预设", onOpenEQ),
       ],
     },
     {

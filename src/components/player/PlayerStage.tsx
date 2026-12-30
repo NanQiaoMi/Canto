@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import Link from "next/link";
 import { EngravedDisc } from "@/components/paper/EngravedDisc";
 import { HeartMark } from "@/components/paper/HeartMark";
@@ -88,7 +89,7 @@ export function PlayerStage() {
           <h1 data-fly="title">{song?.title ?? "还没有播放歌曲"}</h1>
           {song ? (
             <>
-              <p>{(song.artist || "未知歌手").replace(/;/g, "、")}</p>
+              <p>{formatArtist(song.artist)}</p>
               {song.album && <p className={styles.album}>{song.album}</p>}
               <AppleAudioSourceIndicator className={styles.quality} />
             </>

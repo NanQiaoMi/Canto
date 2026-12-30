@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import { EngravedDisc } from "@/components/paper/EngravedDisc";
 import { PaperLyrics } from "@/components/paper/PaperLyrics";
 import { PaperProgress, PaperTime } from "@/components/paper/PaperProgress";
@@ -235,7 +236,7 @@ export function FullscreenLyrics({ onClose }: { onClose: () => void }) {
             <div className={styles.row}>
               <p className={styles.song}>
                 <b>{song?.title ?? "未选择歌曲"}</b>
-                <span>{song?.artist?.replace(/;/g, "、")}</span>
+                <span>{song && formatArtist(song.artist)}</span>
               </p>
               <Transport />
               <div className={styles.end}>

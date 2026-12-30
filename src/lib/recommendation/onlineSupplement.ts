@@ -1,4 +1,5 @@
 import type { Song } from "@/types/song";
+import { formatArtist } from "@/lib/library/artistName";
 import { SEARCH_PROVIDER_LABELS, isLocalSong, normalizeTrackKey } from "@/lib/search/onlineSearch";
 import { LX_PLATFORM_LABELS } from "@/lib/sources/lx/protocol";
 import { parseLxSongRef } from "@/lib/sources/lx/songId";
@@ -195,7 +196,7 @@ export async function fetchOnlineSupplementCandidates(
       const sourceLabel = getRecommendationSourceLabel(song.source) ?? song.source;
       const reasonLabel =
         seed.kind === "artist"
-          ? `也是 ${seed.label.replace(/;/g, "、")} 的歌`
+          ? `也是 ${formatArtist(seed.label)} 的歌`
           : `和《${seed.label}》同一张专辑`;
 
       seenIds.add(song.id);

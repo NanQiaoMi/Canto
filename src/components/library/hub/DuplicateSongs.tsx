@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import { AskFirst } from "@/components/paper/AskFirst";
 import { Word } from "@/components/paper/SideSheet";
 import { Waiting } from "@/components/paper/Waiting";
@@ -111,7 +112,7 @@ export function DuplicateSongs() {
                 <li key={id}>
                   <div className={styles.groupHead}>
                     <b>{copies[0].title}</b>
-                    <span>{copies[0].artist}</span>
+                    <span>{formatArtist(copies[0].artist)}</span>
                     <Word
                       aria-label={`《${copies[0].title}》都留着`}
                       onClick={() =>

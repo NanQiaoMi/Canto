@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import { AskFirst } from "@/components/paper/AskFirst";
 import { Word } from "@/components/paper/SideSheet";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
@@ -111,7 +112,7 @@ export function SavedOnlineSongs() {
                   <div>
                     <b title={song.title}>{song.title}</b>
                     <p>
-                      {song.artist}
+                      {formatArtist(song.artist)}
                       {isSaved && "，存在这台电脑上"}
                     </p>
                   </div>

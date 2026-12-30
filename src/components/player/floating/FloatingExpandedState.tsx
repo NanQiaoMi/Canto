@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import Image from "next/image";
 import { motion, type Variants } from "framer-motion";
 import { usePlaybackClock } from "@/hooks/usePlaybackClock";
@@ -209,7 +210,7 @@ export const FloatingExpandedState: React.FC<FloatingExpandedStateProps> = ({
             {currentSong.title}
           </h3>
           <p className="text-[#86868b] text-[12px] font-normal tracking-[-0.01em] truncate mt-0.5">
-            {(currentSong.artist || "未知歌手").replace(/;/g, ", ")}
+            {formatArtist(currentSong.artist)}
           </p>
         </div>
 

@@ -74,6 +74,15 @@ describe("设置搜索", () => {
     expect(container.querySelector('[aria-label^="去看格式转换"]')).not.toBeNull();
   });
 
+  it("音量和速度在前，五个音效单独一组", () => {
+    const inGroup = (name: string) =>
+      container.querySelector(`section[aria-label="${name}"]`)?.textContent;
+    expect(container.querySelectorAll("section").length).toBe(4);
+    expect(inGroup("声音")).toMatch(/音量.*静音.*播放速度/);
+    expect(inGroup("声音")).not.toContain("重低音");
+    expect(inGroup("音效")).toMatch(/重低音.*高音.*人声.*空间环绕.*立体声展宽.*均衡器/);
+  });
+
   it("都没有时说没有", async () => {
     await search("洗衣机");
     expect(container.textContent).toContain("没有叫「洗衣机」的设置");

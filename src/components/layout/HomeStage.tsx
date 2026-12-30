@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import Link from "next/link";
 import { EngravedDisc } from "@/components/paper/EngravedDisc";
 import { PaperProgress } from "@/components/paper/PaperProgress";
@@ -240,7 +241,7 @@ export function HomeStage() {
               className="object-cover"
             />
           </span>
-          <p className={styles.who}>{(song.artist || "未知歌手").replace(/;/g, "、")}</p>
+          <p className={styles.who}>{formatArtist(song.artist)}</p>
         </div>
         <div className={styles.row}>
           {isIdle ? (
@@ -275,7 +276,7 @@ export function HomeStage() {
               <button
                 key={`${item.id}-${index}`}
                 type="button"
-                title={`${item.title} - ${item.artist}`}
+                title={`${item.title}，${formatArtist(item.artist)}`}
                 onClick={() => play(index)}
               >
                 <EngravedDisc song={item} />

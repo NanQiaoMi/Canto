@@ -31,6 +31,7 @@ import {
   withTemplate,
 } from "@/utils/posterWorkshop";
 import type { PosterConfig, PosterTemplate } from "@/utils/posterWorkshop";
+import { readPosterLook, savePosterLook } from "@/utils/posterLook";
 import { PosterPreview, parseLyrics } from "./PosterTemplates";
 import { engravePosterDisc } from "./PaperPosters";
 import { ColorInput, ControlGroup, Swatches } from "./PosterControls";
@@ -77,8 +78,17 @@ export const SharePanel: React.FC<SharePanelProps> = ({ isOpen, onClose }) => {
   const [customLyric, setCustomLyric] = useState<string>("");
   const [isEditingLyric, setIsEditingLyric] = useState(false);
   const [selectedLyricLines, setSelectedLyricLines] = useState<string[]>([]);
-  const [config, setConfig] = useState<PosterConfig>(START_POSTER_CONFIG);
-  const [resolution, setResolution] = useState<number>(2);
+  const [config, setConfig] = useState<PosterConfig>(() => readPosterLook().config);
+  const [resolution, setResolution] = useState(() => readPosterLook().resolution);
+  // 自己调过才记；从全屏歌词带几句进来不算
+  const [isTuned, setIsTuned] = useState(false);
+  useEffect(() => {
+    if (isTuned) savePosterLook({ config, resolution });
+  }, [isTuned, config, resolution]);
+  const tune = useCallback((change: (current: PosterConfig) => PosterConfig) => {
+    setIsTuned(true);
+    setConfig(change);
+  }, []);
 
   const previewContainerRef = useRef<HTMLDivElement>(null);
   const posterRef = useRef<HTMLDivElement>(null);
@@ -172,18 +182,20 @@ export const SharePanel: React.FC<SharePanelProps> = ({ isOpen, onClose }) => {
 
   const updateConfig = useCallback(
     <K extends keyof PosterConfig>(key: K, value: PosterConfig[K]) => {
-      setConfig((prev) => ({ ...prev, [key]: value }));
+      tune((prev) => ({ ...prev, [key]: value }));
     },
-    []
+    [tune]
   );
 
-  const applyQuickPreset = useCallback((presetId: (typeof POSTER_QUICK_PRESETS)[number]["id"]) => {
-    setConfig((prev) => applyPosterPreset(prev, presetId));
-  }, []);
+  const applyQuickPreset = useCallback(
+    (presetId: (typeof POSTER_QUICK_PRESETS)[number]["id"]) =>
+      tune((prev) => applyPosterPreset(prev, presetId)),
+    [tune]
+  );
 
   const pickTemplate = useCallback(
-    (id: PosterTemplate) => setConfig((prev) => withTemplate(prev, id)),
-    []
+    (id: PosterTemplate) => tune((prev) => withTemplate(prev, id)),
+    [tune]
   );
 
   const drawPoster = async (poster: HTMLElement) => {
@@ -294,7 +306,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({ isOpen, onClose }) => {
       actions={
         <>
           <Word onClick={() => setIsV2(true)}>自由摆放</Word>
-          <Word onClick={() => setConfig(START_POSTER_CONFIG)}>恢复默认</Word>
+          <Word onClick={() => tune(() => START_POSTER_CONFIG)}>恢复默认</Word>
         </>
       }
       preview={
@@ -486,7 +498,10 @@ export const SharePanel: React.FC<SharePanelProps> = ({ isOpen, onClose }) => {
             title={preset.labelZh}
             note={getPosterExportMeta(config, preset.pixelRatio, RENDER_WIDTH).label}
             picked={resolution === preset.pixelRatio}
-            onClick={() => setResolution(preset.pixelRatio)}
+            onClick={() => {
+              setIsTuned(true);
+              setResolution(preset.pixelRatio);
+            }}
           />
         ))}
       </ControlGroup>

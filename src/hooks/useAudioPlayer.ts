@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useCallback, useState } from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import { useAudioStore, registerAudioSeekHandler } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { useEQStore } from "@/store/eqStore";
@@ -719,7 +720,7 @@ const attachListeners = (
       if (lastToastSongIdRef.current !== songKey) {
         lastToastSongIdRef.current = songKey;
         showToast(
-          `正在播放: 《${playingSong.title}》· ${playingSong.artist || "未知歌手"}`,
+          `正在播放: 《${playingSong.title}》· ${formatArtist(playingSong.artist)}`,
           "success",
           2500
         );

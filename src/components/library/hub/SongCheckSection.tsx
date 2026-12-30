@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { formatArtist } from "@/lib/library/artistName";
 import { ProgressLine, SwitchRow, Word, sheetStyles } from "@/components/paper/SideSheet";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
 import { formatSearchDuration, getSearchSourceLabel } from "@/components/search/SearchResultsList";
@@ -37,7 +38,8 @@ function BadRow({ bad }: { bad: BadSong }) {
       <div>
         <b title={song.title}>{song.title}</b>
         <p>
-          {song.artist}，{isLocalSong(song) ? "文件找不到了" : `${sourceOf(song)}放不了`}，在
+          {formatArtist(song.artist)}，
+          {isLocalSong(song) ? "文件找不到了" : `${sourceOf(song)}放不了`}，在
           {places.join("、")}
         </p>
       </div>
@@ -50,7 +52,7 @@ function BadRow({ bad }: { bad: BadSong }) {
         {found ? (
           <>
             <p>
-              能放的：{found.title}，{found.artist}，{sourceOf(found)}，
+              能放的：{found.title}，{formatArtist(found.artist)}，{sourceOf(found)}，
               {formatSearchDuration(found.duration)}
             </p>
             <span className={styles.words}>
