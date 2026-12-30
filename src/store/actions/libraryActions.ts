@@ -36,8 +36,8 @@ function savePlaylists(lists: Playlist[]): boolean {
 }
 
 interface ChangeOptions {
-  /** 歌单、喜欢的歌和「接着放」里的不动 */
-  onlyLibrary?: boolean;
+  /** 歌单、喜欢的歌和「接着放」里的不动；给一组 songKey 就只有这几首不动 */
+  onlyLibrary?: boolean | ReadonlySet<string>;
   onUndo?: () => void;
 }
 
@@ -47,10 +47,13 @@ export function changeLibrary(
   message: string,
   { onlyLibrary, onUndo }: ChangeOptions = {}
 ): boolean {
-  const saved = new Map(
-    [...swaps].map(([key, song]) => [key, song && sanitizeSongForStorage(song)])
+  const elsewhere = new Map(
+    [...swaps].filter(([key]) => !(onlyLibrary instanceof Set ? onlyLibrary.has(key) : onlyLibrary))
   );
-  const lists = onlyLibrary ? [] : readSavedPlaylists();
+  const saved = new Map(
+    [...elsewhere].map(([key, song]) => [key, song && sanitizeSongForStorage(song)])
+  );
+  const lists = saved.size === 0 ? [] : readSavedPlaylists();
   const nextLists = lists.map((list) => {
     const songs = swapSongs(list.songs ?? [], saved);
     return songs === list.songs ? list : { ...list, songs };
@@ -69,13 +72,13 @@ export function changeLibrary(
   setLibrary(nextSongs, nextRecent);
 
   const { favorites } = useFavoritesStore.getState();
-  const nextFavorites = onlyLibrary ? favorites : swapSongs(favorites, saved);
+  const nextFavorites = swapSongs(favorites, saved);
   if (nextFavorites !== favorites) useFavoritesStore.setState({ favorites: nextFavorites });
 
   const playing = usePlayerStore.getState().currentSong;
-  const inQueue = new Map([...swaps].filter(([key]) => !playing || key !== songKey(playing)));
+  const inQueue = new Map([...elsewhere].filter(([key]) => !playing || key !== songKey(playing)));
   const { queue } = useQueueStore.getState();
-  if (!onlyLibrary) setQueue((current) => swapSongs(current, inQueue));
+  setQueue((current) => swapSongs(current, inQueue));
   const nextQueue = useQueueStore.getState().queue;
 
   const storedIds = songs
@@ -129,3 +132,11 @@ export const removeFromLibrary = (song: Song): boolean =>
   changeLibrary(new Map([[songKey(song), null]]), `已从曲库拿掉《${song.title}》`, {
     onlyLibrary: !isStored(song),
   });
+
+/** 几首一起拿掉。和一首一首拿一样：网上的歌还留在歌单里 */
+export const removeSongsFromLibrary = (songs: readonly Song[]): boolean =>
+  changeLibrary(
+    new Map(songs.map((song) => [songKey(song), null])),
+    `已从曲库拿掉 ${songs.length} 首`,
+    { onlyLibrary: new Set(songs.filter((song) => !isStored(song)).map(songKey)) }
+  );

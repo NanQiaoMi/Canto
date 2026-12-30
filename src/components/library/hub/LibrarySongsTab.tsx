@@ -5,14 +5,15 @@ import { Search } from "lucide-react";
 import { Song } from "@/types/song";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
-import { removeFromLibrary } from "@/store/actions/libraryActions";
+import { removeFromLibrary, removeSongsFromLibrary } from "@/store/actions/libraryActions";
+import { playNextInOrder } from "@/store/actions/playNextActions";
 import { useAudioStore } from "@/store/audioStore";
 import { useQueueStore } from "@/store/queueStore";
 import { EngravedDisc } from "@/components/paper/EngravedDisc";
 import { isLocalSong } from "@/lib/search/onlineSearch";
 import type { SongsSubView } from "@/lib/library/hubTabs";
-import { editSong } from "@/store/actions/songEditActions";
-import { SongEditDialog } from "./SongEditDialog";
+import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
+import { SongEditSheet } from "./SongEditSheet";
 import { usePlayerStore } from "@/store/playerStore";
 import { useGradualCount } from "@/hooks/useGradualCount";
 import { LibrarySongRow } from "./LibrarySongRow";
@@ -48,10 +49,13 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
   const [filterText, setFilterText] = useState("");
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [layout, setLayout] = useState<SongsLayout>("list");
-  const [editingSong, setEditingSong] = useState<Song | null>(null);
+  const [editing, setEditing] = useState<Song[] | null>(null);
+  const addBatchDownloads = useOfflineDownloadStore((state) => state.addBatchDownloads);
+  const isSongOffline = useOfflineDownloadStore((state) => state.isSongOffline);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const stopEditing = useCallback(() => setEditingSong(null), []);
+  const editOne = useCallback((song: Song) => setEditing([song]), []);
+  const stopEditing = useCallback(() => setEditing(null), []);
 
   const filteredSongs = useMemo(() => {
     const q = filterText.trim().toLowerCase();
@@ -112,11 +116,19 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
     return song ? [song] : [];
   });
 
-  const handleSaveEdit = useCallback((updated: Song) => {
-    void editSong(updated.id, updated);
-    setEditingSong(null);
-    setFeedback(`已更新《${updated.title}》信息`);
-  }, []);
+  const downloadPicked = () => {
+    const missing = pickedSongs.filter((song) => !isLocalSong(song) && !isSongOffline(song.id));
+    if (missing.length === 0) {
+      setFeedback("选的歌都已经在这台电脑上了");
+      return;
+    }
+    void addBatchDownloads(missing);
+    const there = pickedSongs.length - missing.length;
+    setFeedback(
+      `开始下载 ${missing.length} 首${there > 0 ? `，另外 ${there} 首本来就在电脑上` : ""}，进度在「存储」里看`
+    );
+    stopPicking();
+  };
 
   // 正在播的那张从右边切进来；窄屏由样式收起
   const showRecord = currentSong !== null && layout === "list" && filteredSongs.length > 0;
@@ -188,6 +200,30 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
               <Word disabled={pickedSongs.length === 0} onClick={() => setChoosing(true)}>
                 加进歌单
               </Word>
+              <Word
+                disabled={pickedSongs.length === 0}
+                onClick={() => {
+                  playNextInOrder(pickedSongs);
+                  setFeedback(`这 ${pickedSongs.length} 首排在正在放的后面了`);
+                  stopPicking();
+                }}
+              >
+                接着放
+              </Word>
+              <Word disabled={pickedSongs.length === 0} onClick={() => setEditing(pickedSongs)}>
+                {pickedSongs.length === 1 ? "改信息" : "改歌手和专辑"}
+              </Word>
+              <Word disabled={pickedSongs.length === 0} onClick={downloadPicked}>
+                下载
+              </Word>
+              <Word
+                disabled={pickedSongs.length === 0}
+                onClick={() => {
+                  if (removeSongsFromLibrary(pickedSongs)) stopPicking();
+                }}
+              >
+                拿掉
+              </Word>
               <Word onClick={() => setPicked(new Set(filteredSongs.map(({ id }) => id)))}>
                 全选
               </Word>
@@ -248,7 +284,7 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
                   isCurrent={song.id === currentSongId}
                   onPlay={handlePlay}
                   onQueueNext={handleQueueNext}
-                  onEdit={setEditingSong}
+                  onEdit={editOne}
                   onRemove={removeFromLibrary}
                   removeLabel="从曲库拿掉"
                   isPicked={picked ? picked.has(song.id) : undefined}
@@ -275,9 +311,7 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
         )
       )}
 
-      {editingSong && (
-        <SongEditDialog song={editingSong} onSave={handleSaveEdit} onClose={stopEditing} />
-      )}
+      <SongEditSheet songs={editing} onClose={stopEditing} />
     </div>
   );
 };

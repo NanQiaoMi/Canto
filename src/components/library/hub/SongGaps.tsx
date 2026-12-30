@@ -9,21 +9,19 @@ import { generateHealthReport, type HealthIssue } from "@/lib/library/healthRepo
 import { songKey } from "@/lib/library/songSwaps";
 import { changeLibrary, removeFromLibrary } from "@/store/actions/libraryActions";
 import { ignoreIssues, listAgain } from "@/store/actions/libraryHealthActions";
-import { editSong } from "@/store/actions/songEditActions";
-import { showToast } from "@/store/actions/uiActions";
 import { useLibraryHealthStore } from "@/store/libraryHealthStore";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
 import type { HealthIssueType, Song } from "@/types/song";
 import { SettingLine } from "./SettingLine";
-import { SongEditDialog } from "./SongEditDialog";
+import { SongEditSheet } from "./SongEditSheet";
 import styles from "./Storage.module.css";
 import { StorageSection } from "./StorageSection";
 
 /** 重复的在上面单独一段；这里是缺东西的，要紧的在前 */
 const GAPS: readonly (readonly [HealthIssueType, string, string])[] = [
   ["missing_file", "找不到文件", "重新导入一遍，或者拿掉"],
-  ["low_quality", "时长不对", "多半是文件坏了。能放就改一下时长，放不了就拿掉"],
+  ["low_quality", "时长不对", "点「编辑」量一下，量不出来就是文件坏了，拿掉再导入"],
   ["missing_metadata", "缺歌名或歌手", "补上才搜得到"],
   ["missing_cover", "没有封面", "加一张，不加会用歌名的头一个字代替"],
   ["oversized_cover", "封面太大", "换一张小一点的，省地方"],
@@ -105,7 +103,8 @@ export function SongGaps() {
   const isAuto = useLibraryHealthStore((state) => state.autoScan);
   const setAuto = useLibraryHealthStore((state) => state.setAutoScan);
   const [open, setOpen] = useState<HealthIssueType | null>(null);
-  const [editing, setEditing] = useState<Song | null>(null);
+  const [editing, setEditing] = useState<Song[] | null>(null);
+  const editOne = useCallback((song: Song) => setEditing([song]), []);
   const stopEditing = useCallback(() => setEditing(null), []);
 
   const byId = useMemo(() => new Map(songs.map((song) => [song.id, song])), [songs]);
@@ -180,7 +179,7 @@ export function SongGaps() {
                   {isOpen ? "收起" : "看是哪些"}
                 </Word>
               </SettingLine>
-              {isOpen && <GapList issues={issues} byId={byId} onEdit={setEditing} />}
+              {isOpen && <GapList issues={issues} byId={byId} onEdit={editOne} />}
             </React.Fragment>
           );
         })}
@@ -201,18 +200,7 @@ export function SongGaps() {
           )}
         </div>
       )}
-      {editing && (
-        <SongEditDialog
-          song={editing}
-          onSave={(song) => {
-            setEditing(null);
-            void editSong(song.id, song).then(
-              (isSaved) => isSaved && showToast(`《${song.title}》改好了`, "success")
-            );
-          }}
-          onClose={stopEditing}
-        />
-      )}
+      <SongEditSheet songs={editing} onClose={stopEditing} />
     </StorageSection>
   );
 }

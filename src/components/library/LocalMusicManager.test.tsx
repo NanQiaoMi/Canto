@@ -2,6 +2,7 @@ import { act } from "react";
 import type { ImgHTMLAttributes } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { clearImport } from "@/store/actions/importActions";
 import { usePlaylistStore } from "@/store/playlistStore";
 
 type MockImageProps = ImgHTMLAttributes<HTMLImageElement> & {
@@ -109,6 +110,7 @@ describe("LocalMusicManager", () => {
     mocks.associateLyricsWithAudioFiles.mockReset().mockResolvedValue(new Map());
     mocks.readTags.mockReset().mockImplementation((_file, handlers) => handlers.onError());
     usePlaylistStore.setState(playlistInitialState, true);
+    clearImport();
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -140,9 +142,7 @@ describe("LocalMusicManager", () => {
       fileInput?.dispatchEvent(new Event("change", { bubbles: true }));
     });
 
-    expect(container.textContent).toContain(
-      "\u672a\u627e\u5230\u652f\u6301\u7684\u97f3\u9891\u6587\u4ef6"
-    );
+    expect(container.textContent).toContain("这里面没有能导入的歌");
     expect(container.textContent).toContain("notes.txt");
     expect(mocks.saveMusicFile).not.toHaveBeenCalled();
   });
@@ -185,10 +185,10 @@ describe("LocalMusicManager", () => {
         expect.objectContaining({ title: "Track", artist: "Artist", duration: 42 })
       );
       expect(warn).toHaveBeenCalledWith(
-        "[LocalMusicManager] jsmediatags 加载失败，降级文件名解析",
+        "[musicImport] jsmediatags 加载失败，降级文件名解析",
         expect.any(Error)
       );
-      expect(container.textContent).toContain("Artist - Track.mp3");
+      await vi.waitFor(() => expect(container.textContent).toContain("导入了 1 首"));
     } finally {
       vi.doMock("jsmediatags", () => ({
         default: {
@@ -318,13 +318,13 @@ describe("LocalMusicManager", () => {
       const summaryEl = container.querySelector('[data-testid="import-batch-summary"]');
       expect(summaryEl?.getAttribute("role")).toBe("status");
       expect(summaryEl?.getAttribute("aria-live")).toBe("polite");
-      expect(summaryEl?.textContent).toContain("7 首成功 / 2 首重复已跳过 / 1 首失败");
-      expect(summaryEl?.textContent).toContain("broken.mp3");
-      expect(summaryEl?.textContent).toContain("音频文件损坏或格式不受支持");
-      expect(summaryEl?.textContent).toContain("existing.mp3");
-      expect(summaryEl?.textContent).toContain("已在曲库中");
-      expect(summaryEl?.textContent).toContain("track1.mp3");
-      expect(summaryEl?.textContent).toContain("批次内重复");
+      expect(summaryEl?.textContent).toContain("导入了 7 首，跳过 2 首重复的，1 首没导入成");
+      expect(container.textContent).toContain("broken.mp3");
+      expect(container.textContent).toContain("放不出来，文件可能坏了");
+      expect(container.textContent).toContain("existing.mp3");
+      expect(container.textContent).toContain("曲库里已经有了");
+      expect(container.textContent).toContain("track1.mp3");
+      expect(container.textContent).toContain("这次选了两遍");
     } finally {
       vi.unstubAllGlobals();
     }
@@ -370,11 +370,11 @@ describe("LocalMusicManager", () => {
       });
 
       const summaryEl = container.querySelector('[data-testid="import-batch-summary"]');
-      expect(summaryEl?.textContent).toContain("0 首成功 / 0 首重复已跳过 / 2 首失败");
-      expect(summaryEl?.textContent).toContain("empty.mp3");
-      expect(summaryEl?.textContent).toContain("文件为空");
-      expect(summaryEl?.textContent).toContain("quota.mp3");
-      expect(summaryEl?.textContent).toContain("保存失败：配额不足");
+      expect(summaryEl?.textContent).toContain("没有导入新的歌，2 首没导入成");
+      expect(container.textContent).toContain("empty.mp3");
+      expect(container.textContent).toContain("文件是空的");
+      expect(container.textContent).toContain("quota.mp3");
+      expect(container.textContent).toContain("没存进去，浏览器给的空间可能满了");
       expect(errorSpy).toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
@@ -427,7 +427,7 @@ describe("LocalMusicManager", () => {
       await act(async () => {
         fileInput.dispatchEvent(new Event("change", { bubbles: true }));
       });
-      await vi.waitFor(() => expect(container.textContent).toContain("本地音乐库: 12 首"), 5000);
+      await vi.waitFor(() => expect(container.textContent).toContain("导入过 12 首"), 5000);
       unsubscribe();
 
       expect(saved).toHaveLength(12);
@@ -454,17 +454,34 @@ describe("LocalMusicManager", () => {
       >["songs"],
     });
     await act(async () => root.render(<LocalMusicManager />));
-    await vi.waitFor(() => expect(container.textContent).toContain("本地音乐库: 2 首"));
+    await vi.waitFor(() => expect(container.textContent).toContain("导入过 2 首"));
     const click = (text: string) =>
       act(async () =>
         [...container.querySelectorAll("button")].find((b) => b.textContent === text)!.click()
       );
-    await click("清空全部");
+    await click("都拿掉");
     expect(library.getState().songs).toHaveLength(3);
     await click("拿掉 2 首");
     expect(library.getState().songs.map(({ id }) => id)).toEqual(["net"]);
     expect(JSON.parse(localStorage.getItem("canto_pending_removals")!)).toEqual(["one", "two"]);
     localStorage.removeItem("canto_pending_removals");
+  });
+
+  it("改了信息马上就变，不等记录写完", async () => {
+    const record = { id: "one", title: "旧名", artist: "a", album: "b", duration: 1 };
+    mocks.getAllStoredMusicInfo.mockResolvedValue([record]);
+    const [{ LocalMusicManager }, { usePlaylistStore: library }] = await Promise.all([
+      import("./LocalMusicManager"),
+      import("@/store/playlistStore"),
+    ]);
+    library.setState(library.getInitialState(), true);
+    await act(async () => root.render(<LocalMusicManager />));
+    await vi.waitFor(() => expect(container.textContent).toContain("旧名"));
+    await act(async () =>
+      library.setState(({ songs }) => ({ songs: songs.map((s) => ({ ...s, title: "新名" })) }))
+    );
+    expect(container.textContent).toContain("新名");
+    expect(container.textContent).not.toContain("旧名");
   });
 
   it("刚从曲库拿掉、还能撤销的歌，不会被这一页加回去", async () => {
@@ -478,13 +495,13 @@ describe("LocalMusicManager", () => {
       ]);
     library.setState(library.getInitialState(), true);
     await act(async () => root.render(<LocalMusicManager />));
-    await vi.waitFor(() => expect(container.textContent).toContain("本地音乐库: 2 首"));
+    await vi.waitFor(() => expect(container.textContent).toContain("导入过 2 首"));
 
     await act(async () => {
       markForRemoval(["gone"]);
       library.setState((state) => ({ songs: state.songs.filter(({ id }) => id !== "gone") }));
     });
-    await vi.waitFor(() => expect(container.textContent).toContain("本地音乐库: 1 首"));
+    await vi.waitFor(() => expect(container.textContent).toContain("导入过 1 首"));
     expect(library.getState().songs.map(({ id }) => id)).toEqual(["keep"]);
     localStorage.removeItem("canto_pending_removals");
   });

@@ -216,9 +216,16 @@ export function buildImportBatchSummary(items: readonly ImportItemResult[]): Imp
 export function formatImportSummaryLine(
   summary: Pick<ImportBatchSummary, "succeeded" | "duplicates" | "failed">
 ): string {
-  return `${summary.succeeded} 首成功 / ${summary.duplicates} 首重复已跳过 / ${summary.failed} 首失败`;
+  const { succeeded, duplicates, failed } = summary;
+  return [
+    succeeded > 0 ? `导入了 ${succeeded} 首` : "没有导入新的歌",
+    duplicates > 0 && `跳过 ${duplicates} 首重复的`,
+    failed > 0 && `${failed} 首没导入成`,
+  ]
+    .filter(Boolean)
+    .join("，");
 }
 
 export function formatDuplicateOriginReason(origin: DuplicateMatchOrigin | undefined): string {
-  return origin === "batch" ? "批次内重复" : "已在曲库中";
+  return origin === "batch" ? "这次选了两遍" : "曲库里已经有了";
 }
