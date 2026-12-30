@@ -6,9 +6,9 @@ import { singersOf } from "./shelfSections";
 
 /** 再多就细得点不准，不分圈 */
 const MAX_RINGS = 24;
-/** 唱片画在 100×100 里：最外一圈的外沿，和片心纸的边 */
+/** 唱片画在 100×100 里：最外一圈的外沿，和片心的边 */
 const RIM = 49.5;
-export const LABEL_RADIUS = 17;
+export const LABEL_RADIUS = 7;
 
 export interface Ring {
   song: Song;

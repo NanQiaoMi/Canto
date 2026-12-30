@@ -5,7 +5,7 @@ import { usePlaybackProgress } from "@/components/paper/PaperProgress";
 import { useDiscScrub } from "@/hooks/useDiscScrub";
 import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import { BLANK_PATH, drawIn, isNewDisc, type DrawIn } from "@/lib/disc/drawIn";
-import { gapFor } from "@/lib/disc/engrave";
+import { discSizeFor } from "@/lib/disc/engrave";
 import { scrubTime } from "@/lib/disc/scrub";
 import { putOnTurntable, setTurning } from "@/lib/disc/turntable";
 import { whenScreenSettled } from "@/lib/theme/screenChange";
@@ -23,8 +23,6 @@ import { usePlayerStore } from "@/store/playerStore";
 import { formatTime } from "@/utils/formatTime";
 import styles from "./EngravedDisc.module.css";
 
-/** 再大的屏幕也只刻到这么细 */
-const MAX_PIXELS = 1600;
 /** 先让起播站稳，再去听这首歌的响度 */
 const LISTEN_AFTER_MS = 1200;
 
@@ -113,8 +111,7 @@ export function EngravedDisc({
     const measure = () => {
       const width = root.clientWidth;
       if (width === 0) return;
-      const pixels = Math.min(MAX_PIXELS, Math.round((width * window.devicePixelRatio) / 8) * 8);
-      const next = { size: pixels, gap: (gapFor(width) * pixels) / width };
+      const next = discSizeFor(width, window.devicePixelRatio);
       setSize((old) => (old?.size === next.size ? old : next));
     };
     measure();

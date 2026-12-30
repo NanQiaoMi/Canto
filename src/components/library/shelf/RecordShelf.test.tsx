@@ -87,26 +87,54 @@ describe("唱片架", () => {
     expect(opened()).toBe("pl-all");
     click($('[data-spine][aria-label="下雨天，1 首"]'));
     expect(opened()).toBe("mine");
+    expect($("[data-stage] h3").textContent).toBe("下雨天");
+    expect(document.querySelectorAll('[data-state="open"]')).toHaveLength(1);
     click($('[data-spine][aria-label="全部歌曲，3 首"]'));
-    click(
-      $(
-        '[data-state="open"] [aria-current], [data-state="open"] [data-list-row]:nth-child(1) [data-row-main]'
-      )
-    );
+    click($("[data-stage] [data-list-row] [data-row-main]"));
     expect(mocks.play).toHaveBeenCalledWith(expect.objectContaining({ id: "1" }));
     expect(useQueueStore.getState().queue.map(({ id }) => id)).toEqual(["1", "2", "3"]);
+  });
+
+  it("再点一下空格就放回去，展台收起", async () => {
+    await open();
+    click($('[data-spine][aria-label="全部歌曲，3 首"]'));
+    expect(opened()).toBeUndefined();
+    expect($("[data-stage]").dataset.empty).toBe("true");
+    expect(document.querySelector("[data-set]")).toBeNull();
+  });
+
+  it("指着曲目，唱片上那一圈跟着亮；指着圈，曲目跟着亮", async () => {
+    await open();
+    const row = $("[data-stage] [data-list-row]");
+    const circles = () => $("[data-rings]").querySelectorAll("circle").length;
+    const before = circles();
+    act(() => {
+      row.dispatchEvent(
+        new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" } as PointerEventInit)
+      );
+    });
+    expect(circles()).toBe(before + 1);
+    act(() => {
+      $("[data-rings]").dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    });
+    expect($("[data-list-row][data-pointed]").textContent).toContain("稻香");
+  });
+
+  it("歌单少的时候封面朝外摆，不留空架子", async () => {
+    await open();
+    expect($('[data-record="mine"]').dataset.face).toBe("true");
   });
 
   it("在一张里搜歌、点心收藏、右键出歌曲菜单", async () => {
     await open();
     type($('input[aria-label="在「全部歌曲」里搜歌"]'), "稻香");
-    expect(document.querySelectorAll('[data-state="open"] [data-list-row]')).toHaveLength(1);
+    expect(document.querySelectorAll("[data-stage] [data-list-row]")).toHaveLength(1);
 
     click($('button[aria-label="喜欢 稻香"]'));
     expect(useFavoritesStore.getState().favorites.map(({ id }) => id)).toEqual(["3"]);
 
     act(() => {
-      $('[data-state="open"] [data-list-row]').dispatchEvent(
+      $("[data-stage] [data-list-row]").dispatchEvent(
         new MouseEvent("contextmenu", { bubbles: true, cancelable: true })
       );
     });
@@ -121,7 +149,7 @@ describe("唱片架", () => {
       act(() => {
         rings.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, clientY: 100 }));
       });
-    // 三首一样长：中间那圈在半径 27.8 到 38.7 之间
+    // 三首一样长：中间那圈在半径 21.2 到 35.3 之间
     pointer("pointermove", 165);
     expect($("[data-sleeve]").textContent).toContain("七里香3:20");
     pointer("pointerup", 105);
@@ -167,9 +195,9 @@ describe("唱片架", () => {
   it("点封面翻到背面看这张的总长，再点翻回来", async () => {
     await open();
     click($('[aria-label="翻到背面"]'));
-    expect($('[data-state="open"]').textContent).toContain("10 分钟从头放到尾");
+    expect($("[data-stage]").textContent).toContain("10 分钟从头放到尾");
     click($('[aria-label="翻回封面"]'));
-    expect($('[data-state="open"]').textContent).not.toContain("从头放到尾");
+    expect($("[data-stage]").textContent).not.toContain("从头放到尾");
   });
 
   it("放着这一张时显示整张进度；重开架子还认得", async () => {
@@ -245,7 +273,7 @@ describe("唱片架", () => {
     expect(document.body.textContent).toContain("平台没有给出曲目");
     click(word("再试一次"));
     await act(() => vi.advanceTimersByTimeAsync(400));
-    expect($('[data-state="open"] [data-list-row]').textContent).toContain("晴天");
+    expect($("[data-stage] [data-list-row]").textContent).toContain("晴天");
     vi.useRealTimers();
   });
 });

@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { TextTabs } from "@/components/library/hub/TextTabs";
 import { EmptyNote } from "@/components/paper/EmptyArt";
 import { sheetStyles, Word } from "@/components/paper/SideSheet";
 import { useViewportSize } from "@/hooks/useViewportSize";
 import { playCardSelectTick, playTactileTick } from "@/lib/audio/tactileSound";
+import { discSizeFor } from "@/lib/disc/engrave";
 import { songMenu } from "@/lib/songMenu/songMenu";
+import { engraveDisc } from "@/services/discEngraver";
 import { useFavoritesStore } from "@/store/favoritesStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { usePlaylistGroupStore } from "@/store/playlistGroupStore";
@@ -24,16 +26,20 @@ import {
   type ShelfOrder,
 } from "./shelfOrder";
 import { ShelfRecord } from "./ShelfRecord";
-import { RecordProgress, Sleeve } from "./Sleeve";
 import { ShelfRow } from "./ShelfRow";
-import { ShelfTracks } from "./ShelfTracks";
+import { ShelfStage } from "./ShelfStage";
 import {
   buildShelfGroups,
+  discSongOf,
   filterSections,
   matchesRecord,
   packShelves,
   readShelfPlaylists,
+  turnFacesOut,
+  type ShelfRecordItem,
 } from "./shelfSections";
+import { keepInView, prepareFlight } from "./stageFlight";
+import { SIDE, stageLayout } from "./stageLayout";
 import { useShelfPlayback } from "./useShelfPlayback";
 import styles from "./RecordShelf.module.css";
 
@@ -46,8 +52,8 @@ const HINTS: Record<ShelfBrowseType, string> = {
   offline: "把歌存到本地后，断网也能从这里放。",
   daily: "打开「每日推荐」挑好一批，就会摆到这里。",
 };
-/** 两边的留白，和 module.css 里 --side 的宽屏值一致 */
-const SIDE = 44;
+/** 右边滚动条占的地方，朝外摆的封面不能压过去 */
+const SCROLLBAR = 16;
 /** 书脊全部推进来要多久：最后一张出发的时间加上路上的时间，留点余量 */
 const ARRIVE_MS = 1200;
 
@@ -104,7 +110,7 @@ interface RecordShelfProps {
   onClose: () => void;
 }
 
-/** 唱片架：一层层书脊，点一张抽出来看封面和曲目。面板常驻，关上时不画 */
+/** 唱片架：一层层书脊，点一张抽到上面的展台看封面和曲目。面板常驻，关上时不画 */
 export function RecordShelf({ isOpen = true, onClose }: RecordShelfProps) {
   return isOpen ? <Shelf onClose={onClose} /> : null;
 }
@@ -168,17 +174,14 @@ function Shelf({ onClose }: { onClose: () => void }) {
   );
 
   const { width, height } = useViewportSize();
-  // 窄屏和矮屏：内容放到架子下面
-  const isNarrow = width < 900 || height < 600;
-  // 书脊高度：宽屏两层正好占满一屏
-  const spineHeight = Math.round(
-    isNarrow
-      ? Math.min(230, Math.max(170, height * 0.27))
-      : Math.min(400, Math.max(230, (height - 348) / 2))
-  );
+  const layout = useMemo(() => stageLayout(width, height), [width, height]);
+  const { isNarrow, spine: spineHeight } = layout;
   const shelves = useMemo(() => {
     const shown = isDimming ? all : filterSections(all, query);
-    if (!isNarrow) return packShelves(shown, width - SIDE * 2);
+    if (!isNarrow) {
+      const room = width - SIDE * 2 - SCROLLBAR;
+      return packShelves(shown, room).map((row) => turnFacesOut(row, room, spineHeight));
+    }
     // 窄屏排成一行左右划；每 24 张一段，远的不画
     const pieces = shown.flat().flatMap((section) => {
       const parts = [];
@@ -195,7 +198,7 @@ function Shelf({ onClose }: { onClose: () => void }) {
       return parts;
     });
     return pieces.length > 0 ? [pieces] : [];
-  }, [all, query, isDimming, isNarrow, width]);
+  }, [all, query, isDimming, isNarrow, width, spineHeight]);
 
   if (openId === undefined && items.length > 0) {
     // 先抽正在放的那张；「全部歌曲」什么都有，不算
@@ -208,9 +211,29 @@ function Shelf({ onClose }: { onClose: () => void }) {
   const browseSongs = useMemo(() => matched.flatMap((item) => item.songs), [matched]);
   const playback = useShelfPlayback(openItem, browseSongs);
 
+  // 换张：先记下现在的样子，等新的排好再从那里动过去
+  const flight = useRef<(() => void) | null>(null);
+  const show = (next: string | null) => {
+    const root = rootRef.current;
+    flight.current = root && prepareFlight(root, openItem?.id ?? null, next);
+    setOpenId(next);
+  };
+  useLayoutEffect(() => {
+    const run = flight.current;
+    flight.current = null;
+    if (!run) return;
+    // 先看要不要滚：架子一滑起来，量到的就不是最后的位置了
+    if (openId && rootRef.current) keepInView(rootRef.current, openId);
+    run();
+  }, [openId]);
+
+  /** 多半要点的那张，先在后台把唱片刻好 */
+  const aim = (item: ShelfRecordItem) => {
+    void engraveDisc(discSongOf(item), discSizeFor(layout.disc, window.devicePixelRatio));
+  };
   const putBack = () => {
     playTactileTick({ type: "snap" });
-    setOpenId(null);
+    show(null);
     const spine = [...(rootRef.current?.querySelectorAll<HTMLElement>("[data-record]") ?? [])]
       .find((record) => record.dataset.record === openItem?.id)
       ?.querySelector<HTMLElement>("[data-spine]");
@@ -272,21 +295,15 @@ function Shelf({ onClose }: { onClose: () => void }) {
     next?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   };
 
-  const { songs, currentSongId: playingId, isSpinning, isLoaded, playSong } = playback;
-  const recordPlayback = {
-    songs,
-    currentSongId: playingId,
-    isSpinning,
-    isLoaded,
-    onPlaySong: playSong,
-  };
-  const tracks = openItem && (
-    <ShelfTracks
-      key={openItem.id}
+  const stage = (
+    <ShelfStage
       item={openItem}
+      layout={layout}
       songs={playback.songs}
       status={playback.status}
       currentSongId={playback.currentSongId}
+      isSpinning={playback.isSpinning}
+      isLoaded={playback.isLoaded}
       isPlaying={playback.isPlaying}
       onPlay={() => void playback.play()}
       onPlaySong={playback.playSong}
@@ -309,7 +326,12 @@ function Shelf({ onClose }: { onClose: () => void }) {
       onKeyDown={handleKeyDown}
       className={`paper ${styles.shelf}`}
       data-narrow={isNarrow || undefined}
-      style={{ "--h": `${spineHeight}px` } as React.CSSProperties}
+      style={
+        {
+          "--h": `${spineHeight}px`,
+          "--above": openItem && !isNarrow ? `${layout.stage}px` : "0px",
+        } as React.CSSProperties
+      }
     >
       <header className={styles.head}>
         <h2>唱片架</h2>
@@ -356,60 +378,53 @@ function Shelf({ onClose }: { onClose: () => void }) {
         </div>
       )}
 
-      {q && matched.length > 0 && (
-        <p role="status" className={styles.found}>
-          找到 {matched.length} 张
-        </p>
-      )}
-      {matched.length === 0 && (
-        <div className={styles.found}>
-          <EmptyNote
-            art={q ? "lens" : "record"}
-            title={getShelfEmptyText(browseType, query)}
-            hint={q ? "换个词试试，歌单名、歌名和歌手都能搜。" : HINTS[browseType]}
-          />
-        </div>
-      )}
-      {(matched.length > 0 || isDimming) &&
-        shelves.map((pieces, row) => (
-          <ShelfRow
-            key={`${browseType}-${row}`}
-            pieces={pieces}
-            isNarrow={isNarrow}
-            isArriving={arrivedType !== browseType && row < 3}
-            openId={openItem?.id}
-            height={spineHeight}
-            firstCover={row === 0 ? currentCover : undefined}
-            render={(item, leaning, artAt, place) => {
-              const isOut = item.id === openItem?.id;
-              return (
+      {!isNarrow && stage}
+      <div data-shelves>
+        {q && matched.length > 0 && (
+          <p role="status" className={styles.found}>
+            找到 {matched.length} 张
+          </p>
+        )}
+        {matched.length === 0 && (
+          <div className={styles.found}>
+            <EmptyNote
+              art={q ? "lens" : "record"}
+              title={getShelfEmptyText(browseType, query)}
+              hint={q ? "换个词试试，歌单名、歌名和歌手都能搜。" : HINTS[browseType]}
+            />
+          </div>
+        )}
+        {(matched.length > 0 || isDimming) &&
+          shelves.map((pieces, row) => (
+            <ShelfRow
+              key={`${browseType}-${row}`}
+              pieces={pieces}
+              isNarrow={isNarrow}
+              isArriving={arrivedType !== browseType && row < 3}
+              openId={openItem?.id}
+              height={spineHeight}
+              firstCover={row === 0 ? currentCover : undefined}
+              render={(item, leaning, artAt, place, isFace) => (
                 <ShelfRecord
                   key={item.id}
                   item={item}
-                  state={!isOut ? "in" : isNarrow ? "raised" : "open"}
+                  isOut={item.id === openItem?.id}
                   isLeaning={leaning}
+                  isFace={isFace}
                   artAt={artAt}
                   place={place}
                   isDimmed={Boolean(matchedIds && !matchedIds.has(item.id))}
-                  playback={isOut ? recordPlayback : null}
                   onToggle={() => {
                     playCardSelectTick();
-                    setOpenId(isOut ? null : item.id);
+                    show(item.id === openItem?.id ? null : item.id);
                   }}
-                >
-                  {isOut && tracks}
-                </ShelfRecord>
-              );
-            }}
-          />
-        ))}
-      {isNarrow && openItem && (
-        <section key={openItem.id} className={styles.desk} aria-label={openItem.title}>
-          <Sleeve item={openItem} playback={recordPlayback} />
-          <RecordProgress {...recordPlayback} />
-          <div className={styles.info}>{tracks}</div>
-        </section>
-      )}
+                  onAim={() => aim(item)}
+                />
+              )}
+            />
+          ))}
+      </div>
+      {isNarrow && stage}
     </div>
   );
 }

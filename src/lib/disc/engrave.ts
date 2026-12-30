@@ -130,3 +130,12 @@ export function engrave({ size, gap, darkness, loudness }: EngraveOptions): Uint
 
 /** 边长 → 圈距：小唱片少刻几圈，免得糊成一片 */
 export const gapFor = (cssSize: number) => clamp(cssSize / 175, 2.2, 5.2);
+
+/** 再大的屏幕也只刻到这么细 */
+const MAX_PIXELS = 1600;
+
+/** 页面上这么宽的唱片该刻多大（实际像素） */
+export function discSizeFor(cssSize: number, pixelRatio: number): { size: number; gap: number } {
+  const size = Math.min(MAX_PIXELS, Math.round((cssSize * pixelRatio) / 8) * 8);
+  return { size, gap: (gapFor(cssSize) * size) / cssSize };
+}

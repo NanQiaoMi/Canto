@@ -31,6 +31,8 @@ export interface ShelfPiece extends ShelfSection {
   start: number;
   total: number;
   width: number;
+  /** 封面朝外摆的几张 */
+  faces?: ReadonlySet<string>;
 }
 
 const OWN = "我自己的";
@@ -48,6 +50,14 @@ const LEAN_FROM = 5;
 const platformName = (source: string) =>
   (PLAYLIST_PLATFORM_NAMES as Record<string, string>)[source] ??
   (source === "qishui" ? "汽水音乐" : source);
+
+/** 刻这一张用的封面和名字；提前刻和真正显示的要一模一样，才用得上刻好的 */
+export const discSongOf = ({ id, covers, title, songs }: ShelfRecordItem) => ({
+  id: `shelf-${id}`,
+  cover: covers[0],
+  title,
+  artist: songs[0]?.artist,
+});
 
 /** 自建歌单；「全部曲库」入口不算，它在架子上是「全部歌曲」 */
 export const readShelfPlaylists = (): Playlist[] =>
@@ -168,7 +178,8 @@ export const spineWidth = (item: ShelfRecordItem): number =>
 export const isLeaning = (piece: ShelfPiece, index: number): boolean =>
   index === piece.items.length - 1 &&
   piece.start + piece.items.length === piece.total &&
-  piece.items.length >= LEAN_FROM;
+  piece.items.length >= LEAN_FROM &&
+  !piece.faces?.has(piece.items[index].id);
 
 /** 把各段排进一层层架子，一层最宽 capacity；传 Infinity 就每组一层 */
 export function packShelves(groups: ShelfSection[][], capacity: number): ShelfPiece[][] {
@@ -206,12 +217,40 @@ export function packShelves(groups: ShelfSection[][], capacity: number): ShelfPi
   });
 }
 
-/** 每条书脊露出画的哪一段：一条接一条，段与段之间的空不算 */
-export function spineOffsets(pieces: Pick<ShelfPiece, "items">[]) {
+/** 一层最多几张封面朝外：三张以内全部朝外；多了从末尾挑，至少留六条书脊，画才看得出来 */
+const facesAllowed = (count: number) =>
+  count <= 3 ? count : Math.min(3, Math.max(count > 4 ? 2 : 1, count - 6));
+
+/** 这一层还有空，就把末尾几张转过来封面朝外，像唱片店；faceWidth 是朝外时占的宽 */
+export function turnFacesOut(row: ShelfPiece[], capacity: number, faceWidth: number): ShelfPiece[] {
+  const items = row.flatMap((piece) => piece.items);
+  let spare = capacity - row.reduce((sum, { width }) => sum + width, 0);
+  const faces = new Set<string>();
+  const allowed = facesAllowed(items.length);
+  for (const item of [...items].reverse()) {
+    const more = faceWidth - spineWidth(item);
+    if (faces.size >= allowed || spare < more) break;
+    faces.add(item.id);
+    spare -= more;
+  }
+  if (faces.size === 0) return row;
+  return row.map((piece) => ({
+    ...piece,
+    faces,
+    width: piece.items.reduce(
+      (sum, item) => (faces.has(item.id) ? sum + faceWidth - spineWidth(item) : sum),
+      piece.width
+    ),
+  }));
+}
+
+/** 每条书脊露出画的哪一段：一条接一条，段与段之间的空和朝外摆的不算 */
+export function spineOffsets(pieces: Pick<ShelfPiece, "items" | "faces">[]) {
   const at = new Map<string, number>();
   let width = 0;
-  for (const { items } of pieces) {
+  for (const { items, faces } of pieces) {
     for (const item of items) {
+      if (faces?.has(item.id)) continue;
       at.set(item.id, width);
       width += spineWidth(item) + GAP;
     }

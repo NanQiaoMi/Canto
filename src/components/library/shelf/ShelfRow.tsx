@@ -61,7 +61,9 @@ export type RenderRecord = (
   /** 露出画的哪一段（从左边数的像素） */
   artAt: number,
   /** 在这一段里从左边数第几张 */
-  place: number
+  place: number,
+  /** 封面朝外 */
+  isFace: boolean
 ) => React.ReactNode;
 
 interface PieceProps {
@@ -93,7 +95,13 @@ function Piece({ piece, isPinned, render, offsets, height, firstCover }: PiecePr
       <div className={styles.records}>
         {isShown &&
           items.map((item, index) =>
-            render(item, isLeaning(piece, index), at.get(item.id) ?? 0, index)
+            render(
+              item,
+              isLeaning(piece, index),
+              at.get(item.id) ?? 0,
+              index,
+              Boolean(piece.faces?.has(item.id))
+            )
           )}
       </div>
       <div className={styles.board} />

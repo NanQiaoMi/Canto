@@ -1,8 +1,6 @@
-/* 唱片架：封套多高书脊就多高。样张见 docs/nbl/DESIGN.md「唱片架」 */
+/* 唱片架：架子和书脊。上面的展台在 ShelfStage.module.css。规则见 docs/nbl/DESIGN.md「唱片架」 */
 .shelf {
   /* 书脊高度 --h 由 RecordShelf.tsx 按窗口算好 */
-  --peek: calc(var(--h) * 0.52);
-  --info: 400px;
   --side: 44px;
   --pull: 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
   position: fixed;
@@ -11,6 +9,8 @@
   padding-bottom: env(safe-area-inset-bottom);
   overflow: hidden auto;
   overscroll-behavior: contain;
+  /* 展台打开时自己算滚到哪，不让浏览器代劳 */
+  overflow-anchor: none;
   background: rgb(var(--c-paper));
   color: rgb(var(--c-ink));
   font-size: 16px;
@@ -26,11 +26,11 @@
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px 34px;
-  padding: calc(28px + env(safe-area-inset-top)) var(--side) 16px;
+  padding: calc(20px + env(safe-area-inset-top)) var(--side) 12px;
 }
 .head h2 {
   margin-left: -3px;
-  font-size: 68px;
+  font-size: 58px;
   font-weight: 900;
   line-height: 1;
   letter-spacing: -0.03em;
@@ -46,7 +46,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 20px;
-  padding-inline: var(--side);
+  padding: 0 var(--side) 14px;
   color: rgb(var(--c-soft));
 }
 .found {
@@ -56,7 +56,7 @@
 
 .row {
   display: flex;
-  padding: 18px var(--side) 0;
+  padding: 22px var(--side) 0;
   overflow: auto hidden;
   scrollbar-width: none;
   scroll-behavior: smooth;
@@ -80,8 +80,8 @@
   background: rgb(var(--c-ink));
 }
 .tag {
-  height: 44px;
-  padding-top: 9px;
+  height: 40px;
+  padding-top: 7px;
   color: rgb(var(--c-soft));
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -98,10 +98,7 @@
   flex: none;
   width: var(--t);
   height: var(--h);
-  perspective: 1100px;
-  transition:
-    width var(--pull),
-    translate var(--touch);
+  transition: translate var(--touch);
 }
 /* 打开和换分类时从右边依次推进来 */
 .row[data-arriving] .record {
@@ -118,15 +115,8 @@
   transform: rotate(-5deg);
   transform-origin: 0 100%;
 }
-.record[data-leaning][data-state="open"] {
-  margin-left: 0;
-  transform: none;
-}
 .record[data-dimmed] {
   opacity: 0.16;
-}
-.record[data-state="open"] {
-  width: calc(var(--h) + var(--peek) + var(--info) + 52px);
 }
 .spine {
   --spine: rgb(var(--cover-field));
@@ -142,10 +132,9 @@
   overflow: hidden;
   background: var(--spine);
   color: #191715;
-  transform-origin: 0 50%;
+  scroll-margin: calc(var(--above) + 30px) 24px 70px;
   transition:
-    transform var(--pull),
-    opacity 0.1s,
+    transform var(--touch),
     background-color var(--touch);
 }
 /* 整层那幅画里属于这条书脊的一段；从 30% 的高度开始，名字盖在上面 */
@@ -227,8 +216,7 @@
   border: 3px solid rgb(var(--c-ink));
   box-shadow: inset 0 0 0 2px rgb(var(--c-paper));
 }
-.record[data-state="raised"] .spine,
-.spine:focus-visible {
+.record[data-state="in"] .spine:focus-visible {
   transform: translateY(-14px);
 }
 /* 像用手指拨开：抬起来的那张，两边各让一点，越远让得越少 */
@@ -273,376 +261,63 @@
     translate: -2px;
   }
 }
-.record[data-state="open"] > .spine {
-  opacity: 0;
-  transform: rotateY(-88deg);
-  transition:
-    transform var(--pull),
-    opacity 0.1s 0.25s;
-  pointer-events: none;
+.record[data-state="in"] .spine:active {
+  transform: translateY(-4px);
+  transition-duration: 0.06s;
 }
-
-/* 封面从书脊转过来，黑胶随后滑出 */
-.art {
-  --size: var(--h);
-  position: relative;
-  flex: none;
-  width: var(--size);
-  height: var(--size);
+/* 抽走以后留一道空，只剩名字；底下一条颜色说明是哪张 */
+.record[data-state="open"] .spine {
+  background: none;
+  color: rgb(var(--c-soft));
 }
-.record .art {
-  position: absolute;
-  inset: 0 auto auto 0;
-  opacity: 0;
-  transform: rotateY(88deg);
-  transform-origin: 0 50%;
-  transition:
-    transform var(--pull),
-    opacity 0.01s 0.12s;
+.record[data-state="open"] .spine :is(u, i, div) {
+  visibility: hidden;
 }
-.record[data-state="open"] .art {
-  opacity: 1;
-  transform: none;
-  animation: turn var(--pull);
+.record[data-state="open"] .spine b {
+  background: none;
+  font-weight: 400;
 }
-@keyframes turn {
-  from {
-    transform: rotateY(88deg);
-  }
+.record[data-state="open"] .spine:hover b {
+  color: rgb(var(--c-ink));
 }
-.vinyl {
-  position: absolute;
-  inset: 3%;
-  transition: transform 0.3s;
-}
-.record[data-state="open"] .vinyl,
-.desk .vinyl {
-  transform: translateX(52%);
-  animation: slide 0.5s 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-}
-@keyframes slide {
-  from {
-    transform: none;
-  }
-}
-.disc {
-  width: 100%;
-  height: 100%;
-  animation: spin 26s linear infinite paused;
-}
-.spinning {
-  animation-play-state: running;
-}
-@keyframes spin {
-  to {
-    transform: rotate(1turn);
-  }
-}
-/* 一圈一首歌；中间那圈缝和唱片底色一样 */
-.rings,
-.label {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.rings {
-  touch-action: pan-y;
-  fill: none;
-}
-.rings:focus-visible {
-  outline: 3px solid rgb(var(--c-ink));
-  outline-offset: 2px;
-  border-radius: 50%;
-}
-.rings[data-pointed] {
-  cursor: pointer;
-}
-.gap {
-  stroke: rgb(var(--cover-field));
-  stroke-width: 0.9;
-}
-.playing {
-  stroke: #fffdf8;
-  stroke-opacity: 0.9;
-}
-.pointed {
-  stroke: #fffdf8;
-  stroke-opacity: 0.5;
-}
-.label {
-  fill: rgb(var(--cover-day));
-}
-.label text {
-  fill: #fff;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-  text-anchor: middle;
-  dominant-baseline: central;
-}
-:global(.dark) .label {
-  fill: rgb(var(--cover-night));
-}
-:global(.dark) .label text {
-  fill: #191715;
-}
-.ringName {
-  position: absolute;
-  z-index: 3;
-  max-width: 240px;
-  padding: 3px 10px;
-  overflow: hidden;
-  background: #191715;
-  color: #f5f1e8;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  pointer-events: none;
-}
-.ringName b {
-  margin-right: 8px;
-}
-
-/* 封套：两面叠在一起，点一下翻过去 */
-.flip {
-  position: absolute;
-  inset: 0;
-  transform: perspective(1100px) rotateY(0deg);
-  transform-style: preserve-3d;
-  transition: transform var(--pull);
-}
-.flip[data-back] {
-  transform: perspective(1100px) rotateY(-180deg);
-}
-.sleeve,
-.back {
-  backface-visibility: hidden;
-}
-.back {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  /* 三条都要放得下，字跟着封套大小走 */
-  gap: 4px;
-  padding: calc(var(--size) * 0.055);
-  overflow: hidden;
-  background: rgb(var(--cover-field));
-  color: #191715;
-  font-size: min(14px, var(--size) * 0.062);
-  line-height: 1.35;
-  transform: rotateY(180deg);
-}
-.back p {
-  padding-top: calc(var(--size) * 0.02);
-  border-top: 2px solid;
-}
-.back b {
-  display: -webkit-box;
-  overflow: hidden;
-  font-size: min(32px, var(--size) * 0.115);
-  font-weight: 900;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-.turn {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-}
-.turn:focus-visible {
-  outline: none;
-  border: 3px solid rgb(var(--c-ink));
-  box-shadow: inset 0 0 0 2px rgb(var(--c-paper));
-}
-
-/* 整张放到哪里：宽屏走在架子的板上，窄屏单独一条 */
-.whole::before {
+.record[data-state="open"] .spine:not(:focus-visible)::after {
   content: "";
   position: absolute;
-  inset: 0;
-  background: rgb(var(--c-spot));
-  transform: scaleX(var(--share));
-  transform-origin: 0 50%;
-}
-.record .whole {
-  position: absolute;
-  inset: 100% 26px auto 0;
-  height: 10px;
-}
-.desk .whole {
-  position: relative;
-  flex: 0 0 100%;
-  height: 6px;
-  background-color: rgb(var(--c-ink) / 0.16);
+  inset: auto 0 0;
+  height: 4px;
+  border: 0;
+  background: rgb(var(--cover-field));
 }
 
-.sleeve {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  overflow: hidden;
-  background: rgb(var(--cover-field, var(--c-field)));
+/* 架子有空，封面朝外摆 */
+.record[data-face] .spine {
+  background: rgb(var(--cover-field));
   color: #191715;
-  box-shadow: var(--shadow-stage, 0 14px 34px rgb(0 0 0 / 0.3));
 }
-.sleeve[data-grid] {
-  grid-template-columns: 1fr 1fr;
+.record[data-face] .spine b {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  max-width: 100%;
+  max-height: none;
+  padding: 6px 12px;
+  background: rgb(var(--cover-field));
+  font-size: 16px;
+  line-height: 1.35;
+  writing-mode: horizontal-tb;
 }
-.sleeve span {
-  position: relative;
+.record[data-face][data-state="in"] .spine:not(:focus-visible)::after {
+  content: none;
 }
-.sleeve b {
-  align-self: end;
-  padding: 18px;
-  font-size: calc(var(--h) * 0.13);
-  font-weight: 900;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
+.record[data-face][data-state="open"] .spine {
+  background: none;
+  color: rgb(var(--c-soft));
+}
+.record[data-face][data-state="open"] .spine b {
+  background: none;
 }
 
-.info {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.record .info {
-  position: absolute;
-  top: 0;
-  left: calc(var(--h) + var(--peek) + 26px);
-  width: var(--info);
-  height: 100%;
-  opacity: 0;
-  transition: opacity 0.12s;
-}
-.record[data-state="open"] .info {
-  opacity: 1;
-  animation: show 0.3s 0.3s backwards;
-}
-@keyframes show {
-  from {
-    opacity: 0;
-  }
-}
-.name {
-  flex: none;
-  overflow: hidden;
-  font-size: 32px;
-  font-weight: 900;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.about {
-  display: flex;
-  flex: none;
-  align-items: baseline;
-  gap: 20px;
-  min-height: 38px;
-  color: rgb(var(--c-soft));
-}
-.about span {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.about input {
-  width: 170px;
-  padding-block: 4px;
-  color: rgb(var(--c-ink));
-  font-size: 16px;
-}
-.acts {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 20px;
-  margin: 8px 0 12px;
-}
-.acts > :first-child {
-  padding: 9px 20px;
-}
-.tracks {
-  flex: 1;
-  min-height: 0;
-  border-top: 1px solid rgb(var(--c-ink) / 0.16);
-}
-.list {
-  scrollbar-color: rgb(var(--c-ink) / 0.35) transparent;
-  scrollbar-width: thin;
-}
-.track {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 44px;
-  border-bottom: 1px solid rgb(var(--c-ink) / 0.16);
-}
-/* 时长线：最长的一首占满，其他按比例 */
-.track u {
-  position: absolute;
-  bottom: -1px;
-  left: 36px;
-  width: calc((100% - 80px) * var(--long));
-  height: 2px;
-  background: rgb(var(--c-ink) / 0.42);
-}
-.track u s {
-  position: absolute;
-  inset: 0;
-  background: rgb(var(--c-spot));
-  transform-origin: 0 50%;
-}
-.track > [data-row-main] {
-  display: flex;
-  flex: 1;
-  gap: 12px;
-  min-width: 0;
-  height: 100%;
-  align-items: center;
-  text-align: left;
-}
-.track i {
-  flex: none;
-  min-width: 24px;
-  color: rgb(var(--c-soft));
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
-}
-.track span {
-  flex: 1;
-  overflow: hidden;
-  color: rgb(var(--c-soft));
-  font-size: 15px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.track b {
-  margin-right: 10px;
-  color: rgb(var(--c-ink));
-  font-size: 16px;
-}
-.track:hover b,
-.track[aria-current] b {
-  color: rgb(var(--c-spot));
-}
-.heart {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 44px;
-  height: 100%;
-}
-
-/* 窄屏：一行书脊左右划，抽出来的那张放在下面 */
+/* 窄屏：一行书脊左右划，展台在架子下面 */
 .shelf[data-narrow] {
   --side: 20px;
 }
@@ -670,33 +345,12 @@
 .shelf[data-narrow] .order > :first-child {
   display: none;
 }
-.desk {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px calc(var(--peek) + 26px);
-  padding: 4px var(--side) 28px;
-}
-.desk .art {
-  --size: min(210px, 61vw);
-}
-.desk .info {
-  flex: 1 1 320px;
-}
-.desk .name {
-  white-space: normal;
-}
-.desk .tracks {
-  flex: none;
-  height: max(80px, min(var(--rows), 70dvh));
-}
-
 @media (prefers-reduced-motion: reduce) {
   .row {
     scroll-behavior: auto;
   }
   .record,
-  .record *,
-  .desk * {
+  .record * {
     animation: none !important;
     transition: none !important;
   }

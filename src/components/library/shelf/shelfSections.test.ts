@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Playlist, Song } from "@/types/song";
 import {
+  turnFacesOut,
   buildShelfGroups,
   isLeaning,
   matchesRecord,
@@ -131,5 +132,20 @@ describe("唱片架分段", () => {
     const { at, width } = spineOffsets(row);
     expect([...at.values()]).toEqual([0, 37, 74]);
     expect(width).toBe(108);
+  });
+
+  it("有空就把末尾几张封面朝外，至少留六条书脊，不超出这一层", () => {
+    const row = (count: number) =>
+      packShelves(buildShelfGroups("tracks", { ...none, songs: songs(count) }), 1200)[0];
+    const [few] = turnFacesOut(row(3), 1200, 240);
+    expect(few.faces?.size).toBe(3);
+    const [some] = turnFacesOut(row(8), 1200, 240);
+    expect([...(some.faces ?? [])]).toEqual([some.items[7].id, some.items[6].id]);
+    expect(some.width).toBeLessThanOrEqual(1200);
+    expect(some.items.some((_, i) => isLeaning(some, i))).toBe(false);
+    expect(spineOffsets([some]).at.has(some.items[7].id)).toBe(false);
+    // 快满的一层照旧全是书脊
+    const full = row(30);
+    expect(turnFacesOut(full, 1200, 240)).toBe(full);
   });
 });
