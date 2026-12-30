@@ -258,6 +258,55 @@ describe("唱片架", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("展台开着时左右键直接换张，收起后只挪位置，搜不到的跳过", async () => {
+    await open();
+    key("ArrowRight");
+    expect(opened()).toBe("mine");
+    key("ArrowLeft");
+    expect(opened()).toBe("pl-all");
+    key("ArrowLeft");
+    expect(opened()).toBe("pl-all");
+    key("Escape");
+    key("ArrowRight");
+    expect(opened()).toBeUndefined();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("下雨天，1 首");
+
+    act(() => $("[role=dialog]").focus());
+    type($('input[aria-label="在唱片架中搜索"]'), "晴天");
+    expect($('[data-record="mine"]').dataset.dimmed).toBe("true");
+    click($('[data-spine][aria-label="全部歌曲，3 首"]'));
+    act(() => $("[role=dialog]").focus());
+    key("ArrowRight");
+    expect(opened()).toBe("artist-周杰伦");
+  });
+
+  it("指着书脊时封面露一条边，没碰过的不放封面", async () => {
+    localStorage.setItem(
+      "vibe_custom_playlists_v1",
+      JSON.stringify(
+        Array.from({ length: 8 }, (_, i) => ({ id: `l${i}`, title: `单子${i}`, songs: library }))
+      )
+    );
+    await open();
+    expect(document.querySelector("[data-peek]")).toBeNull();
+    act(() => $('[data-record="l1"] [data-spine]').focus());
+    expect(document.querySelectorAll("[data-peek]")).toHaveLength(1);
+    expect($('[data-record="l1"] [data-peek]')).not.toBeNull();
+
+    // 手指按住时露出来，松手收回
+    const held = $('[data-record="l2"]');
+    const touch = (type: string) => {
+      const event = new MouseEvent(type, { bubbles: true });
+      Object.defineProperty(event, "pointerType", { value: "touch" });
+      act(() => void $('[data-record="l2"] [data-spine]').dispatchEvent(event));
+    };
+    touch("pointerdown");
+    expect(held.dataset.held).toBe("true");
+    expect(held.querySelector("[data-peek]")).not.toBeNull();
+    touch("pointercancel");
+    expect(held.dataset.held).toBeUndefined();
+  });
+
   it("平台歌单抽出来才取曲目，取不到能再试", async () => {
     vi.useFakeTimers();
     useUserAccountStore.setState({

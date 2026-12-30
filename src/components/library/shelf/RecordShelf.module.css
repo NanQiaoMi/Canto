@@ -219,6 +219,39 @@
 .record[data-state="in"] .spine:focus-visible {
   transform: translateY(-14px);
 }
+/* 封面从书脊后面侧着露一条边，像把唱片转过来一点看一眼 */
+.peek {
+  position: absolute;
+  left: 100%;
+  top: 0;
+  width: var(--h);
+  height: var(--h);
+  overflow: hidden;
+  transform: perspective(900px) rotateY(90deg);
+  transform-origin: 0 50%;
+  transition: transform var(--touch);
+  pointer-events: none;
+}
+.record[data-held] > .peek,
+.spine:focus-visible + .peek {
+  transform: translateY(-14px) perspective(900px) rotateY(74deg);
+  animation: peek var(--touch) ease-out;
+}
+.record[data-held],
+.record:has(> .peek):has(> .spine:is(:hover, :focus-visible, :active)) {
+  z-index: 2;
+}
+@keyframes peek {
+  from {
+    transform: perspective(900px) rotateY(90deg);
+  }
+}
+@media (hover: hover) {
+  .spine:hover + .peek {
+    transform: translateY(-14px) perspective(900px) rotateY(74deg);
+    animation: peek var(--touch) ease-out;
+  }
+}
 /* 像用手指拨开：抬起来的那张，两边各让一点，越远让得越少 */
 .record:has(> .spine:focus-visible) + .record {
   translate: 6px;
@@ -264,6 +297,17 @@
 .record[data-state="in"] .spine:active {
   transform: translateY(-4px);
   transition-duration: 0.06s;
+}
+/* 按下去时封面跟着书脊一起落 */
+.record .spine:active + .peek {
+  transform: translateY(-4px) perspective(900px) rotateY(74deg);
+}
+/* 手指按住和鼠标指着一样 */
+.record[data-held][data-state="in"] .spine {
+  transform: translateY(-14px);
+}
+.record[data-held] .spine + .peek {
+  transform: translateY(-14px) perspective(900px) rotateY(74deg);
 }
 /* 抽走以后留一道空，只剩名字；底下一条颜色说明是哪张 */
 .record[data-state="open"] .spine {
@@ -315,6 +359,32 @@
 }
 .record[data-face][data-state="open"] .spine b {
   background: none;
+}
+
+/* 换排法时书脊走到别的层，不裁 */
+[data-shuffling] .row {
+  overflow: visible;
+}
+
+/* 矮窗口：标题小一号，排法够宽时并到同一行 */
+.shelf[data-short] .head {
+  padding-block: calc(12px + env(safe-area-inset-top)) 10px;
+}
+.shelf[data-short] .head h2 {
+  font-size: 44px;
+}
+.shelf[data-short] .order {
+  padding-bottom: 10px;
+}
+.head .order {
+  flex-wrap: nowrap;
+  padding: 0;
+}
+.shelf[data-short] .head .order {
+  padding: 0;
+}
+.head .order > :first-child {
+  color: rgb(var(--c-soft));
 }
 
 /* 窄屏：一行书脊左右划，展台在架子下面 */

@@ -48,19 +48,13 @@
   height: var(--disc-size);
   margin: calc(var(--disc-size) / -2) 0 0 calc(var(--disc-size) / -2);
 }
-.disc > .print {
+.spin,
+.spin > .print {
   width: 100%;
   height: 100%;
+}
+.spin > .print {
   background: none;
-  animation: spin 26s linear infinite paused;
-}
-.disc > .spinning {
-  animation-play-state: running;
-}
-@keyframes spin {
-  to {
-    transform: rotate(1turn);
-  }
 }
 
 /* 一圈一首歌；中间那圈缝和底色一样 */
@@ -357,6 +351,18 @@
   height: 100%;
 }
 
+/* 矮窗口：省下上下的空，多露一行曲目 */
+[data-short] .info {
+  top: 14px;
+  bottom: 10px;
+}
+[data-short] .acts {
+  margin: 2px 0 4px;
+}
+[data-short] .acts > :first-child {
+  padding-block: 7px;
+}
+
 /* 窄屏：展台在架子下面，高度跟着内容 */
 [data-narrow] > .stage {
   position: relative;
@@ -398,8 +404,5 @@
 @media (prefers-reduced-motion: reduce) {
   .flip {
     transition: none;
-  }
-  .disc > .print {
-    animation: none;
   }
 }

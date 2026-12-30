@@ -38,6 +38,10 @@ function shadowOf(set: HTMLElement): HTMLElement {
   const curtain = set.querySelector<HTMLElement>("[data-curtain]");
   const copy = shadow.querySelector<HTMLElement>("[data-curtain]");
   if (curtain && copy) copy.style.clipPath = getComputedStyle(curtain).clipPath;
+  // 唱片停在转到的角度
+  const turned = set.querySelector<HTMLElement>("[data-spin]");
+  const still = shadow.querySelector<HTMLElement>("[data-spin]");
+  if (turned && still) still.style.transform = getComputedStyle(turned).transform;
   shadow.removeAttribute("data-set");
   shadow.dataset.shadow = "";
   Object.assign(shadow.style, { height: `${set.offsetHeight}px` });

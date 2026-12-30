@@ -15,11 +15,11 @@ let loadedId: string | null = null;
 let position = 0;
 let rate = 0;
 let target = 0;
-let frame = 0;
+let stopRamp = () => {};
 /** 有手按着：先不转，等松开 */
 let isHeld = false;
 
-const apply = (disc: Animation) => {
+const apply = (disc: Animation, rate: number) => {
   if (rate === 0) {
     disc.pause();
     return;
@@ -35,18 +35,26 @@ export function setTurning(isTurning: boolean): void {
   if (!isHeld) ramp();
 }
 
-function ramp(): void {
-  cancelAnimationFrame(frame);
-  const from = rate;
-  const length = Math.abs(target - from) * (target > from ? START_MS : STOP_MS);
+/** 从一个转速慢慢变到另一个。返回停下不变的函数 */
+function easeRate(from: number, to: number, onRate: (rate: number) => void): () => void {
+  const length = Math.abs(to - from) * (to > from ? START_MS : STOP_MS);
   const startedAt = performance.now();
+  let frame = 0;
   const step = (now: number) => {
     const done = length === 0 ? 1 : Math.min(1, Math.max(0, now - startedAt) / length);
-    rate = done === 1 ? target : from + (target - from) * done;
-    discs.forEach(apply);
+    onRate(done === 1 ? to : from + (to - from) * done);
     if (done < 1) frame = requestAnimationFrame(step);
   };
   frame = requestAnimationFrame(step);
+  return () => cancelAnimationFrame(frame);
+}
+
+function ramp(): void {
+  stopRamp();
+  stopRamp = easeRate(rate, target, (next) => {
+    rate = next;
+    discs.forEach((disc) => apply(disc, rate));
+  });
 }
 
 const readPosition = (disc: Animation) => Number(disc.currentTime ?? 0) % TURN_MS;
@@ -56,9 +64,9 @@ export function holdTurntable(): { turnBy: (seconds: number) => void; release: (
   const [first] = discs;
   const start = first ? readPosition(first) : position;
   isHeld = true;
-  cancelAnimationFrame(frame);
+  stopRamp();
   rate = 0;
-  discs.forEach(apply);
+  discs.forEach((disc) => apply(disc, rate));
   return {
     turnBy: (seconds) => {
       position = (((start + seconds * 1000) % TURN_MS) + TURN_MS) % TURN_MS;
@@ -89,11 +97,47 @@ export function putOnTurntable(el: HTMLElement, songId: string): () => void {
     iterations: Infinity,
   });
   disc.currentTime = position;
-  apply(disc);
+  apply(disc, rate);
   discs.add(disc);
   return () => {
     if (loadedId === songId) position = readPosition(disc);
     discs.delete(disc);
     disc.cancel();
+  };
+}
+
+/**
+ * 单独一张会慢慢转起来、慢慢停下的唱片（唱片架的展台），不跟着全站的转盘。
+ * 不支持动画或要求减少动态时是 null。
+ */
+export function spinAlone(el: HTMLElement): {
+  turn: (isTurning: boolean) => void;
+  remove: () => void;
+} | null {
+  if (
+    typeof el.animate !== "function" ||
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+  ) {
+    return null;
+  }
+  const disc = el.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], {
+    duration: TURN_MS,
+    iterations: Infinity,
+  });
+  disc.pause();
+  let speed = 0;
+  let stop = () => {};
+  return {
+    turn: (isTurning) => {
+      stop();
+      stop = easeRate(speed, isTurning ? 1 : 0, (next) => {
+        speed = next;
+        apply(disc, speed);
+      });
+    },
+    remove: () => {
+      stop();
+      disc.cancel();
+    },
   };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { songMenuProps } from "@/lib/songMenu/songMenu";
 import { SleeveFront } from "./Sleeve";
 import { spineLook, spineWidth, type ShelfRecordItem } from "./shelfSections";
@@ -20,7 +20,7 @@ interface ShelfRecordProps {
   place: number;
   isDimmed: boolean;
   onToggle: () => void;
-  /** 鼠标停在上面：多半要点，先把它的唱片刻好 */
+  /** 指着、按住或用键盘选到：多半要点，先把它的唱片刻好 */
   onAim: () => void;
 }
 
@@ -38,6 +38,15 @@ export function ShelfRecord({
 }: ShelfRecordProps) {
   const ref = useRef<HTMLDivElement>(null);
   const ink = useSpineInk(item);
+  /** 第一次指到才放封面，没碰过的不读 */
+  const [hasPeek, setHasPeek] = useState(false);
+  /** 手指按着。浏览器不一定把触摸算成 :active，自己记 */
+  const [isHeld, setIsHeld] = useState(false);
+  const letGo = () => setIsHeld(false);
+  const aim = () => {
+    setHasPeek(true);
+    onAim();
+  };
 
   // 窄屏一行能左右划：抽出来的那张露在外面一半时，划到看得见
   useEffect(() => {
@@ -75,7 +84,17 @@ export function ShelfRecord({
           ...ink,
         } as React.CSSProperties
       }
-      onPointerEnter={(event) => event.pointerType === "mouse" && onAim()}
+      onPointerEnter={(event) => event.pointerType === "mouse" && aim()}
+      onPointerDown={(event) => {
+        if (event.pointerType === "mouse") return;
+        aim();
+        setIsHeld(true);
+      }}
+      onPointerUp={letGo}
+      onPointerCancel={letGo}
+      onPointerLeave={letGo}
+      data-held={isHeld || undefined}
+      onFocus={aim}
       {...(item.song && songMenuProps(item.song))}
     >
       <button
@@ -91,6 +110,11 @@ export function ShelfRecord({
         <b>{item.title}</b>
         {!isFace && <i>{item.song ? "" : item.count}</i>}
       </button>
+      {hasPeek && !isFace && !isOut && (
+        <div data-peek className={styles.peek}>
+          <SleeveFront covers={item.covers} title={item.title} />
+        </div>
+      )}
     </div>
   );
 }

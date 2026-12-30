@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { EngravedDisc } from "@/components/paper/EngravedDisc";
 import { usePlaybackProgress } from "@/components/paper/PaperProgress";
+import { spinAlone } from "@/lib/disc/turntable";
 import type { Song } from "@/types/song";
 import { LABEL_RADIUS, recordProgress } from "./recordFacts";
 import { Rings } from "./Rings";
@@ -38,6 +39,22 @@ function Progress({ songs, currentSongId }: { songs: Song[]; currentSongId: stri
   );
 }
 
+/** 播放时慢慢转起来，暂停时慢慢停住；停在哪儿就从哪儿接着转 */
+function SpinningPrint({ item, isSpinning }: { item: ShelfRecordItem; isSpinning: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const spin = useRef<ReturnType<typeof spinAlone>>(null);
+  useEffect(() => {
+    spin.current = ref.current && spinAlone(ref.current);
+    return () => spin.current?.remove();
+  }, []);
+  useEffect(() => spin.current?.turn(isSpinning), [isSpinning]);
+  return (
+    <div ref={ref} data-spin className={styles.spin}>
+      <EngravedDisc className={styles.print} song={discSongOf(item)} />
+    </div>
+  );
+}
+
 /** 展台上的一张：铺满它的颜色，封面的线刻印在颜色上，封面立在前面 */
 function StageSet({
   item,
@@ -61,10 +78,7 @@ function StageSet({
       <div data-curtain className={styles.curtain}>
         <div className={styles.crop}>
           <div data-disc className={styles.disc}>
-            <EngravedDisc
-              className={isSpinning ? `${styles.print} ${styles.spinning}` : styles.print}
-              song={discSongOf(item)}
-            />
+            <SpinningPrint item={item} isSpinning={isSpinning} />
             <svg viewBox="0 0 100 100" className={styles.label} aria-hidden="true">
               <circle cx="50" cy="50" r={LABEL_RADIUS} />
             </svg>

@@ -84,13 +84,13 @@
     },
     {
       "file": "src/lib/disc/turntable.ts",
-      "line": 47,
+      "line": 46,
       "category": "other",
       "reason": "唱片起转和停下的加减速，最多 1.8 秒后自动停止，不是常驻循环；匀速转动由浏览器合成器负责"
     },
     {
       "file": "src/lib/disc/turntable.ts",
-      "line": 49,
+      "line": 48,
       "category": "other",
       "reason": "唱片起转和停下的加减速，最多 1.8 秒后自动停止，不是常驻循环；匀速转动由浏览器合成器负责"
     }

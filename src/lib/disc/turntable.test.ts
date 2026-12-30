@@ -96,4 +96,22 @@ describe("turntable", () => {
     turntable.putOnTurntable(canvas(), "a");
     expect(made).toHaveLength(0);
   });
+
+  it("单独一张也慢慢转起来、慢慢停住，不带动全站的转盘", () => {
+    turntable.putOnTurntable(canvas(), "a");
+    const alone = turntable.spinAlone(canvas())!;
+    expect(made[1].playState).toBe("paused");
+    alone.turn(true);
+    vi.advanceTimersByTime(600);
+    expect(made[1].playbackRate).toBeGreaterThan(0.2);
+    expect(made[1].playbackRate).toBeLessThan(0.8);
+    vi.advanceTimersByTime(900);
+    expect(made[1].playbackRate).toBe(1);
+    expect(made[0].playState).not.toBe("running");
+    alone.turn(false);
+    vi.advanceTimersByTime(900);
+    expect(made[1].playState).toBe("running");
+    vi.advanceTimersByTime(1200);
+    expect(made[1].playState).toBe("paused");
+  });
 });

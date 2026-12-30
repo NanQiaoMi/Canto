@@ -27,6 +27,7 @@ import {
 } from "./shelfOrder";
 import { ShelfRecord } from "./ShelfRecord";
 import { ShelfRow } from "./ShelfRow";
+import { ShelfShuffle } from "./shelfShuffle";
 import { ShelfStage } from "./ShelfStage";
 import {
   buildShelfGroups,
@@ -56,6 +57,8 @@ const HINTS: Record<ShelfBrowseType, string> = {
 const SCROLLBAR = 16;
 /** 书脊全部推进来要多久：最后一张出发的时间加上路上的时间，留点余量 */
 const ARRIVE_MS = 1200;
+/** 按住左右键时，隔这么久换一张 */
+const SWAP_MS = 160;
 
 function useOfflineSongs(isOpen: boolean): Song[] {
   const records = useOfflineDownloadStore((state) => state.offlineRecords);
@@ -81,9 +84,9 @@ function useOfflineSongs(isOpen: boolean): Song[] {
   );
 }
 
-/** 方向键在书脊之间走：左右是旁边一张，上下是另一层里最近的一张 */
+/** 方向键在书脊之间走：左右是旁边一张，上下是另一层里最近的一张；搜索时变淡的跳过 */
 function neighbourSpine(root: HTMLElement, key: string): HTMLElement | null {
-  const records = [...root.querySelectorAll<HTMLElement>("[data-record]")];
+  const records = [...root.querySelectorAll<HTMLElement>("[data-record]:not([data-dimmed])")];
   const here =
     records.find((record) => record.contains(document.activeElement)) ??
     records.find((record) => record.dataset.state !== "in");
@@ -99,9 +102,9 @@ function neighbourSpine(root: HTMLElement, key: string): HTMLElement | null {
   if (!next) return null;
   const x = here.getBoundingClientRect().left;
   const away = (record: HTMLElement) => Math.abs(record.getBoundingClientRect().left - x);
-  const [nearest] = [...next.querySelectorAll<HTMLElement>("[data-record]")].sort(
-    (a, b) => away(a) - away(b)
-  );
+  const [nearest] = [
+    ...next.querySelectorAll<HTMLElement>("[data-record]:not([data-dimmed])"),
+  ].sort((a, b) => away(a) - away(b));
   return spineOf(nearest);
 }
 
@@ -161,10 +164,8 @@ function Shelf({ onClose }: { onClose: () => void }) {
   // 颜色读全了再排，不会一边读一边跳
   const missingInks = useMissingInks(everything, shownOrder === "color");
   const isSortable = missingInks === 0;
-  const all = useMemo(
-    () => sortShelf(unsorted, isSortable ? shownOrder : "own"),
-    [unsorted, shownOrder, isSortable]
-  );
+  const applied = isSortable ? shownOrder : "own";
+  const all = useMemo(() => sortShelf(unsorted, applied), [unsorted, applied]);
   const items = useMemo(() => all.flat().flatMap((section) => section.items), [all]);
   // 歌单不多，搜的时候留在原位、对不上的变淡；单曲可能几千张，只留对得上的
   const isDimming = browseType === "playlists";
@@ -175,7 +176,7 @@ function Shelf({ onClose }: { onClose: () => void }) {
 
   const { width, height } = useViewportSize();
   const layout = useMemo(() => stageLayout(width, height), [width, height]);
-  const { isNarrow, spine: spineHeight } = layout;
+  const { isNarrow, isShort, isOneLine, spine: spineHeight } = layout;
   const shelves = useMemo(() => {
     const shown = isDimming ? all : filterSections(all, query);
     if (!isNarrow) {
@@ -278,6 +279,7 @@ function Shelf({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
+  const swappedAt = useRef(0);
   const handleKeyDown = (event: React.KeyboardEvent) => {
     const target = event.target as HTMLElement;
     if (event.ctrlKey || event.metaKey || event.altKey || target.closest("input")) return;
@@ -290,7 +292,21 @@ function Shelf({ onClose }: { onClose: () => void }) {
     if (!event.key.startsWith("Arrow") || !rootRef.current) return;
     event.preventDefault();
     event.stopPropagation();
+    const isSideways = event.key === "ArrowLeft" || event.key === "ArrowRight";
+    if (openItem && isSideways && event.repeat && event.timeStamp - swappedAt.current < SWAP_MS) {
+      return;
+    }
     const next = neighbourSpine(rootRef.current, event.key);
+    const nextId = next?.closest<HTMLElement>("[data-record]")?.dataset.record;
+    // 展台开着，左右键直接换上旁边一张
+    if (openItem && isSideways) {
+      if (!next || !nextId) return;
+      swappedAt.current = event.timeStamp;
+      playCardSelectTick();
+      if (nextId !== openItem.id) show(nextId);
+      next.focus({ preventScroll: true });
+      return;
+    }
     next?.focus({ preventScroll: true });
     next?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   };
@@ -314,6 +330,22 @@ function Shelf({ onClose }: { onClose: () => void }) {
     />
   );
   const q = query.trim();
+  const orderBar = items.length > 1 && (
+    <div className={styles.order}>
+      <span>排法</span>
+      <TextTabs
+        label="排法"
+        value={shownOrder}
+        options={orders}
+        onChange={(next) => {
+          playTactileTick({ type: "snap" });
+          setOrder(next);
+          saveShelfOrder(next);
+        }}
+      />
+      <span role="status">{missingInks > 0 && `正在看封面的颜色，还差 ${missingInks} 张`}</span>
+    </div>
+  );
   const matchedIds = q && isDimming ? new Set(matched.map(({ id }) => id)) : null;
 
   return (
@@ -326,6 +358,7 @@ function Shelf({ onClose }: { onClose: () => void }) {
       onKeyDown={handleKeyDown}
       className={`paper ${styles.shelf}`}
       data-narrow={isNarrow || undefined}
+      data-short={isShort || undefined}
       style={
         {
           "--h": `${spineHeight}px`,
@@ -347,6 +380,7 @@ function Shelf({ onClose }: { onClose: () => void }) {
             }}
           />
         </div>
+        {isOneLine && orderBar}
         <label className={styles.search}>
           <input
             type="text"
@@ -361,22 +395,8 @@ function Shelf({ onClose }: { onClose: () => void }) {
           关闭
         </Word>
       </header>
-      {items.length > 1 && (
-        <div className={styles.order}>
-          <span>排法</span>
-          <TextTabs
-            label="排法"
-            value={shownOrder}
-            options={orders}
-            onChange={(next) => {
-              playTactileTick({ type: "snap" });
-              setOrder(next);
-              saveShelfOrder(next);
-            }}
-          />
-          <span role="status">{missingInks > 0 && `正在看封面的颜色，还差 ${missingInks} 张`}</span>
-        </div>
-      )}
+      <ShelfShuffle order={applied} rootRef={rootRef} />
+      {!isOneLine && orderBar}
 
       {!isNarrow && stage}
       <div data-shelves>
