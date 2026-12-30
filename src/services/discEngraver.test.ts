@@ -91,18 +91,24 @@ describe("discEngraver", () => {
         decodeAudioData = async () => ({ getChannelData: () => new Float32Array([0, 1, 0.5]) });
       }
     );
-    const { engraveDisc, listenForDisc } = await load();
+    const { engraveDisc, listenForDisc, peekGroove } = await load();
+    expect(peekGroove("a")).toBeUndefined();
     await engraveDisc({ id: "a" }, size);
     expect(posted[0].loudness).toBeNull();
     expect(await listenForDisc("a")).toBe(true);
     await engraveDisc({ id: "a" }, size);
     expect(posted[1].loudness).toBeInstanceOf(Uint8Array);
+    expect(peekGroove("a")).toMatchObject({ duration: 3 / 8000 });
   });
 
   it("does not invent sound for songs without local audio", async () => {
     vi.stubGlobal("OfflineAudioContext", class {});
-    const { listenForDisc, engraveDisc } = await load();
+    const { listenForDisc, engraveDisc, peekGroove } = await load();
     expect(await listenForDisc("online")).toBe(false);
+    expect(peekGroove("online")).toBe("missing");
+    storage.getStoredMusic.mockResolvedValueOnce({ fileData: new ArrayBuffer(8) });
+    expect(await listenForDisc("undecodable")).toBe(false);
+    expect(peekGroove("undecodable")).toBe("unreadable");
     await engraveDisc({ id: "online" }, size);
     expect(posted[0].loudness).toBeNull();
   });

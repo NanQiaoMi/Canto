@@ -1,0 +1,168 @@
+.groove,
+.none {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+}
+.box {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+}
+.waiting {
+  height: 100%;
+  color: rgb(var(--c-soft));
+  font-size: 15px;
+}
+.rows {
+  position: absolute;
+  inset: 0;
+  /* 还没听完时是空的，画好了轻轻出现 */
+  animation: appear var(--move) ease-out;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+.row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  transition: transform var(--move) ease-out;
+}
+.at {
+  flex: none;
+  width: 48px;
+  color: rgb(var(--c-soft));
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.rows[data-narrow] .at {
+  width: 40px;
+}
+.row[data-now] .at {
+  color: rgb(var(--c-ink));
+  font-size: 15px;
+  font-weight: 700;
+}
+.line {
+  position: relative;
+  height: 100%;
+}
+.line svg {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+}
+.line path[data-now] {
+  stroke-width: 1.9;
+}
+.half {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: rgb(var(--c-ink));
+  pointer-events: none;
+}
+.half > span {
+  position: absolute;
+  inset: 0;
+}
+.printed {
+  color: rgb(var(--c-spot));
+}
+/* 时间每 0.25 秒报一次，中间匀速滑过去 */
+.rows[data-moving] .row[data-now] .half,
+.rows[data-moving] .row[data-now] .half > span:not(.head) {
+  transition: transform 0.25s linear;
+}
+.half > .head {
+  right: auto;
+  width: 2px;
+  background: currentColor;
+}
+.peek {
+  position: absolute;
+  inset-block: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  border-left: 1px solid rgb(var(--c-ink));
+  pointer-events: none;
+}
+.peek b {
+  position: absolute;
+  left: 6px;
+  padding: 4px 9px;
+  color: rgb(var(--c-paper));
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  background: rgb(var(--c-ink));
+}
+.peek[data-flip] b {
+  right: 6px;
+  left: auto;
+}
+.ways {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 22px;
+  margin-top: 22px;
+}
+.ways p {
+  color: rgb(var(--c-soft));
+  font-size: 15px;
+}
+.ways button {
+  padding: 4px 0;
+  border-bottom: 2px solid;
+  font-size: 16px;
+  font-weight: 700;
+}
+.none {
+  justify-content: center;
+}
+.none > p {
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+.none > small {
+  min-height: 22px;
+  margin-top: 12px;
+  color: rgb(var(--c-soft));
+  font-size: 15px;
+  line-height: 22px;
+}
+@media (max-width: 759px) {
+  .ways {
+    margin-top: 14px;
+  }
+  .ways p {
+    font-size: 14px;
+  }
+  .ways button {
+    font-size: 15px;
+  }
+  .none > p {
+    font-size: 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rows {
+    animation: none;
+  }
+  .row,
+  .rows[data-moving] .row[data-now] .half,
+  .rows[data-moving] .row[data-now] .half > span:not(.head) {
+    transition: none;
+  }
+}

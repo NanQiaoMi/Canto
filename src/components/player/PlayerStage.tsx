@@ -7,6 +7,7 @@ import Link from "next/link";
 import { EngravedDisc } from "@/components/paper/EngravedDisc";
 import { HeartMark } from "@/components/paper/HeartMark";
 import { PaperLyrics } from "@/components/paper/PaperLyrics";
+import { SongGroove } from "@/components/paper/SongGroove";
 import { AppleAudioSourceIndicator } from "@/components/player/AppleAudioSourceIndicator";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
 import { PanelErrorBoundary } from "@/components/shared/PanelErrorBoundary";
@@ -180,7 +181,12 @@ export function PlayerStage() {
           if (!(event.target as Element).closest("button")) setFullscreenLyrics(true);
         }}
       >
-        <PaperLyrics key={song?.id} song={song} fontSize={currentSize} />
+        <PaperLyrics
+          key={song?.id}
+          song={song}
+          fontSize={currentSize}
+          noLyrics={song && <SongGroove song={song} />}
+        />
       </div>
 
       <PlaybackErrorStrip />

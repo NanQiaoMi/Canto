@@ -13,6 +13,7 @@ import {
   engraveDisc,
   listenForDisc,
   peekDisc,
+  peekLoudness,
   peekSimilarDisc,
   registerStageDisc,
   type DiscSize,
@@ -187,7 +188,9 @@ export function EngravedDisc({
       };
     }
     const timer = setTimeout(async () => {
-      if ((await listenForDisc(id)) && alive) show(await engraveDisc(song, size));
+      // 别处可能已经听过了，所以看有没有响度，不看是不是这一次听到的
+      await listenForDisc(id);
+      if (alive && peekLoudness(id)) show(await engraveDisc(song, size));
     }, LISTEN_AFTER_MS);
     return () => {
       alive = false;

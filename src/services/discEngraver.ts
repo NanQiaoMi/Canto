@@ -3,6 +3,7 @@ import { currentCover } from "@/lib/media/demoCovers";
 import { createAudioWorker } from "@/lib/audio/workerCapabilities";
 import { COVER_SAMPLES, loudnessOf } from "@/lib/disc/engrave";
 import type { EngraveRequest, EngraveResponse, SpineArtRequest } from "@/lib/disc/engrave.worker";
+import { grooveOf, type Groove } from "@/lib/disc/groove";
 import { discName } from "@/lib/disc/pattern";
 import { inkPalette, readCoverInk, type Rgb } from "@/lib/theme/coverInk";
 import { getOfflineAudio, getStoredMusic } from "@/services/localMusicStorage";
@@ -42,6 +43,9 @@ const READ_AFTER_MS = 32;
 const discs = new Map<string, EngravedDisc>();
 const running = new Map<string, Promise<EngravedDisc | null>>();
 const loudness = new Map<string, Uint8Array | null>();
+/** 拉直的线，或者画不出来的原因：本机没有音频，还是有但读不出来 */
+export type GrooveResult = Groove | "missing" | "unreadable";
+const grooves = new Map<string, GrooveResult>();
 
 /** 读不出来的封面，当作没有封面 */
 const brokenCovers = new Set<string>();
@@ -240,21 +244,30 @@ export function listenForDisc(songId: string): Promise<boolean> {
   const job = listening.then(async () => {
     if (loudness.has(songId)) return false;
     let found: Uint8Array | null = null;
+    let groove: GrooveResult = "missing";
     try {
       const data =
         (await getStoredMusic(songId))?.fileData ?? (await getOfflineAudio(songId))?.fileData;
+      if (data) groove = "unreadable";
       if (data && data.byteLength <= MAX_AUDIO_BYTES) {
         // 解码会拿走这块内存，所以给它一份副本
         const audio = await new OfflineAudioContext(1, 1, DECODE_RATE).decodeAudioData(
           data.slice(0)
         );
-        found = loudnessOf(audio.getChannelData(0));
+        const samples = audio.getChannelData(0);
+        found = loudnessOf(samples);
+        if (samples.length > 0) groove = grooveOf(samples, DECODE_RATE);
       }
     } catch {
       // 浏览器解不开的格式（如 DSD）：保持平滑的线
     }
     loudness.set(songId, found);
-    if (loudness.size > MAX_LOUDNESS) loudness.delete(loudness.keys().next().value!);
+    grooves.set(songId, groove);
+    if (loudness.size > MAX_LOUDNESS) {
+      const oldest = loudness.keys().next().value!;
+      loudness.delete(oldest);
+      grooves.delete(oldest);
+    }
     return found !== null;
   });
   listening = job.catch(() => undefined);
@@ -263,6 +276,9 @@ export function listenForDisc(songId: string): Promise<boolean> {
 
 /** 听过的响度（0 到 255）；没听过或本机没有音频是 null */
 export const peekLoudness = (songId: string): Uint8Array | null => loudness.get(songId) ?? null;
+
+/** 拉直的线；还没听过是 undefined */
+export const peekGroove = (songId: string): GrooveResult | undefined => grooves.get(songId);
 
 /** 眼前那张大唱片的尺寸，换歌前按它提前刻好；全屏歌词盖在播放页上时，以后来的为准 */
 const stages = new Map<symbol, DiscSize>();

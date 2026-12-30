@@ -29,12 +29,14 @@ export interface PaperLyricsProps {
   /** 当前句字号；其余句子整体缩小，不改字号，免得切句时重新折行 */
   fontSize: number;
   emptyHint?: string;
+  /** 有歌但没有歌词时，换成别的内容 */
+  noLyrics?: React.ReactNode;
   /** 正在选句：点一句是选上或放下，不跳转，歌词也停下来由人自己翻 */
   picking?: { picked: ReadonlySet<number>; onToggle: (index: number) => void };
 }
 
 /** 播放页与全屏歌词共用的滚动歌词。点一句跳到那一句；点空白处由外层决定做什么。 */
-export function PaperLyrics({ song, fontSize, emptyHint, picking }: PaperLyricsProps) {
+export function PaperLyrics({ song, fontSize, emptyHint, noLyrics, picking }: PaperLyricsProps) {
   const seekTo = useAudioStore((state) => state.seekTo);
   const openPanel = usePanelStore((state) => state.openPanel);
   const isLive = usePlayerStore((state) => state.currentSong?.id === song?.id);
@@ -128,6 +130,7 @@ export function PaperLyrics({ song, fontSize, emptyHint, picking }: PaperLyricsP
 
   const align = lyricAlignClass(alignment);
 
+  if (!hasLyrics && song && noLyrics) return noLyrics;
   if (!hasLyrics) {
     return (
       <div className={styles.empty}>
