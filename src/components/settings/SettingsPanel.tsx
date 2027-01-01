@@ -7,7 +7,6 @@ import { useDayNight } from "@/hooks/useDayNight";
 import { pauseWhenAway, setPauseWhenAway } from "@/lib/playback/pauseWhenAway";
 import { visualPack } from "@/lib/visualization/visualPack";
 import { showToast } from "@/store/actions/uiActions";
-import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { usePanelStore, type PanelName } from "@/store/panelStore";
 import { useRecommendationStore } from "@/store/recommendationStore";
@@ -59,16 +58,6 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const setPlaybackRate = usePlayerStore((state) => state.setPlaybackRate);
   const isMuted = usePlayerStore((state) => state.isMuted);
   const toggleMute = usePlayerStore((state) => state.toggleMute);
-  const bassBoost = useAudioStore((state) => state.bassBoost);
-  const setBassBoost = useAudioStore((state) => state.setBassBoost);
-  const trebleBoost = useAudioStore((state) => state.trebleBoost);
-  const setTrebleBoost = useAudioStore((state) => state.setTrebleBoost);
-  const vocalEnhance = useAudioStore((state) => state.vocalEnhance);
-  const setVocalEnhance = useAudioStore((state) => state.setVocalEnhance);
-  const surroundSound = useAudioStore((state) => state.surroundSound);
-  const setSurroundSound = useAudioStore((state) => state.setSurroundSound);
-  const stereoEnhance = useAudioStore((state) => state.stereoEnhance);
-  const setStereoEnhance = useAudioStore((state) => state.setStereoEnhance);
 
   const openPanel = usePanelStore((state) => state.openPanel);
   const setCurrentView = useUiShellStore((state) => state.setCurrentView);
@@ -83,18 +72,6 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const pausesWhenAway = pauseWhenAway.use();
   const hasVisuals = visualPack.use();
 
-  const effect = (
-    label: string,
-    keywords: string,
-    value: number,
-    onChange: (value: number) => void
-  ): Setting => ({
-    label,
-    keywords: `声音 effects ${keywords}`,
-    render: () => (
-      <BarSlider label={label} value={value} display={`${value}%`} onChange={onChange} />
-    ),
-  });
   const link = (label: string, note: string, keywords: string, onOpen: () => void): Setting => ({
     label,
     note,
@@ -182,12 +159,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     {
       title: "音效",
       settings: [
-        effect("重低音", "增强 bass", bassBoost, setBassBoost),
-        effect("高音", "透亮 treble", trebleBoost, setTrebleBoost),
-        effect("人声", "凸显 vocal", vocalEnhance, setVocalEnhance),
-        effect("空间环绕", "surround", surroundSound, setSurroundSound),
-        effect("立体声展宽", "stereo", stereoEnhance, setStereoEnhance),
-        link("均衡器", "十段调节和预设", "eq 声音 预设", onOpenEQ),
+        link("均衡器", "低音、人声、高音在这里调", "eq 声音 预设 十段 重低音", onOpenEQ),
+        link("音效", "房间、现场、老磁带这六种听法", "混响 环绕 立体声 展宽", panel("soundLooks")),
       ],
     },
     {

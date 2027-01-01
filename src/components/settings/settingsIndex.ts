@@ -59,6 +59,19 @@ export const SETTING_PLACES: readonly SettingPlace[] = [
     items: [["开着均衡器", "eq 音效 频段 十段"]],
   },
   {
+    sheet: "音效",
+    where: "音效",
+    target: { panel: "soundLooks" },
+    items: [
+      ["房间", "混响 回声 reverb"],
+      ["现场", "混响 演唱会 空间环绕 live"],
+      ["隔壁房间", "闷 水下 低音"],
+      ["老收音机", "电台 电话 复古 radio"],
+      ["更宽", "立体声展宽 环绕 stereo"],
+      ["老磁带", "卡带 复古 黑胶 tape"],
+    ],
+  },
+  {
     sheet: "画面效果",
     where: "画面效果",
     target: { panel: "visualSettings" },

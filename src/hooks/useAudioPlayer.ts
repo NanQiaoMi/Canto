@@ -14,6 +14,7 @@ import {
   saveOfflineAudio,
 } from "@/services/localMusicStorage";
 import { getAudioEffectsManager } from "@/lib/audio/AudioEffectsManager";
+import { soundStage } from "@/lib/audio/soundStage";
 import { AudioEngine } from "@/lib/audio/AudioEngine";
 import { playbackMediaBridge } from "@/lib/playback/mediaBridge";
 import {
@@ -1019,7 +1020,7 @@ async function initializeAudioGraph(audio: HTMLAudioElement): Promise<void> {
   const effectsManager = getAudioEffectsManager();
   try {
     await effectsManager.init();
-    effectsManager.connect(analyser, context.destination, audio);
+    effectsManager.connect(soundStage.attach(context, analyser), context.destination, audio);
     isAudioGraphInitialized = true;
     lastConnectedAudioElement = audio;
   } catch (error) {

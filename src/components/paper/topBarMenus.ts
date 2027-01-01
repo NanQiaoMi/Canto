@@ -29,6 +29,7 @@ export const DISCOVER_MENU: MenuEntry[] = [
 
 export const TOOLS_MENU: MenuEntry[] = [
   { label: "均衡器", desc: "把低音、人声、高音调到顺耳", target: { panel: "eq" } },
+  { label: "音效", desc: "房间、现场、老磁带，换种听法", target: { panel: "soundLooks" } },
   { label: "交叉淡入", desc: "把两首歌接成一段", target: { panel: "crossfadeMixer" } },
   { label: "睡眠定时", desc: "睡着以后自己停", target: { panel: "sleepTimer" } },
   { label: "唱片钟", desc: "唱片当钟面，铺满整屏", target: { panel: "recordClock" } },

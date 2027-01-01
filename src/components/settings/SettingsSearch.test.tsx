@@ -89,13 +89,14 @@ describe("设置搜索", () => {
     visualPack.set(false);
   });
 
-  it("音量和速度在前，五个音效单独一组", () => {
+  it("音量和速度在前，音效那组只留真有用的两个入口", () => {
     const inGroup = (name: string) =>
       container.querySelector(`section[aria-label="${name}"]`)?.textContent;
     expect(container.querySelectorAll("section").length).toBe(4);
     expect(inGroup("声音")).toMatch(/音量.*静音.*播放速度/);
     expect(inGroup("声音")).not.toContain("重低音");
-    expect(inGroup("音效")).toMatch(/重低音.*高音.*人声.*空间环绕.*立体声展宽.*均衡器/);
+    expect(inGroup("音效")).toMatch(/均衡器.*打开.*音效.*打开/);
+    expect(container.querySelectorAll("section[aria-label=音效] input")).toHaveLength(0);
   });
 
   it("都没有时说没有", async () => {

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_EQ_PRESETS, useEQStore, type EQPresetId } from "@/store/eqStore";
+import { usePanelStore } from "@/store/panelStore";
 import { analyserHub } from "@/lib/audio/AnalyserHub";
 import { AudioEngine } from "@/lib/audio/AudioEngine";
 import {
@@ -199,6 +200,7 @@ export const AudioEqualizer: React.FC<AudioEqualizerProps> = ({ isOpen, onClose 
   const setEQBands = useEQStore((state) => state.setEQBands);
   const bands = useEQStore((state) => state.eqBands);
   const loadEQPreset = useEQStore((state) => state.loadEQPreset);
+  const openPanel = usePanelStore((state) => state.openPanel);
   const ownPresets = useEQStore((state) => state.eqPresets);
   const [isComparing, setIsComparing] = useState(false);
   const preset = findPreset(bands);
@@ -252,6 +254,14 @@ export const AudioEqualizer: React.FC<AudioEqualizerProps> = ({ isOpen, onClose 
           </Word>
           <Word disabled={isFlat} onClick={() => loadEQPreset("flat")}>
             还原
+          </Word>
+          <Word
+            onClick={() => {
+              close();
+              openPanel("soundLooks");
+            }}
+          >
+            音效
           </Word>
         </>
       }

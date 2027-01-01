@@ -26,6 +26,7 @@ export type PanelName =
   | "search"
   | "lyricSettings"
   | "eq"
+  | "soundLooks"
   | "visualSettings"
   | "keyboardShortcuts"
   | "gestureSettings"
@@ -65,6 +66,7 @@ export const PANEL_NAMES: readonly PanelName[] = [
   "search",
   "lyricSettings",
   "eq",
+  "soundLooks",
   "visualSettings",
   "keyboardShortcuts",
   "gestureSettings",

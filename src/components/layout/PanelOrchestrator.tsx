@@ -32,6 +32,8 @@ const FACTORIES = {
     import("@/components/lyrics/LyricsCoverEditor").then((m) => ({ default: m.LyricsCoverEditor })),
   eq: () =>
     import("@/components/audio/AudioEqualizer").then((m) => ({ default: m.AudioEqualizer })),
+  soundLooks: () =>
+    import("@/components/audio/SoundLooksPanel").then((m) => ({ default: m.SoundLooksPanel })),
   visualSettings: () =>
     import("@/components/settings/VisualSettings").then((m) => ({
       default: m.VisualSettingsPanel,
@@ -121,6 +123,7 @@ export const KEEPALIVE_CONFIG = {
   lyricsImport: "lru",
   lyricsCoverEditor: "lru",
   eq: "always",
+  soundLooks: "lru",
   visualSettings: "always",
   listeningHistory: "lru",
   listeningJournal: "lru",
@@ -313,6 +316,13 @@ export function PanelOrchestrator() {
           onClose={() => closePanel("eq")}
           component={PANEL_COMPONENTS.eq}
           keepAlive={KEEPALIVE_CONFIG.eq}
+        />
+        <LazyPanel
+          name="soundLooks"
+          isOpen={panels.soundLooks}
+          onClose={() => closePanel("soundLooks")}
+          component={PANEL_COMPONENTS.soundLooks}
+          keepAlive={KEEPALIVE_CONFIG.soundLooks}
         />
         <LazyPanel
           name="visualSettings"
