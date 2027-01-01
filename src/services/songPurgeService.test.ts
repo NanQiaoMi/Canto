@@ -49,7 +49,6 @@ describe("songPurgeService", () => {
     usePlaylistStore.setState({
       songs: [validSong, brokenSong, ghostSong],
       filteredSongs: [validSong, brokenSong, ghostSong],
-      recentPlayed: [brokenSong, validSong],
       selectedSongIds: new Set(["broken-1"]),
       selectedSong: brokenSong,
     });
@@ -104,7 +103,6 @@ describe("songPurgeService", () => {
     const playlist = usePlaylistStore.getState();
     expect(playlist.songs).toEqual([validSong]);
     expect(playlist.filteredSongs).toEqual([validSong]);
-    expect(playlist.recentPlayed).toEqual([validSong]);
     expect(playlist.selectedSong).toBeNull();
     expect(playlist.selectedSongIds.has("broken-1")).toBe(false);
 

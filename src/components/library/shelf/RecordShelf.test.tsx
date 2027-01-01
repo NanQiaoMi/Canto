@@ -62,7 +62,7 @@ beforeEach(() => {
     "vibe_custom_playlists_v1",
     JSON.stringify([{ id: "mine", title: "下雨天", songs: [library[1]] }])
   );
-  usePlaylistStore.setState({ songs: library, recentPlayed: [] });
+  usePlaylistStore.setState({ songs: library });
   useFavoritesStore.setState({ favorites: [] });
   useUserAccountStore.setState({ userPlaylists: [] });
   mocks.play.mockReset();
@@ -93,6 +93,30 @@ describe("唱片架", () => {
     click($("[data-stage] [data-list-row] [data-row-main]"));
     expect(mocks.play).toHaveBeenCalledWith(expect.objectContaining({ id: "1" }));
     expect(useQueueStore.getState().queue.map(({ id }) => id)).toEqual(["1", "2", "3"]);
+  });
+
+  it("「最近播放」只有真的放过、现在还放得了的，最近的在前", async () => {
+    const played = (id: string, title: string) => ({ ...song(id, title), playedAt: 1 });
+    usePlaylistStore.setState({
+      songs: library.map((item) => ({ ...item, audioUrl: `stored://${item.id}` })),
+    });
+    await open();
+    expect(document.querySelector('[data-spine][aria-label^="最近播放"]')).toBeNull();
+    act(() =>
+      useQueueStore.setState({
+        history: [played("3", "稻香"), played("gone", "已经删了"), played("1", "晴天")],
+      })
+    );
+    click($('[data-spine][aria-label="最近播放，2 首"]'));
+    const rows = () =>
+      [...document.querySelectorAll("[data-stage] [data-list-row]")].map((row) =>
+        ["晴天", "七里香", "稻香"].find((title) => row.textContent!.includes(title))
+      );
+    expect(rows()).toEqual(["稻香", "晴天"]);
+    // 从这里放一首，列着的顺序不跟着变
+    act(() => useQueueStore.getState().addToHistory(library[0]));
+    expect(rows()).toEqual(["稻香", "晴天"]);
+    act(() => useQueueStore.setState({ history: [] }));
   });
 
   it("再点一下空格就放回去，展台收起", async () => {

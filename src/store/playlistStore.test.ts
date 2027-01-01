@@ -42,7 +42,6 @@ function createStoredMusic(id: string): StoredMusic {
 function resetPlaylistStore() {
   usePlaylistStore.setState({
     songs: [],
-    recentPlayed: [],
     selectedSong: null,
     searchQuery: "",
     filteredSongs: [],
@@ -85,7 +84,6 @@ describe("playlistStore - initialization", () => {
       false
     );
     expect(state.filteredSongs.map((song) => song.id)).toEqual(["stored-1"]);
-    expect(state.recentPlayed.map((song) => song.id)).toEqual(["stored-1"]);
   });
 
   it("keeps the real addedAt from IndexedDB instead of inventing one", async () => {
@@ -150,7 +148,6 @@ describe("playlistStore - demo replacement", () => {
     usePlaylistStore.setState({
       songs: [demoSong],
       filteredSongs: [demoSong],
-      recentPlayed: [demoSong],
       selectedSongIds: new Set<string>(),
     });
 
@@ -159,7 +156,6 @@ describe("playlistStore - demo replacement", () => {
     const state = usePlaylistStore.getState();
     expect(state.songs.map((song) => song.id)).toEqual(["real-1"]);
     expect(state.filteredSongs.map((song) => song.id)).toEqual(["real-1"]);
-    expect(state.recentPlayed.map((song) => song.id)).toEqual(["real-1"]);
   });
 
   it("removes demo songs when adding the first real track", () => {
@@ -168,7 +164,6 @@ describe("playlistStore - demo replacement", () => {
     usePlaylistStore.setState({
       songs: [demoSong],
       filteredSongs: [demoSong],
-      recentPlayed: [demoSong],
       selectedSongIds: new Set<string>(),
     });
 
@@ -177,7 +172,6 @@ describe("playlistStore - demo replacement", () => {
     const state = usePlaylistStore.getState();
     expect(state.songs.map((song) => song.id)).toEqual(["real-1"]);
     expect(state.filteredSongs.map((song) => song.id)).toEqual(["real-1"]);
-    expect(state.recentPlayed).toEqual([]);
   });
 });
 

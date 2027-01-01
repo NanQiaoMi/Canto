@@ -44,7 +44,7 @@ beforeEach(() => {
   localStorage.clear();
   removed.length = 0;
   useToastStore.setState({ toasts: [] });
-  usePlaylistStore.setState({ songs: [a, b, c, online], filteredSongs: [], recentPlayed: [] });
+  usePlaylistStore.setState({ songs: [a, b, c, online], filteredSongs: [] });
   useQueueStore.setState({ queue: [a, b, c, online], currentIndex: 2 });
   useFavoritesStore.setState({ favorites: [b, online] });
   usePlayerStore.setState({ currentSong: c });

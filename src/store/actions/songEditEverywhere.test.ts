@@ -39,7 +39,7 @@ beforeEach(() => {
     disk.set(record.id, record);
   });
   useToastStore.setState({ toasts: [] });
-  usePlaylistStore.setState({ songs: [a, b], filteredSongs: [], recentPlayed: [a] });
+  usePlaylistStore.setState({ songs: [a, b], filteredSongs: [] });
   useQueueStore.setState({ queue: [b, a], currentIndex: 1 });
   useFavoritesStore.setState({ favorites: [a] });
   usePlayerStore.setState({ currentSong: { ...a, lyrics: "放着的" } });
@@ -47,10 +47,9 @@ beforeEach(() => {
 });
 
 describe("改歌曲信息", () => {
-  it("曲库、最近、接着放、喜欢的歌、歌单和正在放的一起改，撤销时一起改回来", async () => {
+  it("曲库、接着放、喜欢的歌、歌单和正在放的一起改，撤销时一起改回来", async () => {
     const titles = () => [
       inLibrary("a").title,
-      usePlaylistStore.getState().recentPlayed[0].title,
       useQueueStore.getState().queue[1].title,
       useFavoritesStore.getState().favorites[0].title,
       readSavedPlaylists()[0].songs[0].title,

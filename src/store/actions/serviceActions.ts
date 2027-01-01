@@ -54,7 +54,7 @@ export function removeSongsFromQueue(songIds: Iterable<string>): number {
 // ---- playlistStore ----
 export const getPlaylistSongsSnapshot = (): Song[] => usePlaylistStore.getState().songs;
 
-/** 曲库清理：批量移除并同步 filtered/recent/selected，返回剩余曲目数。 */
+/** 曲库清理：批量移除并同步 filtered/selected，返回剩余曲目数。 */
 export function removeSongsFromPlaylist(songIds: Iterable<string>): number {
   const ids = new Set(songIds);
   const state = usePlaylistStore.getState();
@@ -63,7 +63,6 @@ export function removeSongsFromPlaylist(songIds: Iterable<string>): number {
   usePlaylistStore.setState({
     songs,
     filteredSongs: state.filteredSongs.filter((song) => !ids.has(song.id)),
-    recentPlayed: state.recentPlayed.filter((song) => !ids.has(song.id)),
     selectedSongIds,
     selectedSong: state.selectedSong && ids.has(state.selectedSong.id) ? null : state.selectedSong,
   });

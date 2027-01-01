@@ -136,7 +136,7 @@ export async function purgeInvalidSongs(
     console.warn("Error while updating queueStore during purge:", error);
   }
 
-  // 3. Remove from PlaylistStore (songs, filteredSongs, recentPlayed, selectedSong)
+  // 3. Remove from PlaylistStore (songs, filteredSongs, selectedSong)
   let remainingSongsCount = 0;
   try {
     remainingSongsCount = removeSongsFromPlaylist(targetIdSet);

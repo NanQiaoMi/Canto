@@ -41,6 +41,7 @@ import {
 } from "./shelfSections";
 import { keepInView, prepareFlight } from "./stageFlight";
 import { SIDE, stageLayout } from "./stageLayout";
+import { useRecentSongs } from "./useRecentSongs";
 import { useShelfPlayback } from "./useShelfPlayback";
 import styles from "./RecordShelf.module.css";
 
@@ -121,7 +122,7 @@ export function RecordShelf({ isOpen = true, onClose }: RecordShelfProps) {
 function Shelf({ onClose }: { onClose: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const library = usePlaylistStore((state) => state.songs);
-  const recent = usePlaylistStore((state) => state.recentPlayed);
+  const recent = useRecentSongs();
   const groups = usePlaylistGroupStore((state) => state.groups);
   const favorites = useFavoritesStore((state) => state.favorites);
   const cloudPlaylists = useUserAccountStore((state) => state.userPlaylists);

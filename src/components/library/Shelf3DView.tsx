@@ -38,6 +38,7 @@ import {
   type ShelfBrowseType,
   type ShelfItem,
 } from "./shelf3dItems";
+import { useRecentSongs } from "./shelf/useRecentSongs";
 import { computeShelfLayout, SHELF_FOV } from "./shelf3dLayout";
 import {
   createShadowFade,
@@ -116,7 +117,7 @@ export const Shelf3DView: React.FC<Shelf3DViewProps> = ({
 
   // Store states
   const rawSongs = usePlaylistStore((state) => state.songs);
-  const recentPlayedSongs = usePlaylistStore((state) => state.recentPlayed);
+  const recentPlayedSongs = useRecentSongs();
   const currentPlayingSong = usePlayerStore((state) => state.currentSong);
   const isAudioPlaying = usePlaybackClock((state) => state.isPlaying);
   const togglePlay = useAudioStore((state) => state.togglePlaybackIntent);

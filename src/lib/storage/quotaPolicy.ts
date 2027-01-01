@@ -7,7 +7,12 @@
  *   so the smaller payloads are only built when the full one does not fit.
  * - If every candidate fails with QuotaExceededError, keep the previous value and report degradation.
  */
-export type DegradedReason = "history-trimmed" | "minimal-songs" | "index-only" | "pruned";
+export type DegradedReason =
+  | "history-trimmed"
+  | "queue-trimmed"
+  | "minimal-songs"
+  | "index-only"
+  | "pruned";
 
 export interface PersistCandidate {
   value: string;

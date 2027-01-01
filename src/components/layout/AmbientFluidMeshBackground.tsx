@@ -25,16 +25,14 @@ export const AmbientFluidMeshBackground: React.FC = () => {
   const isPlaying = usePlaybackClock((state) => state.isPlaying);
   const selectedSong = usePlaylistStore((state) => state.selectedSong);
   const songs = usePlaylistStore((state) => state.songs);
-  const recentPlayed = usePlaylistStore((state) => state.recentPlayed);
 
   // 焦点歌曲：优先选取当前选中的歌曲，其次是正在播放的歌曲，最后是曲库首曲
   const activeSong = useMemo(() => {
     if (selectedSong) return selectedSong;
     if (currentSong) return currentSong;
     if (songs.length > 0) return songs[0];
-    if (recentPlayed.length > 0) return recentPlayed[0];
     return null;
-  }, [selectedSong, currentSong, songs, recentPlayed]);
+  }, [selectedSong, currentSong, songs]);
 
   const coverUrl = activeSong?.cover || DEFAULT_COVER;
 

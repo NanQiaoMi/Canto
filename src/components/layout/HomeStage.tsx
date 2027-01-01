@@ -26,12 +26,11 @@ import styles from "./HomeStage.module.css";
 const NEXT_COUNT = 4;
 const PHONE_WIDTH = 760;
 
-/** 播放列表 → 曲库 → 最近播放，谁有歌用谁 */
+/** 「接着放」有歌就用它，没有就用曲库 */
 function useHomeSongs(): Song[] {
   const queue = useQueueStore((state) => state.queue);
   const songs = usePlaylistStore((state) => state.songs);
-  const recentPlayed = usePlaylistStore((state) => state.recentPlayed);
-  return useKnownCovers(queue.length > 0 ? queue : songs.length > 0 ? songs : recentPlayed);
+  return useKnownCovers(queue.length > 0 ? queue : songs);
 }
 
 /** 左下角一行小字：日期时间，和切换白天 / 夜间 */

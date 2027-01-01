@@ -18,7 +18,7 @@ const messages = () => useToastStore.getState().toasts.map(({ message }) => mess
 beforeEach(() => {
   clearImport();
   saveMusicFile.mockReset().mockResolvedValue(undefined);
-  usePlaylistStore.setState({ songs: [], filteredSongs: [], recentPlayed: [] });
+  usePlaylistStore.setState({ songs: [], filteredSongs: [] });
   useToastStore.setState({ toasts: [] });
 });
 

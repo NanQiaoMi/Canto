@@ -63,9 +63,9 @@ function forSaved(edits: Edits): Edits {
 
 /** 界面上马上变。歌单没写进去时返回 false */
 function show(edits: Edits): boolean {
-  usePlaylistStore.setState(({ songs, recentPlayed }) => {
+  usePlaylistStore.setState(({ songs }) => {
     const next = patch(songs, edits);
-    return { songs: next, filteredSongs: next, recentPlayed: patch(recentPlayed, edits) };
+    return { songs: next, filteredSongs: next };
   });
   const { queue } = useQueueStore.getState();
   const nextQueue = patch(queue, edits);

@@ -8,80 +8,10 @@ import {
   shuffleAfter,
 } from "@/lib/queue/queueActions";
 import { Song } from "@/types/song";
-import type { PersistCandidate } from "@/lib/storage/quotaPolicy";
-import { writeWithPolicy } from "@/lib/storage/quotaPolicy";
-import { reportStorageDegraded } from "@/lib/storage/degradedNotifier";
-import {
-  sanitizePersistedSong,
-  toMinimalPersistedSong,
-  type HistorySong,
-  type PersistedQueueSongLike,
-} from "./queue/helpers";
+import { sanitizePersistedSong, type HistorySong } from "./queue/helpers";
+import { clampQueueIndex, queueStorage } from "./queue/persistence";
 
 export type { HistorySong } from "./queue/helpers";
-
-interface PersistedQueueEnvelope {
-  state?: {
-    queue?: PersistedQueueSongLike[];
-    history?: HistorySong[];
-    currentIndex?: number;
-    playThroughMode?: "normal" | "play-through";
-  };
-  version?: number;
-}
-
-function cloneQueueEnvelope(value: unknown): PersistedQueueEnvelope {
-  return JSON.parse(JSON.stringify(value)) as PersistedQueueEnvelope;
-}
-
-function serializeQueueEnvelope(envelope: PersistedQueueEnvelope): string {
-  return JSON.stringify(envelope);
-}
-
-/**
- * S1-3: degrade from the full snapshot to smaller payloads, but NEVER to an empty queue.
- * The previous localStorage value is kept untouched until one candidate write succeeds.
- * 每换一首歌都会存，所以用到哪份才准备哪份。
- */
-function* buildQueuePersistCandidates(value: unknown): Generator<PersistCandidate> {
-  yield { value: JSON.stringify(value) };
-
-  const trimmedHistory = cloneQueueEnvelope(value);
-  if (trimmedHistory.state) {
-    trimmedHistory.state.history = Array.isArray(trimmedHistory.state.history)
-      ? trimmedHistory.state.history.slice(0, 5)
-      : [];
-  }
-  yield { value: serializeQueueEnvelope(trimmedHistory), degradedTo: "history-trimmed" };
-
-  const minimalSongs = cloneQueueEnvelope(value);
-  if (minimalSongs.state) {
-    minimalSongs.state.history = [];
-    if (Array.isArray(minimalSongs.state.queue)) {
-      minimalSongs.state.queue = minimalSongs.state.queue.map(toMinimalPersistedSong);
-    }
-  }
-  yield { value: serializeQueueEnvelope(minimalSongs), degradedTo: "minimal-songs" };
-
-  const indexOnly = cloneQueueEnvelope(value);
-  if (indexOnly.state) {
-    indexOnly.state.history = [];
-    if (Array.isArray(indexOnly.state.queue)) {
-      indexOnly.state.queue = indexOnly.state.queue.map(toMinimalPersistedSong);
-    }
-    const queueLength = Array.isArray(indexOnly.state.queue) ? indexOnly.state.queue.length : 0;
-    indexOnly.state.currentIndex = clampQueueIndex(
-      Number(indexOnly.state.currentIndex) || 0,
-      queueLength
-    );
-  }
-  yield { value: serializeQueueEnvelope(indexOnly), degradedTo: "index-only" };
-}
-
-function clampQueueIndex(index: number, length: number): number {
-  if (length <= 0) return 0;
-  return Math.max(0, Math.min(index, length - 1));
-}
 
 interface QueueState {
   queue: Song[];
@@ -335,43 +265,13 @@ export const useQueueStore = create<QueueState>()(
     {
       skipHydration: true,
       name: "queue-store-v5",
-      partialize: (state) => {
-        const persistedQueue = state.queue.slice(0, 200).map(sanitizePersistedSong);
-        return {
-          queue: persistedQueue,
-          currentIndex: clampQueueIndex(state.currentIndex, persistedQueue.length),
-          history: state.history.slice(0, 30),
-          playThroughMode: state.playThroughMode,
-        };
-      },
-      storage: {
-        getItem: (name) => {
-          try {
-            const value = localStorage.getItem(name);
-            return value ? JSON.parse(value) : null;
-          } catch {
-            return null;
-          }
-        },
-        setItem: (name, value) => {
-          const outcome = writeWithPolicy(buildQueuePersistCandidates(value), (serialized) => {
-            localStorage.setItem(name, serialized);
-          });
-          if (!outcome.ok) {
-            reportStorageDegraded({ key: name, reason: outcome.reason });
-            if (typeof window !== "undefined") {
-              window.dispatchEvent(
-                new CustomEvent("mimi:queue-persist-failed", { detail: { key: name } })
-              );
-            }
-            return;
-          }
-          if (outcome.degradedTo) {
-            reportStorageDegraded({ key: name, reason: "quota", degradedTo: outcome.degradedTo });
-          }
-        },
-        removeItem: (name) => localStorage.removeItem(name),
-      },
+      partialize: (state) => ({
+        queue: state.queue.map(sanitizePersistedSong),
+        currentIndex: clampQueueIndex(state.currentIndex, state.queue.length),
+        history: state.history.slice(0, 30),
+        playThroughMode: state.playThroughMode,
+      }),
+      storage: queueStorage,
     }
   )
 );

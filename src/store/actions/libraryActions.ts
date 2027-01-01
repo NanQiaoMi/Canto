@@ -14,8 +14,8 @@ import { showUndo } from "./undoActions";
 
 const isStored = (song: Song) => Boolean(song.audioUrl?.startsWith("stored://"));
 
-function setLibrary(songs: Song[], recentPlayed: Song[]): void {
-  usePlaylistStore.setState({ songs, filteredSongs: songs, recentPlayed });
+function setLibrary(songs: Song[]): void {
+  usePlaylistStore.setState({ songs, filteredSongs: songs });
 }
 
 /** 正在放的那首不动位置，放完为止 */
@@ -66,10 +66,9 @@ export function changeLibrary(
     return false;
   }
 
-  const { songs, recentPlayed } = usePlaylistStore.getState();
+  const { songs } = usePlaylistStore.getState();
   const nextSongs = swapSongs(songs, swaps);
-  const nextRecent = swapSongs(recentPlayed, swaps);
-  setLibrary(nextSongs, nextRecent);
+  setLibrary(nextSongs);
 
   const { favorites } = useFavoritesStore.getState();
   const nextFavorites = swapSongs(favorites, saved);
@@ -89,11 +88,7 @@ export function changeLibrary(
   const undo = () => {
     onUndo?.();
     keepAfterAll(storedIds);
-    const library = usePlaylistStore.getState();
-    setLibrary(
-      undoSongs(songs, nextSongs, library.songs),
-      undoSongs(recentPlayed, nextRecent, library.recentPlayed)
-    );
+    setLibrary(undoSongs(songs, nextSongs, usePlaylistStore.getState().songs));
     useFavoritesStore.setState((state) => ({
       favorites: undoSongs(favorites, nextFavorites, state.favorites),
     }));
