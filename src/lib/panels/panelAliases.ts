@@ -16,6 +16,9 @@ export const LEGACY_PANEL_ALIASES = {
   offlineCache: "dataManager",
   libraryHealth: "dataManager",
   statsAchievements: "dnaJournal",
+  // 2027-01-01：「专业模式」的开关去掉，「画面效果」并进「拓展」的可视化
+  professionalMode: "professionalTools",
+  visualSettings: "extensions",
 } as const satisfies Record<string, PanelName>;
 
 export type LegacyPanelName = keyof typeof LEGACY_PANEL_ALIASES;

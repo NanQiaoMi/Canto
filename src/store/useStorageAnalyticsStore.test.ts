@@ -28,12 +28,19 @@ describe("useStorageAnalyticsStore", () => {
     expect(formatStorageBytes(1024 * 1024 * 1024 * 2.5)).toBe("2.50 GB");
   });
 
-  it("把自动存下来的歌也算进总数；正在算时又来，只补算一次", async () => {
+  it("把自动存下来的歌、歌单和记录也算进总数；正在算时又来，只补算一次", async () => {
+    localStorage.clear();
+    localStorage.setItem("ab", "歌单");
     getStorageDetails.mockResolvedValue(details);
     const { refreshAnalytics } = useStorageAnalyticsStore.getState();
     await Promise.all([refreshAnalytics(), refreshAnalytics(), refreshAnalytics()]);
     const { storageDetails, isAnalyzing, lastUpdated } = useStorageAnalyticsStore.getState();
-    expect(storageDetails).toMatchObject({ cacheCount: 2, cacheBytes: 300, totalUsageBytes: 1300 });
+    expect(storageDetails).toMatchObject({
+      cacheCount: 2,
+      cacheBytes: 300,
+      savedBytes: 6,
+      totalUsageBytes: 1306,
+    });
     expect(isAnalyzing).toBe(false);
     expect(lastUpdated).toBeGreaterThan(0);
     expect(getStorageDetails.mock.calls.length).toBeLessThanOrEqual(2);

@@ -38,7 +38,8 @@ beforeEach(() => {
       localMusicCount: 3,
       offlineAudioBytes: 245 * MB,
       offlineAudioCount: 8,
-      coversBytes: 5 * MB,
+      coversBytes: 4 * MB,
+      savedBytes: MB,
       totalUsageBytes: 1000 * MB,
       quotaBytes: 0,
     },
@@ -54,7 +55,9 @@ describe("存储总览", () => {
     await render();
     expect(part("music")).toBe("导入的歌3 首750.00 MB75%");
     expect(part("art")).toContain("不到 1%");
+    expect(part("saved")).toBe("歌单、记录、设置和备份1.00 MB不到 1%");
     expect(part("lyrics")).toContain("没有");
+    expect(container.querySelector('li[data-part="rest"]')).toBeNull();
     const rings = [...container.querySelectorAll("[data-storage-disc] g")];
     expect(rings.map((ring) => ring.getAttribute("data-part"))).toEqual(["music", "offline"]);
   });

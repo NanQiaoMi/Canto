@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { openStorage } from "@/store/actions/storageActions";
 import { PANEL_NAMES, usePanelStore } from "@/store/panelStore";
 import type { PanelName } from "@/store/panelStore";
 import { useStoreWithEqualityFn } from "zustand/traditional";
@@ -34,10 +33,6 @@ const FACTORIES = {
     import("@/components/audio/AudioEqualizer").then((m) => ({ default: m.AudioEqualizer })),
   soundLooks: () =>
     import("@/components/audio/SoundLooksPanel").then((m) => ({ default: m.SoundLooksPanel })),
-  visualSettings: () =>
-    import("@/components/settings/VisualSettings").then((m) => ({
-      default: m.VisualSettingsPanel,
-    })),
   listeningHistory: () =>
     import("@/components/library/ListeningHistory").then((m) => ({ default: m.ListeningHistory })),
   listeningJournal: () =>
@@ -64,10 +59,6 @@ const FACTORIES = {
   backupRestore: () =>
     import("@/components/library/BackupRestorePanel").then((m) => ({
       default: m.BackupRestorePanel,
-    })),
-  professionalMode: () =>
-    import("@/components/widgets/ProfessionalModeToggle").then((m) => ({
-      default: m.ProfessionalModePanel,
     })),
   professionalTools: () =>
     import("@/components/features-v7/ProfessionalToolsPanel").then((m) => ({
@@ -124,7 +115,6 @@ export const KEEPALIVE_CONFIG = {
   lyricsCoverEditor: "lru",
   eq: "always",
   soundLooks: "lru",
-  visualSettings: "always",
   listeningHistory: "lru",
   listeningJournal: "lru",
   dailyRecommendation: "lru",
@@ -134,7 +124,6 @@ export const KEEPALIVE_CONFIG = {
   keyboardShortcuts: "lru",
   gestureSettings: "lru",
   backupRestore: "lru",
-  professionalMode: "lru",
   professionalTools: "lru",
   formatConverter: "never",
   dsdConverter: "never",
@@ -264,10 +253,6 @@ export function PanelOrchestrator() {
               closePanel("settings");
               openPanel("eq");
             },
-            onOpenVisualSettings: () => {
-              closePanel("settings");
-              openPanel("visualSettings");
-            },
           }}
         />
         <LazyPanel
@@ -323,13 +308,6 @@ export function PanelOrchestrator() {
           onClose={() => closePanel("soundLooks")}
           component={PANEL_COMPONENTS.soundLooks}
           keepAlive={KEEPALIVE_CONFIG.soundLooks}
-        />
-        <LazyPanel
-          name="visualSettings"
-          isOpen={panels.visualSettings}
-          onClose={() => closePanel("visualSettings")}
-          component={PANEL_COMPONENTS.visualSettings}
-          keepAlive={KEEPALIVE_CONFIG.visualSettings}
         />
 
         {/* Library and discovery */}
@@ -392,26 +370,12 @@ export function PanelOrchestrator() {
           component={PANEL_COMPONENTS.backupRestore}
         />
 
-        {/* Professional tools */}
-        <LazyPanel
-          name="professionalMode"
-          isOpen={panels.professionalMode}
-          onClose={() => closePanel("professionalMode")}
-          component={PANEL_COMPONENTS.professionalMode}
-        />
+        {/* Audio tools */}
         <LazyPanel
           name="professionalTools"
           isOpen={panels.professionalTools}
           onClose={() => closePanel("professionalTools")}
           component={PANEL_COMPONENTS.professionalTools}
-          extraProps={{
-            onOpenFormatConverter: () => openPanel("formatConverter"),
-            onOpenTrackCutter: () => openPanel("trackCutter"),
-            onOpenFingerprintScanner: () => openPanel("fingerprintScanner"),
-            onOpenDSDConverter: () => openPanel("dsdConverter"),
-            onOpenCrossfadeMixer: () => openPanel("crossfadeMixer"),
-            onOpenLibraryHealth: () => openStorage("tidy"),
-          }}
         />
         <LazyPanel
           name="formatConverter"
@@ -441,6 +405,7 @@ export function PanelOrchestrator() {
           component={PANEL_COMPONENTS.crossfadeMixer}
           keepAlive={KEEPALIVE_CONFIG.crossfadeMixer}
         />
+        {/* 还没做好，界面上没有入口，代码留着 */}
         <LazyPanel
           name="fingerprintScanner"
           isOpen={panels.fingerprintScanner}

@@ -1,6 +1,6 @@
 import type { EmotionPoint } from "@/types/emotion";
 
-/** 情感矩阵的地图：横向 -1 低沉到 1 明亮，纵向 -1 安静到 1 有劲。这里只有算法，不碰界面 */
+/** 情绪矩阵的地图：横向 -1 低沉到 1 明亮，纵向 -1 安静到 1 有劲。这里只有算法，不碰界面 */
 export interface Spot {
   x: number;
   y: number;

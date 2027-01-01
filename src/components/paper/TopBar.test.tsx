@@ -53,6 +53,25 @@ describe("TopBar", () => {
     }
   });
 
+  it("手指操作的设备上不列键盘快捷键；「工具」里音频工具只占一行", async () => {
+    await render();
+    await click("设置");
+    expect(button("键盘快捷键")).toBeDefined();
+    await click("设置");
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(pointer: coarse)",
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    await click("设置");
+    expect(button("键盘快捷键")).toBeUndefined();
+    expect(button("偏好设置")).toBeDefined();
+    await click("工具");
+    expect(button("音频工具")).toBeDefined();
+    expect(button("格式转换")).toBeUndefined();
+    vi.unstubAllGlobals();
+  });
+
   it("opens source management from 发现", async () => {
     await render("library");
     await click("发现");

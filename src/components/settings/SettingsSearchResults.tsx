@@ -1,6 +1,6 @@
 "use client";
 
-import { DISCOVER_MENU, TOOLS_MENU } from "@/components/paper/topBarMenus";
+import { AUDIO_TOOLS, DISCOVER_MENU, TOOLS_MENU } from "@/components/paper/topBarMenus";
 import { Word, sheetStyles } from "@/components/paper/SideSheet";
 import { revealSetting } from "@/lib/settings/revealSetting";
 import { wantedPlace } from "@/store/actions/storageActions";
@@ -30,7 +30,7 @@ export function searchElsewhere(
 ): Result[] {
   if (!keyword) return [];
   const places = SETTING_PLACES.filter(
-    ({ target }) => hasVisuals || !("panel" in target && target.panel === "visualSettings")
+    ({ target }) => hasVisuals || !("panel" in target && target.panel === "extensions")
   );
   const settings = places.flatMap(({ sheet, where, target, items }) =>
     items
@@ -44,12 +44,14 @@ export function searchElsewhere(
         },
       }))
   );
-  const panels = [...DISCOVER_MENU, ...TOOLS_MENU].flatMap(({ label, desc, target }) => {
-    if (shown.has(label) || !matchesSetting(keyword, `${label} ${desc}`)) return [];
-    if ("run" in target) return [];
-    const place = "sources" in target ? { sources: "matrix" as const } : target;
-    return [{ label, note: desc, go: () => openTarget(place) }];
-  });
+  const panels = [...DISCOVER_MENU, ...TOOLS_MENU, ...AUDIO_TOOLS].flatMap(
+    ({ label, desc, target }) => {
+      if (shown.has(label) || !matchesSetting(keyword, `${label} ${desc}`)) return [];
+      if ("run" in target) return [];
+      const place = "sources" in target ? { sources: "matrix" as const } : target;
+      return [{ label, note: desc, go: () => openTarget(place) }];
+    }
+  );
   return [...settings, ...panels];
 }
 

@@ -5,6 +5,7 @@ import { EngravedDisc } from "@/components/audio/ToolStage";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
 import { Word } from "@/components/paper/SideSheet";
 import { formatImportSummaryLine, type ImportItemResult } from "@/lib/library/importSummary";
+import { useIsTouch } from "@/hooks/useIsTouch";
 import { AUDIO_FORMATS } from "@/services/musicImport";
 import {
   clearImport,
@@ -34,6 +35,7 @@ function FileNotes({ files }: { files: ImportItemResult[] }) {
 export function ImportStage() {
   const run = importRun.use();
   const error = importError.use();
+  const isTouch = useIsTouch();
   const playQueue = useAudioStore((state) => state.playQueue);
   const filesRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
@@ -86,7 +88,7 @@ export function ImportStage() {
             </div>
           ) : (
             <>
-              <p className={styles.big}>把歌拖进来</p>
+              <p className={styles.big}>{isTouch ? "选几首歌" : "把歌拖进来"}</p>
               <div className={styles.words}>
                 <button
                   type="button"

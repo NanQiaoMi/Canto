@@ -59,7 +59,9 @@ export function DataDashboardTab({ onNavigateTab, onChangeSubView }: DataDashboa
     details.offlineAudioBytes +
     details.cacheBytes +
     details.coversBytes +
-    details.lyricsBytes;
+    details.lyricsBytes +
+    details.savedBytes;
+  const rest = total - known;
   const parts = [
     {
       id: "music",
@@ -84,7 +86,9 @@ export function DataDashboardTab({ onNavigateTab, onChangeSubView }: DataDashboa
     },
     { id: "art", name: "封面", bytes: details.coversBytes },
     { id: "lyrics", name: "歌词", bytes: details.lyricsBytes },
-    { id: "rest", name: "页面和设置", bytes: Math.max(0, total - known) },
+    { id: "saved", name: "歌单、记录、设置和备份", bytes: details.savedBytes },
+    // 浏览器报的比数得出来的多才有这一行：网上歌的封面、歌词，和删掉后还没收回的空间
+    ...(rest > 0 ? [{ id: "rest", name: "其他缓存", bytes: rest }] : []),
   ];
   const [amount, unit] = formatStorageBytes(total).split(" ");
 
@@ -142,7 +146,7 @@ export function DataDashboardTab({ onNavigateTab, onChangeSubView }: DataDashboa
       <section className={styles.block}>
         <h2 className={styles.head}>曲库里的 {facts.total} 首</h2>
         {facts.total === 0 ? (
-          <p className={styles.soft}>还没有歌。导入电脑里的音乐，或者去网上搜一首。</p>
+          <p className={styles.soft}>还没有歌。导入自己的音乐，或者去网上搜一首。</p>
         ) : (
           <>
             <SettingLine

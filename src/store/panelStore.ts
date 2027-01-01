@@ -27,7 +27,6 @@ export type PanelName =
   | "lyricSettings"
   | "eq"
   | "soundLooks"
-  | "visualSettings"
   | "keyboardShortcuts"
   | "gestureSettings"
   | "listeningHistory"
@@ -40,7 +39,6 @@ export type PanelName =
   | "lyricsCoverEditor"
   | "smartPlaylist"
   | "backupRestore"
-  | "professionalMode"
   | "formatConverter"
   | "dsdConverter"
   | "trackCutter"
@@ -67,7 +65,6 @@ export const PANEL_NAMES: readonly PanelName[] = [
   "lyricSettings",
   "eq",
   "soundLooks",
-  "visualSettings",
   "keyboardShortcuts",
   "gestureSettings",
   "listeningHistory",
@@ -80,7 +77,6 @@ export const PANEL_NAMES: readonly PanelName[] = [
   "lyricsCoverEditor",
   "smartPlaylist",
   "backupRestore",
-  "professionalMode",
   "formatConverter",
   "dsdConverter",
   "trackCutter",
@@ -108,7 +104,6 @@ export const FULLSCREEN_PANELS: readonly PanelName[] = [
   "dsdConverter",
   "trackCutter",
   "crossfadeMixer",
-  "professionalMode",
   "share",
   "dnaJournal",
   "recordClock",

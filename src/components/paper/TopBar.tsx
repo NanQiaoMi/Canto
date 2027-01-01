@@ -10,6 +10,7 @@ import { useGestureSettingsStore } from "@/store/gestureSettingsStore";
 import { useRouteTravel } from "@/hooks/useRouteTravel";
 import { useDayNight } from "@/hooks/useDayNight";
 import { useModKeyLabel } from "@/hooks/useModKeyLabel";
+import { useIsTouch } from "@/hooks/useIsTouch";
 import { Logo } from "@/components/layout/Logo";
 import { AwardNote } from "./AwardNote";
 import { PaperIcon } from "./icons";
@@ -33,6 +34,7 @@ export function TopBar({ page }: TopBarProps) {
   const openManagementModal = useSourceConfigStore((state) => state.openManagementModal);
   const nickname = useUserAccountStore((state) => state.neteaseUser?.nickname);
   const gestureOn = useGestureSettingsStore((state) => state.enabled);
+  const isTouch = useIsTouch();
   const toggleGesture = useGestureSettingsStore((state) => state.toggleEnabled);
   const { isNight, toggle: toggleDayNight } = useDayNight();
   const searchShortcut = useModKeyLabel("K");
@@ -93,11 +95,15 @@ export function TopBar({ page }: TopBarProps) {
       desc: "对着摄像头挥手切歌、调音量",
       target: { run: "gesture" },
     },
-    {
-      label: "键盘快捷键",
-      desc: "看有哪些按键，也能改成顺手的",
-      target: { panel: "keyboardShortcuts" },
-    },
+    ...(isTouch
+      ? []
+      : [
+          {
+            label: "键盘快捷键",
+            desc: "看有哪些按键，也能改成顺手的",
+            target: { panel: "keyboardShortcuts" as const },
+          },
+        ]),
     { label: "偏好设置", desc: "想调什么都在这里，能搜", target: { panel: "settings" } },
   ];
   const entries =

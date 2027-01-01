@@ -1,10 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
+import { useIsTouch } from "@/hooks/useIsTouch";
 import { sheetStyles } from "./SideSheet";
 
 interface FileDropProps {
   title: string;
+  /** 要的是哪种文件，例如「.json 文件」。怎么选按设备写：手机上没有拖这回事 */
+  files: string;
   note: string;
   /** 给系统的选文件窗口用，例如 ".m3u,.pls" */
   accept: string;
@@ -15,8 +18,9 @@ interface FileDropProps {
 }
 
 /** 把一个文件拖进来，或者点一下来选。认不认得由接的人说 */
-export function FileDrop({ title, note, accept, label, disabled, onFile }: FileDropProps) {
+export function FileDrop({ title, files, note, accept, label, disabled, onFile }: FileDropProps) {
   const [isOver, setIsOver] = useState(false);
+  const isTouch = useIsTouch();
   return (
     <div
       onDragOver={(event) => {
@@ -36,7 +40,9 @@ export function FileDrop({ title, note, accept, label, disabled, onFile }: FileD
     >
       <div className="min-w-0 flex-1 basis-56">
         <b className={sheetStyles.name}>{title}</b>
-        <span className="block text-soft">{note}</span>
+        <span className="block text-soft">
+          {isTouch ? `选一个 ${files}` : `把 ${files}拖到这里，或者点一下来选`}。{note}
+        </span>
       </div>
       <span className="font-bold underline decoration-2 underline-offset-8 group-hover:text-spot">
         选文件

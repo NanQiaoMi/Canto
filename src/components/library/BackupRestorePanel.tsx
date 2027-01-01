@@ -71,7 +71,7 @@ const STORE_COPY: Record<string, string> = {
   [KEPT_KEY]: "收进曲库的网上的歌",
   "playlist-group-store-v1": "歌单分组",
   "playlist-store": "旧版歌单",
-  "professional-mode-store-v5": "专业工具",
+  "professional-mode-store-v5": "以前的专业工具开关",
   "queue-store-v5": "接着放和听歌记录",
   "recommendation-storage": "每日推荐",
   "sleep-timer-store": "旧版睡眠定时",
@@ -255,7 +255,8 @@ export const BackupRestorePanel: React.FC<BackupRestorePanelProps> = ({ isOpen, 
         <h3 className={sheetStyles.group}>从文件恢复</h3>
         <FileDrop
           title="以前下载的备份"
-          note="把 .json 文件拖到这里，或者点一下来选。先给你看里面有什么，再决定恢不恢复。"
+          files=".json 文件"
+          note="先给你看里面有什么，再决定恢不恢复。"
           accept=".json"
           label="选择备份文件"
           disabled={isBusy}

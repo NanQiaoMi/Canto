@@ -1,5 +1,8 @@
 .part + .part {
-  margin-top: 26px;
+  margin-top: 40px;
+}
+.part:last-child {
+  padding-bottom: 24px;
 }
 .head {
   display: flex;
@@ -7,7 +10,7 @@
   justify-content: space-between;
   gap: 20px;
 }
-.part:first-child h3 {
+.part h3 {
   margin-top: 0;
 }
 .terms {
@@ -42,7 +45,6 @@
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   gap: 18px 14px;
   margin-top: 12px;
-  padding-bottom: 24px;
 }
 .sleeve {
   min-width: 0;

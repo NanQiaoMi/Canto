@@ -71,8 +71,13 @@ describe("设置搜索", () => {
     expect(container.textContent).toContain("清空设置和记录");
     await search("歌词 字体");
     expect(container.textContent).toContain("字号");
-    await search("格式转换");
-    expect(container.querySelector('[aria-label^="去看格式转换"]')).not.toBeNull();
+    await search("DSD 转换");
+    await act(async () =>
+      container.querySelector<HTMLElement>('[aria-label^="去看DSD 转换"]')!.click()
+    );
+    expect(usePanelStore.getState().panels.dsdConverter).toBe(true);
+    await search("整理曲库");
+    expect(container.textContent).toContain("曲库有变化时自动看一遍");
   });
 
   it("没添加可视化：设置里没有它，搜得到去哪里添加；添加了就都在", async () => {
@@ -84,7 +89,9 @@ describe("设置搜索", () => {
     );
     expect(usePanelStore.getState().panels.extensions).toBe(true);
     await act(async () => visualPack.set(true));
+    await search("画面效果");
     expect(container.textContent).toContain("可视化的画质");
+    await search("可视化");
     expect(container.textContent).toContain("全屏可视化");
     visualPack.set(false);
   });

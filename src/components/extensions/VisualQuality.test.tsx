@@ -16,10 +16,10 @@ vi.mock("framer-motion", () => ({
   AnimatePresence: ({ children }: any) => <>{children}</>,
 }));
 
-describe("VisualSettingsPanel", () => {
+describe("可视化的画质", () => {
   it("三档说的是真的帧率，自动降档时「正在用」不变", async () => {
     const { CAPPED_FPS, visualRuntime } = await import("@/runtime/visualRuntime");
-    const { VisualSettingsPanel } = await import("./VisualSettings");
+    const { VisualQuality } = await import("./VisualQuality");
 
     visualRuntime.pickQuality("medium");
     visualRuntime.setQuality("low");
@@ -27,7 +27,7 @@ describe("VisualSettingsPanel", () => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
     const container = document.createElement("div");
     const root = createRoot(container);
-    act(() => root.render(<VisualSettingsPanel isOpen={true} onClose={() => undefined} />));
+    act(() => root.render(<VisualQuality />));
 
     const html = container.innerHTML;
     expect(html).toContain("可视化的画质");

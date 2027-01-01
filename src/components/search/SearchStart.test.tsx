@@ -31,6 +31,7 @@ const button = (label: string) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.removeItem("listening_history");
   usePlaylistStore.setState({
     songs: [
       {
@@ -68,6 +69,18 @@ it("最近放的：曲库里的点了就放，网上的点了再搜一次，最�
   expect(on.play).toHaveBeenCalledWith(expect.objectContaining({ id: "a", audioUrl: "blob:a" }));
   await act(async () => button("搜《b》")!.click());
   expect(on.search).toHaveBeenCalledWith("b");
+});
+
+it("很久没放的：只用真实记录，点了就放；刚放过就不列", async () => {
+  const record = { playCount: 3, lastPlayedAt: Date.now() - 90 * 24 * 60 * 60_000 };
+  localStorage.setItem("listening_history", JSON.stringify({ a: record }));
+  await show([], []);
+  expect(host.textContent).toContain("很久没放的");
+  expect(host.textContent).toContain("3 个月没放");
+  await act(async () => button("播放《在曲库》")!.click());
+  expect(on.play).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }));
+  await show([], [played("a", "在曲库")]);
+  expect(host.textContent).not.toContain("很久没放的");
 });
 
 it("最近搜过：点词再搜，能移除一个或全清", async () => {

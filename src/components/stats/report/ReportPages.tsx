@@ -298,7 +298,7 @@ export function RingsPage({ report, still }: PageProps & { still?: boolean }) {
   );
 }
 
-/** 情感矩阵的九片，横线越密放得越多 */
+/** 情绪矩阵的九片，横线越密放得越多 */
 export function MoodPage({ report }: PageProps) {
   const nameOf = useAreaNames();
   const moods = report.moods!;
@@ -328,7 +328,7 @@ export function MoodPage({ report }: PageProps) {
         })}
       </div>
       <p className={styles.note}>
-        越往上越有劲，越往右越明亮。按情感矩阵里的位置算，有位置的是 {report.moodSongs} 首。
+        越往上越有劲，越往右越明亮。按情绪矩阵里的位置算，有位置的是 {report.moodSongs} 首。
       </p>
     </div>
   );

@@ -10,6 +10,7 @@ import { fitTitle } from "@/components/paper/fitTitle";
 import { PaperIcon } from "@/components/paper/icons";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
 import { useDayNight } from "@/hooks/useDayNight";
+import { useIsTouch } from "@/hooks/useIsTouch";
 import { hasCover, useKnownCovers, useMissingCovers } from "@/hooks/useMissingCovers";
 import { useShownSong } from "@/hooks/useShownSong";
 import { useHydrationStatus } from "@/lib/hydrationStatus";
@@ -105,6 +106,7 @@ function Title({ text }: { text: string }) {
 export function HomeStage() {
   const songs = useHomeSongs();
   const isHydrated = useHydrationStatus() === "ready";
+  const isTouch = useIsTouch();
   const currentSong = usePlayerStore((state) => state.currentSong);
   const loopMode = usePlayerStore((state) => state.loopMode);
   const shownSong = useShownSong();
@@ -193,7 +195,9 @@ export function HomeStage() {
           <Title text="曲库是空的" />
           <div data-canto-home-rule className={styles.rule} />
           <div className={styles.row}>
-            <p className={styles.hint}>把电脑里的音乐文件或文件夹拖进曲库就能听</p>
+            <p className={styles.hint}>
+              {isTouch ? "选几首自己的歌进曲库就能听" : "把电脑里的音乐文件或文件夹拖进曲库就能听"}
+            </p>
             <Link href="/data-manager" className={styles.import}>
               导入音乐
             </Link>

@@ -1,11 +1,14 @@
 import { create } from "zustand";
 import { getStorageDetails, type StorageDetailResult } from "@/services/localMusicStorage";
 import { getCacheStats } from "@/services/networkAudioCache";
+import { readSavedBytes } from "@/lib/storage/savedBytes";
 
 export interface StorageDetails extends StorageDetailResult {
   /** 放过一次自动存下来的 */
   cacheBytes: number;
   cacheCount: number;
+  /** 歌单、记录、设置和备份。浏览器报的用量不含这一块 */
+  savedBytes: number;
 }
 
 interface StorageAnalyticsState {
@@ -31,19 +34,23 @@ export const useStorageAnalyticsStore = create<StorageAnalyticsState>((set) => {
     set({ isAnalyzing: true });
     try {
       const [details, cache] = await Promise.all([getStorageDetails(), getCacheStats()]);
+      const savedBytes = readSavedBytes();
       set({
         storageDetails: {
           ...details,
           cacheBytes: cache.totalSizeBytes,
           cacheCount: cache.count,
-          totalUsageBytes: Math.max(
-            details.totalUsageBytes,
-            details.localMusicBytes +
-              details.offlineAudioBytes +
-              details.coversBytes +
-              details.lyricsBytes +
-              cache.totalSizeBytes
-          ),
+          savedBytes,
+          totalUsageBytes:
+            savedBytes +
+            Math.max(
+              details.totalUsageBytes,
+              details.localMusicBytes +
+                details.offlineAudioBytes +
+                details.coversBytes +
+                details.lyricsBytes +
+                cache.totalSizeBytes
+            ),
         },
         lastUpdated: Date.now(),
       });
@@ -68,6 +75,7 @@ export const useStorageAnalyticsStore = create<StorageAnalyticsState>((set) => {
       fileBytes: new Map(),
       cacheBytes: 0,
       cacheCount: 0,
+      savedBytes: 0,
     },
     isAnalyzing: false,
     lastUpdated: 0,

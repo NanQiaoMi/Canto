@@ -44,7 +44,7 @@ interface PlaylistDetailProps {
 
 const NO_SONGS: Song[] = [];
 const EMPTY_HINT: Record<PlaylistKind, string> = {
-  library: "导入电脑里的音乐，就会排在这里。",
+  library: "导入自己的音乐，就会排在这里。",
   downloads: "下载好的歌会排在这里。",
   own: "在任意一首歌上点右键，手机上长按，选「加进歌单」。",
 };

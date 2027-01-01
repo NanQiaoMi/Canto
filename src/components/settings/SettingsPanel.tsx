@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { EmptyNote } from "@/components/paper/EmptyArt";
 import { BarSlider, SideSheet, SwitchRow, Word, sheetStyles } from "@/components/paper/SideSheet";
 import { useDayNight } from "@/hooks/useDayNight";
+import { useIsTouch } from "@/hooks/useIsTouch";
 import { pauseWhenAway, setPauseWhenAway } from "@/lib/playback/pauseWhenAway";
 import { visualPack } from "@/lib/visualization/visualPack";
 import { showToast } from "@/store/actions/uiActions";
@@ -17,7 +18,6 @@ interface SettingsPanelProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenEQ: () => void;
-  onOpenVisualSettings?: () => void;
 }
 
 const PAUSE_NOTE = "切到别的标签页或最小化就停下，回来接着放";
@@ -45,12 +45,7 @@ function LinkRow({ label, note, onOpen }: { label: string; note: string; onOpen:
   );
 }
 
-export const SettingsPanel: React.FC<SettingsPanelProps> = ({
-  isOpen,
-  onClose,
-  onOpenEQ,
-  onOpenVisualSettings: _onOpenVisualSettings,
-}) => {
+export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose, onOpenEQ }) => {
   // S6-4: 音量/静音/倍速读 playerStore（audioStore 同名字段仅为兼容投影）
   const volume = usePlayerStore((state) => state.volume);
   const setVolume = usePlayerStore((state) => state.setVolume);
@@ -71,6 +66,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const [search, setSearch] = useState("");
   const pausesWhenAway = pauseWhenAway.use();
   const hasVisuals = visualPack.use();
+  const isTouch = useIsTouch();
 
   const link = (label: string, note: string, keywords: string, onOpen: () => void): Setting => ({
     label,
@@ -222,7 +218,17 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           : []),
         link("唱片架", "把歌单当唱片一张张抽出来看", "3d shelf 歌单", panel("shelf3D")),
         link("隔空手势", "用摄像头切歌、调音量", "gesture hand 交互", panel("gestureSettings")),
-        link("键盘快捷键", "查看和修改", "keyboard shortcut 交互", panel("keyboardShortcuts")),
+        ...(isTouch
+          ? []
+          : [
+              link(
+                "键盘快捷键",
+                "查看和修改",
+                "keyboard shortcut 交互",
+                panel("keyboardShortcuts")
+              ),
+            ]),
+        link("AI 设置", "选用哪家的模型", "人工智能 模型 密钥 api key", panel("aiSettings")),
       ],
     },
   ];

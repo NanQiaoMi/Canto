@@ -328,14 +328,14 @@ const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
               <EmptyNote
                 art="record"
                 title="曲库里没有 DSD"
-                hint="从电脑里选就行。这类文件的名字以 .dsf 或 .dff 结尾，多半来自 SACD 或高音质音乐商店。不记得放在哪，就在电脑里搜「*.dsf」。"
+                hint="点「选文件」就行。这类文件的名字以 .dsf 或 .dff 结尾，多半来自 SACD 或高音质音乐商店。不记得放在哪，就搜「*.dsf」。"
               />
             </div>
           )}
           <div className={sheetStyles.foot}>
             {selectedSongs.size > 0 ? (
               <>
-                <Word onClick={() => fileInputRef.current?.click()}>从电脑里选</Word>
+                <Word onClick={() => fileInputRef.current?.click()}>选文件</Word>
                 <button type="button" className={sheetStyles.solid} onClick={addToQueue}>
                   加入转换列表
                 </button>
@@ -348,7 +348,7 @@ const DSDConverter: React.FC<DSDConverterProps> = ({ isOpen, onClose }) => {
                   className={sheetStyles.solid}
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  从电脑里选
+                  选文件
                 </button>
               </>
             )}

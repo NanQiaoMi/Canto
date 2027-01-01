@@ -7,6 +7,7 @@ import { PACK_PARTS, effectImage, packDownload, visualPack } from "@/lib/visuali
 import { addVisualPack, openVisuals, removeVisualPack } from "@/store/actions/visualPackActions";
 import "@/components/visualization/stageSource";
 import styles from "./ExtensionsPanel.module.css";
+import { VisualQuality } from "./VisualQuality";
 
 interface ExtensionsPanelProps {
   isOpen: boolean;
@@ -73,7 +74,7 @@ export default function ExtensionsPanel({ isOpen, onClose }: ExtensionsPanelProp
             没下载完，{PACK_PARTS} 份里好了 {done} 份。请检查网络后接着下，好了的不用重来。
           </p>
         )}
-        {isAdded && <p>添加好了。播放页多了「可视化」，设置里也能打开和调画质。</p>}
+        {isAdded && <p>添加好了。播放页多了「可视化」，画质就在上面调。</p>}
       </div>
       {isAdded ? (
         <>
@@ -106,6 +107,7 @@ export default function ExtensionsPanel({ isOpen, onClose }: ExtensionsPanelProp
           </div>
           <p>跟着音乐动的全屏画面，能调样子，也能录下来。</p>
           <ContactSheet isAdded={isAdded} />
+          {isAdded && <VisualQuality />}
         </section>
       </div>
     </SideSheet>

@@ -254,7 +254,7 @@ const EmotionMatrixView: React.FC<EmotionMatrixViewProps> = ({ isOpen, onClose }
       full
       isOpen={isOpen}
       onClose={onClose}
-      title="情感矩阵"
+      title="情绪矩阵"
       actions={
         taggingStatus ? (
           <Word onClick={stopTagging}>

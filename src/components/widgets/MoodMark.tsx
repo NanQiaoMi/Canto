@@ -22,7 +22,7 @@ const STEPS: Record<string, readonly [number, number]> = {
 };
 const inside = (value: number, max: number) => Math.max(0, Math.min(max, value));
 
-/** 给正在放的歌标情绪：九片和情感矩阵同名同位置，点哪里就放在哪里 */
+/** 给正在放的歌标情绪：九片和情绪矩阵同名同位置，点哪里就放在哪里 */
 export function MoodMark() {
   const song = usePlayerStore((state) => state.currentSong);
   const saved = useEmotionStore((state) => (song ? state.emotionMap[song.id] : undefined));
@@ -129,7 +129,7 @@ export function MoodMark() {
               openPanel("emotionMatrix");
             }}
           >
-            看情感矩阵
+            看情绪矩阵
           </Word>
         </div>
       </WidgetPopover>

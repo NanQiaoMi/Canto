@@ -247,7 +247,7 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
               title={songs.length === 0 ? "曲库还是空的" : "没有符合条件的歌"}
               hint={
                 songs.length === 0
-                  ? "导入电脑里的音乐，就会排在这里。"
+                  ? "导入自己的音乐，就会排在这里。"
                   : "换个词试试，或者把上面的筛选清掉。"
               }
             >

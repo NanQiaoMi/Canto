@@ -42,7 +42,7 @@ describe("PanelOrchestrator", () => {
 
     expect(container.querySelector('[data-panel-name="dnaJournal"]')).not.toBeNull();
   });
-  it("renders the professional tools panel registered by floating feature buttons", async () => {
+  it("renders the audio tools panel listed in the 工具 menu", async () => {
     const { PanelOrchestrator } = await import("./PanelOrchestrator");
 
     usePanelStore.getState().openPanel("professionalTools");

@@ -72,10 +72,10 @@ export const SETTING_PLACES: readonly SettingPlace[] = [
     ],
   },
   {
-    sheet: "画面效果",
-    where: "画面效果",
-    target: { panel: "visualSettings" },
-    items: [["可视化的画质", "帧率 粒子 fps 性能 省电 卡顿 流畅"]],
+    sheet: "拓展",
+    where: "拓展，可视化",
+    target: { panel: "extensions" },
+    items: [["可视化的画质", "画面效果 帧率 粒子 fps 性能 省电 卡顿 流畅"]],
   },
   {
     sheet: "隔空手势",
@@ -145,12 +145,6 @@ export const SETTING_PLACES: readonly SettingPlace[] = [
     ],
   },
   {
-    sheet: "专业模式",
-    where: "专业模式",
-    target: { panel: "professionalMode" },
-    items: [["打开专业模式", "专业工具 高级 pro"]],
-  },
-  {
     sheet: null,
     where: "曲库，存储",
     target: { storage: "offline" },
@@ -167,7 +161,7 @@ export const SETTING_PLACES: readonly SettingPlace[] = [
     where: "曲库，整理",
     target: { storage: "tidy" },
     items: [
-      ["曲库有变化时自动看一遍", "整理 巡检 缺封面 缺歌词"],
+      ["曲库有变化时自动看一遍", "整理曲库 巡检 缺封面 缺歌词 重复"],
       ["也看看导入的文件还在不在", "整理 检查 失效"],
       ["多久自动备份一次", "自动备份 留几份 恢复 backup"],
       ["清空设置和记录", "重置 恢复出厂 清除 reset"],

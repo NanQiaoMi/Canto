@@ -10,7 +10,6 @@ import { notifyPanelBusy, usePanelStore, type PanelName } from "@/store/panelSto
 const SELF_ESCAPE_PANELS: ReadonlySet<PanelName> = new Set<PanelName>([
   "queue",
   "settings",
-  "visualSettings",
   "keyboardShortcuts",
   "dailyRecommendation",
   "aiAgent",

@@ -72,7 +72,7 @@ export interface ReportSource {
   history: Readonly<ListeningHistoryMap>;
   artistPlays: { artist: string; playCount: number }[];
   stats: ListeningStats;
-  /** 这首歌在情感矩阵里的位置 */
+  /** 这首歌在情绪矩阵里的位置 */
   placeOf: (songId: string) => Spot | undefined;
 }
 

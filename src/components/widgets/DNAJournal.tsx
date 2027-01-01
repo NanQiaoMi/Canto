@@ -63,7 +63,7 @@ function ReportContent({ onClose }: { onClose: () => void }) {
     }
     const taggedPoints = points.filter((p) => p.isTagged);
     if (taggedPoints.length === 0) {
-      showToast("先打开一次情感矩阵，让每首歌有个位置", "warning");
+      showToast("先打开一次情绪矩阵，让每首歌有个位置", "warning");
       return;
     }
 
@@ -118,8 +118,8 @@ function ReportContent({ onClose }: { onClose: () => void }) {
       )}
       <p className="mt-4 text-subhead text-soft">
         {tagged > 0
-          ? `按情感矩阵里 ${tagged} 首歌的位置，让 AI 写一段。每次会问一回 AI。`
-          : "让 AI 写一段，要先有每首歌在情感矩阵里的位置。"}
+          ? `按情绪矩阵里 ${tagged} 首歌的位置，让 AI 写一段。每次会问一回 AI。`
+          : "让 AI 写一段，要先有每首歌在情绪矩阵里的位置。"}
       </p>
       <p className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 text-subhead">
         <button
@@ -130,7 +130,7 @@ function ReportContent({ onClose }: { onClose: () => void }) {
         >
           {isLoading ? "正在写" : dnaJournal ? "重写一份" : "写一份"}
         </button>
-        {tagged === 0 && <Word onClick={() => openPanel("emotionMatrix")}>打开情感矩阵</Word>}
+        {tagged === 0 && <Word onClick={() => openPanel("emotionMatrix")}>打开情绪矩阵</Word>}
       </p>
     </>
   );

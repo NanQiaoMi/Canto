@@ -44,6 +44,7 @@ describe("拓展", () => {
       () => new Promise((resolve) => answers.push(() => resolve(new Response("x"))))
     );
     expect(host.textContent).toContain("没添加");
+    expect(host.textContent).not.toContain("可视化的画质");
     expect(button("移除")).toBeUndefined();
     await click(button("添加"));
     expect(host.textContent).toContain("15 份里好了 1 份");
@@ -55,6 +56,7 @@ describe("拓展", () => {
 
     await act(async () => answers.forEach((answer) => answer()));
     expect(host.textContent).toContain("已添加");
+    expect(host.textContent).toContain("可视化的画质");
     expect(localStorage.getItem("canto_visual_pack")).toBe("1");
     await click(button("打开看看"));
     expect(useUiShellStore.getState().currentView).toBe("visualization");

@@ -32,7 +32,7 @@ MIMI Music Player 是一个"音乐播放 + 视觉舞台 + 情感分析"的沉浸
 
 - 本地/网络音乐播放、队列、歌词、封面、音效（17 种 effect）、均衡器、交叉淡入淡出。
 - 可视化：当前挂载的是 V7 可视化（14 个 Canvas 2D 效果）；V8 可视化组件树（38 文件 / 11,355 行）**未接线**，属于待处置死代码（见 ADR 0001）。
-- 情感矩阵：2D valence/energy 坐标、AI 歌词笔记（依赖外部 AI Key）。
+- 情绪矩阵：2D valence/energy 坐标、AI 歌词笔记（依赖外部 AI Key）。
 - 手势控制：MediaPipe HandLandmarker + 手势会话（属于当前未提交 WIP，见第 9 节）。
 - 桌面：Electron 41（Windows portable/NSIS 构建脚本存在，但当前发布链路冻结）。
 - 后端：Python FastAPI（当前仅 health/capabilities 桩 + 3 个占位模型；"12 个 AI 模型"是历史规划，见 ARCHITECTURE 第 6 节已修正）。

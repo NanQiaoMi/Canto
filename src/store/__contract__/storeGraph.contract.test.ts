@@ -35,7 +35,7 @@ const RUNTIME_EDGE_REASONS: Readonly<Record<string, string>> = {
   "sourceConfigStore -> userAccountStore": "音源配置读取账号权限",
   "useAIAgentStore -> aiStore": "Agent 会话读写 AI 配置",
   "useAIAgentStore -> audioStore": "Agent 工具控制播放",
-  "useAIAgentStore -> emotionStore": "Agent 读取情感矩阵",
+  "useAIAgentStore -> emotionStore": "Agent 读取情绪矩阵",
   "useAIAgentStore -> favoritesStore": "Agent 管理收藏",
   "useAIAgentStore -> playerStore": "Agent 读取当前曲目",
   "useAIAgentStore -> panelStore": "Agent 打开面板（S6-6b 后唯一 owner 是 panelStore）",

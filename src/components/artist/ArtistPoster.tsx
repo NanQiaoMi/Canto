@@ -262,7 +262,7 @@ function PosterPage({ artist, onClose, onSearch }: PosterPageProps) {
         <EmptyNote
           art="record"
           title="曲库里还没有这位歌手的歌"
-          hint="在网上找到想听的，或者导入电脑里的歌，这里就会拼出一张海报。"
+          hint="在网上找到想听的，或者导入自己的歌，这里就会拼出一张海报。"
         >
           <button type="button" className={sheetStyles.solid} onClick={() => onSearch(artist)}>
             在网上找

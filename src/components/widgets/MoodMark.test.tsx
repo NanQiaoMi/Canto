@@ -37,7 +37,7 @@ describe("情绪标记", () => {
     usePlayerStore.setState({ currentSong: null });
   });
 
-  it("九片和情感矩阵同名；点哪里就放在哪里，能撤销，别的歌不动", async () => {
+  it("九片和情绪矩阵同名；点哪里就放在哪里，能撤销，别的歌不动", async () => {
     expect(areas().map((b) => b.textContent)).toEqual(MOOD_AREAS.map(({ name }) => name));
     const map = pop()!.querySelector("[role=group]")!;
     map.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 200 }) as DOMRect;

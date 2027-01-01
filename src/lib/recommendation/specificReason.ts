@@ -1,5 +1,6 @@
 /** 为什么推这首：只说从记录里查得到的事。查不到就没有理由，不用套话凑 */
 import type { ListeningRecord } from "@/lib/stats/listeningHistory";
+import { agoText } from "@/lib/stats/longUnheard";
 import type { Song } from "@/types/song";
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -13,13 +14,6 @@ export interface ReasonFacts {
   heardIds: ReadonlySet<string>;
   favoriteIds: ReadonlySet<string>;
   now: number;
-}
-
-function agoText(ms: number): string {
-  const days = Math.floor(ms / DAY_MS);
-  if (days < 60) return `${days} 天`;
-  if (days < 365) return `${Math.floor(days / 30)} 个月`;
-  return `${Math.floor(days / 365)} 年`;
 }
 
 /** 几位歌手合唱的，取放得最多的那位 */

@@ -93,6 +93,9 @@
 .space [data-part="lyrics"] {
   --part: rgb(var(--c-ink) / 0.18);
 }
+.space [data-part="saved"] {
+  --part: rgb(var(--c-spot) / 0.45);
+}
 .space [data-part="rest"] {
   --part: rgb(var(--c-paper));
 }

@@ -1,4 +1,4 @@
-/** 在情感矩阵里自己挪一首歌的位置，都能撤销 */
+/** 在情绪矩阵里自己挪一首歌的位置，都能撤销 */
 import { saveSongEmotions } from "@/services/metadataStorage";
 import { useEmotionStore } from "@/store/emotionStore";
 import { usePlaylistStore } from "@/store/playlistStore";

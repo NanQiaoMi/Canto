@@ -48,7 +48,7 @@ import styles from "./RecordShelf.module.css";
 const TABS = BROWSE_OPTIONS.map(({ type, label }) => [type, label] as const);
 const HINTS: Record<ShelfBrowseType, string> = {
   playlists: "在「曲库」的「歌单」里新建一张，或把平台上的歌单导进来，就会摆到这里。",
-  tracks: "把音乐文件拖进「曲库」，就会一首一张摆到这里。",
+  tracks: "把音乐导入「曲库」，就会一首一张摆到这里。",
   favorites: "点歌曲旁边的心，喜欢的歌就会摆到这里。",
   recent: "放过的歌会按先后摆到这里。",
   offline: "把歌存到本地后，断网也能从这里放。",

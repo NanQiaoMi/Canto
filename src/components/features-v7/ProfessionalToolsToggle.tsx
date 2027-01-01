@@ -19,7 +19,7 @@ export function ProfessionalToolsToggle() {
       whileTap={{ scale: 0.95 }}
       onClick={() => openPanel("professionalTools")}
       className="w-14 h-14 rounded-full bg-white flex items-center justify-center transition-all shadow-[0_0_20px_rgba(255,255,255,0.4)] hover:shadow-[0_0_35px_rgba(255,255,255,0.6)]"
-      title="专业工具"
+      title="音频工具"
     >
       <Settings className="w-6 h-6 text-black" />
     </motion.button>

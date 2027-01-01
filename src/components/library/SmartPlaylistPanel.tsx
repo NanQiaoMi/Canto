@@ -555,7 +555,8 @@ function ImportPlaylist({ songs }: { songs: Song[] }) {
     <>
       <FileDrop
         title="歌单文件"
-        note="把 M3U、M3U8、PLS、XSPF、WPL 或 TXT 拖到这里，或者点一下来选。只认曲库里已经有的歌。"
+        files="M3U、M3U8、PLS、XSPF、WPL 或 TXT 文件"
+        note="只认曲库里已经有的歌。"
         accept={PLAYLIST_FILES.map((format) => `.${format}`).join()}
         label="选择歌单文件"
         onFile={(file) => void readFile(file)}

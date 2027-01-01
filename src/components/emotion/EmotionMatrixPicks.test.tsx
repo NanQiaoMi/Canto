@@ -91,7 +91,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-describe("情感矩阵挑歌", () => {
+describe("情绪矩阵挑歌", () => {
   it("点一片地方挑出里面的歌，从安静排到有劲，能改名", async () => {
     await click(word("狂欢2 首"));
     expect(listed()).toEqual(["歌d", "歌c"]);
