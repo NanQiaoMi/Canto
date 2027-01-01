@@ -54,6 +54,12 @@
   inset: 72px var(--clear, 6vw) 124px 6vw;
   cursor: pointer;
 }
+/* 没有歌词时，一圈一圈的线一直铺到唱片边上，宽窄由 GrooveRings 自己定 */
+.lyrics[data-rings] {
+  --rings-top: 88px;
+  inset: var(--rings-top) 0 124px;
+  cursor: default;
+}
 .screen[data-idle] .lyrics {
   cursor: none;
 }
@@ -75,6 +81,7 @@
 }
 .words {
   display: flex;
+  align-items: baseline;
   gap: 24px;
 }
 .foot {
@@ -130,7 +137,14 @@
   .lyrics {
     inset: 64px 20px 120px;
   }
+  .lyrics[data-rings] {
+    inset: 84px 0 140px;
+  }
+  .words {
+    gap: 14px;
+  }
   .head p,
+  .wide,
   .time {
     display: none;
   }

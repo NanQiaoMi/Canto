@@ -1,15 +1,11 @@
 "use client";
 
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { usePlaybackProgress } from "@/components/paper/PaperProgress";
+import { useGrooveTime } from "@/components/paper/grooveTime";
 import { Waiting } from "@/components/paper/Waiting";
 import { useGroove } from "@/hooks/useGroove";
-import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import { groovePath, layoutRows, type Groove, type GrooveRow } from "@/lib/disc/groove";
-import { scrubTime } from "@/lib/disc/scrub";
-import { useAudioStore } from "@/store/audioStore";
 import { usePanelStore } from "@/store/panelStore";
-import { usePlayerStore } from "@/store/playerStore";
 import type { Song } from "@/types/song";
 import { formatTime } from "@/utils/formatTime";
 import styles from "./SongGroove.module.css";
@@ -115,15 +111,7 @@ function Row({ groove, row, width, played, onSeek }: RowProps) {
 }
 
 function Rows({ songId, groove, box }: { songId: string; groove: Groove; box: Box }) {
-  const { currentTime } = usePlaybackProgress();
-  const isPlaying = usePlaybackClock((state) => state.isPlaying);
-  const scrub = scrubTime.use();
-  const isLive = usePlayerStore((state) => state.currentSong?.id === songId);
-  const seekTo = useAudioStore((state) => state.seekTo);
-  // 声音已经换歌、画面还没换的那一瞬间，停在原来的地方
-  const [heldTime, setHeldTime] = useState(isLive ? currentTime : 0);
-  if (isLive && heldTime !== currentTime) setHeldTime(currentTime);
-  const time = Math.min(groove.duration, scrub ?? heldTime);
+  const { time, isMoving, seek } = useGrooveTime(songId, groove.duration);
 
   const isNarrow = box.width < NARROW;
   const rows = layoutRows(groove.duration, time, {
@@ -136,7 +124,7 @@ function Rows({ songId, groove, box }: { songId: string; groove: Groove; box: Bo
     <div
       className={styles.rows}
       data-narrow={isNarrow || undefined}
-      data-moving={(isPlaying && scrub === null) || undefined}
+      data-moving={isMoving || undefined}
     >
       {rows.map((row) => (
         <Row
@@ -145,9 +133,7 @@ function Rows({ songId, groove, box }: { songId: string; groove: Groove; box: Bo
           row={row}
           width={width}
           played={Math.max(0, Math.min(1, (time - row.from) / (row.to - row.from)))}
-          onSeek={(to) => {
-            if (isLive) seekTo(to);
-          }}
+          onSeek={seek}
         />
       ))}
     </div>

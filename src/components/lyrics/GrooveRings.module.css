@@ -1,0 +1,109 @@
+.box {
+  position: absolute;
+  inset: 0 0 0 6vw;
+}
+/* 右端是圆心，宽是最里圈的半径：唱片露在外面的边再留一点空 */
+.hub {
+  position: absolute;
+  top: 50%;
+  right: -30px;
+  width: 86px;
+  visibility: hidden;
+}
+/* 圆心和右边切进来的唱片重合，尺寸见 FullscreenLyrics.module.css 的 .record */
+[data-record] .hub {
+  top: calc(50vh - var(--rings-top));
+  right: calc(var(--d) * 0.03);
+  width: calc(var(--d) / 2 + 30px);
+}
+.waiting {
+  height: 100%;
+  font-size: 15px;
+}
+.rings {
+  position: absolute;
+  inset: 0;
+  /* 还没听完时是空的，画好了轻轻出现 */
+  animation: appear var(--move) ease-out;
+}
+.rings[data-aimed] {
+  cursor: pointer;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+.ring,
+.ring svg,
+.needle,
+.peek {
+  position: absolute;
+  pointer-events: none;
+}
+.ring,
+.ring svg,
+.peek {
+  inset: 0;
+}
+.ring svg {
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+}
+.ring svg[data-printed] {
+  stroke-width: 2.6;
+}
+.ring[data-now] svg {
+  stroke-width: 1.5;
+}
+.ring[data-now] svg[data-printed] {
+  stroke-width: 3.4;
+}
+/* 换圈时放大的那一圈往里挪，其余的圈跟着让 */
+.ring path {
+  transition: d var(--move) ease-out;
+}
+/* 时间每 0.25 秒报一次，中间匀速过去；分界用裁切，不转线条，线才一直是清楚的 */
+.rings[data-moving] .ring[data-now] svg {
+  transition: clip-path 0.25s linear;
+}
+.rings[data-moving] .head {
+  transition: transform 0.25s linear;
+}
+.needle {
+  height: 2px;
+  background: currentColor;
+}
+.head {
+  height: 3px;
+}
+.peek b {
+  position: absolute;
+  padding: 4px 9px;
+  color: rgb(var(--c-paper));
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  background: rgb(var(--c-ink));
+  transform: translate(-50%, -150%);
+}
+[data-idle] .peek {
+  display: none;
+}
+@media (max-width: 759px) {
+  .box {
+    left: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rings {
+    animation: none;
+  }
+  .ring path,
+  .rings[data-moving] .ring[data-now] svg,
+  .rings[data-moving] .head {
+    transition: none;
+  }
+}

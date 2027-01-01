@@ -7,6 +7,7 @@ import { PaperLyrics } from "@/components/paper/PaperLyrics";
 import { PaperProgress, PaperTime } from "@/components/paper/PaperProgress";
 import { Transport } from "@/components/paper/PlayBar";
 import { useBilingualLyricParser } from "@/hooks/useBilingualLyricParser";
+import { useGroove } from "@/hooks/useGroove";
 import { useIdleHide } from "@/hooks/useIdleHide";
 import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import { useShownSong } from "@/hooks/useShownSong";
@@ -23,6 +24,7 @@ import { isAnyPanelOpen } from "@/store/actions/shellActions";
 import { toast } from "@/store/actions/uiActions";
 import { useLyricSettingsStore } from "@/store/lyricSettingsStore";
 import { usePanelStore } from "@/store/panelStore";
+import { GrooveRings } from "./GrooveRings";
 import { LyricSettingsPanel } from "./LyricSettingsPanel";
 import styles from "./FullscreenLyrics.module.css";
 
@@ -51,6 +53,12 @@ export function FullscreenLyrics({ onClose }: { onClose: () => void }) {
     song?.translationLyrics ?? "",
     song?.transliterationLyrics ?? ""
   );
+
+  // 没有歌词但本机有声音的歌，画一圈一圈的响度；网上的歌多半没有音频，先不占着位置等
+  const bareSong = song && !hasLyrics ? song : null;
+  const groove = useGroove(bareSong?.id ?? null);
+  const hasRings =
+    bareSong !== null && (groove ? typeof groove !== "string" : bareSong.source === "local");
 
   const [showSettings, setShowSettings] = useState(false);
   const [showHint, setShowHint] = useState(true);
@@ -151,20 +159,30 @@ export function FullscreenLyrics({ onClose }: { onClose: () => void }) {
           <div
             data-testid="fullscreen-lyrics-area"
             data-fly="lyrics"
+            data-rings={hasRings || undefined}
             className={styles.lyrics}
             onClick={handleLyricsClick}
           >
-            <PaperLyrics
-              key={song?.id}
-              song={song}
-              fontSize={computeFullscreenLyricSize(
-                viewport.width * (hasRecord ? LYRIC_SHARE : 1),
-                viewport.height,
-                lyricSize
-              )}
-              emptyHint="点空白处退出"
-              picking={picked ? { picked, onToggle: togglePicked } : undefined}
-            />
+            {hasRings ? (
+              <GrooveRings
+                key={bareSong.id}
+                songId={bareSong.id}
+                groove={typeof groove === "string" ? null : groove}
+                ignoresTap={() => tapOnlyWakes.current}
+              />
+            ) : (
+              <PaperLyrics
+                key={song?.id}
+                song={song}
+                fontSize={computeFullscreenLyricSize(
+                  viewport.width * (hasRecord ? LYRIC_SHARE : 1),
+                  viewport.height,
+                  lyricSize
+                )}
+                emptyHint="点空白处退出"
+                picking={picked ? { picked, onToggle: togglePicked } : undefined}
+              />
+            )}
           </div>
 
           <div
@@ -200,9 +218,35 @@ export function FullscreenLyrics({ onClose }: { onClose: () => void }) {
             ) : (
               <>
                 <div className={styles.words}>
-                  <button type="button" onClick={() => setShowSettings(true)} className="word-line">
-                    歌词设置
-                  </button>
+                  {hasRings ? (
+                    <>
+                      <span>
+                        <span className={styles.wide}>这首歌</span>还没有歌词
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => openPanel("lyricsSearch")}
+                        className="word-line"
+                      >
+                        搜索歌词
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openPanel("lyricsImport")}
+                        className="word-line"
+                      >
+                        手动导入
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowSettings(true)}
+                      className="word-line"
+                    >
+                      歌词设置
+                    </button>
+                  )}
                   {song && hasLyrics && (
                     <button
                       type="button"
@@ -213,8 +257,9 @@ export function FullscreenLyrics({ onClose }: { onClose: () => void }) {
                     </button>
                   )}
                 </div>
-                {/* 没有歌词时，正中间那句已经写着怎么退出 */}
+                {/* 只有一句“还没有歌词”时，那里已经写着怎么退出 */}
                 {showHint && hasLyrics && <p>点歌词跳转，点空白处退出</p>}
+                {showHint && hasRings && groove && <p>点线跳转，点空白处退出</p>}
                 <button
                   type="button"
                   aria-label="退出全屏歌词"

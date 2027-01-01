@@ -1,6 +1,6 @@
 /**
  * 把唱片上那根线拉直：整首歌像歌词一样分行排开，线抖得越大声音越响。
- * 没有歌词时画在播放页右边（components/paper/SongGroove.tsx）。
+ * 没有歌词时画在播放页右边（components/paper/SongGroove.tsx），全屏歌词用同一份响度画成圈（rings.ts）。
  */
 
 export interface Groove {
@@ -97,24 +97,32 @@ export function layoutRows(duration: number, time: number, space: GrooveSpace): 
   });
 }
 
+/** 这一小段平均有多响（0–1） */
+export function levelBetween({ levels, duration }: Groove, from: number, to: number): number {
+  const low = Math.max(
+    0,
+    Math.min(levels.length - 1, Math.floor((from / duration) * levels.length))
+  );
+  const high = Math.max(
+    low + 1,
+    Math.min(levels.length, Math.ceil((to / duration) * levels.length))
+  );
+  let sum = 0;
+  for (let i = low; i < high; i++) sum += levels[i];
+  return sum / (high - low) / 255;
+}
+
 /** 一段歌 → 一根抖动的线（SVG path，中线在 y = 0） */
 export function groovePath(
-  { levels, duration }: Groove,
+  groove: Groove,
   { from, to }: { from: number; to: number },
   width: number,
   swing: number,
   wave: number
 ): string {
   const perPixel = (to - from) / width;
-  const level = (seconds: number) => {
-    const start = Math.floor(((seconds - perPixel * 0.7) / duration) * levels.length);
-    const end = Math.ceil(((seconds + perPixel * 0.7) / duration) * levels.length);
-    const low = Math.max(0, Math.min(levels.length - 1, start));
-    const high = Math.max(low + 1, Math.min(levels.length, end));
-    let sum = 0;
-    for (let i = low; i < high; i++) sum += levels[i];
-    return sum / (high - low) / 255;
-  };
+  const level = (seconds: number) =>
+    levelBetween(groove, seconds - perPixel * 0.7, seconds + perPixel * 0.7);
   const steps = Math.max(1, Math.ceil(width / 0.6));
   const points = Array.from({ length: steps + 1 }, (_, i) => {
     const x = (i / steps) * width;
