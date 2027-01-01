@@ -29,12 +29,15 @@ export function SavedOnlineSongs() {
     cacheAllSongs,
   } = useOfflineCache();
   const progress = savingAll.use();
-  const listed = songs.filter(canCache);
+  // 存过的就算现在没有地址也要列出来，不然想删都找不到
+  const listed = songs.filter((song) => canCache(song) || isSongCached(song.id));
   const shown = useGradualCount(listed.length);
   const { totalCached, totalSize } = getCacheStats();
   const left = listed.filter(({ id }) => !isSongCached(id)).length;
   /** 放的时候才取得到地址，这里存不了 */
-  const later = songs.filter((song) => !isLocalSong(song) && !canCache(song)).length;
+  const later = songs.filter(
+    (song) => !isLocalSong(song) && !canCache(song) && !isSongCached(song.id)
+  ).length;
   const laterNote =
     later > 0 && `有 ${later} 首放的时候才取得到地址，在那首歌的「更多」里选「下载到本机」。`;
 

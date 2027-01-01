@@ -1,3 +1,4 @@
+import { KEPT_KEY } from "@/lib/library/keptSongs";
 import { PLAYLISTS_KEY, PLAYLISTS_RESTORED } from "@/lib/library/savedPlaylists";
 import { readVisualPack } from "@/lib/visualization/visualPack";
 
@@ -121,6 +122,11 @@ export async function rehydrateRegisteredStores(
   for (const key of targets) {
     if (key === PLAYLISTS_KEY) {
       window.dispatchEvent(new Event(PLAYLISTS_RESTORED));
+      result.ok.push(key);
+      continue;
+    }
+    if (key === KEPT_KEY) {
+      (await import("@/store/playlistStore")).reloadKeptSongs();
       result.ok.push(key);
       continue;
     }

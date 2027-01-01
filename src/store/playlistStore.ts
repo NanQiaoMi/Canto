@@ -1,7 +1,9 @@
 import { create } from "zustand";
 import { songsData, searchSongs, filterSongsByArtist, filterSongsByAlbum } from "@/data/songsData";
+import { isLocalSong } from "@/lib/search/onlineSearch";
 import { readLibraryRecords } from "@/services/pendingRemovals";
 import { getCoverFromCache, saveCoverToCache, deleteCoverFromCache } from "@/services/coverCache";
+import { followLibrary, withKeptSongs } from "@/lib/library/keptSongs";
 import { Song } from "@/types/song";
 import { describeLoadError, storedMusicToSong } from "@/utils/storedMusicToSong";
 
@@ -57,7 +59,7 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
     let storedSongs: Song[];
     try {
       const stored = await readLibraryRecords();
-      storedSongs = stored.map(storedMusicToSong);
+      storedSongs = withKeptSongs(stored.map(storedMusicToSong));
     } catch (error) {
       console.error("Error loading stored music:", error);
       // 读取失败时不回落 demo：否则用户会以为自己的曲库被清空、被示例歌替换。
@@ -236,6 +238,19 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
       };
     }),
 }));
+
+// 没读出来之前曲库是空的，那时不能存，会把收进来的冲掉
+usePlaylistStore.subscribe(({ songs, libraryLoadStatus }, before) => {
+  if (songs !== before.songs && libraryLoadStatus === "ready") followLibrary(songs);
+});
+
+/** 从备份恢复后，把收进来的歌重新读一遍 */
+export function reloadKeptSongs(): void {
+  const { songs, libraryLoadStatus } = usePlaylistStore.getState();
+  if (libraryLoadStatus !== "ready") return;
+  const next = withKeptSongs(songs.filter(isLocalSong));
+  if (next.length > 0) usePlaylistStore.setState({ songs: next, filteredSongs: next });
+}
 
 function isDemoSong(song: Song) {
   return song.source === "demo";

@@ -4,7 +4,7 @@ import React, { useCallback, useContext, useEffect, useMemo, useState } from "re
 import { AskFirst } from "@/components/paper/AskFirst";
 import { Waiting } from "@/components/paper/Waiting";
 import { PageShown, useGradualCount } from "@/hooks/useGradualCount";
-import { canCache } from "@/hooks/useOfflineCache";
+import { isOnlineSong } from "@/hooks/useOfflineCache";
 import { readLibraryInfos } from "@/services/pendingRemovals";
 import { startImport, watchImport } from "@/store/actions/importActions";
 import { removeFromLibrary, removeSongsFromLibrary } from "@/store/actions/libraryActions";
@@ -55,7 +55,7 @@ export const LocalMusicManager = React.memo(function LocalMusicManager({
     try {
       const songs = (await readLibraryInfos()).map(storedMusicToSong);
       // 网上的歌存下的文件也在同一处，归「存储」里的「离线」管，不算导入的
-      const online = new Set(playlistSongs.filter(canCache).map(({ id }) => id));
+      const online = new Set(playlistSongs.filter(isOnlineSong).map(({ id }) => id));
       // 刚导入的排在前面
       setStoredSongs(
         songs

@@ -8,6 +8,7 @@ import { useGradualCount } from "@/hooks/useGradualCount";
 import { songKey, useSongPicking } from "@/hooks/useSongPicking";
 import { isLibraryCovered, isTuckedAway } from "@/lib/library/layers";
 import type { SongMenuItem } from "@/lib/songMenu/songMenu";
+import { keepSongs } from "@/store/actions/keepActions";
 import { showToast } from "@/store/actions/uiActions";
 import { useAudioStore } from "@/store/audioStore";
 import { useFavoritesStore } from "@/store/favoritesStore";
@@ -181,6 +182,14 @@ export function OnlineSongList({ songs, children, noteOf, onSearchArtist }: Onli
           </Word>
           <Word disabled={pickedSongs.length === 0} onClick={() => setChoosing(true)}>
             加进歌单
+          </Word>
+          <Word
+            disabled={pickedSongs.length === 0}
+            onClick={() => {
+              if (keepSongs(pickedSongs)) stop();
+            }}
+          >
+            收进曲库
           </Word>
           <Word onClick={stop}>不选了</Word>
         </div>

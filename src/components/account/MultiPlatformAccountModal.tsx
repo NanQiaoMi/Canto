@@ -7,7 +7,6 @@ import { SideSheet, SongRow, Word, sheetStyles } from "@/components/paper/SideSh
 import { useUserAccountStore, type PlatformType, type UserProfile } from "@/store/userAccountStore";
 import { useAudioStore } from "@/store/audioStore";
 import { useQueueStore } from "@/store/queueStore";
-import { usePlaylistStore } from "@/store/playlistStore";
 import { useIntegratedAudioPipeline } from "@/lib/audio/useIntegratedAudioPipeline";
 import { accountPlace } from "@/store/actions/accountActions";
 import { appendSongsToQueue } from "@/store/actions/playbackActions";
@@ -146,7 +145,6 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
   const { playTrackWithPipeline } = useIntegratedAudioPipeline();
   const setQueue = useQueueStore((state) => state.setQueue);
   const playQueue = useAudioStore((state) => state.playQueue);
-  const importSongs = usePlaylistStore((state) => state.importSongs);
 
   // 轮询定时器 ref
   const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -233,7 +231,6 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
     if (initialSongs.length > 0) {
       setQueue(initialSongs);
       playQueue(initialSongs, 0);
-      importSongs(initialSongs);
       playTrackWithPipeline(initialSongs[0]);
       onClose();
 
@@ -255,7 +252,6 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
             // S6 保留 appendSongsToQueue helper（现取 queueStore 最新快照）；
             // S1-5 保留 queueStore 单一权威，禁止反写 audioStore 队列镜像（投影由订阅回填）。
             appendSongsToQueue(nextBatch);
-            importSongs(nextBatch);
             currentOffset += nextBatch.length;
           }
         })().catch(() => {});

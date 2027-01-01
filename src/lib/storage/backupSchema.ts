@@ -1,3 +1,4 @@
+import { KEPT_KEY } from "@/lib/library/keptSongs";
 import { PLAYLISTS_KEY } from "@/lib/library/savedPlaylists";
 import { BACKUP_KEYS, getStorageEntry, type StorageGroup } from "./storageRegistry";
 
@@ -46,14 +47,15 @@ export interface MigrationResult {
 
 export type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-/** 歌单页的歌单直接存成一个数组，不归哪个 store 管，单独记在这里 */
+/** 歌单和收进曲库的歌直接存成一个数组，不归哪个 store 管，单独记在这里 */
+const LIST_KEYS: readonly string[] = [PLAYLISTS_KEY, KEPT_KEY];
 const entryInfo = (key: string): { version: number; group: StorageGroup } | undefined =>
-  key === PLAYLISTS_KEY ? { version: 1, group: "library" } : getStorageEntry(key);
+  LIST_KEYS.includes(key) ? { version: 1, group: "library" } : getStorageEntry(key);
 
 export const BACKUP_TYPE_KEYS: Record<BackupTypeV5, readonly string[]> = {
-  full: [...BACKUP_KEYS, PLAYLISTS_KEY],
+  full: [...BACKUP_KEYS, ...LIST_KEYS],
   settings: ["audio-store-v4", "visual-settings-v4", "mimi-gesture-settings-v1"],
-  playlists: [PLAYLISTS_KEY, "playlist-group-store-v1", "queue-store-v5", "recommendation-storage"],
+  playlists: [...LIST_KEYS, "playlist-group-store-v1", "queue-store-v5", "recommendation-storage"],
   library: ["library-manager-store-v4"],
   lyrics: ["lyrics-cover-store-v4"],
 };
@@ -227,7 +229,7 @@ export function migrateBackupV4(legacy: unknown): MigrationResult {
 function validateEntryPayload({ key, payload }: BackupEntryV5): "ok" | "corrupt" {
   try {
     const parsed = JSON.parse(payload);
-    if (key === PLAYLISTS_KEY) return Array.isArray(parsed) ? "ok" : "corrupt";
+    if (LIST_KEYS.includes(key)) return Array.isArray(parsed) ? "ok" : "corrupt";
     if (!isRecord(parsed)) return "corrupt";
     if (!("state" in parsed)) return "corrupt";
     return "ok";

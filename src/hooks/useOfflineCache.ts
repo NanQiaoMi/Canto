@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
+import { isLocalSong } from "@/lib/search/onlineSearch";
 import { createSignal } from "@/lib/state/signal";
 import { Song } from "@/types/song";
 import {
@@ -17,6 +18,10 @@ const CACHE_STATUS_KEY = "offline_cache_status";
 
 /** 一口气全存时存到第几首；离开这一页再回来也接得上。null 是没在存 */
 export const savingAll = createSignal<{ done: number; total: number } | null>(null);
+
+/** 网上的歌。收进曲库的有些没有地址，放的时候才取 */
+export const isOnlineSong = (song: Song): boolean =>
+  !song.audioUrl?.startsWith("stored://") && Boolean(song.audioUrl || !isLocalSong(song));
 
 /** 有网上地址、能存到这台电脑的 */
 export const canCache = ({ audioUrl }: Song): boolean =>
@@ -37,16 +42,8 @@ export interface OfflineCacheStats {
 
 export const useOfflineCache = () => {
   const songs = usePlaylistStore(selectSongs);
-  /** 导入的歌和缓存存在同一处。只有曲库里标着网上地址的才算缓存，导入的绝不能当缓存删 */
-  const onlineIds = useMemo(
-    () =>
-      new Set(
-        songs
-          .filter(({ audioUrl }) => audioUrl && !audioUrl.startsWith("stored://"))
-          .map(({ id }) => id)
-      ),
-    [songs]
-  );
+  /** 导入的歌和缓存存在同一处。只有曲库里网上的歌才算缓存，导入的绝不能当缓存删 */
+  const onlineIds = useMemo(() => new Set(songs.filter(isOnlineSong).map(({ id }) => id)), [songs]);
   const [cacheStatus, setCacheStatus] = useState<Record<string, CacheStatus>>({});
   const [isLoading, setIsLoading] = useState(false);
   const [isCaching, setIsCaching] = useState<string | null>(null);

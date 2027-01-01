@@ -7,6 +7,7 @@ import { dismissTopPanel } from "@/store/actions/panelActions";
 import { searchArtist } from "@/store/actions/songMenuActions";
 import { shownArtist } from "@/lib/library/artistSheet";
 import { usePanelStore } from "@/store/panelStore";
+import { usePlaylistStore } from "@/store/playlistStore";
 import { useQueueStore } from "@/store/queueStore";
 import { useSearchStore } from "@/store/searchStore";
 import { useToastStore } from "@/store/toastStore";
@@ -123,6 +124,23 @@ describe("SongMenu", () => {
       "新的",
     ]);
     expect(playlists()[1].songs[0].id).toBe("9");
+  });
+
+  it("网上的歌多一项「收进曲库」，收过就没有了", async () => {
+    usePlaylistStore.setState({ songs: [], libraryLoadStatus: "ready" });
+    const show = () =>
+      act(async () =>
+        songMenu.set({ song: { ...song("n"), source: "qq" }, x: 0, y: 0, options: {} })
+      );
+    const labels = () => items().map((item) => item.textContent);
+    await show();
+    await pick("收进曲库");
+    expect(usePlaylistStore.getState().songs.map(({ id }) => id)).toEqual(["n"]);
+    await show();
+    expect(labels()).not.toContain("收进曲库");
+    await undo();
+    expect(labels()).toContain("收进曲库");
+    usePlaylistStore.setState({ songs: [], libraryLoadStatus: "idle" });
   });
 
   it("Esc 只关菜单，不关下面的面板", async () => {

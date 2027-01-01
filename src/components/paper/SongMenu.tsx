@@ -2,8 +2,10 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatArtist } from "@/components/paper/SideSheet";
+import { isKeepable } from "@/lib/library/keptSongs";
 import { listenForLongPress } from "@/lib/songMenu/longPress";
 import { songMenu, type SongMenuRequest } from "@/lib/songMenu/songMenu";
+import { keepSongs } from "@/store/actions/keepActions";
 import {
   addToPlaylist,
   createPlaylistWith,
@@ -12,6 +14,7 @@ import {
   readPlaylists,
   showArtist,
 } from "@/store/actions/songMenuActions";
+import { usePlaylistStore } from "@/store/playlistStore";
 import styles from "./SongMenu.module.css";
 
 /** 离屏幕边最少留这么多 */
@@ -149,6 +152,9 @@ function Menu({ request }: { request: SongMenuRequest }) {
     run();
   };
   const artists = artistsOf(song.artist);
+  const canKeep = usePlaylistStore(
+    ({ songs }) => isKeepable(song) && !songs.some(({ id }) => id === song.id)
+  );
 
   return (
     <div
@@ -202,6 +208,7 @@ function Menu({ request }: { request: SongMenuRequest }) {
               <Item label="加到最后" onPick={act(playLast ?? (() => queueLast(song)))} />
             )}
             <Item label="加进歌单" onPick={() => setPicking("playlist")} />
+            {canKeep && <Item label="收进曲库" onPick={act(() => keepSongs([song]))} />}
             {artists.length === 1 && (
               <Item label="看歌手" onPick={act(() => showArtist(artists[0]))} />
             )}

@@ -11,6 +11,7 @@ import {
   type BackupType,
   useBackupRestoreStore,
 } from "@/store/backupRestoreStore";
+import { KEPT_KEY } from "@/lib/library/keptSongs";
 import { PLAYLISTS_KEY } from "@/lib/library/savedPlaylists";
 import { deleteBackupWithUndo } from "@/store/actions/backupActions";
 import { toast } from "@/store/actions/uiActions";
@@ -30,9 +31,9 @@ const TYPE_COPY: Record<BackupType, string> = {
 };
 const TYPES = Object.entries(TYPE_COPY) as [BackupType, string][];
 const TYPE_NOTES: Record<BackupType, string> = {
-  full: "设置、歌单、喜欢的歌、听歌统计和情绪标记",
+  full: "设置、歌单、收进曲库的歌、喜欢的歌、听歌统计和情绪标记",
   settings: "播放、画面和手势",
-  playlists: "歌单、接着放和每日推荐",
+  playlists: "歌单、收进曲库的歌、接着放和每日推荐",
   library: "改名规则、扫描过滤和监控的文件夹",
   lyrics: "歌词和封面",
 };
@@ -67,6 +68,7 @@ const STORE_COPY: Record<string, string> = {
   "player-skin-store-v1": "播放器外观",
   "player-store": "播放状态",
   [PLAYLISTS_KEY]: "歌单",
+  [KEPT_KEY]: "收进曲库的网上的歌",
   "playlist-group-store-v1": "歌单分组",
   "playlist-store": "旧版歌单",
   "professional-mode-store-v5": "专业工具",

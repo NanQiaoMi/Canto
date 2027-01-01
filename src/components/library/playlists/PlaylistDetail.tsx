@@ -7,8 +7,10 @@ import { sheetStyles, Word } from "@/components/paper/SideSheet";
 import { useGradualCount } from "@/hooks/useGradualCount";
 import { useSongSounds } from "@/hooks/useSongSounds";
 import { artKindOf, drawnSongs } from "@/lib/library/playlistArt";
+import { isKeepable } from "@/lib/library/keptSongs";
 import { restorePlaylists } from "@/lib/library/playlistUndo";
 import { openStorage } from "@/store/actions/storageActions";
+import { keepSongs } from "@/store/actions/keepActions";
 import { showUndo } from "@/store/actions/undoActions";
 import { hasCover, useKnownCovers } from "@/hooks/useMissingCovers";
 import { DEFAULT_COVER_SRC } from "@/components/shared/ui/CoverImage";
@@ -294,6 +296,16 @@ export function PlaylistDetail({
           >
             下载选中的
           </Word>
+          {kind !== "library" && songs.some(isKeepable) && (
+            <Word
+              disabled={!pickedSongs.some(isKeepable)}
+              onClick={() => {
+                if (keepSongs(pickedSongs.filter(isKeepable))) setPicked(null);
+              }}
+            >
+              收进曲库
+            </Word>
+          )}
           <Word onClick={() => setPicked(null)}>不选了</Word>
         </div>
       )}

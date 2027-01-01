@@ -321,6 +321,10 @@ export function getPlayableStreamUrl(rawUrl: string | null | undefined): string 
   return trimmed;
 }
 
+/** 没连上网时，换音源、登录都没有用，要照实说 */
+const whyNotPlayed = (reason: string): string =>
+  navigator.onLine ? reason : "现在没连上网。有网时「下载到本机」，以后没网也能放";
+
 function stopForMissingAudioSource(audio: HTMLAudioElement): void {
   audio.pause();
   if (currentAudioUrlRef.current?.startsWith("blob:")) {
@@ -360,7 +364,7 @@ function stopForMissingAudioSource(audio: HTMLAudioElement): void {
     qishui: "汽水音乐",
   };
 
-  if (isNetworkPlatform && !isPlatformLoggedIn(src)) {
+  if (navigator.onLine && isNetworkPlatform && !isPlatformLoggedIn(src)) {
     const rawKey = String(src).toLowerCase();
     const platformLabel = platformNameMap[rawKey] || "该平台";
     const mappedPlatform = (
@@ -397,7 +401,7 @@ function stopForMissingAudioSource(audio: HTMLAudioElement): void {
       error: { type: "load", message: MISSING_AUDIO_SOURCE_MESSAGE, timestamp: Date.now() },
     });
     showToast(
-      `《${currentSong?.title || "这首歌"}》放不了：没找到能用的音频，换个音源或导入本地文件`,
+      `《${currentSong?.title || "这首歌"}》放不了：${whyNotPlayed("没找到能用的音频，换个音源或导入本地文件")}`,
       "warning",
       4000
     );
@@ -951,7 +955,11 @@ const attachListeners = (
 
     if (songKey && lastToastSongIdRef.current !== `error-${songKey}`) {
       lastToastSongIdRef.current = `error-${songKey}`;
-      showToast(`《${currentSong?.title || "这首歌"}》放不出来，换个音源试试`, "error", 4000);
+      showToast(
+        `《${currentSong?.title || "这首歌"}》放不出来：${whyNotPlayed("换个音源试试")}`,
+        "error",
+        4000
+      );
     }
   };
 
@@ -1174,7 +1182,7 @@ export const useAudioPlayer = () => {
         if (songKey && lastToastSongIdRef.current !== `error-${songKey}`) {
           lastToastSongIdRef.current = `error-${songKey}`;
           showToast(
-            `《${currentSong?.title || "这首歌"}》放不了：没找到能用的音频，换个音源或导入本地文件`,
+            `《${currentSong?.title || "这首歌"}》放不了：${whyNotPlayed("没找到能用的音频，换个音源或导入本地文件")}`,
             "warning",
             4000
           );
@@ -1190,7 +1198,11 @@ export const useAudioPlayer = () => {
       });
       if (songKey && lastToastSongIdRef.current !== `error-${songKey}`) {
         lastToastSongIdRef.current = `error-${songKey}`;
-        showToast(`《${currentSong?.title || "这首歌"}》放不出来，换个音源试试`, "error", 4000);
+        showToast(
+          `《${currentSong?.title || "这首歌"}》放不出来：${whyNotPlayed("换个音源试试")}`,
+          "error",
+          4000
+        );
       }
     },
     [setError, setIsLoading]
@@ -1477,11 +1489,7 @@ export const useAudioPlayer = () => {
               }
             },
             getStoredMusic: async () => {
-              const isLocalSource =
-                audioUrl?.startsWith("stored://") ||
-                audioUrl?.startsWith("local://") ||
-                currentSong.source === "local";
-              if (!isLocalSource) return null;
+              // 网上的歌也找一遍：在「存储」里存到这台电脑上的，和导入的歌放在一处
               const id =
                 audioUrl?.startsWith("stored://") || audioUrl?.startsWith("local://")
                   ? audioUrl.replace(/^(stored|local):\/\//, "")

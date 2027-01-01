@@ -1,6 +1,7 @@
 /** 从曲库拿掉或换掉几首歌。歌单、喜欢的歌和「接着放」跟着一起改，5 秒内能撤销。 */
 import { readSavedPlaylists, writeSavedPlaylists } from "@/lib/library/savedPlaylists";
 import { PLAYLISTS_RESTORED } from "@/lib/library/playlistUndo";
+import { isLocalSong } from "@/lib/search/onlineSearch";
 import { songKey, swapSongs, undoSongs, type SongSwaps } from "@/lib/library/songSwaps";
 import { sanitizeSongForStorage } from "@/lib/storage/safeStorage";
 import { keepAfterAll, markForRemoval, removeNow } from "@/services/pendingRemovals";
@@ -80,8 +81,9 @@ export function changeLibrary(
   setQueue((current) => swapSongs(current, inQueue));
   const nextQueue = useQueueStore.getState().queue;
 
+  // 网上的歌可能在这台电脑上存过一份，不一起删，下次打开会当成导入的歌冒出来
   const storedIds = songs
-    .filter((song) => swaps.has(songKey(song)) && isStored(song))
+    .filter((song) => swaps.has(songKey(song)) && (isStored(song) || !isLocalSong(song)))
     .map((s) => s.id);
   markForRemoval(storedIds);
 
@@ -108,12 +110,7 @@ export function changeLibrary(
   const isElsewhere = changed.size > 0 || nextFavorites !== favorites;
   showUndo(isElsewhere ? `${message}，歌单和喜欢的歌里也改好了` : message, undo, () => {
     // 这几秒里又导入了同一首，就不删了
-    const back = new Set(
-      usePlaylistStore
-        .getState()
-        .songs.filter(isStored)
-        .map(({ id }) => id)
-    );
+    const back = new Set(usePlaylistStore.getState().songs.map(({ id }) => id));
     keepAfterAll(storedIds.filter((id) => back.has(id)));
     void removeNow(storedIds.filter((id) => !back.has(id))).then((failed) => {
       if (failed > 0) showToast(`${failed} 首没删干净，下次打开时会再删一次`, "error");
