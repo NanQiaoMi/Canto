@@ -19,6 +19,8 @@ export const LEGACY_PANEL_ALIASES = {
   // 2027-01-01：「专业模式」的开关去掉，「画面效果」并进「拓展」的可视化
   professionalMode: "professionalTools",
   visualSettings: "extensions",
+  // 2027-01-02：颜色只跟封面走，「播放器配色」收掉
+  playerSkins: "settings",
 } as const satisfies Record<string, PanelName>;
 
 export type LegacyPanelName = keyof typeof LEGACY_PANEL_ALIASES;

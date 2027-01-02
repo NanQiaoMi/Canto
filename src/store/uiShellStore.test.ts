@@ -224,7 +224,8 @@ describe("uiShellStore persistence projection (S6-6c)", () => {
 
     expect(useUiShellStore.getState().currentView).toBe("visualization");
     expect(useUIStore.getState().themeMode).toBe("light");
-    expect(useUIStore.getState().isDynamicTheme).toBe(false);
+    // 存下的「不跟封面」不再生效，投影跟着 themeStore 走
+    expect(useUIStore.getState().isDynamicTheme).toBe(true);
     expect(surface()).toBe("none");
   });
 

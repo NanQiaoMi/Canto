@@ -2,6 +2,22 @@
 const ONE_LINE_MIN = 88;
 const MIN_SIZE = 26;
 const LINE_HEIGHT = 1.02;
+const MAX_LINES = 3;
+/** 截断时多留一点行高，g、y 的尾巴才不会被裁掉 */
+const CUT_LINE_HEIGHT = 1.15;
+const CUT = {
+  display: "-webkit-box",
+  webkitBoxOrient: "vertical",
+  overflow: "hidden",
+  lineHeight: String(CUT_LINE_HEIGHT),
+};
+const WHOLE = {
+  display: "",
+  webkitBoxOrient: "",
+  webkitLineClamp: "",
+  overflow: "",
+  lineHeight: "",
+};
 
 export interface TitleBox {
   /** 起始（最大）字号 */
@@ -18,6 +34,7 @@ export function fitTitle(el: HTMLElement, { max, room }: TitleBox): number {
   const width = el.clientWidth;
   // 量的时候不许拆单词：长单词靠缩小字号放下，缩到最小还不行才拆
   el.style.overflowWrap = "normal";
+  Object.assign(el.style, WHOLE);
   const fits = (size: number, lines: number) => {
     el.style.fontSize = `${size}px`;
     const height = Math.min(room, size * LINE_HEIGHT * lines + 4);
@@ -41,8 +58,15 @@ export function fitTitle(el: HTMLElement, { max, room }: TitleBox): number {
 
   const top = Math.max(MIN_SIZE, Math.floor(max));
   const small = top > ONE_LINE_MIN ? ONE_LINE_MIN - (top % 2) : top;
-  const size = largest(top, ONE_LINE_MIN, 1) ?? largest(small, MIN_SIZE, 3);
+  const size = largest(top, ONE_LINE_MIN, 1) ?? largest(small, MIN_SIZE, MAX_LINES);
   el.style.fontSize = `${size ?? MIN_SIZE}px`;
-  if (size === null) el.style.overflowWrap = "anywhere";
+  if (size === null) {
+    el.style.overflowWrap = "anywhere";
+    // 最小的字也放不下：有几行的地方就排几行，后面用省略号
+    const lines = Math.floor(room / (MIN_SIZE * CUT_LINE_HEIGHT));
+    Object.assign(el.style, CUT, {
+      webkitLineClamp: String(Math.max(1, lines)),
+    });
+  }
   return size ?? MIN_SIZE;
 }

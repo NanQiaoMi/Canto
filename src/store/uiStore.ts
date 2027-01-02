@@ -185,7 +185,6 @@ export const useUIStore = create<UIState>()(
           useThemeStore.getState().adoptLegacyTheme({
             themeMode: state.themeMode,
             themeColors: state.themeColors,
-            isDynamicTheme: state.isDynamicTheme,
           });
         }
       },

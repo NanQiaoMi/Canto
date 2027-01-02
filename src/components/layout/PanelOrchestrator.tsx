@@ -46,8 +46,6 @@ const FACTORIES = {
       default: m.SmartPlaylistPanel,
     })),
   share: () => import("@/components/social/SharePanel").then((m) => ({ default: m.SharePanel })),
-  playerSkins: () =>
-    import("@/components/player/PlayerSkinsPanel").then((m) => ({ default: m.PlayerSkinsPanel })),
   keyboardShortcuts: () =>
     import("@/components/settings/KeyboardShortcutsHelp").then((m) => ({
       default: m.KeyboardShortcutsHelp,
@@ -120,7 +118,6 @@ export const KEEPALIVE_CONFIG = {
   dailyRecommendation: "lru",
   smartPlaylist: "lru",
   share: "lru",
-  playerSkins: "lru",
   keyboardShortcuts: "lru",
   gestureSettings: "lru",
   backupRestore: "lru",
@@ -342,12 +339,6 @@ export function PanelOrchestrator() {
           isOpen={panels.share}
           onClose={() => closePanel("share")}
           component={PANEL_COMPONENTS.share}
-        />
-        <LazyPanel
-          name="playerSkins"
-          isOpen={panels.playerSkins}
-          onClose={() => closePanel("playerSkins")}
-          component={PANEL_COMPONENTS.playerSkins}
         />
         <LazyPanel
           name="keyboardShortcuts"

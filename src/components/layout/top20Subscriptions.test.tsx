@@ -11,7 +11,6 @@ import {
   QualityIndicator,
 } from "@/components/audio/HiResBadge";
 import EmotionVisualizer from "@/components/emotion/EmotionVisualizer";
-import { PlayerSkinsPanel } from "@/components/player/PlayerSkinsPanel";
 import { QueuePanel } from "@/components/player/QueuePanel";
 import { SourceManagementModal } from "@/components/sources/SourceManagementModal";
 import { VisualizationSettingsPanel } from "@/components/visualization/VisualizationSettingsPanel";
@@ -220,15 +219,6 @@ const subscriptionCases: SubscriptionCase[] = [
       useAudioStore.setState({ currentTime: 8 });
     },
     related: () => useQueueStore.setState({ queue: [nextSong] }),
-  },
-  {
-    name: "PlayerSkinsPanel",
-    make: () => <PlayerSkinsPanel isOpen onClose={() => undefined} />,
-    unrelated: () => useUiShellStore.setState({ currentView: "player" }),
-    related: () =>
-      useVisualSettingsStore.setState({
-        customThemes: [...initialVisualSettingsState.customThemes],
-      }),
   },
 ];
 

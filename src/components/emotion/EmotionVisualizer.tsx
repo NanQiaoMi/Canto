@@ -137,7 +137,7 @@ function drawTile(
   ctx.fillText(Array.from(point.title.trim())[0] ?? "", x + side / 2, y + side / 2 + side * 0.03);
 }
 
-/** 情感地图：每首歌一张小封面，叠住的先画成点，放大就露出来 */
+/** 情绪地图：每首歌一张小封面，叠住的先画成点，放大就露出来 */
 const EmotionVisualizer: React.FC<EmotionVisualizerProps> = (props) => {
   const { handleRef, tool, picked, isNumbered, trail, playingId, placingId } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -585,7 +585,7 @@ const EmotionVisualizer: React.FC<EmotionVisualizerProps> = (props) => {
         ref={canvasRef}
         tabIndex={0}
         role="application"
-        aria-label="情感地图。方向键走到旁边一首，回车播放，加减号放大缩小"
+        aria-label="情绪地图。方向键走到旁边一首，回车播放，加减号放大缩小"
         data-song-menu={tool === "look" && !placingId ? "" : undefined}
         data-cursor={
           placingId || tool !== "look"

@@ -2,6 +2,7 @@
 
 import { useEffect, useCallback } from "react";
 import { formatArtist } from "@/lib/library/artistName";
+import { isKnownName } from "@/lib/stats/listeningHistory";
 import { usePlayerStore } from "@/store/playerStore";
 import { getPlaybackClockSnapshot } from "@/lib/playback/playbackClock";
 import {
@@ -31,9 +32,9 @@ export const useMediaSession = () => {
         ? [{ src: currentSong.cover, sizes: "512x512", type: "image/jpeg" as const }]
         : [];
       navigator.mediaSession.metadata = new MediaMetadata({
-        title: currentSong.title || "Unknown Title",
+        title: currentSong.title || "未知歌曲",
         artist: formatArtist(currentSong.artist),
-        album: currentSong.album || "Unknown Album",
+        album: isKnownName(currentSong.album) ? currentSong.album : "",
         artwork,
       });
     }

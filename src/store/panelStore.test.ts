@@ -36,7 +36,7 @@ describe("panelStore (S6-6b)", () => {
     const store = usePanelStore.getState();
     store.openPanel("queue");
     store.openPanel("search");
-    store.openPanel("playerSkins");
+    store.openPanel("eq");
 
     usePanelStore.getState().closeAllPanels();
 
@@ -94,7 +94,7 @@ describe("panelStore (S6-6b)", () => {
   it("registers every panel exactly once with a closed default", () => {
     const defaults = createDefaultPanels();
 
-    expect(PANEL_NAMES).toHaveLength(36);
+    expect(PANEL_NAMES).toHaveLength(35);
     expect(new Set(PANEL_NAMES).size).toBe(PANEL_NAMES.length);
     expect(Object.keys(defaults).sort()).toEqual([...PANEL_NAMES].sort());
     expect(Object.values(defaults).every((isOpen) => !isOpen)).toBe(true);
@@ -136,6 +136,11 @@ describe("panelStore (S6-6b)", () => {
     expect(usePanelStore.getState().panels.dataManager).toBe(true);
     store.closePanel("cloudMusic");
     expect(usePanelStore.getState().panels.dataManager).toBe(false);
+  });
+
+  it("收掉的「播放器配色」转到设置", () => {
+    usePanelStore.getState().openPanel("playerSkins");
+    expect(openNames()).toEqual(["settings"]);
   });
 
   it("keeps the shelf3D aliases equivalent to the panel actions", () => {

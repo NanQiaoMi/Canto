@@ -175,7 +175,7 @@ export const AISettingsPanel: React.FC<AISettingsPanelProps> = ({ isOpen, onClos
       <div className={`${sheetStyles.body} mt-4`}>
         <SwitchRow
           label="使用 AI"
-          note="关掉后，找歌、歌词笔记和情感分析都不会去问 AI"
+          note="关掉后，找歌、歌词笔记和情绪分析都不会去问 AI"
           checked={isEnabled}
           onChange={setEnabled}
         />

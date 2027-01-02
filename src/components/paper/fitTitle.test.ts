@@ -4,7 +4,7 @@ import { fitTitle } from "./fitTitle";
 /** 假的标题：每个字宽等于字号，按宽度折行；word 是最长的不可拆单词的字数 */
 function fakeTitle(width: number, letters: number, word: number) {
   let probes = 0;
-  const style = { fontSize: "", overflowWrap: "" };
+  const style = { fontSize: "", overflowWrap: "", webkitLineClamp: "", overflow: "" };
   const size = () => parseFloat(style.fontSize);
   const el = {
     style,
@@ -50,5 +50,18 @@ describe("fitTitle", () => {
     const { el, style } = fakeTitle(200, 40, 40);
     expect(fitTitle(el, { max: 168, room: 300 })).toBe(26);
     expect(style.overflowWrap).toBe("anywhere");
+  });
+
+  it("太长就截到放得下的行数，换成短歌名后恢复", () => {
+    const { el, style } = fakeTitle(350, 130, 8);
+    fitTitle(el, { max: 62, room: 110 });
+    expect(style).toMatchObject({ fontSize: "26px", webkitLineClamp: "3", overflow: "hidden" });
+    fitTitle(el, { max: 62, room: 70 });
+    expect(style.webkitLineClamp).toBe("2");
+
+    const short = fakeTitle(350, 4, 4);
+    Object.assign(short.style, style);
+    fitTitle(short.el, { max: 62, room: 110 });
+    expect(short.style).toMatchObject({ webkitLineClamp: "", overflow: "" });
   });
 });

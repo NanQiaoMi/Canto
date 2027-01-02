@@ -26,6 +26,16 @@ import styles from "./HomeStage.module.css";
 
 const NEXT_COUNT = 4;
 const PHONE_WIDTH = 760;
+/** 歌名底边离粗横线的距离，和 module.css 里 .title 的 inset 一致 */
+const TITLE_GAP = 16;
+
+/** 上下排时，唱片底边到歌名底边之间有多高 */
+function roomUnderDisc(title: HTMLElement): number {
+  const hero = title.offsetParent as HTMLElement | null;
+  const disc = hero?.parentElement?.querySelector<HTMLElement>('[data-fly="disc"]');
+  if (!hero || !disc) return 0;
+  return hero.offsetTop - TITLE_GAP - disc.offsetTop - disc.offsetHeight;
+}
 
 /** 「接着放」有歌就用它，没有就用曲库 */
 function useHomeSongs(): Song[] {
@@ -80,7 +90,7 @@ function Title({ text }: { text: string }) {
       const isStacked = isPhone || height > width;
       fitTitle(el, {
         max: Math.min(width * (isPhone ? 0.16 : 0.105), 168),
-        room: isStacked ? Math.min(136, height * 0.14 - 8) : height * 0.45 - 100,
+        room: isStacked ? Math.min(136, roomUnderDisc(el)) : height * 0.45 - 100,
       });
     };
     fit();

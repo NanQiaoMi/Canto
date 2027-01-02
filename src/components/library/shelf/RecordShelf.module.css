@@ -81,7 +81,8 @@
 }
 .tag {
   height: 40px;
-  padding-top: 7px;
+  /* 一段只有一两张时，字比书脊宽，右边也得空开 */
+  padding: 7px 30px 0 0;
   color: rgb(var(--c-soft));
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

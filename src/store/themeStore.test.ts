@@ -102,7 +102,8 @@ describe("themeStore ownership (S6-7)", () => {
     expect(useThemeStore.getState()).toMatchObject({
       themeMode: "dark",
       themeColors: customColors,
-      isDynamicTheme: false,
+      // 以前在「播放器配色」里存下的「不跟封面」不再生效
+      isDynamicTheme: true,
     });
     // 旧 key 原样保留，不做删除（本版本只迁移读取）。
     expect(localStorage.getItem(UI_STORE_KEY)).toContain('"themeMode":"dark"');
