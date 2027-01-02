@@ -7,7 +7,10 @@ interface ABLoopState {
   isSettingPointA: boolean;
   isSettingPointB: boolean;
   loopCount: number;
+  /** 这一段是哪首歌的；null 表示没有记（停用的旧组件设的） */
+  songId: string | null;
 
+  startLoop: (songId: string, a: number, b: number) => void;
   enableLoop: () => void;
   disableLoop: () => void;
   toggleLoop: () => void;
@@ -30,6 +33,10 @@ export const useABLoopStore = create<ABLoopState>((set, get) => ({
   isSettingPointA: false,
   isSettingPointB: false,
   loopCount: 0,
+  songId: null,
+
+  startLoop: (songId, pointA, pointB) =>
+    set({ songId, pointA, pointB, isEnabled: pointA < pointB, loopCount: 0 }),
 
   enableLoop: () => {
     const { pointA, pointB } = get();
@@ -65,17 +72,9 @@ export const useABLoopStore = create<ABLoopState>((set, get) => ({
       isEnabled: state.pointA !== null && state.pointA < time ? state.isEnabled : false,
     })),
 
-  clearPointA: () =>
-    set((_state) => ({
-      pointA: null,
-      isEnabled: false,
-    })),
+  clearPointA: () => set({ pointA: null, isEnabled: false }),
 
-  clearPointB: () =>
-    set((_state) => ({
-      pointB: null,
-      isEnabled: false,
-    })),
+  clearPointB: () => set({ pointB: null, isEnabled: false }),
 
   clearBothPoints: () =>
     set({
@@ -83,6 +82,7 @@ export const useABLoopStore = create<ABLoopState>((set, get) => ({
       pointB: null,
       isEnabled: false,
       loopCount: 0,
+      songId: null,
     }),
 
   startSettingPointA: () =>

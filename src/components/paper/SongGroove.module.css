@@ -17,6 +17,7 @@
 .rows {
   position: absolute;
   inset: 0;
+  --at: 48px;
   /* 还没听完时是空的，画好了轻轻出现 */
   animation: appear var(--move) ease-out;
 }
@@ -36,13 +37,13 @@
 }
 .at {
   flex: none;
-  width: 48px;
+  width: var(--at);
   color: rgb(var(--c-soft));
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-.rows[data-narrow] .at {
-  width: 40px;
+.rows[data-narrow] {
+  --at: 40px;
 }
 .row[data-now] .at {
   color: rgb(var(--c-ink));
@@ -86,6 +87,83 @@
   right: auto;
   width: 2px;
   background: currentColor;
+}
+/* 循环一段：这一段印成一块封面色，上面的线一律墨色，别的淡下去 */
+.row[data-dim] .half:not(.needle) {
+  opacity: 0.35;
+}
+.block {
+  position: absolute;
+  inset: 0;
+  color: #191715;
+  background: rgb(var(--c-field));
+  pointer-events: none;
+}
+.block path {
+  stroke-width: 1.7;
+}
+.block ~ .needle {
+  color: #191715;
+}
+.catcher {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: none;
+}
+.post {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  width: 3px;
+  margin-left: -1.5px;
+  background: rgb(var(--c-ink));
+  background-clip: content-box;
+  padding-block: 3px;
+  transition: transform var(--move) ease-out;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.post:not([role]) {
+  pointer-events: none;
+}
+.rows[data-held] .post {
+  transition: none;
+}
+/* 手指要抓得住 */
+.post::before {
+  content: "";
+  position: absolute;
+  inset: 0 -21px;
+}
+.post b {
+  position: absolute;
+  bottom: calc(100% - 3px);
+  left: 0;
+  padding: 4px 7px;
+  color: rgb(var(--c-paper));
+  font-size: 13px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  background: rgb(var(--c-ink));
+}
+.post[data-end="b"] b {
+  top: calc(100% - 3px);
+  right: 0;
+  bottom: auto;
+  left: auto;
+}
+.post[data-flip] b {
+  right: 0;
+  left: auto;
+}
+.post[data-beside] b {
+  top: 3px;
+  bottom: auto;
+}
+.post[data-beside="out"] b {
+  right: 100%;
+  left: auto;
 }
 .peek {
   position: absolute;
@@ -144,7 +222,7 @@
 }
 @media (max-width: 759px) {
   .ways {
-    margin-top: 14px;
+    margin-top: 18px;
   }
   .ways p {
     font-size: 14px;
@@ -161,6 +239,7 @@
     animation: none;
   }
   .row,
+  .post,
   .rows[data-moving] .row[data-now] .half,
   .rows[data-moving] .row[data-now] .half > span:not(.head) {
     transition: none;

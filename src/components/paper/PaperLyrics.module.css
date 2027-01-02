@@ -56,6 +56,49 @@
   color: rgb(var(--c-field));
   opacity: 1;
 }
+/* 播放页循环一段：下面让出一行；左右放宽，色块一直铺到窗口边上 */
+.box[data-foot] {
+  inset: 0 calc(var(--bleed-right, 0px) * -1) 52px calc(var(--bleed-left, 0px) * -1);
+}
+.box[data-foot] .list {
+  left: var(--bleed-left, 0);
+  right: var(--bleed-right, 0);
+  isolation: isolate;
+}
+.box[data-foot][data-picking] .list {
+  left: 0;
+  right: auto;
+  padding: 50vh var(--bleed-right, 0) 50vh var(--bleed-left, 0);
+}
+.box[data-piece] {
+  --rest: 0.32;
+  mask-image: none;
+}
+.block {
+  position: absolute;
+  left: calc(var(--bleed-left, 0px) * -1);
+  right: calc(var(--bleed-right, 0px) * -1);
+  z-index: -1;
+  margin-top: -10px;
+  box-sizing: content-box;
+  padding-bottom: 20px;
+  background: rgb(var(--c-field));
+}
+.line[data-in],
+.box[data-foot] .line[aria-pressed="true"] {
+  color: #191715;
+}
+.line[data-in] {
+  --rest: 0.72;
+}
+.box[data-foot] .line[aria-pressed="true"] {
+  background: rgb(var(--c-field));
+  box-shadow: 0 0 0 0.14em rgb(var(--c-field));
+}
+.foot {
+  position: absolute;
+  inset: auto 0 0;
+}
 .empty {
   display: flex;
   height: 100%;

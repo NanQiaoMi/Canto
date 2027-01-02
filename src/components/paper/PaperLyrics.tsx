@@ -10,7 +10,7 @@ import {
   lyricSpacing,
   printedLyricColor,
 } from "@/lib/lyrics/lyricLayout";
-import { useAudioStore } from "@/store/audioStore";
+import { jumpTo } from "@/store/actions/loopActions";
 import { useLyricSettingsStore } from "@/store/lyricSettingsStore";
 import { usePanelStore } from "@/store/panelStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -33,11 +33,24 @@ export interface PaperLyricsProps {
   noLyrics?: React.ReactNode;
   /** 正在选句：点一句是选上或放下，不跳转，歌词也停下来由人自己翻 */
   picking?: { picked: ReadonlySet<number>; onToggle: (index: number) => void };
+  /** 正在循环的一段（秒）：这几句印在一块封面色上，别的淡下去 */
+  piece?: { a: number; b: number } | null;
+  /** 歌词下面的一行 */
+  footer?: React.ReactNode;
 }
 
+const NO_PIECE = [-1, -1] as const;
+
 /** 播放页与全屏歌词共用的滚动歌词。点一句跳到那一句；点空白处由外层决定做什么。 */
-export function PaperLyrics({ song, fontSize, emptyHint, noLyrics, picking }: PaperLyricsProps) {
-  const seekTo = useAudioStore((state) => state.seekTo);
+export function PaperLyrics({
+  song,
+  fontSize,
+  emptyHint,
+  noLyrics,
+  picking,
+  piece,
+  footer,
+}: PaperLyricsProps) {
   const openPanel = usePanelStore((state) => state.openPanel);
   const isLive = usePlayerStore((state) => state.currentSong?.id === song?.id);
   const showTranslation = useLyricSettingsStore((state) => state.showTranslation);
@@ -71,13 +84,30 @@ export function PaperLyrics({ song, fontSize, emptyHint, noLyrics, picking }: Pa
   const isShort = lines.length <= SHORT_LINES;
   const index = isShort ? Math.max(0, heldIndex) : heldIndex;
 
+  // 循环的是第几句到第几句
+  const [first, last] = piece
+    ? [
+        lines.findIndex((line) => line.time >= piece.a),
+        lines.findLastIndex((line) => line.time < piece.b),
+      ]
+    : NO_PIECE;
+  const hasPiece = first >= 0 && last >= first;
+
   const boxRef = useRef<HTMLDivElement>(null);
+  const blockRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const isPlaced = useRef(false);
   const place = useCallback(() => {
     const box = boxRef.current;
     const list = listRef.current;
     if (!box || !list) return;
+    const block = blockRef.current;
+    if (block) {
+      const from = list.children[first] as HTMLElement;
+      const to = list.children[last] as HTMLElement;
+      block.style.top = `${from.offsetTop}px`;
+      block.style.height = `${to.offsetTop + to.offsetHeight - from.offsetTop}px`;
+    }
     const line = list.children[Math.max(0, index)] as HTMLElement | undefined;
     const y = isShort
       ? (box.clientHeight - list.offsetHeight) / 2
@@ -93,7 +123,7 @@ export function PaperLyrics({ song, fontSize, emptyHint, noLyrics, picking }: Pa
       return;
     }
     list.style.transform = transform;
-  }, [index, isShort]);
+  }, [index, isShort, first, last]);
 
   useLayoutEffect(() => {
     if (!isPicking) place();
@@ -153,13 +183,15 @@ export function PaperLyrics({ song, fontSize, emptyHint, noLyrics, picking }: Pa
   }
 
   const spacing = lyricSpacing(lineHeight, fontSize * 0.2);
-  return (
+  const box = (
     <div
       ref={boxRef}
       className={`${styles.box} ${lyricFontClass(fontFamily)}`}
       data-short={isShort || undefined}
       data-picking={isPicking || undefined}
       data-list={isPicking || undefined}
+      data-foot={footer ? "" : undefined}
+      data-piece={hasPiece || undefined}
     >
       <div
         ref={listRef}
@@ -169,6 +201,9 @@ export function PaperLyrics({ song, fontSize, emptyHint, noLyrics, picking }: Pa
         {lines.map((line, i) => {
           const isActive = i === index;
           const isPicked = picking?.picked.has(i) ?? false;
+          const isInPiece = hasPiece && i >= first && i <= last;
+          // 印在色块上的字一律墨色，不用歌词设置里挑的颜色
+          const isOnBlock = isPicked || isInPiece;
           return (
             <button
               key={`${line.time}-${i}`}
@@ -178,17 +213,18 @@ export function PaperLyrics({ song, fontSize, emptyHint, noLyrics, picking }: Pa
               data-list-row={isPicking ? "" : undefined}
               data-lyric-line
               data-active={isActive}
+              data-in={isInPiece || undefined}
               data-fly={isActive ? "line" : undefined}
               title={isPicking ? undefined : "跳到这一句"}
-              onClick={() => (picking ? picking.onToggle(i) : seekTo(line.time))}
+              onClick={() => (picking ? picking.onToggle(i) : jumpTo(line.time))}
               className={`${styles.line} ${align}`}
               style={{
                 transform: isActive ? undefined : `scale(${INACTIVE_LINE_SCALE})`,
                 transformOrigin: alignment,
-                color: isPicked ? undefined : isActive ? activeColor : restColor,
+                color: isOnBlock ? undefined : isActive ? activeColor : restColor,
                 // 投影是给彩色字衬底用的；默认的墨色字印在纸上，不需要
                 textShadow:
-                  isActive && !isPicked && activeColor && textShadow
+                  isActive && !isOnBlock && activeColor && textShadow
                     ? `0 0 ${shadowBlur}px ${shadowColor}`
                     : undefined,
                 WebkitTextStroke:
@@ -197,7 +233,7 @@ export function PaperLyrics({ song, fontSize, emptyHint, noLyrics, picking }: Pa
             >
               <span>{line.original}</span>
               {showTranslation && line.translation && (
-                <small style={{ color: isActive && !isPicked ? subColor : undefined }}>
+                <small style={{ color: isActive && !isOnBlock ? subColor : undefined }}>
                   {line.translation}
                 </small>
               )}
@@ -205,7 +241,22 @@ export function PaperLyrics({ song, fontSize, emptyHint, noLyrics, picking }: Pa
             </button>
           );
         })}
+        {hasPiece && (
+          <div
+            ref={blockRef}
+            data-testid="loop-block"
+            aria-hidden="true"
+            className={styles.block}
+          />
+        )}
       </div>
     </div>
+  );
+  if (!footer) return box;
+  return (
+    <>
+      {box}
+      <div className={styles.foot}>{footer}</div>
+    </>
   );
 }

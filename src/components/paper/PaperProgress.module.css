@@ -15,16 +15,19 @@
 .bar[data-disabled] .track {
   opacity: 0.5;
 }
-.mark {
+/* 正在循环的一段：两头各一根短线 */
+.piece {
   position: absolute;
-  top: -4px;
-  bottom: -4px;
-  width: 2px;
-  background: rgb(var(--c-ink));
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1;
-  text-indent: 6px;
+  top: -6px;
+  bottom: 0;
+  border: solid rgb(var(--c-ink));
+  border-width: 0 2px;
+}
+.piece::before {
+  content: "";
+  position: absolute;
+  inset: 6px 0 0;
+  background: rgb(var(--c-ink) / 0.3);
 }
 /* 透明的原生滑块负责点按、拖动、键盘和读屏；上下多出的部分是手指的余量，
    上面有空处的页面用 --reach 再加高，凑够 44 像素 */

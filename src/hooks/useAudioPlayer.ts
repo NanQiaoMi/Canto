@@ -52,6 +52,7 @@ import type { PlaybackMachineEvent } from "@/lib/audio/playbackStateMachine";
 import { playbackClock } from "@/lib/audio/PlaybackClock";
 import { getPlaybackClockSnapshot } from "@/lib/playback/playbackClock";
 import { shouldAcceptPlaybackMediaEvent } from "@/lib/audio/playbackMediaEventGuard";
+import { keepInLoop } from "@/store/actions/loopActions";
 import { getPlayerPlaybackRate } from "@/store/actions/playbackActions";
 import { showToast } from "@/store/actions/uiActions";
 import { getPlaybackRuntimeSnapshot } from "@/store/actions/playbackRuntimeActions";
@@ -63,7 +64,6 @@ import {
   commitPlaybackLoading,
   dispatchPlaybackMediaEvent,
   dispatchPlaybackRequestError,
-  getABLoopSnapshot,
   getCurrentPlayerSong,
   getPlaybackPhase,
   getPlaybackRequestId,
@@ -71,7 +71,6 @@ import {
   getPlayerCurrentTime,
   getPlayerLoopMode,
   getQueueSnapshot,
-  incrementABLoopCount,
   isPlaybackIntentActive,
   nextPlayback,
   promptPlatformLogin,
@@ -456,13 +455,7 @@ const attachListeners = (
     if (!getCurrentAudioOwner(audio)) return;
     trackPlayback();
 
-    const abState = getABLoopSnapshot();
-    if (abState.isEnabled && abState.pointA !== null && abState.pointB !== null) {
-      if (audio.currentTime >= abState.pointB) {
-        audio.currentTime = abState.pointA;
-        incrementABLoopCount();
-      }
-    }
+    keepInLoop(audio);
 
     // 后台智能预拉取下一曲音频流 (实现 < 10ms 零等待秒切)
     if (

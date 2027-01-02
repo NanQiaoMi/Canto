@@ -4,7 +4,9 @@ import React, { useRef, useState } from "react";
 import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { scrubTime } from "@/lib/disc/scrub";
+import { useLoopPiece } from "@/hooks/useLoopPiece";
 import { usePlaybackClock } from "@/hooks/usePlaybackClock";
+import { jumpTo } from "@/store/actions/loopActions";
 import { formatTime } from "@/utils/formatTime";
 import { ProgressPeek } from "./ProgressPeek";
 import styles from "./PaperProgress.module.css";
@@ -25,14 +27,14 @@ export function usePlaybackProgress(): { currentTime: number; duration: number }
 
 export interface PaperProgressProps {
   className?: string;
-  /** A/B 循环的两个端点（秒） */
-  loop?: { a: number | null; b: number | null } | null;
 }
 
-/** 粗横线进度条，来自开屏字标下面那条线。拖动时只移动横线，松手才跳转。 */
-export function PaperProgress({ className = "", loop = null }: PaperProgressProps) {
+/** 粗横线进度条，来自开屏字标下面那条线。拖动时只移动横线，松手才跳转。正在循环的那一段立两根短线。 */
+export function PaperProgress({ className = "" }: PaperProgressProps) {
   const { currentTime, duration } = usePlaybackProgress();
   const seekTo = useAudioStore((state) => state.seekTo);
+  const songId = usePlayerStore((state) => state.currentSong?.id);
+  const loop = useLoopPiece(songId);
   const dragging = useRef(false);
   const [dragValue, setDragValue] = useState<number | null>(null);
   /** 鼠标停着的那个时间点 */
@@ -44,27 +46,32 @@ export function PaperProgress({ className = "", loop = null }: PaperProgressProp
   const percent = (seconds: number) =>
     duration > 0 ? Math.max(0, Math.min(100, (seconds / duration) * 100)) : 0;
 
+  // 循环时从这一段的开头印起；还没放到这一段，就照旧从头印
+  const start = loop && value >= loop.a ? loop.a : 0;
+
   const peek = duration > 0 ? (dragValue ?? scrub ?? hoverValue) : null;
 
   const release = () => {
     if (!dragging.current) return;
     dragging.current = false;
-    if (dragValue !== null) seekTo(dragValue);
+    if (dragValue !== null) jumpTo(dragValue);
     setDragValue(null);
   };
 
   return (
     <div className={`${styles.bar} ${className}`} data-disabled={duration <= 0 || undefined}>
       <div className={styles.track}>
-        <div className={styles.fill} style={{ width: `${percent(value)}%` }} />
-        {(["a", "b"] as const).map((key) => {
-          const at = loop?.[key];
-          return at === null || at === undefined ? null : (
-            <span key={key} className={styles.mark} style={{ left: `${percent(at)}%` }}>
-              {key.toUpperCase()}
-            </span>
-          );
-        })}
+        {loop && (
+          <span
+            data-testid="loop-piece"
+            className={styles.piece}
+            style={{ left: `${percent(loop.a)}%`, right: `${100 - percent(loop.b)}%` }}
+          />
+        )}
+        <div
+          className={styles.fill}
+          style={{ left: `${percent(start)}%`, width: `${percent(value) - percent(start)}%` }}
+        />
       </div>
       {peek !== null && <ProgressPeek time={peek} percent={percent(peek)} />}
       <input
@@ -102,7 +109,7 @@ export function PaperProgress({ className = "", loop = null }: PaperProgressProp
         onChange={(event) => {
           const next = Number(event.currentTarget.value);
           if (dragging.current) setDragValue(next);
-          else seekTo(next);
+          else jumpTo(next);
         }}
         className={styles.input}
       />

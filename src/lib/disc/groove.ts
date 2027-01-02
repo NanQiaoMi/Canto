@@ -97,6 +97,13 @@ export function layoutRows(duration: number, time: number, space: GrooveSpace): 
   });
 }
 
+/** 点在第几行、横着几分之几的地方，是歌的第几秒。出了边就按最近的地方算。 */
+export function timeInRows(rows: GrooveRow[], x: number, y: number, width: number): number {
+  const row = rows.find((item) => y < item.top + item.height) ?? rows[rows.length - 1];
+  if (!row || width <= 0) return 0;
+  return row.from + Math.max(0, Math.min(1, x / (width * row.share))) * (row.to - row.from);
+}
+
 /** 这一小段平均有多响（0–1） */
 export function levelBetween({ levels, duration }: Groove, from: number, to: number): number {
   const low = Math.max(

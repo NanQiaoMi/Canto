@@ -13,7 +13,6 @@ import type { PlaybackMachineEvent } from "@/lib/audio/playbackStateMachine";
 import type { Song } from "@/types/song";
 import type { AudioError } from "@/store/slices/types";
 import type { LoopMode } from "@/store/playerStore";
-import { useABLoopStore } from "@/store/abLoopStore";
 import { useAudioStore } from "@/store/audioStore";
 import { useEmotionStore } from "@/store/emotionStore";
 import { useListeningJournalStore } from "@/store/listeningJournalStore";
@@ -116,13 +115,7 @@ export const prevPlayback = (): void => {
   useAudioStore.getState().prevSong();
 };
 
-// ---- abLoopStore / queueStore：事件回调里的即时判断 ----
-export const getABLoopSnapshot = () => useABLoopStore.getState();
-
-export const incrementABLoopCount = (): void => {
-  useABLoopStore.getState().incrementLoopCount();
-};
-
+// ---- queueStore：事件回调里的即时判断 ----
 export const getQueueSnapshot = () => useQueueStore.getState();
 
 // ---- 听歌记录：情绪标签与日志裁剪 ----

@@ -117,21 +117,27 @@
 .actions .phoneOnly {
   display: none;
 }
-.lyricSettings {
-  composes: word-line from global;
-  --line-height: 3px;
+.tools {
   position: absolute;
   right: 6vw;
   top: 92px;
   z-index: 1;
-  color: rgb(var(--c-soft));
+  display: flex;
+  gap: 20px;
   font-size: 14px;
+}
+.tools button {
+  --line-height: 3px;
+  color: rgb(var(--c-soft));
   border-bottom: 1px solid;
 }
-.lyricSettings:hover {
+.tools button:hover {
   color: rgb(var(--c-ink));
 }
 .lyrics {
+  /* 循环一段时，色块铺到窗口边上 */
+  --bleed-left: 18px;
+  --bleed-right: 6vw;
   position: absolute;
   left: 54vw;
   right: 6vw;
@@ -246,11 +252,13 @@
   .actions .phoneOnly {
     display: block;
   }
-  .lyricSettings {
+  .tools {
     right: 20px;
     top: 282px;
   }
   .lyrics {
+    --bleed-left: 20px;
+    --bleed-right: 20px;
     left: 20px;
     right: 20px;
     top: 306px;

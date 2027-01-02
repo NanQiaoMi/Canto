@@ -11,7 +11,6 @@ import { useSleepTimerStore } from "@/store/sleepTimerStore";
 import { useUiShellStore } from "@/store/uiShellStore";
 import { useFavoritesStore } from "@/store/favoritesStore";
 import { useLoopMode } from "@/hooks/useLoopMode";
-import { useABLoopStore } from "@/store/abLoopStore";
 import { useSlow } from "@/hooks/useSlow";
 import { usePlaybackControls } from "@/hooks/usePlaybackControls";
 import { FloatingSpeedControl } from "@/components/player/floating/FloatingSpeedControl";
@@ -123,9 +122,6 @@ export function PlayBar() {
   );
   const toggleFavorite = useFavoritesStore((state) => state.toggleFavorite);
   const loopMode = useLoopMode();
-  const isAbLoop = useABLoopStore((state) => state.isEnabled);
-  const pointA = useABLoopStore((state) => state.pointA);
-  const pointB = useABLoopStore((state) => state.pointB);
   // 起播很快时不闪「正在加载」，歌手名一直在
   const isSlow = useSlow(isLoading);
   const travel = useRouteTravel();
@@ -142,7 +138,7 @@ export function PlayBar() {
       data-testid="play-bar"
       className={`paper ${styles.dock}`}
     >
-      <PaperProgress loop={isAbLoop ? { a: pointA, b: pointB } : null} />
+      <PaperProgress />
       <div className={styles.row}>
         <button
           type="button"

@@ -1,20 +1,21 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { albumBeside } from "@/lib/library/albumName";
 import { formatArtist } from "@/lib/library/artistName";
 import Link from "next/link";
 import { EngravedDisc } from "@/components/paper/EngravedDisc";
 import { HeartMark } from "@/components/paper/HeartMark";
-import { PaperLyrics } from "@/components/paper/PaperLyrics";
-import { SongGroove } from "@/components/paper/SongGroove";
 import { AppleAudioSourceIndicator } from "@/components/player/AppleAudioSourceIndicator";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
+import { PlayerLyrics } from "@/components/player/PlayerLyrics";
 import { PanelErrorBoundary } from "@/components/shared/PanelErrorBoundary";
 import { MoodMark } from "@/components/widgets/MoodMark";
 import { MusicBackstory } from "@/components/widgets/MusicBackstory";
 import { useCoverSwipe } from "@/hooks/useCoverSwipe";
 import { useLoopMode } from "@/hooks/useLoopMode";
+import { useLoopPicking } from "@/hooks/useLoopPicking";
+import { useLoopPiece } from "@/hooks/useLoopPiece";
 import { useShownSong } from "@/hooks/useShownSong";
 import { useViewportSize } from "@/hooks/useViewportSize";
 import { describePlaybackError } from "@/lib/audio/describePlaybackError";
@@ -66,6 +67,18 @@ export function PlayerStage() {
   useCoverSwipe(coverRef, song?.id);
   const [showMore, setShowMore] = useState(false);
   const hasVisuals = visualPack.use();
+
+  const picking = useLoopPicking(song?.id);
+  const isLooping = useLoopPiece(song?.id) !== null;
+  const canPick = song !== null && !picking.isOn && !isLooping;
+  const pickRef = useRef<HTMLButtonElement>(null);
+  // 取消以后，焦点回到「循环一段」
+  const couldPick = useRef(canPick);
+  useEffect(() => {
+    if (canPick && !couldPick.current && document.activeElement === document.body)
+      pickRef.current?.focus({ preventScroll: true });
+    couldPick.current = canPick;
+  }, [canPick]);
 
   const currentSize = (width < PHONE_WIDTH ? 28 : 34) * (lyricSize / DEFAULT_LYRIC_SIZE);
 
@@ -163,30 +176,30 @@ export function PlayerStage() {
         )}
       </div>
 
-      <button
-        type="button"
-        data-fly="lyric-settings"
-        onClick={() => openPanel("lyricSettings")}
-        className={styles.lyricSettings}
-      >
-        歌词设置
-      </button>
+      <div data-fly="lyric-settings" className={styles.tools}>
+        {canPick && (
+          <button ref={pickRef} type="button" onClick={picking.begin} className="word-line">
+            循环一段
+          </button>
+        )}
+        <button type="button" onClick={() => openPanel("lyricSettings")} className="word-line">
+          歌词设置
+        </button>
+      </div>
       {/* 点空白处进全屏；点歌词行只跳转，点按钮只做按钮的事 */}
       <div
         data-testid="player-lyrics-area"
         data-fly="lyrics"
         className={styles.lyrics}
-        title="点空白处进入全屏歌词"
+        title={picking.isOn ? undefined : "点空白处进入全屏歌词"}
         onClick={(event) => {
-          if (!(event.target as Element).closest("button")) setFullscreenLyrics(true);
+          // 选到一半点空了，不能跳走
+          if (picking.isOn) return;
+          if (!(event.target as Element).closest("button, [role=slider], [data-stay]"))
+            setFullscreenLyrics(true);
         }}
       >
-        <PaperLyrics
-          key={song?.id}
-          song={song}
-          fontSize={currentSize}
-          noLyrics={song && <SongGroove song={song} />}
-        />
+        <PlayerLyrics key={song?.id} song={song} fontSize={currentSize} picking={picking} />
       </div>
 
       <PlaybackErrorStrip />

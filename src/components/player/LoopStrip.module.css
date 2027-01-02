@@ -1,0 +1,38 @@
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 22px;
+  color: rgb(var(--c-ink));
+  font-size: 16px;
+  cursor: default;
+}
+/* 在两种底下都一样，不跟着那里的灰字走 */
+div.strip p {
+  color: inherit;
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.strip p span {
+  margin-left: 14px;
+}
+.strip button {
+  padding: 4px 0;
+  border-bottom: 2px solid;
+  font-weight: 700;
+}
+.strip button:disabled {
+  opacity: 0.45;
+}
+@media (max-width: 759px) {
+  .strip {
+    gap: 6px 16px;
+    font-size: 15px;
+  }
+  .strip p span {
+    margin-left: 10px;
+  }
+  .wide {
+    display: none;
+  }
+}
