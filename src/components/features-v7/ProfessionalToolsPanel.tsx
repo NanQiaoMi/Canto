@@ -1,6 +1,8 @@
 import { AUDIO_TOOLS } from "@/components/paper/topBarMenus";
 import { SideSheet, Word, sheetStyles } from "@/components/paper/SideSheet";
 import { openTarget } from "@/store/actions/settingActions";
+import styles from "./ProfessionalToolsPanel.module.css";
+import { TOOL_MARKS, TOOL_MARK_HEIGHT, TOOL_MARK_WIDTH } from "./toolMarks";
 
 interface ProfessionalToolsPanelProps {
   isOpen: boolean;
@@ -12,9 +14,18 @@ export function ProfessionalToolsPanel({ isOpen, onClose }: ProfessionalToolsPan
   return (
     <SideSheet isOpen={isOpen} onClose={onClose} title="音频工具" width={620}>
       <p className={sheetStyles.sub}>都会另存成新文件，原来的歌不变。</p>
-      <div className={`${sheetStyles.body} custom-scrollbar pb-6`}>
+      <div className={`${sheetStyles.body} custom-scrollbar mt-4 pb-6`}>
         {AUDIO_TOOLS.map(({ label, desc, target }) => (
-          <div key={label} className={sheetStyles.row}>
+          <div key={label} className={`${sheetStyles.row} ${styles.tool}`}>
+            <svg
+              viewBox={`0 0 ${TOOL_MARK_WIDTH} ${TOOL_MARK_HEIGHT}`}
+              className={styles.mark}
+              aria-hidden="true"
+            >
+              {TOOL_MARKS[target.panel]?.map((d) => (
+                <path key={d} d={d} />
+              ))}
+            </svg>
             <div className={sheetStyles.text}>
               <b className={sheetStyles.name}>{label}</b>
               <span className={sheetStyles.note}>{desc}</span>

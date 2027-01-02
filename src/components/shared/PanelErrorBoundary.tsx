@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Component, ErrorInfo, ReactNode } from "react";
+import { CrashedPage } from "@/components/layout/CrashedPage";
 import { Word, sheetStyles } from "@/components/paper/SideSheet";
 
 interface Props {
@@ -13,6 +14,8 @@ interface Props {
    * 错误仍会经 componentDidCatch 打到 console，开发面板照常可见。
    */
   silent?: boolean;
+  /** 包着整个界面：坏了就没有别的可看，铺满整页说清楚 */
+  wholePage?: boolean;
 }
 
 interface State {
@@ -58,6 +61,14 @@ export class PanelErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       // 非必要 UI 走静默降级：主界面与播放继续可用
       if (this.props.silent) return null;
+      if (this.props.wholePage) {
+        return (
+          <CrashedPage
+            message={this.state.error?.message}
+            hint="界面没能画出来，正在放的歌不受影响。重新打开一般就好，歌和歌单都还在。"
+          />
+        );
+      }
 
       return (
         <div

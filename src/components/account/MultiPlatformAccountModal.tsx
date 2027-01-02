@@ -75,7 +75,9 @@ function Overview({ users, counts, isLoading, onPick }: OverviewProps) {
             key={id}
             title={PLATFORMS[id].name}
             note={noteOf(id)}
-            lead={<Portrait user={users[id]} fallback={PLATFORMS[id].name[0]} size={50} />}
+            lead={
+              <Portrait user={users[id]} fallback={PLATFORMS[id].short.slice(0, 2)} size={50} />
+            }
             meta={wordOf(id)}
             onClick={() => onPick(id)}
           />
@@ -91,6 +93,7 @@ function Portrait({ user, fallback, size }: { user: UserProfile; fallback: strin
     <span
       className={styles.avatar}
       data-on={user.loggedIn || undefined}
+      data-two={fallback.length > 1 || undefined}
       style={{ "--avatar": `${size}px` } as React.CSSProperties}
     >
       {hasPhoto ? (

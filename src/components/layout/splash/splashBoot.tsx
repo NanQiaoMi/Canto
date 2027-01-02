@@ -13,9 +13,9 @@ export const SPLASH_T0_ATTR = "data-canto-splash-t0";
 
 export type SplashMode = "full" | "off";
 
-/** 桌面歌词窗口与数据管理窗口是工具窗，不播开屏 */
+/** 只有首页播开屏；曲库、桌面歌词窗口和打不开的网址都不播 */
 export function isSplashBypassed(search: string, pathname: string): boolean {
-  return /[?&]desktop-lyrics=true(&|$)/.test(search) || pathname.indexOf("/data-manager") === 0;
+  return /[?&]desktop-lyrics=true(&|$)/.test(search) || !/^\/?(index\.html)?$/.test(pathname);
 }
 
 export const SPLASH_BOOT_SCRIPT = `(function () {
@@ -24,7 +24,7 @@ export const SPLASH_BOOT_SCRIPT = `(function () {
     var mode = "full";
     var search = window.location.search || "";
     var path = window.location.pathname || "";
-    if (/[?&]desktop-lyrics=true(&|$)/.test(search) || path.indexOf("/data-manager") === 0) {
+    if (/[?&]desktop-lyrics=true(&|$)/.test(search) || !/^\\/?(index\\.html)?$/.test(path)) {
       mode = "off";
     }
     root.setAttribute("${SPLASH_MODE_ATTR}", mode);

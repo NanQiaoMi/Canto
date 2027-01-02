@@ -116,6 +116,9 @@ describe("MultiPlatformAccountModal", () => {
     expect(text).toContain("已登录，猫猫的小毛毛呀，2 张歌单");
     expect(text).toContain("没登录，粘贴 Cookie");
     expect(text).toContain("还接不上");
+    // 有头像的放照片，没有的写两个字，酷狗、酷我分得开
+    const tiles = [...container.querySelectorAll("[data-two]")].map((tile) => tile.textContent);
+    expect(tiles).toEqual(["", "QQ", "酷狗", "酷我", "汽水"]);
     expect(text).not.toContain("剪辑用");
     expect(mockAccountState.generateNeteaseQr).not.toHaveBeenCalled();
     await close();

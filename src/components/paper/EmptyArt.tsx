@@ -3,12 +3,19 @@ import React from "react";
 /** record 空唱片，broken 断了的线，lens 放大镜，rings 还没有年轮 */
 export type EmptyArtKind = "record" | "broken" | "lens" | "rings";
 
-/** 一根从外往里绕的线 */
-function spiral(cx: number, cy: number, outer: number, inner: number, laps: number): string {
-  const steps = Math.round(laps * 40);
+/** 一根从外往里绕的线；画得大时 perLap 给多一点，免得看出折角 */
+export function spiral(
+  cx: number,
+  cy: number,
+  outer: number,
+  inner: number,
+  laps: number,
+  perLap = 40
+): string {
+  const steps = Math.round(laps * perLap);
   return Array.from({ length: steps + 1 }, (_, i) => {
     const r = outer - ((outer - inner) * i) / steps;
-    const angle = (i / 40) * Math.PI * 2 - Math.PI / 2;
+    const angle = (i / perLap) * Math.PI * 2 - Math.PI / 2;
     const [x, y] = [cx + r * Math.cos(angle), cy + r * Math.sin(angle)];
     return `${i ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)}`;
   }).join("");

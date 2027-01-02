@@ -362,6 +362,13 @@ describe("splash boot script", () => {
     expect(document.documentElement.getAttribute(SPLASH_MODE_ATTR)).toBe("off");
     expect(isSplashBypassed("", "/data-manager/tracks")).toBe(true);
     expect(isSplashBypassed("?desktop-lyrics=false", "/")).toBe(false);
+    expect(isSplashBypassed("", "/index.html")).toBe(false);
+    window.history.replaceState(null, "", "/nope");
+    runBootScript();
+    expect(document.documentElement.getAttribute(SPLASH_MODE_ATTR)).toBe("off");
+    window.history.replaceState(null, "", "/");
+    runBootScript();
+    expect(document.documentElement.getAttribute(SPLASH_MODE_ATTR)).toBe("full");
   });
 });
 

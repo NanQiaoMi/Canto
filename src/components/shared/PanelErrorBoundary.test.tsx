@@ -50,6 +50,20 @@ describe("PanelErrorBoundary", () => {
     expect(container.textContent).toBe("面板内容");
   });
 
+  it("包着整个界面时铺满整页，不给关不掉的「关闭」", () => {
+    act(() =>
+      root.render(
+        <PanelErrorBoundary panelName="应用主界面" wholePage>
+          <Panel />
+        </PanelErrorBoundary>
+      )
+    );
+    expect(container.querySelector("h1")?.textContent).toBe("这里出错了");
+    expect([...container.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+      "重新打开",
+    ]);
+  });
+
   it("关闭会通知外层；静默模式什么都不显示", () => {
     const onClose = vi.fn(() => {
       broken = false;
