@@ -1,4 +1,4 @@
-import { act } from "react";
+import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Song } from "@/types/song";
@@ -15,9 +15,8 @@ const songs: Song[] = [
 ];
 
 vi.mock("framer-motion", () => ({
-  motion: {
-    div: "div",
-  },
+  AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  motion: { div: ({ children }: { children: React.ReactNode }) => <div>{children}</div> },
 }));
 
 vi.mock("@/store/playlistStore", () => ({
@@ -53,6 +52,31 @@ describe("JournalDayPanel", () => {
     });
   });
 
+  it("说清听了多久，不写 0 分钟", async () => {
+    const { JournalDayPanel } = await import("./JournalDayPanel");
+    const { useListeningJournalStore } = await import("@/store/listeningJournalStore");
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    const show = async (totalMinutes: number, topSongIds: string[]) => {
+      useListeningJournalStore.setState({
+        days: { "2026-05-20": { date: "2026-05-20", totalMinutes, topSongIds } },
+        eventsByDate: {
+          "2026-05-20": topSongIds.map((songId) => ({ songId, playedAt: 1, listenSeconds: 5 })),
+        },
+      } as never);
+      await act(async () => root.render(<JournalDayPanel isOpen onClose={() => {}} />));
+      return document.body.textContent;
+    };
+
+    const short = await show(0, ["song-1"]);
+    expect(short).toContain("听了不到 1 分钟");
+    expect(short).toContain("1 次，不到 1 分钟");
+    expect(await show(0, [])).toContain("没有听歌");
+    expect(await show(2, ["song-1"])).toContain("听了 2 分钟");
+    await act(async () => root.unmount());
+  });
+
   it("announces and persists a journal note when the input is saved", async () => {
     const { JournalDayPanel } = await import("./JournalDayPanel");
     const { useListeningJournalStore } = await import("@/store/listeningJournalStore");
@@ -75,7 +99,7 @@ describe("JournalDayPanel", () => {
     });
 
     const status = container.querySelector('[role="status"]');
-    expect(status?.textContent).toContain("Saved note for 2026-05-20");
+    expect(status?.textContent).toContain("写好了");
     expect(useListeningJournalStore.getState().days["2026-05-20"].note).toBe(
       "Late night listening"
     );

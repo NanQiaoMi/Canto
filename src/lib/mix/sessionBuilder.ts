@@ -1,4 +1,5 @@
 import type { Song } from "@/types/song";
+import { orderByFlow, type SongFeel } from "./flowOrder";
 
 export interface SmartMixKnobs {
   energy: number;
@@ -12,6 +13,8 @@ export interface SmartMixInput {
   recentSongIds: string[];
   knobs: SmartMixKnobs;
   random?: () => number;
+  /** 量出来的速度和情绪，用来决定怎么接 */
+  feelOf?: (song: Song) => SongFeel;
 }
 
 export interface SmartMixSession {
@@ -27,11 +30,11 @@ interface ScoredSong {
   score: number;
 }
 
-export function buildSession(input: SmartMixInput): SmartMixSession {
+/** 按和第一首的关系、三个旋钮，把其余的歌从合适到不合适排好 */
+export function rankForMix(input: SmartMixInput): Song[] {
   const knobs = normalizeKnobs(input.knobs);
   const random = input.random || Math.random;
   const recentIds = new Set(input.recentSongIds);
-  const createdAt = Date.now();
   const uniqueSongs = dedupeSongs([input.seedSong, ...input.library]);
   const candidates = uniqueSongs.filter((song) => song.id !== input.seedSong.id);
 
@@ -42,10 +45,18 @@ export function buildSession(input: SmartMixInput): SmartMixSession {
     }))
     .sort((a, b) => b.score - a.score || a.song.title.localeCompare(b.song.title));
 
+  return scored.map((item) => item.song);
+}
+
+export function buildSession(input: SmartMixInput): SmartMixSession {
+  const knobs = normalizeKnobs(input.knobs);
+  const createdAt = Date.now();
+  const picked = [input.seedSong, ...rankForMix(input)].slice(0, knobs.length);
+
   return {
     id: `mix-${input.seedSong.id}-${createdAt}`,
     seedSongId: input.seedSong.id,
-    songs: [input.seedSong, ...scored.map((item) => item.song)].slice(0, knobs.length),
+    songs: input.feelOf ? orderByFlow(picked, input.feelOf) : picked,
     knobs,
     createdAt,
   };

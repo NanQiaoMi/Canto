@@ -167,9 +167,7 @@ export const useAIAgentStore = create<AIAgentState>()(
             },
             onFallback: (fromConfig, toConfig) => {
               // S6-6a：toast 事实由 toastStore 持有，store 侧统一走动作层（与 aiStore 一致）。
-              toast.info(
-                `⚠️ [${fromConfig.name}] 受限，已自动无感切换至 [${toConfig.name}] 继续检索`
-              );
+              toast.info(`${fromConfig.name}现在用不了，换成${toConfig.name}接着找`);
             },
             abortSignal: abortController.signal,
           });

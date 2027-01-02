@@ -8,6 +8,8 @@ export interface RenderCrossfadePreviewInput {
   onProgress?: (progress: number) => void;
 }
 
+const SAMPLE_RATE = 44100;
+
 type OfflineAudioContextClass = typeof OfflineAudioContext;
 
 function getOfflineAudioContextConstructor(): OfflineAudioContextClass {
@@ -33,6 +35,13 @@ async function decodeAudioBlob(
   return decodeContext.decodeAudioData(arrayBuffer.slice(0));
 }
 
+/** 后一首在重叠的第 t 段（0–1）有多响；前一首是 1 减去它 */
+export function fadeInAt(curveType: CrossfadeCurveType, t: number): number {
+  if (curveType === "exponential") return t * t;
+  if (curveType === "s-curve") return t * t * (3 - 2 * t);
+  return t;
+}
+
 export function createFadeCurve(
   curveType: CrossfadeCurveType,
   direction: "in" | "out",
@@ -43,21 +52,7 @@ export function createFadeCurve(
 
   for (let index = 0; index < safePoints; index += 1) {
     const t = index / (safePoints - 1);
-    let fadeIn: number;
-
-    switch (curveType) {
-      case "exponential":
-        fadeIn = t * t;
-        break;
-      case "s-curve":
-        fadeIn = t * t * (3 - 2 * t);
-        break;
-      case "linear":
-      default:
-        fadeIn = t;
-        break;
-    }
-
+    const fadeIn = fadeInAt(curveType, t);
     curve[index] = direction === "in" ? fadeIn : 1 - fadeIn;
   }
 
@@ -127,14 +122,30 @@ export async function renderCrossfadePreview({
   onProgress,
 }: RenderCrossfadePreviewInput): Promise<Blob> {
   const OfflineContext = getOfflineAudioContextConstructor();
-  const sampleRate = 44100;
 
   onProgress?.(10);
   const [fromBuffer, toBuffer] = await Promise.all([
-    decodeAudioBlob(OfflineContext, fromBlob, sampleRate),
-    decodeAudioBlob(OfflineContext, toBlob, sampleRate),
+    decodeAudioBlob(OfflineContext, fromBlob, SAMPLE_RATE),
+    decodeAudioBlob(OfflineContext, toBlob, SAMPLE_RATE),
   ]);
   onProgress?.(35);
+  return renderCrossfade(fromBuffer, toBuffer, { durationSeconds, curveType, onProgress });
+}
+
+interface CrossfadeOptions {
+  durationSeconds: number;
+  curveType: CrossfadeCurveType;
+  /** 重叠前后各多带几秒，试听时听得出是怎么接过去的 */
+  leadSeconds?: number;
+  onProgress?: (progress: number) => void;
+}
+
+export async function renderCrossfade(
+  fromBuffer: AudioBuffer,
+  toBuffer: AudioBuffer,
+  { durationSeconds, curveType, leadSeconds = 0, onProgress }: CrossfadeOptions
+): Promise<Blob> {
+  const OfflineContext = getOfflineAudioContextConstructor();
 
   const fadeDuration = Math.min(
     Math.max(0.25, Number.isFinite(durationSeconds) ? durationSeconds : 5),
@@ -143,12 +154,14 @@ export async function renderCrossfadePreview({
   );
 
   if (!Number.isFinite(fadeDuration) || fadeDuration <= 0) {
-    throw new Error("Audio sources are too short to render a crossfade preview");
+    throw new Error("这两首太短，接不起来");
   }
 
   const channels = Math.max(fromBuffer.numberOfChannels, toBuffer.numberOfChannels, 1);
-  const frameCount = Math.max(1, Math.ceil(fadeDuration * sampleRate));
-  const renderContext = new OfflineContext(channels, frameCount, sampleRate);
+  const before = Math.min(leadSeconds, fromBuffer.duration - fadeDuration);
+  const after = Math.min(leadSeconds, toBuffer.duration - fadeDuration);
+  const frameCount = Math.max(1, Math.ceil((before + fadeDuration + after) * SAMPLE_RATE));
+  const renderContext = new OfflineContext(channels, frameCount, SAMPLE_RATE);
 
   const fromSource = renderContext.createBufferSource();
   fromSource.buffer = fromBuffer;
@@ -157,14 +170,15 @@ export async function renderCrossfadePreview({
 
   const fromGain = renderContext.createGain();
   const toGain = renderContext.createGain();
-  fromGain.gain.setValueCurveAtTime(createFadeCurve(curveType, "out"), 0, fadeDuration);
-  toGain.gain.setValueCurveAtTime(createFadeCurve(curveType, "in"), 0, fadeDuration);
+  fromGain.gain.setValueCurveAtTime(createFadeCurve(curveType, "out"), before, fadeDuration);
+  toGain.gain.setValueCurveAtTime(createFadeCurve(curveType, "in"), before, fadeDuration);
 
   fromSource.connect(fromGain).connect(renderContext.destination);
   toSource.connect(toGain).connect(renderContext.destination);
 
-  fromSource.start(0, Math.max(0, fromBuffer.duration - fadeDuration), fadeDuration);
-  toSource.start(0, 0, fadeDuration);
+  const fromStart = Math.max(0, fromBuffer.duration - fadeDuration - before);
+  fromSource.start(0, fromStart, before + fadeDuration);
+  toSource.start(before, 0, fadeDuration + after);
   onProgress?.(70);
 
   const rendered = await renderContext.startRendering();
@@ -173,4 +187,38 @@ export async function renderCrossfadePreview({
   const outputBlob = encodeAudioBufferToWavBlob(rendered);
   onProgress?.(100);
   return outputBlob;
+}
+
+/** 只留下一首歌的开头或结尾：整首解开有几十 MB，用不着一直占着 */
+export async function loadSongEdge(
+  blob: Blob,
+  part: "start" | "end",
+  seconds: number
+): Promise<AudioBuffer> {
+  const OfflineContext = getOfflineAudioContextConstructor();
+  const whole = await decodeAudioBlob(OfflineContext, blob, SAMPLE_RATE);
+  const length = Math.min(whole.length, Math.round(seconds * whole.sampleRate));
+  const from = part === "start" ? 0 : whole.length - length;
+  const edge = new OfflineContext(1, 1, whole.sampleRate).createBuffer(
+    whole.numberOfChannels,
+    length,
+    whole.sampleRate
+  );
+  for (let channel = 0; channel < whole.numberOfChannels; channel += 1) {
+    edge.copyToChannel(whole.getChannelData(channel).subarray(from, from + length), channel);
+  }
+  return edge;
+}
+
+/** 每一小段最响有多响（0–1） */
+export function readPeaks(buffer: AudioBuffer, perSecond: number): number[] {
+  const data = buffer.getChannelData(0);
+  const size = buffer.sampleRate / perSecond;
+  return Array.from({ length: Math.floor(data.length / size) }, (_, index) => {
+    let peak = 0;
+    for (let i = Math.floor(index * size); i < (index + 1) * size; i += 1) {
+      peak = Math.max(peak, Math.abs(data[i] ?? 0));
+    }
+    return Math.min(1, peak);
+  });
 }

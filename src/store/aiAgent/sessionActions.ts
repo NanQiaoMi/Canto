@@ -28,7 +28,7 @@ export const createSessionActions: AIAgentSliceCreator<AIAgentSessionActions> = 
       createdAt: Date.now(),
       updatedAt: Date.now(),
       messageCount: 1,
-      lastSnippet: "你好！我是 MIMI 音乐找歌助手 🎵",
+      lastSnippet: "还没开始聊",
     };
 
     const initialMsgs = [{ ...INITIAL_GREETING_MESSAGE, timestamp: Date.now() }];
@@ -112,7 +112,7 @@ export const createSessionActions: AIAgentSliceCreator<AIAgentSessionActions> = 
       createdAt: Date.now(),
       updatedAt: Date.now(),
       messageCount: 1,
-      lastSnippet: "你好！我是 MIMI 音乐找歌助手 🎵",
+      lastSnippet: "还没开始聊",
     };
     const initialMsgs = [{ ...INITIAL_GREETING_MESSAGE, timestamp: Date.now() }];
 

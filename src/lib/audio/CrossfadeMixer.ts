@@ -43,15 +43,10 @@ export class CrossfadeMixer {
       gainNode = context.createGain();
       gainNode.gain.value = 1;
 
-      const source = AudioEngine.getInstance().createMediaSource(audio);
-      if (source) {
-        try {
-          source.disconnect();
-        } catch {
-          /* ignore */
-        }
-        source.connect(gainNode);
-        const entry = AudioEngine.getInstance().getEQChainEntry();
+      const engine = AudioEngine.getInstance();
+      if (engine.createMediaSource(audio)) {
+        engine.connectDeck(audio, gainNode);
+        const entry = engine.getEQChainEntry();
         if (entry) {
           gainNode.connect(entry);
         }

@@ -13,14 +13,12 @@ const STORE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
  * S6-5 删除 audioStore 队列镜像后 -1：audioStore -> queueStore（导航只由 queueStore/queueNavigation 承担）。
  * 其余 25 条来源：S6-6a toast、S6-6b panel、S6-6c shell、S6-7 theme、S6-8b achievements->toast。
  */
-const EDGE_BUDGET = 27;
+const EDGE_BUDGET = 25;
 
 /** Documented reason for every runtime edge; a new edge must add an entry (and lower the budget). */
 const RUNTIME_EDGE_REASONS: Readonly<Record<string, string>> = {
   "audioStore -> playerStore": "播放状态/曲目单向投影到 player 运行时镜像",
   "emotionStore -> aiStore": "情感分析结果写入 AI store",
-  "healthCheckStore -> libraryHealthStore": "健康报告聚合 libraryHealth",
-  "healthCheckStore -> playlistStore": "库扫描读取 playlist songs",
   "knowledgeStore -> aiStore": "知识卡片读取 AI 配置",
   "linerNotesStore -> aiStore": "AI 生成内页笔记",
   "playerStore -> playbackRuntimeStore": "播放请求写入 runtime",
@@ -35,7 +33,7 @@ const RUNTIME_EDGE_REASONS: Readonly<Record<string, string>> = {
   "sourceConfigStore -> userAccountStore": "音源配置读取账号权限",
   "useAIAgentStore -> aiStore": "Agent 会话读写 AI 配置",
   "useAIAgentStore -> audioStore": "Agent 工具控制播放",
-  "useAIAgentStore -> emotionStore": "Agent 读取情感矩阵",
+  "useAIAgentStore -> emotionStore": "Agent 读取情绪矩阵",
   "useAIAgentStore -> favoritesStore": "Agent 管理收藏",
   "useAIAgentStore -> playerStore": "Agent 读取当前曲目",
   "useAIAgentStore -> panelStore": "Agent 打开面板（S6-6b 后唯一 owner 是 panelStore）",

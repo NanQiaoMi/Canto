@@ -2,6 +2,20 @@
 
 This file tracks the current, evidence-based roadmap for MIMI Music Player. Older plans remain in `docs/nbl/plans/` and `docs/nbl/archive/`; this page should reflect the current state rather than historical assumptions.
 
+## 2026-12-28 Canto Paper & Ink Redesign
+
+Record: `docs/nbl/plans/2026-12-28-canto-paper-and-ink-redesign.md`; rules: `docs/nbl/DESIGN.md`.
+
+- All 8 steps are done on local branch `feat/paper-redesign` (not pushed, no PR yet). Every mounted page and panel uses the paper look by day and by night; only the visualizer stays black.
+- `npm run design:audit` reports 0 for mounted UI in every metric except the gradients inside exported lyric posters.
+- Next round (motion, craft, small features): all 9 steps done (home / player / fullscreen lyrics / library travel, turntable, visualizer iris, playlist cover zoom, touch and keyboard feel, queue reordering, undo, lyric preview, tab icon, sleep countdown, new-record engraving, name-based patterns, empty-page drawings, day/night page turn, lyric picking, disc scrubbing, song menu, engraved achievements, listening rings, two paper posters); regression results and frame timings are in the plan: `docs/nbl/plans/2026-12-28-canto-motion-and-craft.md`.
+- Third round (real sources, reports): all 7 steps done on the same branch, 2026-12-29 — account login verified against the platform and playlist import by account or share link; daily picks and smart mix built only from songs that were tested to play; 10-band equalizer that acts on its labelled frequencies; book-spine record shelf; cover map for the emotion matrix; page-turning listening report with long-picture export; full regression.
+- Later rounds (2026-12-29 to 2026-12-30), all done on the same branch: record shelf as a stage, playlist page and mixtape, remaining pages and panels, then the visualizer as an optional add-on with a third less script on the home page, seven detail fixes, and a loudness drawing on the player page for songs without lyrics. Record: `docs/nbl/plans/2026-12-30-canto-visual-pack-and-speed.md`.
+- Known limits: without a platform account most chart songs cannot be played, so a 10-song quick mix takes about 30–45 s to find enough (progress is shown); Kugou playlists import but most songs need a login to play.
+- 44 retired components are kept unmounted and listed in `eslint-rules/surface-allowlist.json`; deleting them needs a separate decision.
+
+---
+
 ## 2026-12-08 Canto Honesty & Restraint Redesign (PR-0 – PR-24)
 
 Completed record: `docs/nbl/plans/2026-12-05-canto-honesty-and-restraint-redesign.md`; design system: `docs/nbl/DESIGN.md`.
@@ -20,7 +34,7 @@ Completed record: `docs/nbl/plans/2026-12-05-canto-honesty-and-restraint-redesig
   - High-saturation utility colors: 803 → 516 (-287 / -36%)
   - UI emojis: 70 → 0 (-100%); pseudo-tech buzzwords: 31 → 0 (-100%)
   - `eslint-rules/surface-allowlist.json`: 144 → 112 files (-32)
-- Remaining follow-up: Manual multi-device acceptance checklist (§5 of the redesign plan) on the target machine, plus incremental allowlist burn-down for secondary/legacy panels (`PlaylistDetailDrawer`, `Shelf3DView`, `SharePanel`, audio converters).
+- Remaining follow-up: Manual multi-device acceptance checklist (§5 of the redesign plan) on the target machine, plus incremental allowlist burn-down for secondary/legacy panels (`Shelf3DView`, `SharePanel`, audio converters).
 
 ---
 

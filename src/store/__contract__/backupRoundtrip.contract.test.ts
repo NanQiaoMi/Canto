@@ -1,4 +1,4 @@
-// S6-11 backup-roundtrip contract: the registry's 8 backup keys stay explicit, a full backup
+// S6-11 backup-roundtrip contract: the registry's backup keys stay explicit, a full backup
 // survives export -> JSON -> import unchanged, and newer schema majors are rejected. The five
 // legacy key names still used by backupRestoreStore are frozen as known gaps: fixing one must
 // update this ratchet, not silently drift.
@@ -17,8 +17,14 @@ const LEGACY_BACKUP_KEYS = [
   "recommendation-store",
   "sleep-timer-store",
 ];
-/** Registered backup keys the export path cannot cover today. */
-const UNCOVERED_BACKUP_KEYS = ["player-store", "queue-store-v5", "recommendation-storage"];
+/** Backup keys a legacy v4 payload can carry; everything else needs the v5 schema. */
+const V4_COVERED_BACKUP_KEYS = [
+  "audio-store-v4",
+  "library-manager-store-v4",
+  "lyrics-cover-store-v4",
+  "playlist-group-store-v1",
+  "visual-settings-v4",
+];
 
 function fullBackup(): BackupData {
   return {
@@ -36,9 +42,8 @@ function fullBackup(): BackupData {
 }
 
 describe("backup roundtrip contract (S6-11)", () => {
-  it("exports exactly the registry's 8 backup keys and freezes the legacy name gap", () => {
+  it("exports exactly the registry's backup keys and freezes the legacy name gap", () => {
     expect(REGISTERED_BACKUP_KEYS).toEqual([...BACKUP_KEYS].sort());
-    expect(BACKUP_KEYS).toHaveLength(8);
     expect(BACKUP_KEYS.every((key) => STORAGE_KEYS.has(key))).toBe(true);
 
     const preview = useBackupRestoreStore.getState().previewBackupData(fullBackup());
@@ -48,9 +53,7 @@ describe("backup roundtrip contract (S6-11)", () => {
     expect(preview.includedStores).toHaveLength(13);
     expect(new Set(preview.includedStores).size).toBe(13);
     const included = new Set(preview.includedStores);
-    expect(BACKUP_KEYS.filter((key) => !included.has(key)).sort()).toEqual(
-      [...UNCOVERED_BACKUP_KEYS].sort()
-    );
+    expect(BACKUP_KEYS.filter((key) => included.has(key)).sort()).toEqual(V4_COVERED_BACKUP_KEYS);
     expect(preview.includedStores.filter((key) => !STORAGE_KEYS.has(key)).sort()).toEqual(
       [...LEGACY_BACKUP_KEYS, "covers", "eq-presets", "themes"].sort()
     );

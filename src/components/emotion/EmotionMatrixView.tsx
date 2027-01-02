@@ -1,16 +1,60 @@
-﻿"use client";
+"use client";
 
-import React, { useEffect, useMemo } from "react";
-import { Search, SlidersHorizontal, X } from "lucide-react";
-import { Button, Surface } from "@/components/ui/base";
+import React, { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { EmptyLibrary } from "@/components/library/EmptyLibrary";
+import { TextTabs } from "@/components/library/hub/TextTabs";
+import { SideSheet, Word, sheetStyles } from "@/components/paper/SideSheet";
+import { useIntegratedAudioPipeline } from "@/lib/audio/useIntegratedAudioPipeline";
+import { renameArea, useAreaNames } from "@/lib/emotion/areaNames";
 import { EMOTION_LOCAL_ESTIMATE_NOTICE } from "@/lib/emotion/localEmotionEstimator";
+import {
+  areaAt,
+  calmFirst,
+  isInside,
+  MOOD_AREAS,
+  nearestTo,
+  songsAlong,
+  type Spot,
+} from "@/lib/emotion/moodMap";
+import { openSongMenu, songMenu, type SongMenuOptions } from "@/lib/songMenu/songMenu";
+import { forgetPlace, placeSong } from "@/store/actions/emotionPlaceActions";
+import { createPlaylistOf } from "@/store/actions/songMenuActions";
+import { toast } from "@/store/actions/uiActions";
 import { useAIStore } from "@/store/aiStore";
+import { useAudioStore } from "@/store/audioStore";
 import { useCrossfadeStore } from "@/store/crossfadeStore";
 import { setEmotionCallbacks, useEmotionStore } from "@/store/emotionStore";
 import { usePanelStore } from "@/store/panelStore";
+import { usePlayerStore } from "@/store/playerStore";
 import { usePlaylistStore } from "@/store/playlistStore";
+import { useQueueStore } from "@/store/queueStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
-import EmotionVisualizer from "./EmotionVisualizer";
+import type { EmotionPoint } from "@/types/emotion";
+import type { Song } from "@/types/song";
+import EmotionVisualizer, { type MapHandle, type MapTool } from "./EmotionVisualizer";
+import { AreaGrid, SongCard, SongSet } from "./MoodPicks";
+import styles from "./EmotionMatrix.module.css";
+
+/** 挑了什么。歌是现算的，位置一变跟着变 */
+type Pick =
+  | { kind: "song"; id: string }
+  | { kind: "area"; id: string }
+  | { kind: "circle"; spots: Spot[] }
+  | { kind: "line"; spots: Spot[] }
+  | { kind: "similar"; id: string };
+
+const TOOLS = [
+  ["look", "看"],
+  ["circle", "圈一片"],
+  ["line", "画条线"],
+] as const;
+const HOW: Record<MapTool, string> = {
+  look: "点封面就播放，点名字挑一整片。拖动挪地图，滚轮或两指放大，叠住的封面会露出来。",
+  circle: "把想要的歌圈起来，松手就挑好了。",
+  line: "从哪种心情开始，画到哪种心情结束，歌照着线排。",
+};
+const MAX_COUNT = 60;
+const NO_IDS: string[] = [];
 
 interface EmotionMatrixViewProps {
   isOpen: boolean;
@@ -69,165 +113,300 @@ const EmotionMatrixView: React.FC<EmotionMatrixViewProps> = ({ isOpen, onClose }
 
   const provenanceSummary = useMemo(() => {
     if (songs.length === 0) {
-      return "曲库暂无歌曲，导入歌曲后将自动生成本地估算坐标";
+      return "曲库里还没有歌";
     }
     const aiCount = points.filter((p) => p.source === "ai").length;
+    const ownCount = points.filter((p) => p.source === "manual").length;
+    const own = ownCount > 0 ? `，自己标了 ${ownCount} 首` : "";
     if (!hasAIConfig) {
-      return EMOTION_LOCAL_ESTIMATE_NOTICE;
+      return EMOTION_LOCAL_ESTIMATE_NOTICE + own;
     }
     if (aiCount === 0) {
-      return "已使用本地估算 · 点击 AI 校准可进一步细化坐标";
+      return `位置是按节拍、调式和歌词估的，还没问过 AI${own}`;
     }
-    if (aiCount < points.length) {
-      return `已使用 AI 校准 ${aiCount} 首 · 其余 ${points.length - aiCount} 首为本地估算`;
+    if (aiCount + ownCount < points.length) {
+      return `AI 看过 ${aiCount} 首，其余 ${points.length - aiCount - ownCount} 首是估的${own}`;
     }
-    return `已使用 AI 校准全部 ${aiCount} 首曲目`;
+    return `${aiCount} 首都由 AI 看过${own}`;
   }, [songs.length, points, hasAIConfig]);
 
-  if (!isOpen) return null;
-
   const handleAnalyze = () => {
-    if (songs.length === 0) return;
-    void autoTagBatch(songs.map((s) => s.id));
+    // 自己标过位置的不动
+    const own = new Set(points.filter((p) => p.source === "manual").map((p) => p.id));
+    const rest = songs.filter(({ id }) => !own.has(id));
+    if (rest.length > 0) void autoTagBatch(rest.map(({ id }) => id));
+    else if (songs.length > 0) toast.info("每首的位置都是你自己标的，没有要重新看的");
   };
 
+  const mapRef = useRef<MapHandle>(null);
+  const [tool, setTool] = useState<MapTool>("look");
+  const [pick, setPick] = useState<Pick | null>(null);
+  const [placingId, setPlacingId] = useState<string | null>(null);
+  const [count, setCount] = useState(20);
+  const nameOf = useAreaNames();
+  const playingId = usePlayerStore((state) => state.currentSong?.id);
+  const playSong = useAudioStore((state) => state.playSong);
+  const setQueue = useQueueStore((state) => state.setQueue);
+  const addToQueue = useQueueStore((state) => state.addToQueue);
+  const { playTrackWithPipeline } = useIntegratedAudioPipeline();
+
+  const songById = useMemo(() => new Map(songs.map((song) => [song.id, song])), [songs]);
+  const pickedPoint =
+    pick?.kind === "song" || pick?.kind === "similar"
+      ? points.find(({ id }) => id === pick.id)
+      : undefined;
+  const pickedPoints = useMemo((): EmotionPoint[] => {
+    if (pick?.kind === "area") return calmFirst(points.filter((p) => areaAt(p).id === pick.id));
+    if (pick?.kind === "circle") return calmFirst(points.filter((p) => isInside(p, pick.spots)));
+    if (pick?.kind === "line") return songsAlong(pick.spots, points, count);
+    if (pick?.kind !== "similar") return [];
+    const target = points.find(({ id }) => id === pick.id);
+    return target ? [target, ...nearestTo(target, points, count - 1)] : [];
+  }, [pick, points, count]);
+  const pickedSongs = useMemo(
+    () => pickedPoints.flatMap(({ id }) => songById.get(id) ?? []),
+    [pickedPoints, songById]
+  );
+  const pickedIds = useMemo(
+    () => (pick?.kind === "song" ? [pick.id] : pickedPoints.map(({ id }) => id)),
+    [pick, pickedPoints]
+  );
+  const area = pick?.kind === "area" ? MOOD_AREAS.find(({ id }) => id === pick.id) : undefined;
+
+  const handleDraw = (spots: Spot[]) => {
+    const isLine = tool === "line";
+    const found = isLine
+      ? songsAlong(spots, points, count)
+      : points.filter((p) => isInside(p, spots));
+    if (found.length === 0) {
+      toast.info(isLine ? "这条线附近没有歌，换个地方画" : "圈里没有歌，换个地方圈");
+      return;
+    }
+    setPick({ kind: isLine ? "line" : "circle", spots });
+  };
+  const handlePick = ({ id }: EmotionPoint) => {
+    const song = songById.get(id);
+    if (song) playSong(song);
+    // 正看着一批时点其中一首，那一批还留着
+    if (!pick || pick.kind === "song") setPick({ kind: "song", id });
+  };
+  const playPicked = (from: Song | undefined = pickedSongs[0]) => {
+    if (!from) return;
+    setQueue(pickedSongs);
+    void playTrackWithPipeline(from);
+  };
+  const menuOf = ({ id }: Song): SongMenuOptions => ({
+    after: [
+      { label: "找相似", run: () => setPick({ kind: "similar", id }) },
+      {
+        label: "挪位置",
+        run: () => {
+          setPick({ kind: "song", id });
+          setPlacingId(id);
+        },
+      },
+    ],
+  });
+
+  // Esc 一层层来：不挪了、放开挑的歌、收起画笔，最后才关面板
+  const stepBack = useEffectEvent((): boolean => {
+    if (placingId) setPlacingId(null);
+    else if (pick) setPick(null);
+    else if (tool !== "look") setTool("look");
+    else return false;
+    return true;
+  });
+  const stageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || songMenu.get()) return;
+      // 上面还开着别的面板，先让它关
+      const dialogs = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')];
+      if (dialogs.some((dialog) => !dialog.contains(stageRef.current))) return;
+      if (!stepBack()) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [isOpen]);
+
+  const setTitle =
+    pick?.kind === "similar"
+      ? `像《${pickedPoint?.title ?? ""}》`
+      : pick?.kind === "line"
+        ? "照着线排的"
+        : pick?.kind === "circle"
+          ? "圈出来的"
+          : area
+            ? nameOf(area)
+            : "";
+  const setNote =
+    pick?.kind === "similar"
+      ? "位置离它最近的，由近到远"
+      : pick?.kind === "line"
+        ? "从线头到线尾"
+        : "从安静排到有劲";
+
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 sm:p-6"
-      role="dialog"
-      aria-modal="true"
-      aria-label="情感矩阵"
+    <SideSheet
+      full
+      isOpen={isOpen}
+      onClose={onClose}
+      title="情绪矩阵"
+      actions={
+        taggingStatus ? (
+          <Word onClick={stopTagging}>
+            停下（{taggingStatus.current}/{taggingStatus.total}）
+          </Word>
+        ) : hasAIConfig ? (
+          <Word disabled={songs.length === 0} onClick={handleAnalyze}>
+            让 AI 看一遍
+          </Word>
+        ) : (
+          <>
+            <Word disabled={songs.length === 0} onClick={handleAnalyze}>
+              重新估一遍
+            </Word>
+            <Word onClick={() => openPanel("aiSettings")}>设置 AI</Word>
+          </>
+        )
+      }
     >
-      <Surface
-        level="float"
-        className="flex h-[84vh] w-full max-w-5xl flex-col overflow-hidden text-fg"
-      >
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
-          <div className="min-w-0">
-            <h2 className="text-title font-semibold text-fg">情感矩阵</h2>
-            <p
-              data-testid="emotion-status-notice"
-              className="mt-0.5 text-caption text-fg-secondary"
-            >
-              {provenanceSummary}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search
-                size={14}
-                aria-hidden="true"
-                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-tertiary"
-              />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="筛选曲目或歌手"
-                aria-label="筛选曲目或歌手"
-                className="h-8 w-44 rounded-control border border-line bg-surface-content pl-8 pr-2.5 text-body text-fg placeholder:text-fg-tertiary focus:outline-none focus:ring-2 focus:ring-emphasis/40"
-              />
-            </div>
-
-            <div className="flex items-center rounded-control border border-line bg-surface-content p-0.5">
-              <button
-                type="button"
-                onClick={() => setViewMode("matrix")}
-                className={`h-7 rounded-control px-2.5 text-caption font-medium transition-colors ${
-                  viewMode === "matrix"
-                    ? "bg-emphasis text-emphasis-contrast"
-                    : "text-fg-secondary hover:text-fg"
-                }`}
-              >
-                散点
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("heatmap")}
-                className={`h-7 rounded-control px-2.5 text-caption font-medium transition-colors ${
-                  viewMode === "heatmap"
-                    ? "bg-emphasis text-emphasis-contrast"
-                    : "text-fg-secondary hover:text-fg"
-                }`}
-              >
-                热力图
-              </button>
-            </div>
-
-            {taggingStatus ? (
-              <Button variant="secondary" size="sm" onClick={stopTagging}>
-                停止 ({taggingStatus.current}/{taggingStatus.total})
-              </Button>
-            ) : hasAIConfig ? (
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={songs.length === 0}
-                onClick={handleAnalyze}
-              >
-                AI 校准
-              </Button>
-            ) : (
-              <>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={songs.length === 0}
-                  onClick={handleAnalyze}
-                >
-                  更新本地估算
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  icon={<SlidersHorizontal size={14} />}
-                  onClick={() => openPanel("aiSettings")}
-                >
-                  配置 AI
-                </Button>
-              </>
-            )}
-
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="关闭情感矩阵"
-              icon={<X size={16} />}
-              onClick={onClose}
+      <div className={`${sheetStyles.sub} ${styles.extra}`} data-hidden={pick ? "" : undefined}>
+        <span data-testid="emotion-status-notice">{provenanceSummary}</span>
+        <TextTabs
+          label="怎么看"
+          value={viewMode}
+          options={[
+            ["matrix", "看封面"],
+            ["heatmap", "看疏密"],
+          ]}
+          onChange={setViewMode}
+        />
+      </div>
+      <input
+        type="search"
+        value={searchQuery}
+        onChange={(event) => setSearchQuery(event.target.value)}
+        placeholder="找歌名或歌手，找到的会标出来"
+        aria-label="找歌名或歌手"
+        data-hidden={pick ? "" : undefined}
+        className={`${sheetStyles.field} ${styles.extra} mt-3 shrink-0`}
+      />
+      {songs.length === 0 ? (
+        <EmptyLibrary hint="导入歌曲后，会按节拍、调式和歌词给每首歌找一个位置。" />
+      ) : (
+        <>
+          <div className={styles.tools}>
+            <TextTabs
+              label="在地图上做什么"
+              value={tool}
+              options={TOOLS}
+              onChange={(next) => {
+                setTool(next);
+                setPlacingId(null);
+              }}
             />
-          </div>
-        </header>
-
-        <div className="relative flex-1 min-h-0 bg-surface-base">
-          {songs.length === 0 ? (
-            <div className="flex h-full items-center justify-center p-8">
-              <Surface
-                level="content"
-                className="max-w-sm border border-line px-6 py-5 text-center"
-              >
-                <p className="text-subhead font-medium text-fg">暂无可展示的曲目坐标</p>
-                <p className="mt-1.5 text-body text-fg-secondary">
-                  导入本地音乐后，将根据节拍、调式与歌词信息自动计算本地情感坐标。
-                </p>
-              </Surface>
+            <div>
+              <Word onClick={() => mapRef.current?.zoomBy(1.6)}>放大</Word>
+              <Word onClick={() => mapRef.current?.zoomBy(1 / 1.6)}>缩小</Word>
+              <Word onClick={() => mapRef.current?.showAll()}>看全部</Word>
             </div>
-          ) : (
-            <EmotionVisualizer />
-          )}
-        </div>
-
-        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-2.5 text-caption text-fg-tertiary">
-          <span>曲目数 {points.length}</span>
-          <div className="flex items-center gap-4">
-            <span>右上 · 高能明亮</span>
-            <span>左上 · 张力阴郁</span>
-            <span>左下 · 平静低沉</span>
-            <span>右下 · 舒缓明亮</span>
           </div>
-        </footer>
-      </Surface>
-    </div>
+          <div ref={stageRef} className={styles.stage}>
+            <EmotionVisualizer
+              handleRef={mapRef}
+              tool={tool}
+              picked={pick ? pickedIds : NO_IDS}
+              isNumbered={pick?.kind === "line"}
+              trail={
+                pick?.kind === "line" || pick?.kind === "circle"
+                  ? { spots: pick.spots, isClosed: pick.kind === "circle" }
+                  : null
+              }
+              playingId={playingId}
+              placingId={placingId}
+              onPick={handlePick}
+              onMenu={(event, { id }) => {
+                const song = songById.get(id);
+                if (song) openSongMenu(event, song, menuOf(song));
+              }}
+              onArea={(id) => {
+                if (points.some((p) => areaAt(p).id === id)) setPick({ kind: "area", id });
+              }}
+              onEmpty={() => {
+                if (pick?.kind === "song") setPick(null);
+              }}
+              onDraw={handleDraw}
+              onPlace={(id, spot) => {
+                setPlacingId(null);
+                placeSong(id, songById.get(id)?.title ?? "", spot.x, spot.y);
+              }}
+            />
+            <div className={styles.side}>
+              {!pick || (pick.kind === "song" && !pickedPoint) ? (
+                <AreaGrid points={points} onArea={(id) => setPick({ kind: "area", id })} />
+              ) : pick.kind === "song" && pickedPoint ? (
+                <SongCard
+                  point={pickedPoint}
+                  isPlacing={placingId === pickedPoint.id}
+                  onPlay={() => handlePick(pickedPoint)}
+                  onSimilar={() => setPick({ kind: "similar", id: pickedPoint.id })}
+                  onPlace={(isOn) => setPlacingId(isOn ? pickedPoint.id : null)}
+                  onForget={() => forgetPlace(pickedPoint.id, pickedPoint.title)}
+                />
+              ) : (
+                <SongSet
+                  key={"id" in pick ? pick.id + pick.kind : pick.kind}
+                  title={setTitle}
+                  note={setNote}
+                  songs={pickedSongs}
+                  playingId={playingId}
+                  count={
+                    pick.kind === "line" || pick.kind === "similar"
+                      ? {
+                          value: count,
+                          max: Math.min(MAX_COUNT, points.length),
+                          onChange: setCount,
+                        }
+                      : undefined
+                  }
+                  onRename={
+                    area &&
+                    ((name) => {
+                      if (!renameArea(area.id, name))
+                        toast.error("名字没存进去，浏览器给的空间满了");
+                    })
+                  }
+                  menuOf={menuOf}
+                  onPlay={playPicked}
+                  onEnqueue={() => {
+                    pickedSongs.forEach((song) => addToQueue(song));
+                    toast.success(`${pickedSongs.length} 首歌加到了「接着放」最后`);
+                  }}
+                  onSave={(name) =>
+                    createPlaylistOf(
+                      name,
+                      pickedSongs,
+                      `存成了歌单「${name}」，${pickedSongs.length} 首`
+                    )
+                  }
+                  onClear={() => setPick(null)}
+                />
+              )}
+            </div>
+          </div>
+          <p
+            data-hidden={pick ? "" : undefined}
+            className={`${styles.extra} shrink-0 py-3 text-soft`}
+          >
+            {HOW[tool]}
+          </p>
+        </>
+      )}
+    </SideSheet>
   );
 };
 

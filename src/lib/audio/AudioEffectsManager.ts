@@ -13,6 +13,8 @@ export class AudioEffectsManager {
   private destinationNode: AudioNode | null = null;
   // S2-1: 效果链唯一汇点。所有子路径先汇入这里，再由这里单边连到 destination。
   private chainOutput: GainNode | null = null;
+  // 录像另接的一路，和 destination 听到的完全一样；重接线时跟着接上
+  private tap: AudioNode | null = null;
 
   // 基础增益节点
   private originalGain: GainNode | null = null;
@@ -450,7 +452,7 @@ export class AudioEffectsManager {
         const targetRate = getPlayerPlaybackRate();
         this.mediaElement.playbackRate = targetRate;
       }
-      this.link(this.sourceNode, this.destinationNode);
+      this.outputFrom(this.sourceNode);
       return;
     }
 
@@ -618,7 +620,7 @@ export class AudioEffectsManager {
       this.link(currentNode, this.reverbNode);
       this.link(this.reverbNode, this.wetGain);
       this.link(this.wetGain, this.chainOutput);
-      this.link(this.chainOutput, this.destinationNode);
+      this.outputFrom(this.chainOutput);
       return;
     }
 
@@ -631,7 +633,7 @@ export class AudioEffectsManager {
     }
 
     this.link(currentNode, this.chainOutput);
-    this.link(this.chainOutput, this.destinationNode);
+    this.outputFrom(this.chainOutput);
   }
 
   /**
@@ -723,6 +725,20 @@ export class AudioEffectsManager {
     param.setTargetAtTime(value, this.context.currentTime, PARAM_SMOOTHING_SECONDS);
   }
 
+  /** 最后一级接到 destination；正在录像就再接一份过去 */
+  private outputFrom(last: AudioNode): void {
+    this.link(last, this.destinationNode);
+    if (this.tap) this.link(last, this.tap);
+  }
+
+  /** 把正在听到的声音（均衡、音效、音量之后）另接一路给录像，传 null 摘掉 */
+  setTap(node: AudioNode | null): void {
+    if (this.tap === node) return;
+    this.tap = node;
+    // 摘掉和接上都要动最后一级的出边，重接一遍最不容易留下多余的线
+    this.rebuildAudioChain();
+  }
+
   /** S2-2: 唯一的声音连接出口，同时累计 connect 次数（E3 探针）。 */
   private link(
     from: AudioNode | null,
@@ -756,7 +772,7 @@ export class AudioEffectsManager {
   getNodeCount(): number {
     let count = 0;
     for (const [key, value] of Object.entries(this)) {
-      if (key === "sourceNode" || key === "destinationNode") continue;
+      if (key === "sourceNode" || key === "destinationNode" || key === "tap") continue;
       if (Array.isArray(value)) {
         count += value.length;
       } else if (value && typeof (value as AudioNode).connect === "function") {

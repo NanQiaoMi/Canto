@@ -1,3 +1,4 @@
+import { localDay } from "@/lib/stats/viewModels";
 import type { Song } from "@/types/song";
 import type { EmotionCoordinate } from "@/types/emotion";
 
@@ -75,10 +76,11 @@ export function rollupDay(date: string, events: JournalPlayEvent[], note?: strin
   };
 }
 
+/** 本地日期（YYYY-MM-DD）。用 UTC 的话，国内早上 8 点前听的歌会记到前一天。 */
 export function getIsoDate(offsetDays = 0, anchorDate = new Date()): string {
   const date = new Date(anchorDate);
   date.setDate(date.getDate() + offsetDays);
-  return date.toISOString().slice(0, 10);
+  return localDay(date);
 }
 
 export function buildJournalSongRows(

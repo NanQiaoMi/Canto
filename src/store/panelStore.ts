@@ -3,7 +3,7 @@
  *
  * 事实从 uiStore 原样迁出：panels 映射 + openPanel/closePanel/togglePanel/closeAllPanels/
  * isPanelOpen、PANEL_NAMES/FULLSCREEN_PANELS（含全屏面板互斥）以及 shelf3D 别名动作。
- * 动作语义与拆前逐字一致：全屏面板互斥只清其它全屏项、不清非全屏项；toggle 走 open/close。
+ * 同一时间只开一个面板（搜索条例外），规则见 lib/panels/panelExclusivity；toggle 走 open/close。
  *
  * 不持久化：拆前 uiStore 的 partialize 只有 currentView/themeMode/themeColors/isDynamicTheme，
  * 面板开合从不落盘（刷新即关闭）。本 store 因此不接 persist、不进 storageRegistry，
@@ -16,6 +16,8 @@
  */
 import { create } from "zustand";
 import { resolvePanelName, type PanelNameInput } from "@/lib/panels/panelAliases";
+import { openExclusivePanel } from "@/lib/panels/panelExclusivity";
+import { showToast } from "@/store/actions/uiActions";
 
 export type PanelName =
   | "queue"
@@ -24,37 +26,34 @@ export type PanelName =
   | "search"
   | "lyricSettings"
   | "eq"
-  | "visualSettings"
+  | "soundLooks"
   | "keyboardShortcuts"
   | "gestureSettings"
   | "listeningHistory"
   | "listeningJournal"
   | "dailyRecommendation"
   | "lyricsImport"
-  | "offlineCache"
   | "share"
-  | "playerSkins"
   | "lyricsSearch"
-  | "lyricsCoverEditor"
   | "smartPlaylist"
   | "backupRestore"
-  | "statsAchievements"
-  | "professionalMode"
   | "formatConverter"
   | "dsdConverter"
   | "trackCutter"
   | "crossfadeMixer"
   | "fingerprintScanner"
-  | "libraryHealth"
   | "professionalTools"
   | "smartMixSession"
   | "emotionMatrix"
   | "aiSettings"
   | "aiAgent"
   | "dnaJournal"
+  | "artist"
+  | "recordClock"
   | "shelf3D"
   | "accountCenter"
-  | "dataManager";
+  | "dataManager"
+  | "extensions";
 
 export const PANEL_NAMES: readonly PanelName[] = [
   "queue",
@@ -63,40 +62,37 @@ export const PANEL_NAMES: readonly PanelName[] = [
   "search",
   "lyricSettings",
   "eq",
-  "visualSettings",
+  "soundLooks",
   "keyboardShortcuts",
   "gestureSettings",
   "listeningHistory",
   "listeningJournal",
   "dailyRecommendation",
   "lyricsImport",
-  "offlineCache",
   "share",
-  "playerSkins",
   "lyricsSearch",
-  "lyricsCoverEditor",
   "smartPlaylist",
   "backupRestore",
-  "statsAchievements",
-  "professionalMode",
   "formatConverter",
   "dsdConverter",
   "trackCutter",
   "crossfadeMixer",
   "fingerprintScanner",
-  "libraryHealth",
   "professionalTools",
   "smartMixSession",
   "emotionMatrix",
   "aiSettings",
   "aiAgent",
   "dnaJournal",
+  "artist",
+  "recordClock",
   "shelf3D",
   "accountCenter",
   "dataManager",
+  "extensions",
 ];
 
-/** 全屏面板：互斥打开，且打开时会关闭全屏歌词（壳域，见文件头）。 */
+/** 全屏面板：打开时会关闭全屏歌词（壳域，见文件头）。 */
 export const FULLSCREEN_PANELS: readonly PanelName[] = [
   "emotionMatrix",
   "shelf3D",
@@ -104,18 +100,17 @@ export const FULLSCREEN_PANELS: readonly PanelName[] = [
   "dsdConverter",
   "trackCutter",
   "crossfadeMixer",
-  "professionalMode",
   "share",
-  "statsAchievements",
   "dnaJournal",
+  "recordClock",
 ];
-
-export function isFullscreenPanel(name: PanelName): boolean {
-  return FULLSCREEN_PANELS.includes(name);
-}
 
 export function createDefaultPanels(): Record<PanelName, boolean> {
   return Object.fromEntries(PANEL_NAMES.map((name) => [name, false])) as Record<PanelName, boolean>;
+}
+
+export function notifyPanelBusy(): void {
+  showToast("打开着的面板还在忙，等它做完，或者先关掉它", "warning");
 }
 
 interface PanelState {
@@ -134,18 +129,11 @@ interface PanelState {
 
 export const usePanelStore = create<PanelState>()((set, get) => ({
   panels: createDefaultPanels(),
-  openPanel: (requested) =>
-    set((state) => {
-      const name = resolvePanelName(requested);
-      const next = { ...state.panels };
-      if (isFullscreenPanel(name)) {
-        FULLSCREEN_PANELS.forEach((panelName) => {
-          next[panelName] = false;
-        });
-      }
-      next[name] = true;
-      return { panels: next };
-    }),
+  openPanel: (requested) => {
+    const next = openExclusivePanel(get().panels, resolvePanelName(requested));
+    if (next) set({ panels: next });
+    else notifyPanelBusy();
+  },
   closePanel: (requested) =>
     set((state) => ({ panels: { ...state.panels, [resolvePanelName(requested)]: false } })),
   togglePanel: (requested) => {

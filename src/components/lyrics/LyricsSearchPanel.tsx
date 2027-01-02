@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { Edit, FileText, Heart, History, Music, RefreshCw, Search, Star, X } from "lucide-react";
+import { albumBeside } from "@/lib/library/albumName";
+import { TextTabs } from "@/components/library/hub/TextTabs";
+import { EmptyNote } from "@/components/paper/EmptyArt";
+import { SideSheet, SongRow, Word, formatArtist, sheetStyles } from "@/components/paper/SideSheet";
 import { useLyricsSearchStore, LyricSourceState } from "@/store/lyricsSearchStore";
 import { getMatchedLyrics } from "@/store/actions/lyricsActions";
 import { usePlayerStore } from "@/store/playerStore";
@@ -15,13 +17,19 @@ interface LyricsSearchPanelProps {
   onClose: () => void;
 }
 
-const sourceStateCopy: Record<LyricSourceState, { label: string; className: string }> = {
-  none: { label: "未选择歌词", className: "bg-white/10 text-white/60" },
-  searching: { label: "正在搜索", className: "bg-sky-500/20 text-sky-200" },
-  matched: { label: "已匹配", className: "bg-emerald-500/20 text-emerald-200" },
-  manual: { label: "手动导入", className: "bg-amber-500/20 text-amber-200" },
-  failed: { label: "未找到", className: "bg-red-500/20 text-red-200" },
+const SOURCE_STATE: Record<LyricSourceState, string> = {
+  none: "还没有歌词",
+  searching: "正在找歌词",
+  matched: "已配好歌词",
+  manual: "手动导入",
+  failed: "没找到歌词",
 };
+
+const TABS = [
+  ["search", "搜索"],
+  ["favorites", "收藏"],
+  ["history", "历史"],
+] as const;
 
 export default function LyricsSearchPanel({ isOpen, onClose }: LyricsSearchPanelProps) {
   const [titleInput, setTitleInput] = useState("");
@@ -49,7 +57,7 @@ export default function LyricsSearchPanel({ isOpen, onClose }: LyricsSearchPanel
   const currentSong = usePlayerStore((state) => state.currentSong);
   const openPanel = usePanelStore((state) => state.openPanel);
   const { showToast } = useGlassToast();
-  const sourceState = sourceStateCopy[lyricSourceState];
+  const sourceState = SOURCE_STATE[lyricSourceState];
 
   const currentPreview = useMemo(() => {
     if (!currentLyrics) return [];
@@ -63,7 +71,7 @@ export default function LyricsSearchPanel({ isOpen, onClose }: LyricsSearchPanel
     setCurrentSongId(currentSong?.id ?? null);
     if (currentSong) {
       setTitleInput(currentSong.title);
-      setArtistInput(currentSong.artist);
+      setArtistInput(currentSong.artist ? formatArtist(currentSong.artist) : "");
     }
   }, [currentSong, isOpen, setCurrentSongId]);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -71,7 +79,7 @@ export default function LyricsSearchPanel({ isOpen, onClose }: LyricsSearchPanel
   const handleSearch = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (!titleInput.trim()) {
-      showToast("请输入歌曲名", "warning");
+      showToast("先写歌名", "warning");
       return;
     }
 
@@ -80,25 +88,28 @@ export default function LyricsSearchPanel({ isOpen, onClose }: LyricsSearchPanel
 
   const handleAutoMatch = async () => {
     if (!currentSong) {
-      showToast("当前没有正在播放的歌曲", "warning");
+      showToast("先放一首歌，才知道给哪首找", "warning");
       return;
     }
 
     await autoMatchLyrics(currentSong.title, currentSong.artist);
     const matched = getMatchedLyrics();
-    showToast(matched ? "歌词匹配成功" : "未找到匹配歌词", matched ? "success" : "info");
+    showToast(
+      matched ? "找到歌词了" : "没找到合适的歌词，改改歌名再搜",
+      matched ? "success" : "info"
+    );
   };
 
   const handleSelectLyrics = (lyrics: LyricSearchResult) => {
     selectLyrics(lyrics);
-    showToast("已选择歌词", "success");
+    showToast("换成这份歌词了", "success");
   };
 
   const handleToggleFavorite = (e: React.MouseEvent, lyrics: LyricSearchResult) => {
     e.stopPropagation();
     const wasFavorite = favoriteLyrics.some((item) => item.id === lyrics.id);
     toggleFavoriteLyrics(lyrics);
-    showToast(wasFavorite ? "已从收藏移除" : "已加入收藏", "success");
+    showToast(wasFavorite ? "不收藏这份歌词了" : "收藏了这份歌词", "success");
   };
 
   const handleSaveEdit = () => {
@@ -106,7 +117,7 @@ export default function LyricsSearchPanel({ isOpen, onClose }: LyricsSearchPanel
 
     editLyrics(currentLyrics.id, editContent);
     setIsEditing(false);
-    showToast("歌词已保存", "success");
+    showToast("歌词存好了", "success");
   };
 
   const openManualImport = () => {
@@ -116,383 +127,186 @@ export default function LyricsSearchPanel({ isOpen, onClose }: LyricsSearchPanel
 
   const isFavorite = (lyricsId: string) => favoriteLyrics.some((lyrics) => lyrics.id === lyricsId);
 
-  return (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-            onClick={onClose}
-          />
-
-          <motion.div
-            initial={{ scale: 0.96, opacity: 0, y: 18 }}
-            animate={{ scale: 1, opacity: 1, y: 0 }}
-            exit={{ scale: 0.96, opacity: 0, y: 18 }}
-            className="relative w-full max-w-4xl max-h-[90vh] flex flex-col"
-          >
-            <div className="backdrop-blur-xl bg-zinc-950/80 border border-white/15 rounded-2xl shadow-2xl overflow-hidden">
-              <div className="flex items-center justify-between gap-4 p-5 border-b border-white/10">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center">
-                    <Music className="w-5 h-5 text-white" />
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="text-xl font-bold text-white">歌词搜索</h2>
-                    <p className="text-sm text-white/55 truncate">
-                      {currentSong
-                        ? `${currentSong.title} - ${currentSong.artist}`
-                        : "选择或导入当前歌词"}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className={`px-3 py-1 rounded-full text-xs ${sourceState.className}`}>
-                    {sourceState.label}
-                  </span>
-                  <button
-                    onClick={onClose}
-                    className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center transition-all"
-                  >
-                    <X className="w-5 h-5 text-white" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 border-b border-white/10">
-                {[
-                  { id: "search", icon: Search, label: "搜索" },
-                  { id: "favorites", icon: Star, label: "收藏" },
-                  { id: "history", icon: History, label: "历史" },
-                ].map((tab) => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                    className={`py-3 px-4 text-sm font-medium transition-all ${
-                      activeTab === tab.id
-                        ? "text-white bg-white/10 border-b-2 border-white"
-                        : "text-white/60 hover:text-white hover:bg-white/5"
-                    }`}
-                  >
-                    <div className="flex items-center justify-center gap-2">
-                      <tab.icon className="w-4 h-4" />
-                      {tab.label}
-                    </div>
-                  </button>
-                ))}
-              </div>
-
-              <div className="p-5 overflow-y-auto max-h-[62vh] custom-scrollbar min-h-0">
-                {activeTab === "search" && (
-                  <div className="space-y-5">
-                    <form onSubmit={handleSearch} className="space-y-4">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <label className="space-y-2">
-                          <span className="block text-sm text-white/60">歌曲名</span>
-                          <input
-                            type="text"
-                            value={titleInput}
-                            onChange={(e) => setTitleInput(e.target.value)}
-                            placeholder="输入歌曲名"
-                            className="w-full px-4 py-3 bg-white/10 border border-white/15 rounded-xl text-white placeholder-white/35 focus:outline-none focus:border-white/45 transition-all"
-                          />
-                        </label>
-                        <label className="space-y-2">
-                          <span className="block text-sm text-white/60">歌手</span>
-                          <input
-                            type="text"
-                            value={artistInput}
-                            onChange={(e) => setArtistInput(e.target.value)}
-                            placeholder="可选"
-                            className="w-full px-4 py-3 bg-white/10 border border-white/15 rounded-xl text-white placeholder-white/35 focus:outline-none focus:border-white/45 transition-all"
-                          />
-                        </label>
-                      </div>
-                      <div className="flex flex-wrap gap-3">
-                        <button
-                          type="submit"
-                          disabled={isLoading}
-                          className="flex-1 min-w-40 py-3 bg-white text-black rounded-xl font-medium hover:bg-white/90 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
-                        >
-                          {isLoading ? (
-                            <RefreshCw className="w-5 h-5 animate-spin" />
-                          ) : (
-                            <Search className="w-5 h-5" />
-                          )}
-                          {isLoading ? "搜索中..." : "搜索歌词"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleAutoMatch}
-                          disabled={isLoading || !currentSong}
-                          className="px-5 py-3 bg-white/10 hover:bg-white/20 rounded-xl text-white font-medium transition-all disabled:opacity-40"
-                        >
-                          自动匹配
-                        </button>
-                        <button
-                          type="button"
-                          onClick={openManualImport}
-                          className="px-5 py-3 bg-amber-400/15 hover:bg-amber-400/25 rounded-xl text-amber-100 font-medium transition-all flex items-center gap-2"
-                        >
-                          <FileText className="w-4 h-4" />
-                          手动导入
-                        </button>
-                      </div>
-                    </form>
-
-                    {error && (
-                      <div className="p-4 bg-red-500/20 border border-red-500/30 rounded-xl text-red-100">
-                        {error}
-                      </div>
-                    )}
-
-                    {searchResults.length === 0 && !isLoading ? (
-                      <div className="rounded-xl border border-white/10 bg-white/5 p-6 text-center">
-                        <Search className="w-10 h-10 mx-auto mb-3 text-white/35" />
-                        <p className="text-white/70">没有可选结果时，可以直接手动导入 LRC 歌词。</p>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        {searchResults.map((lyrics) => (
-                          <motion.button
-                            type="button"
-                            key={lyrics.id}
-                            initial={{ opacity: 0, x: -16 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            onClick={() => handleSelectLyrics(lyrics)}
-                            className={`w-full p-4 rounded-xl border text-left transition-all ${
-                              currentLyrics?.id === lyrics.id
-                                ? "bg-purple-500/20 border-purple-300/50"
-                                : "bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/20"
-                            }`}
-                          >
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="min-w-0">
-                                <h3 className="text-white font-medium truncate">{lyrics.title}</h3>
-                                <p className="text-white/60 text-sm mt-1 truncate">
-                                  {lyrics.artist}
-                                  {lyrics.album ? ` · ${lyrics.album}` : ""}
-                                </p>
-                                <p className="text-white/40 text-xs mt-1">
-                                  {lyrics.source}
-                                  {lyrics.score ? ` · 匹配度 ${lyrics.score}` : ""}
-                                </p>
-                              </div>
-                              <span
-                                onClick={(e) => handleToggleFavorite(e, lyrics)}
-                                className={`p-2 rounded-lg transition-all ${
-                                  isFavorite(lyrics.id)
-                                    ? "bg-pink-500/20 text-pink-300"
-                                    : "hover:bg-white/10 text-white/40 hover:text-white"
-                                }`}
-                              >
-                                <Heart
-                                  className={`w-5 h-5 ${isFavorite(lyrics.id) ? "fill-current" : ""}`}
-                                />
-                              </span>
-                            </div>
-                          </motion.button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {activeTab === "favorites" && (
-                  <LyricsList
-                    emptyIcon={<Star className="w-12 h-12 mx-auto mb-4 opacity-50" />}
-                    emptyText="暂无收藏歌词"
-                    lyrics={favoriteLyrics}
-                    currentLyricsId={currentLyrics?.id}
-                    isFavorite={isFavorite}
-                    onSelect={handleSelectLyrics}
-                    onToggleFavorite={handleToggleFavorite}
-                  />
-                )}
-
-                {activeTab === "history" && (
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm text-white/45">最近搜索</p>
-                      {searchHistory.length > 0 && (
-                        <button
-                          onClick={clearSearchHistory}
-                          className="text-sm text-white/45 hover:text-white transition-all"
-                        >
-                          清空历史
-                        </button>
-                      )}
-                    </div>
-                    {searchHistory.length === 0 ? (
-                      <div className="text-center py-12 text-white/40">
-                        <History className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                        <p>暂无搜索历史</p>
-                      </div>
-                    ) : (
-                      searchHistory.map((query) => (
-                        <button
-                          key={query}
-                          onClick={() => {
-                            const [title, artist = ""] = query.split(" - ");
-                            setTitleInput(title);
-                            setArtistInput(artist);
-                            setActiveTab("search");
-                          }}
-                          className="w-full p-4 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 text-left transition-all"
-                        >
-                          <div className="flex items-center gap-3">
-                            <History className="w-4 h-4 text-white/40" />
-                            <span className="text-white">{query}</span>
-                          </div>
-                        </button>
-                      ))
-                    )}
-                  </div>
-                )}
-
-                {currentLyrics && (
-                  <div className="mt-6 pt-6 border-t border-white/10">
-                    <div className="flex items-start justify-between gap-3 mb-4">
-                      <div className="min-w-0">
-                        <h3 className="text-white font-medium">当前歌词</h3>
-                        <p className="text-white/60 text-sm truncate">
-                          {currentLyrics.title} - {currentLyrics.artist}
-                        </p>
-                        <p className="text-white/40 text-xs mt-1">
-                          {currentLyrics.source} · {parsedLyrics.length} 行已解析
-                        </p>
-                      </div>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => {
-                            setEditContent(currentLyrics.lyrics);
-                            setIsEditing(true);
-                          }}
-                          className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={(e) => handleToggleFavorite(e, currentLyrics)}
-                          className={`p-2 rounded-lg transition-all ${
-                            isFavorite(currentLyrics.id)
-                              ? "bg-pink-500/20 text-pink-300"
-                              : "bg-white/10 hover:bg-white/20 text-white"
-                          }`}
-                        >
-                          <Heart
-                            className={`w-4 h-4 ${isFavorite(currentLyrics.id) ? "fill-current" : ""}`}
-                          />
-                        </button>
-                      </div>
-                    </div>
-
-                    {isEditing ? (
-                      <div className="space-y-3">
-                        <textarea
-                          value={editContent}
-                          onChange={(e) => setEditContent(e.target.value)}
-                          className="w-full h-64 px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white placeholder-white/40 focus:outline-none focus:border-white/45 transition-all font-mono text-sm"
-                        />
-                        <div className="flex gap-3 justify-end">
-                          <button
-                            onClick={() => setIsEditing(false)}
-                            className="px-4 py-2 bg-white/10 hover:bg-white/20 rounded-xl text-white transition-all"
-                          >
-                            取消
-                          </button>
-                          <button
-                            onClick={handleSaveEdit}
-                            className="px-4 py-2 bg-white text-black rounded-xl transition-all"
-                          >
-                            保存
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="max-h-48 overflow-y-auto p-4 bg-white/5 rounded-xl custom-scrollbar min-h-0">
-                        {currentPreview.length > 0 ? (
-                          currentPreview.map((line) => (
-                            <p key={line} className="text-white/80 text-sm leading-7">
-                              {line}
-                            </p>
-                          ))
-                        ) : (
-                          <pre className="text-white/75 text-sm whitespace-pre-wrap font-mono">
-                            {currentLyrics.lyrics}
-                          </pre>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
-  );
-}
-
-function LyricsList({
-  emptyIcon,
-  emptyText,
-  lyrics,
-  currentLyricsId,
-  isFavorite,
-  onSelect,
-  onToggleFavorite,
-}: {
-  emptyIcon: React.ReactNode;
-  emptyText: string;
-  lyrics: LyricSearchResult[];
-  currentLyricsId?: string;
-  isFavorite: (lyricsId: string) => boolean;
-  onSelect: (lyrics: LyricSearchResult) => void;
-  onToggleFavorite: (e: React.MouseEvent, lyrics: LyricSearchResult) => void;
-}) {
-  if (lyrics.length === 0) {
-    return (
-      <div className="text-center py-12 text-white/40">
-        {emptyIcon}
-        <p>{emptyText}</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-3">
-      {lyrics.map((item) => (
-        <button
-          type="button"
-          key={item.id}
-          onClick={() => onSelect(item)}
-          className={`w-full p-4 rounded-xl border text-left transition-all ${
-            currentLyricsId === item.id
-              ? "bg-purple-500/20 border-purple-300/50"
-              : "bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/20"
-          }`}
+  const renderLyrics = (lyrics: LyricSearchResult) => (
+    <SongRow
+      key={lyrics.id}
+      noCover
+      title={lyrics.title}
+      note={
+        formatArtist(lyrics.artist) +
+        (albumBeside(lyrics) && `，《${albumBeside(lyrics)}》`) +
+        (lyrics.source ? `，来自${lyrics.source}` : "") +
+        (lyrics.score ? `，匹配度 ${lyrics.score}` : "")
+      }
+      current={currentLyrics?.id === lyrics.id}
+      onClick={() => handleSelectLyrics(lyrics)}
+      meta={
+        <Word
+          aria-pressed={isFavorite(lyrics.id)}
+          onClick={(event) => handleToggleFavorite(event, lyrics)}
         >
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h3 className="text-white font-medium truncate">{item.title}</h3>
-              <p className="text-white/60 text-sm mt-1 truncate">{item.artist}</p>
+          {isFavorite(lyrics.id) ? "已收藏" : "收藏"}
+        </Word>
+      }
+    />
+  );
+
+  return (
+    <SideSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      title="找歌词"
+      width={640}
+      footer={
+        <>
+          <span className="text-soft">找不到时，可以自己导入 LRC 文件</span>
+          <Word onClick={openManualImport}>手动导入</Word>
+        </>
+      }
+    >
+      {currentLyrics ? (
+        <section aria-label="当前歌词" className={`${sheetStyles.now} mt-5 !items-start`}>
+          <div className="min-w-0 flex-1">
+            <b className={sheetStyles.big}>{currentLyrics.title}</b>
+            <p className="mt-1">
+              {formatArtist(currentLyrics.artist)}，{sourceState}，{parsedLyrics.length} 行
+            </p>
+            {!isEditing &&
+              currentPreview.map((line, index) => (
+                <p key={index} className={index === 0 ? "mt-3" : ""}>
+                  {line}
+                </p>
+              ))}
+            <div className={`${sheetStyles.acts} mt-3`}>
+              <Word
+                onClick={() => {
+                  setEditContent(currentLyrics.lyrics);
+                  setIsEditing(true);
+                }}
+              >
+                编辑
+              </Word>
+              <Word onClick={(event) => handleToggleFavorite(event, currentLyrics)}>
+                {isFavorite(currentLyrics.id) ? "已收藏" : "收藏"}
+              </Word>
             </div>
-            <span
-              onClick={(e) => onToggleFavorite(e, item)}
-              className={`p-2 rounded-lg transition-all ${
-                isFavorite(item.id) ? "bg-pink-500/20 text-pink-300" : "text-white/40"
-              }`}
-            >
-              <Heart className={`w-5 h-5 ${isFavorite(item.id) ? "fill-current" : ""}`} />
-            </span>
           </div>
-        </button>
-      ))}
-    </div>
+        </section>
+      ) : (
+        <p className={sheetStyles.sub}>
+          {currentSong
+            ? `正在放《${currentSong.title}》，${sourceState}`
+            : "先放一首歌，或者直接输入歌名"}
+        </p>
+      )}
+
+      {isEditing && currentLyrics ? (
+        <div className={`${sheetStyles.body} pb-4 pt-5`}>
+          <textarea
+            value={editContent}
+            onChange={(e) => setEditContent(e.target.value)}
+            aria-label="编辑歌词"
+            className={`${sheetStyles.box} min-h-64 flex-1 resize-none`}
+          />
+          <div className={`${sheetStyles.acts} mt-4 items-center`}>
+            <button type="button" onClick={handleSaveEdit} className={sheetStyles.solid}>
+              保存
+            </button>
+            <Word onClick={() => setIsEditing(false)}>取消</Word>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="mt-5 shrink-0">
+            <TextTabs label="找歌词" value={activeTab} options={TABS} onChange={setActiveTab} />
+          </div>
+          <div className={`${sheetStyles.body} custom-scrollbar pb-4`}>
+            {activeTab === "search" && (
+              <>
+                <form onSubmit={handleSearch} className="pt-5">
+                  <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                    <input
+                      type="text"
+                      value={titleInput}
+                      onChange={(e) => setTitleInput(e.target.value)}
+                      aria-label="歌名"
+                      placeholder="歌名"
+                      className={sheetStyles.field}
+                    />
+                    <input
+                      type="text"
+                      value={artistInput}
+                      onChange={(e) => setArtistInput(e.target.value)}
+                      aria-label="歌手"
+                      placeholder="歌手，可以不填"
+                      className={sheetStyles.field}
+                    />
+                  </div>
+                  <div className={`${sheetStyles.acts} mb-4 mt-5 items-center`}>
+                    <button type="submit" disabled={isLoading} className={sheetStyles.solid}>
+                      {isLoading ? "正在找" : "找歌词"}
+                    </button>
+                    <Word onClick={handleAutoMatch} disabled={isLoading || !currentSong}>
+                      给正在放的歌自动匹配
+                    </Word>
+                  </div>
+                </form>
+                {error && (
+                  <p role="alert" className={`${sheetStyles.notice} text-danger`}>
+                    {error}
+                  </p>
+                )}
+                {searchResults.map(renderLyrics)}
+              </>
+            )}
+
+            {activeTab === "favorites" &&
+              (favoriteLyrics.length === 0 ? (
+                <EmptyNote
+                  art="broken"
+                  title="还没有收藏的歌词"
+                  hint="在搜到的歌词里点「收藏」，就会放到这里。"
+                >
+                  <Word onClick={() => setActiveTab("search")}>去找歌词</Word>
+                </EmptyNote>
+              ) : (
+                <div className="pt-4">{favoriteLyrics.map(renderLyrics)}</div>
+              ))}
+
+            {activeTab === "history" &&
+              (searchHistory.length === 0 ? (
+                <EmptyNote
+                  art="lens"
+                  title="还没有找过歌词"
+                  hint="找过的歌名会列在这里，点一下就能再找一次。"
+                >
+                  <Word onClick={() => setActiveTab("search")}>去找歌词</Word>
+                </EmptyNote>
+              ) : (
+                <>
+                  <p className={sheetStyles.sub}>
+                    点一条再搜一次 <Word onClick={clearSearchHistory}>清空</Word>
+                  </p>
+                  {searchHistory.map((query) => (
+                    <button
+                      key={query}
+                      type="button"
+                      onClick={() => {
+                        const [title, artist = ""] = query.split(" - ");
+                        setTitleInput(title);
+                        setArtistInput(artist);
+                        setActiveTab("search");
+                      }}
+                      className={`${sheetStyles.row} w-full !min-h-[52px] font-bold hover:text-spot`}
+                    >
+                      {query.replace(/[;；]\s*/g, "、")}
+                    </button>
+                  ))}
+                </>
+              ))}
+          </div>
+        </>
+      )}
+    </SideSheet>
   );
 }

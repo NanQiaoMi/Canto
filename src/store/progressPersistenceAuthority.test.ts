@@ -25,7 +25,7 @@ describe("playback progress persistence authority", () => {
   beforeEach(() => {
     localStorage.clear();
     usePlayerStore.setState({ currentTime: 0, duration: 0 });
-    useAudioStore.setState({ currentTime: 0, persistedCurrentTime: 0, duration: 0 });
+    useAudioStore.setState({ currentTime: 0, duration: 0 });
   });
 
   it("writes progress only through the audioStore envelope", () => {

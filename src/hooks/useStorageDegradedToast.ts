@@ -9,7 +9,12 @@
  * S6-6a：写入目标改为 toastStore（toast 唯一 owner）。
  */
 import { useEffect } from "react";
-import { STORAGE_DEGRADED_EVENT, STORAGE_DEGRADED_TOAST } from "@/lib/storage/degradedNotifier";
+import {
+  droppedSongsToast,
+  STORAGE_DEGRADED_EVENT,
+  STORAGE_DEGRADED_TOAST,
+  type StorageDegradedDetail,
+} from "@/lib/storage/degradedNotifier";
 import { showToast } from "@/store/actions/uiActions";
 
 const TOAST_THROTTLE_MS = 30_000;
@@ -17,8 +22,14 @@ const TOAST_THROTTLE_MS = 30_000;
 export function useStorageDegradedToast(): void {
   useEffect(() => {
     let lastToastAt = 0;
-    const onDegraded = () => {
+    const onDegraded = (event: Event) => {
       const now = Date.now();
+      const { droppedSongs } = (event as CustomEvent<StorageDegradedDetail>).detail ?? {};
+      if (droppedSongs) {
+        lastToastAt = now;
+        showToast(droppedSongsToast(droppedSongs), "warning", 8000);
+        return;
+      }
       if (now - lastToastAt < TOAST_THROTTLE_MS) return;
       lastToastAt = now;
       showToast(STORAGE_DEGRADED_TOAST, "warning", 5000);

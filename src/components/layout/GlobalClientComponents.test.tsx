@@ -10,11 +10,10 @@ const mocks = vi.hoisted(() => ({
   useAudioPlayer: vi.fn(),
   audioPlayerMounts: 0,
   audioPlayerUnmounts: 0,
-  floatingPlayerMounts: 0,
-  floatingPlayerUnmounts: 0,
   useMediaSession: vi.fn(),
   useElectron: vi.fn(),
   bootstrapApp: vi.fn(),
+  startupOrder: [] as string[],
 }));
 
 vi.mock("next/navigation", () => ({
@@ -51,38 +50,27 @@ vi.mock("@/hooks/useAudioPlayer", () => ({
     mocks.useAudioPlayer();
     React.useEffect(() => {
       mocks.audioPlayerMounts += 1;
+      mocks.startupOrder.push("audio-player-effect");
       return () => {
         mocks.audioPlayerUnmounts += 1;
       };
     }, []);
   },
 }));
+vi.mock("@/hooks/useDynamicTheme", () => ({ useDynamicTheme: vi.fn() }));
+vi.mock("@/hooks/useCoverInk", () => ({ useCoverInk: vi.fn() }));
 vi.mock("@/hooks/useMediaSession", () => ({ useMediaSession: mocks.useMediaSession }));
+vi.mock("@/hooks/useStorageDoor", () => ({ useStorageDoor: vi.fn() }));
 vi.mock("@/hooks/useElectron", () => ({ useElectron: mocks.useElectron }));
 vi.mock("@/lib/bootstrap", () => ({ bootstrapApp: mocks.bootstrapApp }));
-vi.mock("@/lib/storage/safeStorage", () => ({ compactExistingStorage: vi.fn() }));
-vi.mock("@/components/player/FloatingPlayer", () => ({
-  FloatingPlayer: () => {
-    React.useEffect(() => {
-      mocks.floatingPlayerMounts += 1;
-      return () => {
-        mocks.floatingPlayerUnmounts += 1;
-      };
-    }, []);
-    return <div data-testid="floating-player" />;
+vi.mock("@/lib/bootstrapStores", () => ({
+  hydrateStores: async () => {
+    mocks.startupOrder.push("hydrate");
   },
 }));
-vi.mock("@/components/player/DataManagerPlayerDock", () => ({
-  DataManagerPlayerDock: () => <div data-testid="manager-player-dock" />,
-}));
-vi.mock("@/components/shared/AchievementToast", () => ({
-  AchievementToastContainer: () => null,
-}));
+vi.mock("@/lib/storage/safeStorage", () => ({ compactExistingStorage: vi.fn() }));
 vi.mock("@/components/interaction/GestureController", () => ({ GestureController: () => null }));
 vi.mock("@/components/interaction/GestureFeedback", () => ({ GestureFeedback: () => null }));
-vi.mock("@/components/widgets/AILinerNotes", () => ({
-  AILinerNotes: () => <div data-testid="ai-liner-notes" />,
-}));
 vi.mock("@/components/layout/TopEdgeSearchTrigger", () => ({ TopEdgeSearchTrigger: () => null }));
 vi.mock("@/components/sources/SourceManagementModal", () => ({
   SourceManagementModal: () => null,
@@ -96,10 +84,9 @@ describe("GlobalClientComponents player routing", () => {
   beforeEach(() => {
     mocks.pathname = "/";
     mocks.currentView = "home";
+    mocks.startupOrder.length = 0;
     mocks.audioPlayerMounts = 0;
     mocks.audioPlayerUnmounts = 0;
-    mocks.floatingPlayerMounts = 0;
-    mocks.floatingPlayerUnmounts = 0;
     mocks.useAudioPlayer.mockClear();
     mocks.useMediaSession.mockClear();
     mocks.useElectron.mockClear();
@@ -119,105 +106,35 @@ describe("GlobalClientComponents player routing", () => {
     await act(async () => Promise.resolve());
   };
 
-  it("keeps the existing floating player outside the manager route", async () => {
-    mocks.pathname = "/";
+  it.each(["/", "/data-manager", "/data-manager/search"])(
+    "keeps one audio owner and the shared services on %s",
+    async (pathname) => {
+      mocks.pathname = pathname;
+      await renderRoot();
+      expect(mocks.useAudioPlayer).toHaveBeenCalledTimes(1);
+      expect(mocks.useMediaSession).toHaveBeenCalledTimes(1);
+      expect(mocks.useElectron).toHaveBeenCalledTimes(1);
+      expect(mocks.bootstrapApp).toHaveBeenCalledTimes(1);
+      expect(mocks.audioPlayerMounts).toBe(1);
+      expect(mocks.audioPlayerUnmounts).toBe(0);
+    }
+  );
 
-    await renderRoot();
-
-    expect(container.querySelector('[data-testid="floating-player"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="manager-player-dock"]')).toBeNull();
-    expect(mocks.useAudioPlayer).toHaveBeenCalledTimes(1);
-    expect(mocks.audioPlayerMounts).toBe(1);
-    expect(mocks.audioPlayerUnmounts).toBe(0);
-    expect(mocks.useMediaSession).toHaveBeenCalledTimes(1);
-    expect(mocks.useElectron).toHaveBeenCalledTimes(1);
-  });
-
-  it("hides immersive overlays while keeping the root audio owner mounted and restores them on exit", async () => {
-    mocks.currentView = "visualization";
-
-    await renderRoot();
-
-    const floatingPlayer = container.querySelector('[data-testid="floating-player"]');
-    expect(floatingPlayer).not.toBeNull();
-    expect(floatingPlayer?.parentElement?.hidden).toBe(true);
-    expect(mocks.floatingPlayerMounts).toBe(1);
-    expect(container.querySelector('[data-testid="ai-liner-notes"]')).toBeNull();
-    expect(mocks.audioPlayerMounts).toBe(1);
-    expect(mocks.audioPlayerUnmounts).toBe(0);
-
-    mocks.currentView = "home";
-    await act(async () => root?.render(<GlobalClientComponents />));
-    await act(async () => Promise.resolve());
-
-    expect(container.querySelector('[data-testid="floating-player"]')).not.toBeNull();
-    expect(floatingPlayer?.parentElement?.hidden).toBe(false);
-    expect(mocks.floatingPlayerMounts).toBe(1);
-    expect(mocks.floatingPlayerUnmounts).toBe(0);
-    expect(container.querySelector('[data-testid="ai-liner-notes"]')).not.toBeNull();
-    expect(mocks.audioPlayerMounts).toBe(1);
-    expect(mocks.audioPlayerUnmounts).toBe(0);
-  });
-
-  it("keeps the manager dock and auxiliary UI when visualization is persisted on manager routes", async () => {
-    mocks.pathname = "/data-manager/collections";
-    mocks.currentView = "visualization";
-
-    await renderRoot();
-
-    expect(container.querySelector('[data-testid="manager-player-dock"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="floating-player"]')).toBeNull();
-    expect(container.querySelector('[data-testid="ai-liner-notes"]')).not.toBeNull();
-    expect(mocks.audioPlayerMounts).toBe(1);
-    expect(mocks.audioPlayerUnmounts).toBe(0);
-  });
-
-  it("shows the fixed manager dock while keeping root playback hooks mounted", async () => {
+  // 直接打开 /data-manager 时，播放器 effect 若先写默认值，会清掉上次的歌曲和音量。
+  it("hydrates persisted stores before any audio player effect can write defaults", async () => {
     mocks.pathname = "/data-manager";
-
     await renderRoot();
-
-    expect(container.querySelector('[data-testid="manager-player-dock"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="floating-player"]')).toBeNull();
-    expect(mocks.useAudioPlayer).toHaveBeenCalledTimes(1);
-    expect(mocks.useMediaSession).toHaveBeenCalledTimes(1);
-    expect(mocks.useElectron).toHaveBeenCalledTimes(1);
+    expect(mocks.startupOrder).toEqual(["hydrate", "audio-player-effect"]);
   });
 
-  it("initializes shared services on direct manager entry and keeps one audio owner across navigation", async () => {
+  it("keeps the same audio owner when moving between the library and the home page", async () => {
     mocks.pathname = "/data-manager";
-
     await renderRoot();
-
-    expect(container.querySelector('[data-testid="manager-player-dock"]')).not.toBeNull();
-    expect(mocks.bootstrapApp).toHaveBeenCalledTimes(1);
-
     mocks.pathname = "/";
     await act(async () => root?.render(<GlobalClientComponents />));
     await act(async () => Promise.resolve());
-
-    expect(container.querySelector('[data-testid="floating-player"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="manager-player-dock"]')).toBeNull();
     expect(mocks.bootstrapApp).toHaveBeenCalledTimes(1);
     expect(mocks.audioPlayerMounts).toBe(1);
     expect(mocks.audioPlayerUnmounts).toBe(0);
-  });
-
-  it("keeps the manager dock on nested library routes", async () => {
-    mocks.pathname = "/data-manager/search";
-
-    await renderRoot();
-
-    expect(container.querySelector('[data-testid="manager-player-dock"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="floating-player"]')).toBeNull();
-  });
-
-  it("does not classify similarly prefixed routes as manager routes", async () => {
-    mocks.pathname = "/data-managerial";
-
-    await renderRoot();
-
-    expect(container.querySelector('[data-testid="floating-player"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="manager-player-dock"]')).toBeNull();
   });
 });

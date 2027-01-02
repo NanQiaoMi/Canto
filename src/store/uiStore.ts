@@ -107,7 +107,7 @@ export const useUIStore = create<UIState>()(
     (set) => ({
       // S6-6c：currentView 是 ui-store-v2 的持久化投影（见文件末尾 subscribe），不是 owner。
       currentView: "home",
-      themeMode: "dark",
+      themeMode: "light",
       themeColors: defaultColors,
       isDynamicTheme: true,
       showModal: false,
@@ -185,7 +185,6 @@ export const useUIStore = create<UIState>()(
           useThemeStore.getState().adoptLegacyTheme({
             themeMode: state.themeMode,
             themeColors: state.themeColors,
-            isDynamicTheme: state.isDynamicTheme,
           });
         }
       },

@@ -46,7 +46,6 @@ beforeEach(() => {
   useAudioStore.setState({
     currentSong: null,
     currentTime: 0,
-    persistedCurrentTime: 0,
     duration: 0,
     isPlaying: false,
     isLoading: false,

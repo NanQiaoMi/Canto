@@ -1,277 +1,163 @@
-﻿"use client";
+"use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Scroll, Sparkles, X, Loader2, Quote, Brain, RotateCcw } from "lucide-react";
+import { TextTabs } from "@/components/library/hub/TextTabs";
+import { Waiting } from "@/components/paper/Waiting";
+import { Word } from "@/components/paper/SideSheet";
+import { WidgetPopover } from "@/components/widgets/WidgetPopover";
+import { useAIStore } from "@/store/aiStore";
 import { useKnowledgeStore } from "@/store/knowledgeStore";
-import { usePlayerStore } from "@/store/playerStore";
 import { useLyricsCoverStore } from "@/store/lyricsCoverStore";
+import { usePanelStore } from "@/store/panelStore";
+import { usePlayerStore } from "@/store/playerStore";
+import styles from "./Widgets.module.css";
+
+type Tab = "story" | "images";
+const TABS = [
+  ["story", "故事"],
+  ["images", "歌词里的画面"],
+] as const;
+const MAX_LYRICS = 1200;
+
+/** 没写成时说人话。reason 是 AI 那边回的原话 */
+function whyFailed(reason = ""): string {
+  if (/failed: 40[13]/.test(reason)) return "AI 不认这个密钥，去 AI 设置里换一个。";
+  if (/failed: 429/.test(reason)) return "问得太勤了，等一会儿再试。";
+  if (/failed|fetch|network/i.test(reason)) return "没连上 AI，看看网络再试。";
+  return "AI 这次没写出能用的，再试一次。";
+}
 
 export const MusicBackstory: React.FC = () => {
-  const currentSong = usePlayerStore((state) => state.currentSong);
+  const song = usePlayerStore((state) => state.currentSong);
   const backstories = useKnowledgeStore((state) => state.backstories);
   const metaphors = useKnowledgeStore((state) => state.metaphors);
   const isLoading = useKnowledgeStore((state) => state.isLoading);
+  const lastReply = useKnowledgeStore((state) => state.lastRawResponse);
   const fetchBackstory = useKnowledgeStore((state) => state.fetchBackstory);
   const fetchMetaphors = useKnowledgeStore((state) => state.fetchMetaphors);
-  const lastRawResponse = useKnowledgeStore((state) => state.lastRawResponse);
   const loadLyric = useLyricsCoverStore((state) => state.loadLyric);
-
-  const [isVisible, setIsVisible] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
-  const [activeTab, setActiveTab] = useState<"backstory" | "metaphors">("backstory");
-  const [showDebug, setShowDebug] = useState(false);
-
-  const currentKey = currentSong ? `${currentSong.artist}-${currentSong.title}`.toLowerCase() : "";
-  const backstoryData = backstories[currentKey];
-  const metaphorData = metaphors[currentKey] || [];
-  const hasData = !!(backstoryData || (metaphorData && metaphorData.length > 0));
-
-  // --- DERIVE LYRICS ---
-  const lyricsText = useMemo(() => {
-    if (!currentSong) return "";
-    if (
-      currentSong.lyrics &&
-      typeof currentSong.lyrics === "string" &&
-      currentSong.lyrics.length > 5
-    ) {
-      return currentSong.lyrics.slice(0, 1200);
-    }
-    const lyricData = loadLyric(currentSong.id);
-    if (lyricData && lyricData.lines && lyricData.lines.length > 0) {
-      return lyricData.lines
-        .map((l) => l.text)
-        .join("\n")
-        .slice(0, 1200);
-    }
-    return "";
-  }, [currentSong, loadLyric]);
-
-  const lyricCount = lyricsText.length;
-
-  const handleFetch = useCallback(
-    (force = false) => {
-      if (currentSong) {
-        if (activeTab === "backstory") {
-          fetchBackstory(currentSong.title, currentSong.artist, force);
-        } else {
-          fetchMetaphors(currentSong.title, currentSong.artist, lyricsText, force);
-        }
-      }
-    },
-    [activeTab, currentSong, fetchBackstory, fetchMetaphors, lyricsText]
+  const openPanel = usePanelStore((state) => state.openPanel);
+  const isEnabled = useAIStore((state) => state.isEnabled);
+  const hasKey = useAIStore((state) =>
+    Boolean(state.configs.find(({ id }) => id === state.activeConfigId)?.apiKey)
   );
 
-  const handleReveal = () => {
-    handleFetch();
-    setIsVisible(true);
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const close = useCallback(() => setAnchor(null), []);
+  const isOpen = anchor !== null;
+  const [tab, setTab] = useState<Tab>("story");
+
+  const title = song?.title ?? "";
+  const artist = song?.artist ?? "";
+  const key = `${artist}-${title}`.toLowerCase();
+  const story = backstories[key]?.content;
+  const images = metaphors[key] ?? [];
+  const hasText = tab === "story" ? Boolean(story) : images.length > 0;
+
+  const lyrics = useMemo(() => {
+    if (!song) return "";
+    if (song.lyrics && song.lyrics.length > 5) return song.lyrics.slice(0, MAX_LYRICS);
+    const lines = loadLyric(song.id)?.lines ?? [];
+    return lines
+      .map(({ text }) => text)
+      .join("\n")
+      .slice(0, MAX_LYRICS);
+  }, [song, loadLyric]);
+
+  const canAsk = isEnabled && hasKey && (tab === "story" || lyrics.length > 0);
+  const ask = useCallback(
+    (isAgain = false) => {
+      if (tab === "story") void fetchBackstory(title, artist, isAgain);
+      else void fetchMetaphors(title, artist, lyrics, isAgain);
+    },
+    [tab, title, artist, lyrics, fetchBackstory, fetchMetaphors]
+  );
+  // 写过的直接看，没写过的打开时问一次
+  useEffect(() => {
+    if (isOpen && title && canAsk) ask();
+  }, [isOpen, title, canAsk, ask]);
+
+  if (!song) return null;
+
+  const goToSettings = () => {
+    close();
+    openPanel("aiSettings");
   };
 
-  useEffect(() => {
-    if (isVisible) {
-      handleFetch();
-    }
-  }, [handleFetch, isVisible]);
-
-  if (!currentSong) return null;
+  let body: React.ReactNode;
+  if (isLoading && canAsk) {
+    body = <Waiting className={styles.plain}>AI 正在写</Waiting>;
+  } else if (hasText) {
+    body =
+      tab === "story" ? (
+        <p className={styles.quote}>{story}</p>
+      ) : (
+        <ul className={styles.images}>
+          {images.map(({ term, meaning }, index) => (
+            <li key={index}>
+              <b>{term}</b>
+              {meaning}
+            </li>
+          ))}
+        </ul>
+      );
+  } else if (!isEnabled || !hasKey) {
+    body = (
+      <>
+        <p className={styles.quote}>
+          {isEnabled ? "还没设置 AI，写不了这首歌的故事" : "AI 现在是关着的"}
+        </p>
+        <button type="button" className={styles.solid} onClick={goToSettings}>
+          {isEnabled ? "去设置 AI" : "去打开 AI"}
+        </button>
+      </>
+    );
+  } else if (tab === "images" && !lyrics) {
+    body = <p className={styles.plain}>这首歌没有歌词，看不出写了什么。</p>;
+  } else {
+    body = (
+      <>
+        <p className={styles.plain}>{whyFailed(lastReply)}</p>
+        <div className="mt-3 flex flex-wrap gap-5">
+          <Word onClick={() => ask(true)}>再试一次</Word>
+          <Word onClick={goToSettings}>看 AI 设置</Word>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
-      <div className="fixed bottom-36 right-8 z-[100]">
-        <motion.div
-          onMouseEnter={() => setIsHovered(true)}
-          onMouseLeave={() => setIsHovered(false)}
-          className="relative flex items-center"
-        >
-          <motion.button
-            layout
-            onClick={handleReveal}
-            whileTap={{ scale: 0.95 }}
-            className={`
-              relative h-12 flex items-center gap-3 px-4 rounded-full 
-              backdrop-blur-3xl border transition-all duration-500
-              ${isVisible ? "opacity-0 pointer-events-none" : "opacity-100"}
-              ${
-                isHovered
-                  ? "bg-white/10 border-white/20 shadow-[0_0_30px_rgba(168,85,247,0.3)]"
-                  : "bg-black/20 border-white/10 shadow-2xl"
-              }
-            `}
-          >
-            <div className="relative">
-              {isLoading ? (
-                <Loader2 className="w-5 h-5 text-purple-400 animate-spin" />
-              ) : (
-                <motion.div animate={isHovered ? { rotate: [0, -10, 10, 0] } : {}}>
-                  <Brain className={`w-5 h-5 ${hasData ? "text-purple-400" : "text-white/40"}`} />
-                </motion.div>
-              )}
-            </div>
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        className="word-line"
+        onClick={(event) => {
+          const button = event.currentTarget;
+          setAnchor((open) => (open ? null : button));
+        }}
+      >
+        歌曲故事
+      </button>
 
-            <AnimatePresence>
-              {isHovered && (
-                <motion.span
-                  initial={{ opacity: 0, x: -10, width: 0 }}
-                  animate={{ opacity: 1, x: 0, width: "auto" }}
-                  exit={{ opacity: 0, x: -10, width: 0 }}
-                  className="text-[11px] font-black tracking-[0.2em] text-white/80 uppercase whitespace-nowrap overflow-hidden"
-                >
-                  {activeTab === "backstory" ? "考古 / 档案" : "意象 / 诗意"}
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </motion.button>
-        </motion.div>
-      </div>
-
-      <AnimatePresence>
-        {isVisible && (
-          <motion.div
-            initial={{ opacity: 0, x: 50, scale: 0.9 }}
-            animate={{ opacity: 1, x: 0, scale: 1 }}
-            exit={{ opacity: 0, x: 50, scale: 0.9 }}
-            transition={{ type: "spring", damping: 25, stiffness: 200 }}
-            className="fixed bottom-48 right-8 w-85 z-[1001]"
-          >
-            <div className="bg-black/85 backdrop-blur-[64px] p-8 rounded-[32px] border border-white/10 shadow-[0_60px_120px_rgba(0,0,0,0.8)] relative overflow-hidden group">
-              <div className="relative z-10">
-                <div className="flex items-center justify-between mb-8">
-                  <div className="flex items-center gap-4">
-                    <div className="flex bg-white/5 p-1 rounded-2xl">
-                      <button
-                        onClick={() => setActiveTab("backstory")}
-                        className={`px-4 py-2 rounded-xl text-[10px] font-black tracking-widest uppercase transition-all ${activeTab === "backstory" ? "bg-white/10 text-white" : "text-white/20"}`}
-                      >
-                        Archive
-                      </button>
-                      <button
-                        onClick={() => setActiveTab("metaphors")}
-                        className={`px-4 py-2 rounded-xl text-[10px] font-black tracking-widest uppercase transition-all ${activeTab === "metaphors" ? "bg-white/10 text-white" : "text-white/20"}`}
-                      >
-                        Poetry
-                      </button>
-                    </div>
-                    <motion.button
-                      onClick={() => handleFetch(true)}
-                      className={`p-2 rounded-xl bg-white/5 text-white/30 hover:text-white/60 transition-all ${isLoading ? "animate-spin" : ""}`}
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                    </motion.button>
-                  </div>
-                  <button
-                    onClick={() => setIsVisible(false)}
-                    className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center text-white/30 hover:text-white/60"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                <div className="min-h-[160px] flex flex-col justify-center">
-                  {isLoading ? (
-                    <div className="flex flex-col items-center justify-center gap-4 opacity-40">
-                      <Loader2 className="w-8 h-8 animate-spin text-purple-500" />
-                      <span className="text-[10px] tracking-[0.4em] text-white font-black uppercase">
-                        Cognitive Extraction...
-                      </span>
-                    </div>
-                  ) : activeTab === "backstory" ? (
-                    <motion.div
-                      key="backstory"
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="space-y-4"
-                    >
-                      <div className="flex items-center gap-2 mb-2">
-                        <Scroll className="w-3 h-3 text-purple-400" />
-                        <span className="text-[9px] font-black text-purple-400/60 uppercase tracking-widest">
-                          历史背景
-                        </span>
-                      </div>
-                      <p className="text-[15px] text-white/90 leading-relaxed font-serif italic">
-                        “{backstoryData?.content || "这段往事，暂且消失在数字的尘埃中。"}”
-                      </p>
-                    </motion.div>
-                  ) : (
-                    <div className="space-y-5">
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-2">
-                          <Quote className="w-3 h-3 text-blue-400" />
-                          <span className="text-[9px] font-black text-blue-400/60 uppercase tracking-widest">
-                            诗意分析
-                          </span>
-                        </div>
-                        {lyricCount > 0 && (
-                          <span className="text-[8px] text-white/20 font-medium uppercase tracking-tighter">
-                            关联： {lyricCount} chars
-                          </span>
-                        )}
-                      </div>
-
-                      {metaphorData && metaphorData.length > 0 ? (
-                        metaphorData.map((m, i) => (
-                          <motion.div
-                            key={i}
-                            initial={{ opacity: 0, x: -10 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: i * 0.1 }}
-                            className="group/item"
-                          >
-                            <div className="text-[11px] font-black text-white/40 group-hover/item:text-purple-400 transition-colors uppercase tracking-[0.2em] mb-1">
-                              {m.term}
-                            </div>
-                            <div className="text-[13px] text-white/60 leading-relaxed italic border-l border-white/5 pl-3">
-                              {m.meaning}
-                            </div>
-                          </motion.div>
-                        ))
-                      ) : (
-                        <div className="flex flex-col items-center justify-center py-10 opacity-30 gap-4">
-                          <div className="text-center italic text-xs tracking-widest uppercase px-4">
-                            {lyricCount === 0 ? "未检测到有效歌词源" : "未捕捉到共鸣意象"}
-                          </div>
-
-                          {lastRawResponse && (
-                            <button
-                              onClick={() => setShowDebug(!showDebug)}
-                              className="flex items-center gap-2 px-3 py-1.5 bg-white/5 hover:bg-white/10 rounded-lg text-[9px] font-black text-white/60 uppercase tracking-widest transition-all"
-                            >
-                              {showDebug ? "关闭调试信息" : "查看 AI 原始响应"}
-                            </button>
-                          )}
-                        </div>
-                      )}
-
-                      {showDebug && lastRawResponse && (
-                        <motion.div
-                          initial={{ opacity: 0, height: 0 }}
-                          animate={{ opacity: 1, height: "auto" }}
-                          className="mt-4 p-4 bg-white/5 rounded-xl border border-white/10 max-h-40 overflow-y-auto"
-                        >
-                          <div className="text-[8px] font-mono text-white/40 break-all whitespace-pre-wrap">
-                            {lastRawResponse}
-                          </div>
-                        </motion.div>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-10 pt-6 border-t border-white/5 flex items-center justify-between opacity-40">
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="w-3 h-3 text-purple-500" />
-                    <span className="text-[8px] font-black tracking-widest uppercase text-white">
-                      Mimi 智能协议
-                    </span>
-                  </div>
-                  <span className="text-[8px] font-medium tracking-widest uppercase text-white">
-                    编号： {currentKey.slice(0, 8)}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </motion.div>
+      <WidgetPopover anchor={anchor} label="歌曲故事" width={380} height={380} onClose={close}>
+        <div className={styles.head}>
+          <h3>歌曲故事</h3>
+          <Word onClick={close}>关闭</Word>
+        </div>
+        <div className="mt-2">
+          <TextTabs label="看什么" value={tab} options={TABS} onChange={setTab} />
+        </div>
+        <div className={`${styles.block} ${styles.story}`} aria-live="polite">
+          {body}
+        </div>
+        {hasText && !isLoading && (
+          <div className={`${styles.head} ${styles.foot}`}>
+            <span>AI 写的，可能不准</span>
+            {canAsk && <Word onClick={() => ask(true)}>换一段</Word>}
+          </div>
         )}
-      </AnimatePresence>
+      </WidgetPopover>
     </>
   );
 };

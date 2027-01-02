@@ -17,6 +17,7 @@ describe("performanceV8Store (runtime projection)", () => {
     localStorage.clear();
     visualRuntime.setQuality("high");
     usePerformanceV8Store.setState({
+      picked: null,
       fps: 60,
       cpuUsage: 0,
       memoryUsage: 0,
@@ -102,6 +103,25 @@ describe("performanceV8Store (runtime projection)", () => {
 
     expect(tier()).toBe("low");
     expect(config().level).toBe("low");
+  });
+
+  it("用户选的档位单独存，自动降档不会改掉它", async () => {
+    visualRuntime.pickQuality("medium");
+    visualRuntime.recordLongTask(80);
+    expect(tier()).toBe("low");
+    expect(usePerformanceV8Store.getState().picked).toBe("medium");
+    const saved = JSON.parse(localStorage.getItem("performance-v8-store")!);
+    expect(saved.state.picked).toBe("medium");
+
+    visualRuntime.pickQuality("high");
+    localStorage.setItem("performance-v8-store", JSON.stringify(saved));
+    await usePerformanceV8Store.persist.rehydrate();
+    expect(tier()).toBe("medium");
+    expect(visualRuntime.frameCap).toBe(30);
+
+    visualRuntime.pickQuality("high");
+    expect(visualRuntime.frameCap).toBeNull();
+    usePerformanceV8Store.setState({ picked: null });
   });
 
   it("maps legacy ultra presets back to the reachable high tier", () => {

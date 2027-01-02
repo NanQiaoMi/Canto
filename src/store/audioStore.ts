@@ -57,10 +57,8 @@ export const useAudioStore = create<AudioStoreState>()(
       ),
       partialize: (state) => ({
         currentSong: state.currentSong ? sanitizeSongForStorage(state.currentSong) : null,
-        // 播放进度的唯一持久化权威（S6-3）：persistedCurrentTime 与内存 currentTime 同步，
-        // 真正写盘频率由 throttledPersist 控制（<=1 次/秒）。
-        currentTime:
-          typeof state.persistedCurrentTime === "number" ? state.persistedCurrentTime : 0,
+        // 播放进度只在这里存盘（S6-3），重新打开时从这里接着放；写盘由 throttledPersist 合并。
+        currentTime: typeof state.currentTime === "number" ? state.currentTime : 0,
         duration: typeof state.duration === "number" ? state.duration : 0,
         volume: state.volume,
         isMuted: state.isMuted,

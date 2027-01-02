@@ -8,6 +8,7 @@
  * 说明：仓库内没有 wx / migu 平台解析器（migu 只出现在 lxRunner 的源映射里），
  * 因此本文件不包含这两个插件；新增平台只需实现 ResolverPlugin 并注册。
  */
+import { isPlaceholderUrl } from "@/lib/audio/clipCheck";
 import { fetchJson, fetchText } from "@/services/http/client";
 import type { ResolvedAudioSource } from "./types";
 import type { ResolverInput, ResolverPlugin, ResolverPluginContext } from "./plugin";
@@ -272,7 +273,7 @@ export const kuwoPlugin: ResolverPlugin = {
           );
           if (directRes.ok && directRes.data) {
             const streamUrl = directRes.data.trim();
-            if (streamUrl.startsWith("http")) {
+            if (streamUrl.startsWith("http") && !isPlaceholderUrl(streamUrl)) {
               return kuwoStream(streamUrl, "酷我音乐 (高解析母带直通流)");
             }
           }
@@ -305,7 +306,7 @@ export const kuwoPlugin: ResolverPlugin = {
       );
       if (!urlRes.ok || !urlRes.data) return null;
       const streamUrl = urlRes.data.trim();
-      if (!streamUrl.startsWith("http")) return null;
+      if (!streamUrl.startsWith("http") || isPlaceholderUrl(streamUrl)) return null;
       return kuwoStream(streamUrl, "酷我音乐 (全网高解析母带)");
     } catch {
       return null;

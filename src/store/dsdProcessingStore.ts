@@ -82,7 +82,7 @@ const dsdRateToSampleRate: Record<DSDRate, number> = {
 
 const defaultSettings: DSDProcessingSettings = {
   outputMode: "pcm",
-  targetSampleRate: 352800,
+  targetSampleRate: 176400,
   dsdQuality: "high",
   filterType: "sharp",
   volumeNormalization: false,

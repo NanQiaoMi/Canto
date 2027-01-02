@@ -1,0 +1,25 @@
+.tool {
+  min-height: 104px;
+  gap: 24px;
+}
+.mark {
+  flex: none;
+  width: 130px;
+  height: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.tool:hover .mark {
+  stroke: rgb(var(--c-spot));
+}
+@media (max-width: 759px) {
+  .tool {
+    min-height: 92px;
+    gap: 14px;
+  }
+  .mark {
+    width: 84px;
+  }
+}

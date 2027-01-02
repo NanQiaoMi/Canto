@@ -130,13 +130,9 @@ export const useSleepTimerStore = create<SleepTimerState>((set, get) => ({
     const { remainingSeconds, endTime, cancelTimer } = get();
     const { setIsPlaying } = useAudioStore.getState();
 
-    if (endTime && Date.now() >= endTime) {
-      setIsPlaying(false);
-      cancelTimer();
-      return;
-    }
-
-    const newRemaining = Math.max(0, remainingSeconds - 1);
+    // 按结束时刻算：标签页在后台时计时器会变慢，逐秒减会越差越多
+    const left = endTime ? Math.ceil((endTime - Date.now()) / 1000) : remainingSeconds - 1;
+    const newRemaining = Math.max(0, left);
     set({ remainingSeconds: newRemaining });
 
     if (newRemaining === 0) {

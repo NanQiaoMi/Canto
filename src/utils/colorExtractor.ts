@@ -1,3 +1,7 @@
+import { relayedCover } from "@/lib/media/coverRelay";
+import { currentCover } from "@/lib/media/demoCovers";
+import { readCoverInk, type CoverInk } from "@/lib/theme/coverInk";
+
 export interface ThemeColors {
   primary: string;
   secondary: string;
@@ -15,6 +19,15 @@ const colorCache = new Map<string, ThemeColors>();
 // 进行中的取色任务（同一封面共享一次解码+采样）
 const inflightColorCache = new Map<string, Promise<ThemeColors>>();
 const CACHE_SIZE_LIMIT = 50;
+// 封面的色相读数，与主题色出自同一次解码采样，随 colorCache 一起淘汰
+const inkCache = new Map<string, CoverInk>();
+
+/** 封面的色相读数；取色失败或没有封面时是 null（界面用品牌陶土橙） */
+export async function extractCoverInk(imageUrl: string | undefined): Promise<CoverInk | null> {
+  if (!imageUrl) return null;
+  await extractColorsFromImage(imageUrl);
+  return inkCache.get(imageUrl) ?? null;
+}
 
 // 默认颜色方案 - 极夜冷钛极简（Minimalist Pure Titanium & Slate Gray）
 export const defaultColors: ThemeColors = {
@@ -87,6 +100,7 @@ export function extractColorsFromImage(imageUrl: string): Promise<ThemeColors> {
         const firstKey = colorCache.keys().next().value;
         if (firstKey !== undefined) {
           colorCache.delete(firstKey);
+          inkCache.delete(firstKey);
         }
       }
       colorCache.set(imageUrl, colors);
@@ -98,22 +112,40 @@ export function extractColorsFromImage(imageUrl: string): Promise<ThemeColors> {
       finish(defaultColors);
     }, 3000);
 
-    img.onload = () => {
+    const read = (small?: ImageBitmap) => {
       try {
-        const colors = performColorExtraction(img);
-        finish(colors);
+        finish(performColorExtraction(img, small, (ink) => inkCache.set(imageUrl, ink)));
       } catch {
         finish(defaultColors);
       }
     };
+    // 让浏览器在后台解码并缩小；直接画会在主线程解码，一次来几十张就卡
+    img.onload = () => {
+      if (typeof createImageBitmap === "undefined") return read();
+      const { width, height } = sampleSize(img);
+      createImageBitmap(img, { resizeWidth: width, resizeHeight: height }).then(
+        (small) => {
+          read(small);
+          small.close();
+        },
+        () => read()
+      );
+    };
 
+    let relay = relayedCover(imageUrl);
     img.onerror = () => {
+      // 图床不让读像素：换本站中转再试一次
+      if (relay && !isSettled) {
+        img.src = relay;
+        relay = null;
+        return;
+      }
       // 跨域或加载失败时静默降级为默认钛灰配色，不触发控制台致命错误
       finish(defaultColors);
     };
 
     try {
-      img.src = imageUrl;
+      img.src = currentCover(imageUrl);
     } catch {
       finish(defaultColors);
     }
@@ -129,10 +161,25 @@ export function extractColorsFromImage(imageUrl: string): Promise<ThemeColors> {
   return promise;
 }
 
+/** 降低分辨率以提高性能：长边最多 150 像素 */
+function sampleSize(img: HTMLImageElement) {
+  const width = img.naturalWidth || img.width || 100;
+  const height = img.naturalHeight || img.height || 100;
+  const scale = Math.min(1, 150 / Math.max(width, height));
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+  };
+}
+
 /**
  * 执行颜色提取的核心算法
  */
-function performColorExtraction(img: HTMLImageElement): ThemeColors {
+function performColorExtraction(
+  img: HTMLImageElement,
+  small: ImageBitmap | undefined,
+  onInk: (ink: CoverInk) => void
+): ThemeColors {
   try {
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -141,18 +188,15 @@ function performColorExtraction(img: HTMLImageElement): ThemeColors {
       return defaultColors;
     }
 
-    // 降低分辨率以提高性能
-    const imgWidth = img.naturalWidth || img.width || 100;
-    const imgHeight = img.naturalHeight || img.height || 100;
-    const maxSize = 150;
-    const scale = Math.min(1, maxSize / Math.max(imgWidth, imgHeight));
-    canvas.width = Math.max(1, Math.round(imgWidth * scale));
-    canvas.height = Math.max(1, Math.round(imgHeight * scale));
+    const { width, height } = sampleSize(img);
+    canvas.width = width;
+    canvas.height = height;
 
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(small ?? img, 0, 0, canvas.width, canvas.height);
 
     const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const pixels = imageData.data;
+    onInk(readCoverInk(pixels));
 
     // 采样像素（步长为4，提高性能）
     const samples: { r: number; g: number; b: number; count: number }[] = [];
@@ -414,6 +458,7 @@ function adjustForUI(
  */
 export function clearColorCache(): void {
   colorCache.clear();
+  inkCache.clear();
   inflightColorCache.clear();
 }
 

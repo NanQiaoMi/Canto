@@ -1,14 +1,33 @@
-﻿"use client";
+"use client";
 
-import React, { useMemo, useState } from "react";
-import { motion } from "framer-motion";
-import { ListMusic, Play, RefreshCw, Save, SlidersHorizontal, Sparkles } from "lucide-react";
-import { Button, Surface } from "@/components/ui/base";
+import React, { useCallback, useMemo, useState } from "react";
+import { BarSlider, SongRow, Word, formatArtist, sheetStyles } from "@/components/paper/SideSheet";
 import { useAudioStore } from "@/store/audioStore";
 import { usePlaylistStore } from "@/store/playlistStore";
+import { usePlayerStore } from "@/store/playerStore";
+import { useRecommendationStore } from "@/store/recommendationStore";
 import { useSmartMixStore } from "@/store/smartMixStore";
-import type { SmartMixKnobs } from "@/lib/mix/sessionBuilder";
+import { setMixSongs } from "@/store/actions/mixActions";
+import {
+  getRecentSongIds,
+  getSongFeel,
+  getSongLevel,
+  rankMix,
+} from "@/store/actions/candidateActions";
+import { TextTabs } from "@/components/library/hub/TextTabs";
+import { DragList } from "@/components/player/DragList";
+import { useCrossfadeStore } from "@/store/crossfadeStore";
+import { orderByFlow } from "@/lib/mix/flowOrder";
+import { MIX_SHAPES, arrangeByShape, moveItem, type MixShape } from "@/lib/mix/mixShape";
+import { MixCurve, MixPreview } from "./mix/MixCurve";
+import { useMeasureSongs } from "./mix/useMeasureSongs";
+import mixStyles from "./mix/Mix.module.css";
+import { canPlay } from "@/services/playability";
+import { usePlayablePick } from "@/hooks/usePlayablePick";
+import { isDemoSong } from "@/lib/recommendation/candidates";
+import { MixSeedPicker } from "./MixSeedPicker";
 import type { Song } from "@/types/song";
+import type { SmartMixKnobs } from "@/lib/mix/sessionBuilder";
 
 const DEFAULT_KNOBS: SmartMixKnobs = {
   energy: 0.65,
@@ -16,310 +35,299 @@ const DEFAULT_KNOBS: SmartMixKnobs = {
   length: 12,
 };
 
-export function SmartMixSessionCard() {
-  const songs = usePlaylistStore((state) => state.songs);
+const ROW_HEIGHT = 70;
+const NO_SONGS: Song[] = [];
+const keyOf = (song: Song) => song.id;
+const sayMoved = (song: Song, to: number) => `${song.title}，移到第 ${to + 1} 首`;
+
+/** 从一首歌排出一组，画成起伏线，拖动换先后。children 摆在选歌那一页的最下面 */
+export function SmartMixSessionCard({ children }: { children?: React.ReactNode }) {
+  const allSongs = usePlaylistStore((state) => state.songs);
+  const songs = useMemo(() => allSongs.filter((song) => !isDemoSong(song)), [allSongs]);
+  const playing = usePlayerStore((state) => state.currentSong);
+  const online = useRecommendationStore((state) => state.onlineSupplementEnabled);
+  const { pick, progress } = usePlayablePick();
   const playQueue = useAudioStore((state) => state.playQueue);
   const currentSession = useSmartMixStore((state) => state.currentSession);
   const start = useSmartMixStore((state) => state.start);
-  const regenerate = useSmartMixStore((state) => state.regenerate);
   const commitToQueue = useSmartMixStore((state) => state.commitToQueue);
   const saveCurrentAsPlaylist = useSmartMixStore((state) => state.saveCurrentAsPlaylist);
   const [knobs, setKnobs] = useState<SmartMixKnobs>(DEFAULT_KNOBS);
-  const [selectedSeedId, setSelectedSeedId] = useState<string>("");
-  const [playlistName, setPlaylistName] = useState("Smart Mix");
-  const [statusMessage, setStatusMessage] = useState("选择一首种子曲目来创建智能混音。");
-  const seedSong = useMemo(
-    () => songs.find((song) => song.id === selectedSeedId) || songs[0] || null,
-    [selectedSeedId, songs]
+  const [chosenSeed, setChosenSeed] = useState<Song | null>(null);
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [playlistName, setPlaylistName] = useState("智能混音");
+  const [statusMessage, setStatusMessage] = useState("");
+  const seedSong =
+    chosenSeed ?? (playing && !isDemoSong(playing) ? playing : null) ?? songs[0] ?? null;
+  const canStart = seedSong !== null && progress === null;
+  const sessionSongs = currentSession?.songs ?? NO_SONGS;
+  const bpmDatabase = useCrossfadeStore((state) => state.bpmDatabase);
+  const { measure, stop, progress: measuring } = useMeasureSongs();
+  const [tab, setTab] = useState<"pick" | "list">(currentSession ? "list" : "pick");
+  /** null：自己挪过，不再是哪一种 */
+  const [shape, setShape] = useState<MixShape | null>("smooth");
+  // bpmDatabase：量完节奏线要跟着变
+  const levels = useMemo(
+    () => (bpmDatabase ? sessionSongs.map(getSongLevel) : []),
+    [sessionSongs, bpmDatabase]
   );
-  const recentSongIds = useMemo(() => songs.slice(0, 5).map((song) => song.id), [songs]);
-
-  const canStart = Boolean(seedSong) && songs.length > 0;
-  const sessionSongs = currentSession?.songs || [];
+  const unmeasured = sessionSongs.filter(
+    (song, index) => levels[index]?.kind !== "known" && song.audioUrl?.startsWith("stored://")
+  );
+  const isListShown = tab === "list" && sessionSongs.length > 0;
 
   const updateKnob = (key: keyof SmartMixKnobs, value: number) => {
     setKnobs((current) => ({ ...current, [key]: value }));
   };
 
-  const handleStart = () => {
+  const build = async (exclude: ReadonlySet<string>, done: (count: number) => string) => {
     if (!seedSong) return;
+    setStatusMessage("");
+    let why: Record<string, string> = {};
+    // 第一首是用户自己选的，不替用户换掉；其余的试过能放才进来
+    const result = await pick(async (signal) => {
+      const pool = await rankMix({ seed: seedSong, knobs, exclude, online, signal });
+      why = pool.reasons;
+      return pool.candidates.map(({ song }) => song);
+    }, knobs.length - 1);
+    if (!result) return;
+    if (result.found.length === 0) {
+      setStatusMessage(
+        result.failed > 0
+          ? `试了 ${result.failed} 首都放不了。登录账号，或者打开一个洛雪脚本再试。`
+          : "没找到能接的歌。先导入歌曲，或者看看网络。"
+      );
+      return;
+    }
     const session = start({
       seedSong,
-      library: songs,
-      recentSongIds,
+      library: result.found,
+      recentSongIds: getRecentSongIds(),
       knobs,
+      feelOf: getSongFeel,
     });
-    setPlaylistName(`Smart Mix - ${seedSong.title}`);
-    setStatusMessage(`Mix ready: ${session.songs.length} 首曲目 from ${seedSong.title}`);
+    const seedPlays = await canPlay(seedSong).catch(() => false);
+    const measured = session.songs.filter((song) => getSongLevel(song).kind === "known").length;
+    setReasons(why);
+    setShape("smooth");
+    setTab("list");
+    setPlaylistName(`从《${seedSong.title}》排的`);
+    setStatusMessage(
+      `${done(session.songs.length)}。` +
+        (measured > 1
+          ? `其中 ${measured} 首量过节奏或标过情绪，相近的接在一起。`
+          : "这些歌还没量过节奏，先按关系远近接，同一位歌手不连着放。") +
+        (seedPlays ? "" : `《${seedSong.title}》这次取不到播放链接，换一首开头更好。`)
+    );
   };
 
-  const handlePlay = () => {
+  const handleStart = () =>
+    void build(new Set(), (count) => `从《${seedSong?.title}》排出了 ${count} 首`);
+
+  const playFrom = (index: number) => {
     if (!currentSession || currentSession.songs.length === 0) return;
     commitToQueue();
-    playQueue(currentSession.songs, 0);
-    setStatusMessage(`Queued ${currentSession.songs.length} Smart Mix 首曲目`);
+    playQueue(currentSession.songs, index);
+    setStatusMessage(
+      index === 0
+        ? `正在放这 ${currentSession.songs.length} 首`
+        : `从《${currentSession.songs[index].title}》开始放`
+    );
+  };
+  const handleMove = useCallback(
+    (from: number, to: number) => {
+      setMixSongs(moveItem(sessionSongs, from, to));
+      setShape(null);
+    },
+    [sessionSongs]
+  );
+  const handleShape = (next: MixShape) => {
+    setShape(next);
+    setMixSongs(
+      next === "smooth"
+        ? orderByFlow(sessionSongs, getSongFeel)
+        : arrangeByShape(sessionSongs, next, (song) => getSongLevel(song).level)
+    );
+  };
+  const handleMeasure = async () => {
+    const { done, failed } = await measure(unmeasured);
+    setStatusMessage(
+      `量好了 ${done} 首的节奏，线已经改过。${failed > 0 ? `${failed} 首没量成。` : ""}想按新的排，再点一次「怎么走」。`
+    );
   };
 
-  const handleRegenerate = () => {
-    const session = regenerate();
-    if (!session) return;
-    const seedTitle = session.songs[0]?.title || "the seed track";
-    setStatusMessage(`Regenerated mix: ${session.songs.length} 首曲目 from ${seedTitle}`);
-  };
+  const handleRegenerate = () =>
+    void build(new Set(sessionSongs.map(({ id }) => id)), (count) => `换了一组，${count} 首`);
 
   const handleSave = () => {
     if (!currentSession || currentSession.songs.length === 0) return;
     const groupId = saveCurrentAsPlaylist(playlistName);
     if (!groupId) return;
     setStatusMessage(
-      `Saved ${currentSession.songs.length} 首曲目 to ${playlistName.trim() || "Smart Mix"}`
+      `已存成歌单「${playlistName.trim() || "智能混音"}」，${currentSession.songs.length} 首`
+    );
+  };
+
+  const status = (
+    <p role="status" aria-live="polite" className="shrink-0 py-2 text-soft empty:hidden">
+      {progress ?? measuring ?? statusMessage}
+    </p>
+  );
+  const renderRow = (song: Song, index: number) => {
+    const { bpm } = getSongFeel(song);
+    const why = index === 0 && song.id === currentSession?.seedSongId ? "第一首" : reasons[song.id];
+    return (
+      <SongRow
+        song={song}
+        menu={{
+          after: [
+            { label: "从这首放", run: () => playFrom(index) },
+            ...(sessionSongs.length > 1
+              ? [
+                  {
+                    label: "从这组拿掉",
+                    run: () => setMixSongs(sessionSongs.filter(({ id }) => id !== song.id)),
+                  },
+                ]
+              : []),
+          ],
+        }}
+        number={index + 1}
+        title={song.title}
+        note={[formatArtist(song.artist), why].filter(Boolean).join("，")}
+        cover={song.cover}
+        meta={bpm ? `${Math.round(bpm)} 拍` : undefined}
+        onClick={() => playFrom(index)}
+      />
     );
   };
 
   return (
-    <Surface level="content" className="border border-line p-5 text-fg">
-      <div className="mb-5 flex items-start justify-between gap-4 pr-10">
-        <div>
-          <h3 className="text-title font-semibold text-fg">智能混音</h3>
-          <p className="mt-0.5 text-body text-fg-secondary">
-            从一首种子曲目和三个简单控制创建播放队列。
-          </p>
-        </div>
-        <div className="shrink-0 rounded-control border border-line bg-surface-base px-2.5 py-1 text-caption text-fg-secondary">
-          {sessionSongs.length > 0 ? `${sessionSongs.length} 首曲目` : "无混音"}
-        </div>
-      </div>
-
-      <div
-        role="status"
-        aria-live="polite"
-        className="mb-4 rounded-control border border-line bg-surface-base px-3 py-2 text-body text-fg-secondary"
-      >
-        {statusMessage}
-      </div>
-
-      <div className="mb-5 grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
-        <label className="block">
-          <span className="mb-1 block text-caption text-fg-tertiary">种子曲目</span>
-          <select
-            value={seedSong?.id || ""}
-            onChange={(event) => setSelectedSeedId(event.target.value)}
-            className="h-9 w-full rounded-control border border-line bg-surface-base px-3 text-body text-fg outline-none transition-colors focus:border-emphasis/60"
-          >
-            {songs.length === 0 ? (
-              <option value="">请先导入歌曲</option>
-            ) : (
-              songs.slice(0, 80).map((song) => (
-                <option key={song.id} value={song.id}>
-                  {song.title} - {song.artist}
-                </option>
-              ))
-            )}
-          </select>
-        </label>
-        <Button
-          variant="primary"
-          size="md"
-          onClick={handleStart}
-          disabled={!canStart}
-          icon={<Sparkles className="h-4 w-4" />}
-          className="h-9 px-4"
-        >
-          Start mix
-        </Button>
-      </div>
-
-      <div className="grid gap-3 md:grid-cols-3">
-        <KnobSlider
-          label="能量"
-          value={knobs.energy}
-          min={0}
-          max={1}
-          step={0.05}
-          display={`${Math.round(knobs.energy * 100)}%`}
-          onChange={(value) => updateKnob("energy", value)}
+    <>
+      {isListShown ? (
+        <MixCurve
+          songs={sessionSongs}
+          levels={levels}
+          bpmOf={(song) => getSongFeel(song).bpm}
+          onMove={handleMove}
+          onPlay={playFrom}
         />
-        <KnobSlider
-          label="熟悉度"
-          value={knobs.familiarity}
-          min={0}
-          max={1}
-          step={0.05}
-          display={`${Math.round(knobs.familiarity * 100)}%`}
-          onChange={(value) => updateKnob("familiarity", value)}
-        />
-        <LengthStepper value={knobs.length} onChange={(value) => updateKnob("length", value)} />
-      </div>
-
-      <div className="mt-5 flex flex-wrap gap-2">
-        <Button
-          variant="secondary"
-          size="md"
-          onClick={handleRegenerate}
-          disabled={!currentSession}
-          icon={<RefreshCw className="h-4 w-4" />}
-        >
-          重新生成
-        </Button>
-        <Button
-          variant="secondary"
-          size="md"
-          onClick={handlePlay}
-          disabled={!currentSession}
-          icon={<Play className="h-4 w-4" />}
-        >
-          播放混音
-        </Button>
-      </div>
-
-      <div className="mt-4 grid gap-2 md:grid-cols-[1fr_auto] md:items-end">
-        <label className="block">
-          <span className="mb-1 block text-caption text-fg-tertiary">保存为播放列表</span>
-          <input
-            value={playlistName}
-            onChange={(event) => setPlaylistName(event.target.value)}
-            maxLength={80}
-            className="h-9 w-full rounded-control border border-line bg-surface-base px-3 text-body text-fg outline-none transition-colors placeholder:text-fg-tertiary focus:border-emphasis/60"
+      ) : (
+        <MixPreview seed={seedSong} energy={knobs.energy} />
+      )}
+      {sessionSongs.length > 0 && (
+        <div className="mt-4 shrink-0">
+          <TextTabs
+            label="智能混音"
+            value={tab}
+            options={[
+              ["list", `这一组 ${sessionSongs.length}`],
+              ["pick", "换个开头"],
+            ]}
+            onChange={setTab}
           />
-        </label>
-        <Button
-          variant="secondary"
-          size="md"
-          onClick={handleSave}
-          disabled={!currentSession}
-          icon={<Save className="h-4 w-4" />}
-          className="h-9"
-        >
-          保存播放列表
-        </Button>
-      </div>
-
-      <div className="mt-5 space-y-2">
-        {sessionSongs.length === 0 ? (
-          <EmptyMixState />
-        ) : (
-          sessionSongs
-            .slice(0, 6)
-            .map((song, index) => <TrackPreview key={song.id} song={song} index={index} />)
-        )}
-        {sessionSongs.length > 6 && (
-          <div className="text-center text-caption text-fg-tertiary">
-            +{sessionSongs.length - 6} 队列中还有更多曲目
-          </div>
-        )}
-      </div>
-    </Surface>
-  );
-}
-
-function KnobSlider({
-  label,
-  value,
-  min,
-  max,
-  step,
-  display,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  display: string;
-  onChange: (value: number) => void;
-}) {
-  return (
-    <label className="rounded-card border border-line bg-surface-base p-3">
-      <div className="mb-2 flex items-center justify-between gap-2 text-caption text-fg-secondary">
-        <span className="inline-flex items-center gap-1.5">
-          <SlidersHorizontal className="h-3.5 w-3.5 text-fg-tertiary" aria-hidden="true" />
-          {label}
-        </span>
-        <span className="tabular-nums text-fg">{display}</span>
-      </div>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
-        className="w-full accent-white"
-      />
-    </label>
-  );
-}
-
-function LengthStepper({ value, onChange }: { value: number; onChange: (value: number) => void }) {
-  const change = (delta: number) => onChange(Math.max(5, Math.min(50, value + delta)));
-  return (
-    <div className="rounded-card border border-line bg-surface-base p-3">
-      <div className="mb-2 flex items-center justify-between text-caption text-fg-secondary">
-        <span>长度</span>
-        <span className="tabular-nums text-fg">{value} 首曲目</span>
-      </div>
-      <div className="flex items-center gap-2">
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => change(-1)}
-          aria-label="减少混音长度"
-          className="h-8 w-8 px-0"
-        >
-          -
-        </Button>
-        <input
-          type="number"
-          min={5}
-          max={50}
-          value={value}
-          onChange={(event) => onChange(Math.max(5, Math.min(50, Number(event.target.value))))}
-          className="h-8 min-w-0 flex-1 rounded-control border border-line bg-surface-content px-2 text-center text-body tabular-nums text-fg outline-none focus:border-emphasis/60"
-        />
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => change(1)}
-          aria-label="增加混音长度"
-          className="h-8 w-8 px-0"
-        >
-          +
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function EmptyMixState() {
-  return (
-    <div className="rounded-card border border-dashed border-line bg-surface-base p-5 text-center">
-      <ListMusic className="mx-auto mb-2 h-5 w-5 text-fg-tertiary" aria-hidden="true" />
-      <p className="text-body text-fg-secondary">开始混音以预览前几首曲目。</p>
-    </div>
-  );
-}
-
-function TrackPreview({ song, index }: { song: Song; index: number }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.03 }}
-      className="flex items-center gap-3 rounded-control border border-line bg-surface-base px-3 py-2"
-    >
-      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-control border border-line bg-surface-content text-caption tabular-nums text-fg-secondary">
-        {index + 1}
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-body font-medium text-fg">{song.title}</div>
-        <div className="truncate text-caption text-fg-tertiary">{song.artist}</div>
-      </div>
-      {song.genre && (
-        <div className="shrink-0 rounded-control border border-line bg-surface-content px-2 py-0.5 text-caption text-fg-tertiary">
-          {song.genre}
         </div>
       )}
-    </motion.div>
+      {status}
+      {isListShown ? (
+        <>
+          <div className={`${sheetStyles.sub} ${mixStyles.shapes}`}>
+            <TextTabs
+              label="怎么走"
+              value={shape ?? ("" as MixShape)}
+              options={MIX_SHAPES}
+              onChange={handleShape}
+            />
+            {measuring ? (
+              <Word onClick={stop}>停下</Word>
+            ) : (
+              unmeasured.length > 0 && (
+                <Word onClick={() => void handleMeasure()}>
+                  量一下 {unmeasured.length} 首的节奏
+                </Word>
+              )
+            )}
+          </div>
+          <DragList
+            rows={sessionSongs}
+            rowHeight={ROW_HEIGHT}
+            keyOf={keyOf}
+            canReorder
+            onMove={handleMove}
+            sayMoved={sayMoved}
+            renderRow={renderRow}
+            renderLifted={(song) => (
+              <SongRow title={song.title} note={formatArtist(song.artist)} cover={song.cover} />
+            )}
+          />
+          <form
+            className={`${sheetStyles.foot} ${mixStyles.foot}`}
+            onSubmit={(event) => {
+              event.preventDefault();
+              handleSave();
+            }}
+          >
+            <button type="button" className={sheetStyles.solid} onClick={() => playFrom(0)}>
+              播放这一组
+            </button>
+            <Word onClick={handleRegenerate} disabled={!canStart}>
+              换一组
+            </Word>
+            <input
+              aria-label="歌单名字"
+              value={playlistName}
+              onChange={(event) => setPlaylistName(event.target.value)}
+              maxLength={80}
+              className={sheetStyles.field}
+            />
+            <button type="submit" className={sheetStyles.word}>
+              存成歌单
+            </button>
+          </form>
+        </>
+      ) : (
+        <section
+          aria-label="从一首歌排下去"
+          className={`${sheetStyles.body} custom-scrollbar mt-4 pb-8`}
+        >
+          <MixSeedPicker seed={seedSong} library={songs} onPick={setChosenSeed} />
+          <BarSlider
+            label="有劲"
+            value={knobs.energy}
+            max={1}
+            step={0.05}
+            display={`${Math.round(knobs.energy * 100)}%`}
+            onChange={(value) => updateKnob("energy", value)}
+          />
+          <BarSlider
+            label="熟悉"
+            value={knobs.familiarity}
+            max={1}
+            step={0.05}
+            display={`${Math.round(knobs.familiarity * 100)}%`}
+            onChange={(value) => updateKnob("familiarity", value)}
+          />
+          <BarSlider
+            label="几首"
+            value={knobs.length}
+            min={5}
+            max={50}
+            display={`${knobs.length} 首`}
+            onChange={(value) => updateKnob("length", value)}
+          />
+          <div className="mt-4 flex shrink-0 flex-wrap items-center gap-x-6 gap-y-3">
+            <button
+              type="button"
+              className={sheetStyles.solid}
+              onClick={handleStart}
+              disabled={!canStart}
+            >
+              {currentSession ? "重新排" : "排一组"}
+            </button>
+          </div>
+          {children}
+        </section>
+      )}
+    </>
   );
 }

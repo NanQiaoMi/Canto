@@ -1,0 +1,24 @@
+{
+  "id": "/",
+  "name": "Canto",
+  "short_name": "Canto",
+  "description": "放自己的歌，唱片跟着封面换颜色",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F5F1E8",
+  "theme_color": "#F5F1E8",
+  "categories": ["music"],
+  "launch_handler": { "client_mode": "focus-existing" },
+  "icons": [
+    { "src": "/icons/canto-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/canto-512.png", "sizes": "512x512", "type": "image/png" },
+    {
+      "src": "/icons/canto-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

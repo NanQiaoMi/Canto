@@ -1,647 +1,295 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Word } from "@/components/paper/SideSheet";
+import { useKnownCovers } from "@/hooks/useMissingCovers";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import {
+  PLAYLISTS_RESTORED,
+  putPlaylistBack,
+  putSongsBack,
+  restorePlaylists,
+} from "@/lib/library/playlistUndo";
+import {
+  LIBRARY_PLAYLIST_ID,
+  readSavedPlaylists,
+  withLibraryPlaylist,
+  writeSavedPlaylists,
+} from "@/lib/library/savedPlaylists";
+import { resyncPlaylist } from "@/store/actions/playlistImportActions";
+import { showUndo } from "@/store/actions/undoActions";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
-import { useAudioStore } from "@/store/audioStore";
 import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
-import { Playlist, Song } from "@/types/song";
-import {
-  Plus,
-  Play,
-  Download,
-  Trash2,
-  Search,
-  CheckSquare,
-  Square,
-  FileSpreadsheet,
-  FileCode,
-} from "lucide-react";
+import { useUserAccountStore } from "@/store/userAccountStore";
+import type { Playlist, Song } from "@/types/song";
+import { playlistCovers } from "../playlists/PlaylistCover";
+import { PlaylistDetail, type PlaylistKind } from "../playlists/PlaylistDetail";
+import { PlaylistStack, type StackedPlaylist } from "../playlists/PlaylistStack";
+import styles from "../playlists/Playlists.module.css";
+import { PlaylistImportSheet } from "./PlaylistImportSheet";
 
-const STORAGE_KEY = "vibe_custom_playlists_v1";
+const DOWNLOADS_ID = "offline-downloads-vault";
+/** 书脊的颜色只看前几首的封面 */
+const HEAD = 12;
+const SAY_MS = 4000;
+
+const kindOf = (id: string): PlaylistKind =>
+  id === LIBRARY_PLAYLIST_ID ? "library" : id === DOWNLOADS_ID ? "downloads" : "own";
 
 export const PlaylistHubTab: React.FC = () => {
   const librarySongs = usePlaylistStore(selectSongs);
-  const playSong = useAudioStore((state) => state.playSong);
-  const addBatchDownloads = useOfflineDownloadStore((state) => state.addBatchDownloads);
-  const isSongOffline = useOfflineDownloadStore((state) => state.isSongOffline);
+  const accountPlaylists = useUserAccountStore((state) => state.userPlaylists);
   const offlineRecords = useOfflineDownloadStore((state) => state.offlineRecords);
   const loadOfflineRecords = useOfflineDownloadStore((state) => state.loadOfflineRecords);
+  const isPhone = useMediaQuery("(max-width: 759px)");
+
+  const [playlists, setPlaylists] = useState<Playlist[]>(() =>
+    withLibraryPlaylist(readSavedPlaylists())
+  );
+  const [activeId, setActiveId] = useState<string>(playlists[0].id);
+  /** 手机上：正看着一张歌单的里面 */
+  const [isOpen, setOpen] = useState(false);
+  const [showImport, setShowImport] = useState(false);
+  const [isResyncing, setIsResyncing] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+
+  const pageRef = useRef<HTMLDivElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
+  /** 点进歌单前，这一摞滚到了哪里 */
+  const stackTop = useRef(0);
 
   useEffect(() => {
     loadOfflineRecords();
   }, [loadOfflineRecords]);
 
-  const offlineSongs = useMemo<Song[]>(() => {
-    return (offlineRecords || []).map((r) => ({
-      id: r.songId,
-      title: r.title || "离线曲目",
-      artist: r.artist || "未知歌手",
-      album: r.album || "离线母带",
-      duration: r.duration || 240,
-      cover: r.cover || "/default-cover.svg",
-      lyrics: r.lyrics,
-      translationLyrics: r.translationLyrics,
-      source: r.source || "offline",
-      audioUrl: `offline://${r.songId}`,
-      format: (r as { format?: string }).format || "mp3",
-    }));
-  }, [offlineRecords]);
-
-  const [playlists, setPlaylists] = useState<Playlist[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // Fallback
-    }
-    return [
-      {
-        id: "default-favorites",
-        title: "全部曲库 (默认)",
-        cover: "/default-cover.svg",
-        songs: librarySongs,
-        createdAt: Date.now(),
-      },
-    ];
-  });
-
-  const allPlaylists = useMemo<Playlist[]>(() => {
-    const list: Playlist[] = [...playlists];
-    if (offlineSongs.length > 0) {
-      const exists = list.some((p) => p.id === "offline-downloads-vault");
-      if (!exists) {
-        list.splice(1, 0, {
-          id: "offline-downloads-vault",
-          title: "离线下载曲库",
-          cover:
-            offlineSongs[0]?.cover && offlineSongs[0]?.cover !== "/default-cover.svg"
-              ? offlineSongs[0].cover
-              : "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&h=800&fit=crop",
-          songs: offlineSongs,
-          // 展示用的合成歌单，createdAt 只能取当前时刻；仅用于渲染，不落盘
-          // eslint-disable-next-line react-hooks/purity
-          createdAt: Date.now(),
-        });
-      }
-    }
-    return list;
-  }, [playlists, offlineSongs]);
-
-  const [activePlaylistId, setActivePlaylistId] = useState<string>(
-    playlists[0]?.id || "default-favorites"
-  );
-  const [newPlaylistName, setNewPlaylistName] = useState("");
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [selectedSongIds, setSelectedSongIds] = useState<Set<string>>(new Set());
-  const [searchQuery, setSearchQuery] = useState("");
-  const [actionFeedback, setActionFeedback] = useState<string | null>(null);
-
-  // 挂载时重新同步 localStorage 最新的歌单列表
+  // 导入、撤销都直接改存着的那份，听到后重读
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          // 挂载时从 localStorage 恢复歌单——同步外部存储本就是 effect 的职责
-          // eslint-disable-next-line react-hooks/set-state-in-effect
-          setPlaylists(parsed);
-          setActivePlaylistId((prev) =>
-            parsed.some((p: Playlist) => p.id === prev) ? prev : parsed[0].id
-          );
-        }
-      }
-    } catch {
-      // 单条歌单项处理失败不影响整页
-    }
+    const reload = () => setPlaylists(withLibraryPlaylist(readSavedPlaylists()));
+    window.addEventListener(PLAYLISTS_RESTORED, reload);
+    return () => window.removeEventListener(PLAYLISTS_RESTORED, reload);
   }, []);
 
-  // Sync library songs into default playlist if empty
   useEffect(() => {
-    if (
-      playlists.length === 1 &&
-      playlists[0].id === "default-favorites" &&
-      playlists[0].songs.length === 0 &&
-      librarySongs.length > 0
-    ) {
-      // 挂载时从 localStorage 恢复歌单——同步外部存储本就是 effect 的职责
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setPlaylists([
-        {
-          id: "default-favorites",
-          title: "全部曲库 (默认)",
-          cover: librarySongs[0]?.cover || "/default-cover.svg",
-          songs: librarySongs,
-          createdAt: Date.now(),
-        },
-      ]);
-    }
-  }, [librarySongs, playlists]);
+    if (!said) return;
+    const timer = setTimeout(() => setSaid(null), SAY_MS);
+    return () => clearTimeout(timer);
+  }, [said]);
 
-  // Persist playlists to localStorage
-  const savePlaylists = (newLists: Playlist[]) => {
-    const persistable = newLists.filter((p) => p.id !== "offline-downloads-vault");
-    setPlaylists(persistable);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(persistable));
-    } catch {
-      // Ignore
-    }
-  };
+  const offlineSongs = useMemo<Song[]>(
+    () =>
+      offlineRecords.map((record) => ({
+        id: record.songId,
+        title: record.title || "没有歌名",
+        artist: record.artist || "未知歌手",
+        album: record.album || "",
+        duration: record.duration || 0,
+        cover: record.cover || "/default-cover.svg",
+        lyrics: record.lyrics,
+        translationLyrics: record.translationLyrics,
+        source: record.source || "offline",
+        audioUrl: `offline://${record.songId}`,
+        format: (record as { format?: string }).format,
+      })),
+    [offlineRecords]
+  );
 
-  const createPlaylist = (name: string) => {
-    const newPl: Playlist = {
-      id: `pl-${Date.now()}`,
-      title: name,
+  // 「全部歌曲」和「下载好的歌」都是现取的，存着的那份只当入口
+  const allPlaylists = useMemo<Playlist[]>(() => {
+    const list = playlists.map((item) =>
+      item.id === LIBRARY_PLAYLIST_ID
+        ? { ...item, title: "全部歌曲", songs: librarySongs, cover: undefined }
+        : { ...item, title: item.title || "没起名的歌单", songs: item.songs ?? [] }
+    );
+    if (offlineSongs.length > 0) {
+      list.splice(1, 0, { id: DOWNLOADS_ID, title: "下载好的歌", songs: offlineSongs });
+    }
+    return list;
+  }, [playlists, offlineSongs, librarySongs]);
+
+  // 一次借齐所有歌单的封面，不用每张各翻一遍曲库
+  const heads = useMemo(
+    () => allPlaylists.flatMap(({ songs }) => songs.slice(0, HEAD)),
+    [allPlaylists]
+  );
+  const knownHeads = useKnownCovers(heads);
+  const stacked = useMemo<StackedPlaylist[]>(() => {
+    const items: StackedPlaylist[] = [];
+    let at = 0;
+    for (const { id, title, cover, songs } of allPlaylists) {
+      const size = Math.min(songs.length, HEAD);
+      const covers = playlistCovers({ cover, songs: knownHeads.slice(at, at + size) });
+      at += size;
+      items.push({ id, title, covers, count: songs.length });
+    }
+    return items;
+  }, [allPlaylists, knownHeads]);
+
+  const active = allPlaylists.find(({ id }) => id === activeId) ?? allPlaylists[0];
+
+  // 登录后在账号里发现、但还没导入的歌单
+  const waiting = accountPlaylists.filter(
+    (found) =>
+      !playlists.some(({ origin }) => origin?.platform === found.source && origin.id === found.id)
+  ).length;
+
+  const savePlaylists = useCallback((next: Playlist[]) => {
+    setPlaylists(next);
+    const saved = writeSavedPlaylists(
+      next.map((item) => (item.id === LIBRARY_PLAYLIST_ID ? { ...item, songs: [] } : item))
+    );
+    if (!saved) setSaid("浏览器里存不下了，这次的改动刷新后会丢，先删掉几张不用的歌单");
+    return saved;
+  }, []);
+
+  const scroller = () => pageRef.current?.closest("main");
+
+  const open = useCallback((id: string) => {
+    stackTop.current = scroller()?.scrollTop ?? 0;
+    setActiveId(id);
+    setOpen(true);
+  }, []);
+  const back = useCallback(() => setOpen(false), []);
+
+  // 手机上进去从头看，返回时回到原来那张
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (!isPhone || wasOpen.current === isOpen) return;
+    wasOpen.current = isOpen;
+    const main = scroller();
+    if (isOpen) {
+      if (main) main.scrollTop = 0;
+      backRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (main) main.scrollTop = stackTop.current;
+    pageRef.current
+      ?.querySelector<HTMLElement>('[data-playlist-id][aria-current="true"]')
+      ?.focus({ preventScroll: true });
+  }, [isOpen, isPhone]);
+
+  const isInside = isPhone && isOpen;
+  useEffect(() => {
+    if (!isInside || showImport) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      // 上面还开着歌曲菜单之类的，先让它关
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (document.querySelectorAll("[data-library-layer]").length > 1) return;
+      back();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isInside, showImport, back]);
+
+  const createPlaylist = (title: string) => {
+    const now = Date.now();
+    const created: Playlist = {
+      id: `pl-${now}`,
+      title,
       cover: "/default-cover.svg",
       songs: [],
-      createdAt: Date.now(),
+      createdAt: now,
     };
-    const next = [...playlists, newPl];
-    savePlaylists(next);
-    setActivePlaylistId(newPl.id);
+    if (savePlaylists([...playlists, created])) setSaid(`建好了「${title}」`);
+    open(created.id);
   };
 
   const deletePlaylist = (id: string) => {
-    if (id === "offline-downloads-vault" || id === "default-favorites") return;
-    const next = playlists.filter((p: Playlist) => p.id !== id);
-    savePlaylists(next);
-    if (activePlaylistId === id && next.length > 0) {
-      setActivePlaylistId(next[0].id);
+    const index = playlists.findIndex((item) => item.id === id);
+    const removed = playlists[index];
+    if (!removed || kindOf(id) !== "own") return;
+    savePlaylists(playlists.filter((item) => item.id !== id));
+    setOpen(false);
+    // 看紧挨着的那张，不跳回最上面
+    setActiveId((playlists[index + 1] ?? playlists[index - 1] ?? playlists[0]).id);
+    showUndo(`已删除歌单「${removed.title}」`, () => {
+      restorePlaylists((lists) => putPlaylistBack(lists, removed, index));
+      setActiveId(id);
+    });
+  };
+
+  const removeSong = useCallback(
+    (playlistId: string, songId: string) => {
+      const playlist = playlists.find((item) => item.id === playlistId);
+      if (!playlist || kindOf(playlistId) !== "own") return;
+      const removed = playlist.songs
+        .map((song, index) => ({ song, index }))
+        .filter(({ song }) => song.id === songId);
+      if (removed.length === 0) return;
+      savePlaylists(
+        playlists.map((item) =>
+          item.id === playlistId
+            ? { ...item, songs: item.songs.filter((song) => song.id !== songId) }
+            : item
+        )
+      );
+      showUndo(`已从「${playlist.title}」移出《${removed[0].song.title}》`, () => {
+        restorePlaylists((lists) => putSongsBack(lists, playlistId, removed));
+      });
+    },
+    [playlists, savePlaylists]
+  );
+
+  const changePlaylist = (id: string, change: Partial<Playlist>) => {
+    if (kindOf(id) !== "own") return;
+    savePlaylists(playlists.map((item) => (item.id === id ? { ...item, ...change } : item)));
+  };
+
+  const resync = async (origin: NonNullable<Playlist["origin"]>) => {
+    setIsResyncing(true);
+    try {
+      const { title, saved } = await resyncPlaylist(origin);
+      setSaid(`「${title}」更新好了，现在 ${saved} 首`);
+    } catch (error) {
+      setSaid(`没更新成：${error instanceof Error ? error.message : "网络不通"}`);
     }
-  };
-
-  const removeSongFromPlaylist = (playlistId: string, songId: string) => {
-    if (playlistId === "offline-downloads-vault") return;
-    const next = playlists.map((p: Playlist) => {
-      if (p.id !== playlistId) return p;
-      return {
-        ...p,
-        songs: p.songs.filter((s: Song) => s.id !== songId),
-      };
-    });
-    savePlaylists(next);
-  };
-
-  const activePlaylist =
-    allPlaylists.find((p: Playlist) => p.id === activePlaylistId) || allPlaylists[0];
-  const playlistSongs: Song[] = activePlaylist?.songs || [];
-
-  const filteredSongs = playlistSongs.filter((s: Song) => {
-    if (!searchQuery) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      (s.title && s.title.toLowerCase().includes(q)) ||
-      (s.artist && s.artist.toLowerCase().includes(q)) ||
-      (s.album && s.album.toLowerCase().includes(q))
-    );
-  });
-
-  const handleCreate = () => {
-    if (!newPlaylistName.trim()) return;
-    createPlaylist(newPlaylistName.trim());
-    setNewPlaylistName("");
-    setShowCreateModal(false);
-    setActionFeedback("已创建新歌单");
-    setTimeout(() => setActionFeedback(null), 2500);
-  };
-
-  const handleToggleSelectAll = () => {
-    if (selectedSongIds.size === filteredSongs.length) {
-      setSelectedSongIds(new Set());
-    } else {
-      setSelectedSongIds(new Set(filteredSongs.map((s: Song) => String(s.id))));
-    }
-  };
-
-  const handleToggleSelectSong = (id: string) => {
-    const next = new Set(selectedSongIds);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    setSelectedSongIds(next);
-  };
-
-  const handleBatchDownload = () => {
-    const targetSongs = filteredSongs.filter((s: Song) => selectedSongIds.has(String(s.id)));
-    if (targetSongs.length === 0) return;
-    addBatchDownloads(targetSongs);
-    setActionFeedback(`已将选中的 ${targetSongs.length} 首歌曲加入离线下载队列`);
-    setSelectedSongIds(new Set());
-    setTimeout(() => setActionFeedback(null), 3000);
-  };
-
-  // Export Playlist formats
-  const handleExportM3U = () => {
-    if (!activePlaylist) return;
-    let content = "#EXTM3U\n";
-    activePlaylist.songs.forEach((s: Song) => {
-      content += `#EXTINF:${Math.round(s.duration || 0)},${s.artist} - ${s.title}\n`;
-      content += `${s.audioUrl || ""}\n`;
-    });
-
-    const blob = new Blob([content], { type: "audio/x-mpegurl;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${activePlaylist.title || "playlist"}.m3u8`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    setActionFeedback("已导出 M3U8 播放列表文件");
-    setTimeout(() => setActionFeedback(null), 2500);
-  };
-
-  const handleExportCSV = () => {
-    if (!activePlaylist) return;
-    let csv = "序号,歌曲名,歌手,专辑,时长(秒),音源平台\n";
-    activePlaylist.songs.forEach((s: Song, i: number) => {
-      csv += `${i + 1},"${(s.title || "").replace(/"/g, '""')}","${(s.artist || "").replace(/"/g, '""')}","${(s.album || "").replace(/"/g, '""')}",${Math.round(s.duration || 0)},"${s.source || "online"}"\n`;
-    });
-
-    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${activePlaylist.title || "playlist"}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    setActionFeedback("已导出 CSV 歌单清单");
-    setTimeout(() => setActionFeedback(null), 2500);
+    setIsResyncing(false);
   };
 
   return (
-    <div className="space-y-6 animate-fade-in select-none">
-      {/* 顶部标题与新建歌单 */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h3 className="text-base font-bold text-white tracking-tight flex items-center gap-2">
-            歌单编排与管理中枢
-            <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded-full bg-white/[0.08] text-white/80 border border-white/[0.15]">
-              PLAYLIST HUB
-            </span>
-          </h3>
-          <p className="text-xs text-white/50 mt-0.5">
-            统一编排自建歌单、云端同步歌单与智能规则过滤，支持批量去重与多格式导出
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setShowCreateModal(true)}
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-white text-black font-semibold hover:bg-white/90 text-xs shadow-[0_2px_12px_rgba(255,255,255,0.25)] transition-all active:scale-95 cursor-pointer self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>新建自建歌单</span>
-        </button>
-      </div>
-
-      {actionFeedback && (
-        <div className="p-3 rounded-2xl bg-white/10 border border-white/20 text-xs text-white text-center font-medium backdrop-blur-xl animate-fade-in">
-          {actionFeedback}
-        </div>
+    <div ref={pageRef} data-open={isOpen || undefined} className={styles.page}>
+      {isInside && (
+        <>
+          {/* 按 Esc 先回到这一摞，不关曲库 */}
+          <span data-library-layer="" hidden />
+          <Word ref={backRef} onClick={back} className={styles.back}>
+            返回歌单
+          </Word>
+        </>
       )}
-
-      {/* 歌单管理主区域 (左侧歌单选择器 + 右侧歌单曲目明细) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* 左侧歌单列表 (4 栅格) */}
-        <div className="lg:col-span-4 p-4 rounded-3xl bg-white/[0.04] border border-white/[0.12] backdrop-blur-3xl shadow-[0_20px_50px_rgba(0,0,0,0.7)] space-y-2">
-          <div className="flex items-center justify-between px-2 mb-2">
-            <span className="text-xs font-bold text-white/70">
-              所有歌单 ({allPlaylists.length})
-            </span>
-          </div>
-
-          <div className="space-y-1.5 max-h-[500px] overflow-y-auto pr-1 custom-scrollbar">
-            {allPlaylists.map((pl: Playlist) => {
-              const isActive = pl.id === activePlaylistId;
-              const count = pl.songs ? pl.songs.length : 0;
-              const isOfflineVault = pl.id === "offline-downloads-vault";
-
-              return (
-                <div
-                  key={pl.id}
-                  onClick={() => {
-                    setActivePlaylistId(pl.id);
-                    setSelectedSongIds(new Set());
-                  }}
-                  className={`flex items-center justify-between p-2.5 rounded-2xl border transition-all cursor-pointer group ${
-                    isActive
-                      ? isOfflineVault
-                        ? "bg-cyan-500/20 border-cyan-400/50 text-white shadow-sm ring-1 ring-cyan-400/30"
-                        : "bg-white/15 border-white/30 text-white shadow-sm ring-1 ring-white/20"
-                      : isOfflineVault
-                        ? "bg-cyan-950/20 border-cyan-500/20 hover:bg-cyan-900/30 text-cyan-200"
-                        : "bg-white/[0.02] border-white/5 hover:bg-white/[0.06] text-white/70 hover:text-white"
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl overflow-hidden bg-white/10 border border-white/15 shrink-0">
-                      <img
-                        src={pl.cover || "/default-cover.svg"}
-                        alt={pl.title}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <p className="text-xs font-bold truncate leading-tight">
-                          {pl.title || "未命名歌单"}
-                        </p>
-                        {isOfflineVault && (
-                          <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-cyan-400/20 text-cyan-300 border border-cyan-400/40">
-                            母带
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[10px] text-white/40 truncate mt-0.5">
-                        {count} 首曲目 {isOfflineVault ? "· 本地沙盒" : ""}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    {pl.id !== "default-favorites" && pl.id !== "offline-downloads-vault" && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deletePlaylist(pl.id);
-                        }}
-                        className="p-1.5 rounded-lg hover:bg-rose-500/20 text-white/40 hover:text-rose-300 transition-colors"
-                        title="删除歌单"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* 右侧歌单曲目明细 (8 栅格) */}
-        <div className="lg:col-span-8 p-5 rounded-3xl bg-white/[0.04] border border-white/[0.12] backdrop-blur-3xl shadow-[0_20px_50px_rgba(0,0,0,0.7)] space-y-4">
-          {activePlaylist ? (
-            <>
-              {/* 歌单头部信息与快捷工具条 */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-14 h-14 rounded-2xl overflow-hidden bg-white/10 border border-white/20 shrink-0 shadow-lg">
-                    <img
-                      src={activePlaylist.cover || "/default-cover.svg"}
-                      alt={activePlaylist.title}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <h4 className="text-base font-bold text-white leading-tight truncate">
-                      {activePlaylist.title}
-                    </h4>
-                    <p className="text-xs text-white/45 truncate mt-1">
-                      共 {playlistSongs.length} 首歌曲 · 支持多选与全量离线缓存
-                    </p>
-                  </div>
-                </div>
-
-                {/* 歌单全局操作按钮 */}
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (playlistSongs.length > 0) playSong(playlistSongs[0]);
-                    }}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white text-black font-bold text-xs hover:bg-white/90 transition-all active:scale-95 cursor-pointer shadow-sm"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-black" />
-                    <span>播放全部</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (playlistSongs.length > 0) {
-                        addBatchDownloads(playlistSongs);
-                        setActionFeedback(`正在批量下载歌单（共 ${playlistSongs.length} 首）`);
-                        setTimeout(() => setActionFeedback(null), 3000);
-                      }
-                    }}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 text-xs font-semibold transition-all active:scale-95 cursor-pointer"
-                    title="整单批量离线下载"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>整单离线</span>
-                  </button>
-
-                  {/* 导出菜单 */}
-                  <button
-                    type="button"
-                    onClick={handleExportM3U}
-                    className="p-2 rounded-xl bg-white/10 hover:bg-white/15 text-white/80 transition-all cursor-pointer"
-                    title="导出 M3U8 播放列表"
-                  >
-                    <FileCode className="w-3.5 h-3.5" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleExportCSV}
-                    className="p-2 rounded-xl bg-white/10 hover:bg-white/15 text-white/80 transition-all cursor-pointer"
-                    title="导出 CSV 歌曲清单"
-                  >
-                    <FileSpreadsheet className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              {/* 搜索与多选工具条 */}
-              <div className="flex items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={handleToggleSelectAll}
-                  className="flex items-center gap-1.5 text-xs text-white/70 hover:text-white font-medium transition-colors cursor-pointer"
-                >
-                  {selectedSongIds.size === filteredSongs.length && filteredSongs.length > 0 ? (
-                    <CheckSquare className="w-4 h-4 text-purple-400" />
-                  ) : (
-                    <Square className="w-4 h-4 text-white/40" />
-                  )}
-                  <span>
-                    全选 ({selectedSongIds.size}/{filteredSongs.length})
-                  </span>
-                </button>
-
-                <div className="relative flex items-center">
-                  <Search className="w-3.5 h-3.5 text-white/40 absolute left-3" />
-                  <input
-                    type="text"
-                    placeholder="在歌单内快速过滤..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-48 sm:w-56 bg-white/10 border border-white/15 rounded-xl pl-8 pr-3 py-1 text-xs text-white placeholder-white/40 focus:outline-none focus:border-purple-400/50 shadow-[inset_0_1px_1px_rgba(0,0,0,0.3)] transition-all"
-                  />
-                </div>
-              </div>
-
-              {/* 曲目列表 */}
-              <div className="max-h-80 overflow-y-auto space-y-1.5 pr-2 custom-scrollbar">
-                {filteredSongs.length > 0 ? (
-                  filteredSongs.map((song: Song, idx: number) => {
-                    const isSelected = selectedSongIds.has(String(song.id));
-                    const isOffline = isSongOffline(song.id);
-
-                    return (
-                      <div
-                        key={song.id || idx}
-                        className={`flex items-center justify-between p-2.5 rounded-2xl border transition-all ${
-                          isSelected
-                            ? "bg-purple-500/15 border-purple-500/30"
-                            : "bg-white/[0.03] hover:bg-white/[0.06] border-white/5"
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleSelectSong(String(song.id))}
-                            className="cursor-pointer"
-                          >
-                            {isSelected ? (
-                              <CheckSquare className="w-4 h-4 text-purple-400" />
-                            ) : (
-                              <Square className="w-4 h-4 text-white/30" />
-                            )}
-                          </button>
-
-                          <div className="w-9 h-9 rounded-lg overflow-hidden bg-white/5 border border-white/10 shrink-0">
-                            <img
-                              src={song.cover || "/default-cover.svg"}
-                              alt={song.title}
-                              className="w-full h-full object-cover"
-                            />
-                          </div>
-
-                          <div className="min-w-0">
-                            <p className="text-xs font-semibold text-white truncate leading-tight flex items-center gap-1.5">
-                              {song.title}
-                              {isOffline && (
-                                <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 font-mono">
-                                  已离线
-                                </span>
-                              )}
-                            </p>
-                            <p className="text-[11px] text-white/45 truncate mt-0.5">
-                              {song.artist} · {song.album || "Unknown Album"}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => playSong(song)}
-                            className="p-1.5 rounded-xl hover:bg-white/10 text-white/60 hover:text-white transition-colors cursor-pointer"
-                            title="试听"
-                          >
-                            <Play className="w-3.5 h-3.5 fill-current" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => removeSongFromPlaylist(activePlaylist.id, song.id)}
-                            className="p-1.5 rounded-xl hover:bg-rose-500/20 text-white/30 hover:text-rose-300 transition-colors cursor-pointer"
-                            title="从歌单移除"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })
-                ) : (
-                  <div className="py-12 text-center text-white/40 text-xs">
-                    歌单内暂无曲目，可从「云端曲库」或「本地音乐」添加歌曲。
-                  </div>
-                )}
-              </div>
-
-              {/* 浮动批量操作 Dock (当选中曲目时出现) */}
-              {selectedSongIds.size > 0 && (
-                <div className="p-3 rounded-2xl bg-purple-950/80 border border-purple-500/30 backdrop-blur-2xl flex items-center justify-between gap-3 shadow-xl animate-fade-in">
-                  <span className="text-xs text-white font-medium">
-                    已选中 <strong className="text-purple-300">{selectedSongIds.size}</strong>{" "}
-                    首歌曲
-                  </span>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleBatchDownload}
-                      className="px-3 py-1.5 rounded-xl bg-cyan-500 text-black font-bold text-xs hover:bg-cyan-400 transition-all active:scale-95 cursor-pointer shadow-md"
-                    >
-                      批量离线下载
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSelectedSongIds(new Set())}
-                      className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-white/70 text-xs transition-all cursor-pointer"
-                    >
-                      取消选择
-                    </button>
-                  </div>
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="py-20 text-center text-white/40 text-xs">
-              请在左侧选择或新建一个歌单开始管理。
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* 新建歌单 Modal 弹窗 */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fade-in">
-          <div className="w-full max-w-sm p-6 rounded-3xl bg-[#12121a] border border-white/20 shadow-2xl space-y-4">
-            <h4 className="text-sm font-bold text-white tracking-tight flex items-center gap-2">
-              <Plus className="w-4 h-4 text-purple-400" />
-              创建新自建歌单
-            </h4>
-
-            <input
-              type="text"
-              placeholder="请输入歌单标题（如：夜间散步精选）..."
-              value={newPlaylistName}
-              onChange={(e) => setNewPlaylistName(e.target.value)}
-              className="w-full bg-white/10 border border-white/20 rounded-2xl px-4 py-2.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-purple-400"
-              autoFocus
-            />
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowCreateModal(false)}
-                className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white/70 text-xs transition-colors"
-              >
-                取消
-              </button>
-              <button
-                type="button"
-                onClick={handleCreate}
-                className="px-4 py-2 rounded-xl bg-purple-500 hover:bg-purple-400 text-white font-bold text-xs transition-all active:scale-95"
-              >
-                立即创建
-              </button>
-            </div>
-          </div>
-        </div>
+      {said && (
+        <p role="status" aria-live="polite" className={styles.say}>
+          {said}
+        </p>
       )}
+      <PlaylistStack
+        items={stacked}
+        activeId={active.id}
+        waiting={waiting}
+        onOpen={open}
+        onCreate={createPlaylist}
+        onImport={() => setShowImport(true)}
+      />
+      <PlaylistDetail
+        key={active.id}
+        playlist={active}
+        kind={kindOf(active.id)}
+        isResyncing={isResyncing}
+        onResync={(origin) => void resync(origin)}
+        onDelete={deletePlaylist}
+        onRemoveSong={removeSong}
+        onChange={changePlaylist}
+        onSay={setSaid}
+      />
+
+      <PlaylistImportSheet
+        isOpen={showImport}
+        onClose={() => setShowImport(false)}
+        saved={playlists}
+        onImported={setActiveId}
+      />
+      {/* 开着导入页时按 Esc 只关这一页 */}
+      {showImport && <span data-library-layer="" hidden />}
     </div>
   );
 };

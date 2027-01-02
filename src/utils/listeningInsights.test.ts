@@ -140,14 +140,14 @@ describe("listeningInsights", () => {
     });
   });
 
-  it("suggests整理高跳过率歌曲 when skip rate is high", () => {
+  it("suggests tidying skipped songs when skip rate is high", () => {
     const summary = summarizeListeningStats({
       ...baseStats,
       skippedSongsCount: 45,
       completedSongsCount: 40,
     });
 
-    expect(getListeningNextAction(summary)).toBe("整理高跳过率歌曲");
+    expect(getListeningNextAction(summary)).toBe("把常跳过的歌理一理");
   });
 
   it("suggests trying new artists when exploration is low", () => {
@@ -159,6 +159,6 @@ describe("listeningInsights", () => {
       completedSongsCount: 85,
     });
 
-    expect(getListeningNextAction(summary)).toBe("试试新歌手发现");
+    expect(getListeningNextAction(summary)).toBe("听几位新歌手");
   });
 });

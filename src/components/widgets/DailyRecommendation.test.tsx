@@ -23,6 +23,9 @@ const onlineSubSong: Song = {
   source: "netease",
 };
 
+const plainSong: Song = { ...recommendedSong, id: "plain", title: "Plain", artist: "Nobody" };
+const rejectedSong: Song = { ...plainSong, id: "rejected", title: "Rejected One" };
+
 vi.mock("framer-motion", () => ({
   AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   motion: {
@@ -32,19 +35,22 @@ vi.mock("framer-motion", () => ({
 
 vi.mock("@/hooks/useDailyRecommendation", () => ({
   useDailyRecommendation: () => ({
-    recommendation: [recommendedSong, onlineSubSong],
+    recommendation: [recommendedSong, onlineSubSong, plainSong, rejectedSong],
     isLoading: false,
     refreshRecommendation: vi.fn(),
-    hasRecommendation: true,
-    recommendationGroups: [],
+    failedCount: 2,
+    problems: ["酷狗 TOP500"],
+    switchMode: vi.fn(),
     recommendationMode: {
       id: "morning",
       title: "Morning focus",
       description: "Fresh picks for this part of the day.",
     },
-    onlineReasons: {
-      "online-wy-2": "同歌手补充 · M83",
-    },
+    reasons: new Map([
+      ["song-1", ["你放过 8 次，3 个月没听了", "你喜欢过这首"]],
+      ["online-wy-2", ["也是 M83 的歌"]],
+      ["plain", []],
+    ]),
   }),
 }));
 
@@ -64,23 +70,11 @@ vi.mock("@/store/queueStore", () => ({
     }),
 }));
 
-vi.mock("@/store/statsAchievementsStore", () => ({
-  useStatsAchievementsStore: (selector: (state: unknown) => unknown) =>
-    selector({
-      listeningStats: {
-        topArtists: [{ artist: "M83", playCount: 9 }],
-        genreDistribution: [{ genre: "Synthpop", count: 5 }],
-        topSongs: [{ song: recommendedSong, playCount: 4 }],
-      },
-    }),
-}));
-
 vi.mock("@/store/recommendationStore", () => ({
   useRecommendationStore: (selector: (state: unknown) => unknown) =>
     selector({
-      addNegativeFeedback: vi.fn(),
       playHistory: [],
-      recommendations: [],
+      negativeFeedback: [{ songId: "rejected", artist: "", createdAt: 1 }],
       onlineSupplementEnabled: true,
       setOnlineSupplementEnabled: vi.fn(),
     }),
@@ -94,14 +88,12 @@ describe("DailyRecommendation", () => {
       <DailyRecommendation isOpen={true} onClose={() => undefined} />
     );
 
-    expect(html).toContain("Daily Recommendations");
-    expect(html).toContain("Why this");
-    expect(html).toContain('aria-keyshortcuts="?"');
-    expect(html).toContain("Common artist");
-    expect(html).toContain("+24");
+    expect(html).toContain('aria-label="每日推荐"');
+    expect(html).toContain("为什么");
+    expect(html).toContain("你喜欢过这首");
   });
 
-  it("keeps the why-this region collapsed until the row is focused, hovered, or pinned", async () => {
+  it("keeps the why-this region collapsed until it is asked for", async () => {
     const { DailyRecommendation } = await import("./DailyRecommendation");
 
     const html = renderToStaticMarkup(
@@ -109,10 +101,7 @@ describe("DailyRecommendation", () => {
     );
 
     expect(html).toContain('aria-controls="recommendation-reasons-song-1"');
-    expect(html).toContain('id="recommendation-reasons-song-1"');
-    expect(html).toContain('aria-hidden="true"');
-    expect(html).toContain("max-h-0");
-    expect(html).toContain("group-hover:max-h-64");
+    expect(html).toContain('id="recommendation-reasons-song-1" hidden=""');
   });
 
   it("shows real batch composition instead of hard-coded calibration copy", async () => {
@@ -124,6 +113,8 @@ describe("DailyRecommendation", () => {
 
     expect(html).toContain('data-testid="recommendation-batch-composition"');
     expect(html).toContain("近期没听过");
+    expect(html).toContain("放不了的 2 首没有拿出来");
+    expect(html).toContain("这次没连上的有酷狗 TOP500");
     expect(html).not.toContain("Calibrated");
     expect(html).not.toContain("Anti-Monopoly");
     expect(html).not.toContain("声学能量");
@@ -136,15 +127,25 @@ describe("DailyRecommendation", () => {
       <DailyRecommendation isOpen={true} onClose={() => undefined} />
     );
 
-    expect(html).toContain("和你最近常听的相近");
+    expect(html).toContain("今日首推");
     expect(html).not.toContain("协同好歌推荐");
     expect(html).toContain('data-testid="recommendation-reason-song-1"');
-    expect(html).toContain("常听歌手");
+    expect(html).toContain("你放过 8 次，3 个月没听了");
     expect(html).toContain('data-testid="recommendation-reason-online-wy-2"');
-    expect(html).toContain("同歌手补充 · M83");
+    expect(html).toContain("也是 M83 的歌");
     expect(html).toContain('data-testid="recommendation-source-online-wy-2"');
-    expect(html).toContain("在线 · 网易云");
-    expect(html).toContain('aria-label="在线补充候选"');
+    expect(html).toContain("，来自网易云");
+    expect(html).toContain('aria-label="联网补充"');
     expect(html).toContain('aria-checked="true"');
+  });
+
+  it("查不到理由就不写，只有一条的不用再点开；说过不推的不出现", async () => {
+    const { DailyRecommendation } = await import("./DailyRecommendation");
+    const html = renderToStaticMarkup(<DailyRecommendation isOpen onClose={() => undefined} />);
+
+    expect(html).toContain("Plain");
+    expect(html).not.toContain('data-testid="recommendation-reason-plain"');
+    expect(html).not.toContain('id="recommendation-reasons-online-wy-2"');
+    expect(html).not.toContain("Rejected One");
   });
 });

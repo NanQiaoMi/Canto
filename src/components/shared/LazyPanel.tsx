@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, lazy, ComponentType } from "react";
+import { DrawnRing } from "@/components/paper/Waiting";
 import { PanelErrorBoundary } from "./PanelErrorBoundary";
 import { PanelKeepAlive, PanelLifecycleProvider, usePanelRetained } from "./panelLifecycle";
 
@@ -69,13 +70,12 @@ export function LazyPanel({
       <Suspense
         fallback={
           isOpen ? (
-            <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/40 backdrop-blur-sm">
-              <div className="flex flex-col items-center gap-4">
-                <div className="w-10 h-10 border-2 border-white/20 border-t-white/80 rounded-full animate-spin" />
-                <span className="text-white/40 text-xs uppercase tracking-widest font-bold">
-                  Loading...
-                </span>
-              </div>
+            <div
+              role="status"
+              className="late fixed bottom-24 left-1/2 z-[200] flex -translate-x-1/2 items-center gap-2.5 bg-sheet px-4 py-2 text-body font-bold text-ink shadow-float"
+            >
+              <DrawnRing />
+              正在打开
             </div>
           ) : null
         }

@@ -1,0 +1,151 @@
+/* 导入：一块封面色，左边说到哪儿了，右边唱片从套子里往外出，刻到哪里就是导到哪里 */
+.stage {
+  --row-line: rgb(var(--c-on-field));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 24px 48px;
+  align-items: center;
+  min-height: 270px;
+  padding: 34px 40px;
+  color: rgb(var(--c-on-field));
+  background: rgb(var(--c-field));
+}
+.stage :focus-visible {
+  outline-color: rgb(var(--c-on-field));
+}
+.stage .words > button:not(.solid):hover {
+  color: inherit;
+}
+.about {
+  min-width: 0;
+}
+.big {
+  max-width: 14em;
+  font-size: clamp(30px, 3.6vw, 52px);
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.line {
+  max-width: 36em;
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+  margin-top: 22px;
+}
+.solid {
+  padding: 12px 26px;
+  font-size: 18px;
+  font-weight: 700;
+  color: rgb(var(--c-field));
+  background: rgb(var(--c-on-field));
+}
+.record {
+  position: relative;
+  width: 320px;
+  height: 200px;
+}
+.record > svg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 200px;
+}
+.sleeve {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 200px;
+  height: 200px;
+  overflow: hidden;
+  background: rgb(var(--c-field));
+  outline: 2px solid rgb(var(--c-on-field));
+}
+.error {
+  margin-top: 16px;
+  padding: 10px 0 10px 14px;
+  overflow-wrap: anywhere;
+  border-left: 4px solid rgb(var(--c-danger));
+}
+.result {
+  margin-top: 28px;
+}
+.result h2,
+.result summary {
+  font-size: 22px;
+  font-weight: 900;
+}
+.result summary {
+  width: fit-content;
+  min-height: 44px;
+  padding-block: 8px;
+  cursor: pointer;
+}
+.notes {
+  margin-top: 8px;
+}
+.notes li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px 24px;
+  padding: 12px 0;
+  border-top: 1px solid rgb(var(--c-ink) / 0.16);
+  overflow-wrap: anywhere;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 48px;
+}
+.notes span {
+  color: rgb(var(--c-soft));
+}
+.listHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: baseline;
+  margin: 44px 0 12px;
+}
+.listHead h2 {
+  flex: 1;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+  .record {
+    width: 224px;
+    height: 140px;
+  }
+  .record > svg,
+  .sleeve {
+    width: 140px;
+    height: 140px;
+  }
+}
+@media (max-width: 759px) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px;
+  }
+  .record {
+    grid-row: 1;
+    width: 192px;
+    height: 120px;
+  }
+  .record > svg,
+  .sleeve {
+    width: 120px;
+    height: 120px;
+  }
+  .notes li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,528 +1,309 @@
 "use client";
 
-import React, { useEffect, useRef, useCallback, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { usePlayerStore } from "@/store/playerStore";
-import { usePlaybackClock } from "@/hooks/usePlaybackClock";
+import React, { useEffect, useRef, useState } from "react";
+import { formatArtist } from "@/lib/library/artistName";
+import { EngravedDisc } from "@/components/paper/EngravedDisc";
+import { PaperLyrics } from "@/components/paper/PaperLyrics";
+import { PaperProgress, PaperTime } from "@/components/paper/PaperProgress";
+import { Transport } from "@/components/paper/PlayBar";
 import { useBilingualLyricParser } from "@/hooks/useBilingualLyricParser";
+import { useGroove } from "@/hooks/useGroove";
+import { useIdleHide } from "@/hooks/useIdleHide";
+import { usePlaybackClock } from "@/hooks/usePlaybackClock";
+import { useShownSong } from "@/hooks/useShownSong";
+import { useViewportSize } from "@/hooks/useViewportSize";
+import { isScrubbing } from "@/lib/disc/scrub";
+import { computeFullscreenLyricSize } from "@/lib/lyrics/lyricLayout";
+import {
+  POSTER_LINES_MAX,
+  linesForPoster,
+  posterLines,
+  textOfPicked,
+} from "@/lib/lyrics/pickedLines";
+import { isAnyPanelOpen } from "@/store/actions/shellActions";
+import { toast } from "@/store/actions/uiActions";
 import { useLyricSettingsStore } from "@/store/lyricSettingsStore";
-import { useAlbumTheme } from "@/hooks/useAlbumTheme";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { surfaceClassName } from "@/components/ui/base";
-
-import { Settings, ChevronDown, Music2, X } from "lucide-react";
+import { usePanelStore } from "@/store/panelStore";
+import { GrooveRings } from "./GrooveRings";
 import { LyricSettingsPanel } from "./LyricSettingsPanel";
+import styles from "./FullscreenLyrics.module.css";
 
-interface FullscreenLyricsProps {
-  isOpen: boolean;
-  onClose: () => void;
-  lyrics?: string;
-  translationLyrics?: string;
-  transliterationLyrics?: string;
-}
-
-const DEFAULT_TRANSLATION_COLOR = "rgba(255,255,255,0.9)";
-const DEFAULT_INACTIVE_COLOR = "rgba(255,255,255,0.7)";
+/** 点了一句之后的短时间内，第二下多半是双击，不当成退出 */
 const CLICK_DELAY = 300;
+const HINT_MS = 3000;
+/** 够宽才放得下右边的唱片，歌词用剩下的宽度 */
+const RECORD_MIN_WIDTH = 1100;
+const LYRIC_SHARE = 0.74;
 
-export const FullscreenLyrics: React.FC<FullscreenLyricsProps> = ({
-  isOpen,
-  onClose,
-  lyrics: originalLyrics,
-  translationLyrics,
-  transliterationLyrics,
-}) => {
-  const currentTime = usePlaybackClock((state) => state.currentTime);
-  const currentSong = usePlayerStore((state) => state.currentSong);
-  const duration = usePlaybackClock((state) => state.duration);
-
-  const { themeColors } = useAlbumTheme(currentSong?.cover);
-  const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
-
+/** 全屏歌词：整屏一种封面颜色，左边墨色大字，右边切进来这首歌的唱片。 */
+export function FullscreenLyrics({ onClose }: { onClose: () => void }) {
+  const song = useShownSong();
+  const isPlaying = usePlaybackClock((state) => state.isPlaying);
+  const viewport = useViewportSize();
+  const hasRecord =
+    song !== null && viewport.width >= RECORD_MIN_WIDTH && viewport.width > viewport.height;
+  const lyricSize = useLyricSettingsStore((state) => state.fontSize);
   const showTranslation = useLyricSettingsStore((state) => state.showTranslation);
-  const showTransliteration = useLyricSettingsStore((state) => state.showTransliteration);
-  const fontSize = useLyricSettingsStore((state) => state.fontSize);
-  const fontFamily = useLyricSettingsStore((state) => state.fontFamily);
-  const fontWeight = useLyricSettingsStore((state) => state.fontWeight);
-  const alignment = useLyricSettingsStore((state) => state.alignment);
-  const currentLineColor = useLyricSettingsStore((state) => state.currentLineColor);
-  const inactiveLineColor = useLyricSettingsStore((state) => state.inactiveLineColor);
-  const translationColor = useLyricSettingsStore((state) => state.translationColor);
-  const textShadow = useLyricSettingsStore((state) => state.textShadow);
-  const textShadowColor = useLyricSettingsStore((state) => state.textShadowColor);
-  const textShadowBlur = useLyricSettingsStore((state) => state.textShadowBlur);
-  const textStroke = useLyricSettingsStore((state) => state.textStroke);
-  const textStrokeColor = useLyricSettingsStore((state) => state.textStrokeColor);
-  const textStrokeWidth = useLyricSettingsStore((state) => state.textStrokeWidth);
+  const setShowTranslation = useLyricSettingsStore((state) => state.setShowTranslation);
 
-  const originalContent = originalLyrics || currentSong?.lyrics || "";
-  const translationContent = translationLyrics || currentSong?.translationLyrics || "";
-  const transliterationContent = transliterationLyrics || currentSong?.transliterationLyrics || "";
+  const openPanel = usePanelStore((state) => state.openPanel);
 
-  const { lyrics, getCurrentLyricIndex, hasLyrics } = useBilingualLyricParser(
-    originalContent,
-    translationContent,
-    transliterationContent
+  const { lyrics, hasLyrics, hasTranslation } = useBilingualLyricParser(
+    song?.lyrics ?? "",
+    song?.translationLyrics ?? "",
+    song?.transliterationLyrics ?? ""
   );
 
-  const containerRef = useRef<HTMLDivElement>(null);
-  const lyricsContainerRef = useRef<HTMLDivElement>(null);
-  const currentIndex = getCurrentLyricIndex(currentTime);
+  // 没有歌词但本机有声音的歌，画一圈一圈的响度；网上的歌多半没有音频，先不占着位置等
+  const bareSong = song && !hasLyrics ? song : null;
+  const groove = useGroove(bareSong?.id ?? null);
+  const hasRings =
+    bareSong !== null && (groove ? typeof groove !== "string" : bareSong.source === "local");
+
   const [showSettings, setShowSettings] = useState(false);
   const [showHint, setShowHint] = useState(true);
-
-  const lastClickTimeRef = useRef<number>(0);
-
-  // 隐藏退出提示
-  useEffect(() => {
-    if (isOpen) {
-      const timer = setTimeout(() => {
-        setShowHint(false);
-      }, 3000);
-      return () => clearTimeout(timer);
-    }
-  }, [isOpen]);
-
-  // ESC 键退出全屏
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isOpen) {
-        onClose();
-      }
-    };
-
-    if (isOpen) {
-      window.addEventListener("keydown", handleKeyDown);
-      return () => {
-        window.removeEventListener("keydown", handleKeyDown);
-      };
-    }
-  }, [isOpen, onClose]);
-
-  // 处理歌词区域点击 - 退出全屏
-  const handleLyricsClick = useCallback(
-    (e: React.MouseEvent) => {
-      if ((e.target as HTMLElement).closest("[data-settings-button], [data-close-button]")) {
-        return;
-      }
-
-      const now = Date.now();
-      if (now - lastClickTimeRef.current < CLICK_DELAY) {
-        return;
-      }
-
-      lastClickTimeRef.current = now;
-      onClose();
-    },
-    [onClose]
+  // 记着是哪首歌的：换了歌，选到一半的自然作废
+  const [picking, setPicking] = useState<{ songId: string; lines: ReadonlySet<number> } | null>(
+    null
   );
+  const picked = picking && picking.songId === song?.id ? picking.lines : null;
+  const isPicking = picked !== null;
+  const stopPicking = () => setPicking(null);
+  const controlsHidden = useIdleHide(!isPlaying || showSettings || isPicking);
+  // 触屏上控件隐藏时，点空白处先叫出控件，不直接退出
+  const tapOnlyWakes = useRef(false);
+  const lastJumpAt = useRef(-Infinity);
 
-  // 字体映射
-  const fontFamilyClass = React.useMemo(() => {
-    switch (fontFamily) {
-      case "serif":
-        return "font-serif";
-      case "cursive":
-        return "font-mono";
-      default:
-        return "font-sans";
-    }
-  }, [fontFamily]);
-
-  // 对齐映射
-  const alignmentClass = React.useMemo(() => {
-    switch (alignment) {
-      case "left":
-        return "items-start text-left";
-      case "right":
-        return "items-end text-right";
-      default:
-        return "items-center text-center";
-    }
-  }, [alignment]);
-
-  const lyricRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const [offsetY, setOffsetY] = useState(0);
-
-  // 初始化 refs 数组
   useEffect(() => {
-    lyricRefs.current = lyricRefs.current.slice(0, lyrics.merged.length);
-  }, [lyrics.merged]);
-
-  const [containerHeight, setContainerHeight] = useState(0);
-
-  // 监听容器大小变化
-  useEffect(() => {
-    if (!lyricsContainerRef.current) return;
-
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        setContainerHeight(entry.contentRect.height);
-      }
-    });
-
-    observer.observe(lyricsContainerRef.current);
-    return () => observer.disconnect();
+    const timer = setTimeout(() => setShowHint(false), HINT_MS);
+    return () => clearTimeout(timer);
   }, []);
 
-  const isInstrumentalOrShort = React.useMemo(() => {
-    return hasLyrics && lyrics.merged.length <= 3;
-  }, [hasLyrics, lyrics.merged.length]);
-
-  // 计算偏移量以居中当前歌词
+  // Esc 每次只退一层：先收设置，再停下选句，再退出全屏歌词。捕获阶段截断，免得又被全局快捷键拿去返回首页
   useEffect(() => {
-    if (isInstrumentalOrShort) {
-      // 纯音乐/超短曲时把歌词偏移归零（跟随外部派生值）
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setOffsetY(0);
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing) return;
+      if (isScrubbing()) return;
+      if (showSettings) setShowSettings(false);
+      else if (isAnyPanelOpen()) return;
+      else if (isPicking) setPicking(null);
+      else onClose();
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => window.removeEventListener("keydown", handleKeyDown, true);
+  }, [onClose, showSettings, isPicking]);
+
+  const togglePicked = (index: number) => {
+    setPicking((now) => {
+      if (!now) return now;
+      const lines = new Set(now.lines);
+      if (!lines.delete(index)) lines.add(index);
+      return { ...now, lines };
+    });
+  };
+  const copyPicked = async () => {
+    if (!picked) return;
+    try {
+      await navigator.clipboard.writeText(textOfPicked(lyrics.merged, picked, showTranslation));
+      toast.success(`复制了 ${picked.size} 句`);
+      stopPicking();
+    } catch {
+      toast.error("没复制成，再试一次");
+    }
+  };
+  const makePoster = () => {
+    if (!song || !picked) return;
+    const lines = linesForPoster(lyrics.merged, picked);
+    if (lines.length > POSTER_LINES_MAX) {
+      toast.info(`海报最多放 ${POSTER_LINES_MAX} 句，先放下几句`);
       return;
     }
+    posterLines.set({ songId: song.id, lines });
+    stopPicking();
+    openPanel("share");
+  };
 
-    if (currentIndex >= 0 && lyricRefs.current[currentIndex] && containerHeight > 0) {
-      const element = lyricRefs.current[currentIndex];
-      const elementTop = element!.offsetTop;
-      const elementHeight = element!.offsetHeight;
-
-      const targetY = containerHeight / 2 - elementTop - elementHeight / 2;
-      setOffsetY(targetY);
-    } else if (currentIndex === -1 || containerHeight === 0) {
-      setOffsetY(0);
+  const handleLyricsClick = (event: React.MouseEvent) => {
+    const target = event.target as Element;
+    // 选到一半点空了，不能整个退出去
+    if (isPicking) return;
+    if (target.closest("[data-lyric-line]")) {
+      lastJumpAt.current = event.timeStamp;
+      return;
     }
-  }, [currentIndex, lyrics.merged, containerHeight, isInstrumentalOrShort]);
-
-  // 滚动过渡配置
-  const scrollTransition = React.useMemo(
-    () =>
-      prefersReducedMotion
-        ? { duration: 0.15 }
-        : {
-            type: "spring" as const,
-            stiffness: 80,
-            damping: 25,
-            mass: 1,
-            restDelta: 0.01,
-          },
-    [prefersReducedMotion]
-  );
-
-  const floatingButtonClass = `${surfaceClassName("float")} rounded-full p-3 text-fg-secondary hover:text-fg hover:bg-white/15 hover:border-white/25 hover:shadow-glow transition-all duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60`;
-
-  const hasCustomInactiveColor =
-    Boolean(inactiveLineColor) && inactiveLineColor !== DEFAULT_INACTIVE_COLOR;
-  const hasCustomTranslationColor =
-    Boolean(translationColor) && translationColor !== DEFAULT_TRANSLATION_COLOR;
-
-  const progressPercent = Math.min(100, Math.max(0, (currentTime / (duration || 1)) * 100));
-
-  if (!isOpen) return null;
+    if (target.closest("button") || tapOnlyWakes.current) return;
+    if (event.timeStamp - lastJumpAt.current < CLICK_DELAY) return;
+    onClose();
+  };
 
   return (
-    <div className="fullscreen-lyrics-root">
-      <motion.div
-        ref={containerRef}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.3 }}
-        className="fixed inset-0 z-50 overflow-hidden bg-surface-base"
+    <>
+      <div
+        data-testid="fullscreen-lyrics"
+        data-idle={controlsHidden || undefined}
+        data-fly="field"
+        data-fly-top
+        className={`paper ${styles.screen}`}
+        onPointerDownCapture={(event) => {
+          tapOnlyWakes.current = controlsHidden && event.pointerType !== "mouse";
+        }}
       >
-        {/* 背景层 - 专辑封面模糊与主题色渐变（歌词背景允许渐变） */}
-        <div className="absolute inset-0">
-          {currentSong?.cover && (
-            <div
-              style={{
-                backgroundImage: `url(${currentSong.cover})`,
-                backgroundSize: "cover",
-                backgroundPosition: "center",
-                filter: "blur(100px) brightness(0.25) saturate(1.2)",
-                position: "absolute",
-                inset: "-10%",
-              }}
-            />
-          )}
-
-          <div
-            className="absolute inset-0 opacity-60"
-            style={{
-              background: `linear-gradient(
-                135deg, 
-                ${themeColors.primary} 0%, 
-                ${themeColors.secondary} 50%, 
-                ${themeColors.accent} 100%
-              )`,
-            }}
-          />
-
-          <div className="absolute inset-0 bg-black/25" />
-
-          {/* 丝绒暗角遮罩 - 保证明暗封面下白色歌词均清晰易读 */}
-          <div
-            data-backdrop-vignette
-            className="absolute inset-0 pointer-events-none"
-            style={{
-              background:
-                "radial-gradient(ellipse at center, rgba(11,11,12,0.08) 0%, rgba(11,11,12,0.52) 100%)",
-            }}
-          />
-        </div>
-
-        {/* 左上角：歌词设置按钮 */}
-        <button
-          type="button"
-          data-settings-button
-          aria-label="歌词设置"
-          onClick={() => setShowSettings(true)}
-          className={`absolute top-8 left-8 z-30 ${floatingButtonClass}`}
-        >
-          <Settings className="w-5 h-5" />
-        </button>
-
-        {/* 右上角：退出全屏歌词按钮 */}
-        <button
-          type="button"
-          data-close-button
-          aria-label="退出全屏歌词"
-          onClick={onClose}
-          className={`absolute top-8 right-8 z-30 ${floatingButtonClass}`}
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        {/* 歌词显示区域 */}
-        <div
-          ref={lyricsContainerRef}
-          onClick={handleLyricsClick}
-          className="relative h-full w-full overflow-hidden px-8 cursor-pointer z-10"
-          style={{
-            maskImage: isInstrumentalOrShort
-              ? "none"
-              : "linear-gradient(to bottom, transparent 0%, black 20%, black 80%, transparent 100%)",
-            WebkitMaskImage: isInstrumentalOrShort
-              ? "none"
-              : "linear-gradient(to bottom, transparent 0%, black 20%, black 80%, transparent 100%)",
-          }}
-        >
-          {!hasLyrics ? (
-            <div
-              className={`h-full flex flex-col justify-center items-center ${alignmentClass} space-y-4`}
-            >
-              <div className="w-16 h-16 rounded-float bg-surface-float backdrop-blur-glass border border-line-strong shadow-float flex items-center justify-center mb-2 text-fg">
-                <Music2 className="w-8 h-8" />
-              </div>
-              <p className={`${fontFamilyClass} text-fg text-display font-bold tracking-tight`}>
-                暂无歌词
-              </p>
-              <p className={`${fontFamilyClass} text-fg-secondary text-subhead font-medium`}>
-                点击任意位置退出
-              </p>
+        <div className={styles.inked} data-record={hasRecord || undefined}>
+          {hasRecord && (
+            <div data-fly="disc" className={styles.record} onClick={handleLyricsClick}>
+              <EngravedDisc song={song} stage full className={styles.disc} />
             </div>
-          ) : isInstrumentalOrShort ? (
-            /* 纯音乐 / 短歌词居中展示 */
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.3, ease: "easeOut" }}
-              className="w-full h-full flex flex-col justify-center items-center text-center px-4"
-            >
-              <div
-                data-instrumental-icon
-                className="w-16 h-16 rounded-float bg-surface-float backdrop-blur-glass border border-line-strong shadow-float flex items-center justify-center mb-8 text-fg"
-              >
-                <Music2 className="w-8 h-8" />
-              </div>
-
-              <div className="space-y-5 max-w-xl">
-                {lyrics.merged.map((lyric, idx) => {
-                  const isCurrent = idx === currentIndex || (currentIndex === -1 && idx === 0);
-                  return (
-                    <div key={`${lyric.time}-${idx}`} className="flex flex-col items-center">
-                      <p
-                        className={`${fontFamilyClass} tracking-tight transition-colors duration-300 ${
-                          isCurrent ? "text-fg" : "text-fg-tertiary"
-                        }`}
-                        style={{
-                          fontSize: isCurrent
-                            ? `${Math.max(32, fontSize + 16)}px`
-                            : `${Math.max(18, fontSize + 2)}px`,
-                          lineHeight: 1.3,
-                          fontWeight: isCurrent ? Math.max(700, fontWeight) : 500,
-                          color: isCurrent ? currentLineColor || undefined : undefined,
-                          textShadow: isCurrent
-                            ? textShadow
-                              ? `0 2px 16px rgba(0,0,0,0.75), 0 0 ${textShadowBlur}px ${textShadowColor || "rgba(255,255,255,0.3)"}`
-                              : "0 2px 16px rgba(0,0,0,0.75), 0 0 32px rgba(255,255,255,0.26)"
-                            : "0 1px 8px rgba(0,0,0,0.45)",
-                        }}
-                      >
-                        {lyric.original}
-                      </p>
-
-                      {isCurrent && (
-                        <motion.div
-                          layoutId="fullscreenInstrumentalUnderline"
-                          data-instrumental-underline
-                          className="mt-4 h-0.5 rounded-full bg-gradient-to-r from-transparent via-white/90 to-transparent shadow-glow"
-                          style={{ width: "48%" }}
-                        />
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </motion.div>
-          ) : (
-            <motion.div
-              animate={{ y: offsetY }}
-              transition={scrollTransition}
-              className={`absolute top-0 left-0 right-0 flex flex-col ${alignmentClass} space-y-10 max-w-5xl mx-auto w-full`}
-              style={{
-                paddingTop: containerHeight / 2,
-                paddingBottom: containerHeight / 2,
-                willChange: "transform",
-              }}
-            >
-              {lyrics.merged.map((lyric, idx) => {
-                const isCurrent = idx === currentIndex;
-                const distance = Math.abs(idx - currentIndex);
-                const isNear = distance <= 3;
-                const targetOpacity = isCurrent
-                  ? 1
-                  : isNear
-                    ? Math.max(0.35, 0.65 - distance * 0.12)
-                    : 0.2;
-                const targetFilter =
-                  prefersReducedMotion || isCurrent
-                    ? "blur(0px)"
-                    : isNear
-                      ? `blur(${Math.min(distance * 0.45, 1.8)}px)`
-                      : "blur(2.8px)";
-
-                return (
-                  <motion.div
-                    key={`${lyric.time}-${idx}`}
-                    data-lyric-line
-                    data-active={isCurrent ? "true" : "false"}
-                    data-blur={targetFilter}
-                    ref={(el) => {
-                      lyricRefs.current[idx] = el;
-                    }}
-                    initial={false}
-                    animate={{
-                      scale: isCurrent ? (prefersReducedMotion ? 1 : 1.04) : 1,
-                      opacity: targetOpacity,
-                      filter: targetFilter,
-                    }}
-                    transition={
-                      prefersReducedMotion ? { duration: 0.15 } : { duration: 0.4, ease: "easeOut" }
-                    }
-                    className={`flex flex-col ${alignmentClass}`}
-                  >
-                    {/* 原文 */}
-                    <p
-                      className={`${fontFamilyClass} leading-snug tracking-tight text-fg`}
-                      style={{
-                        fontSize: isCurrent
-                          ? `${Math.max(28, fontSize + 14)}px`
-                          : `${Math.max(18, fontSize + 2)}px`,
-                        lineHeight: 1.3,
-                        fontWeight: isCurrent
-                          ? Math.max(700, fontWeight)
-                          : Math.max(500, fontWeight - 100),
-                        color: isCurrent
-                          ? currentLineColor || undefined
-                          : hasCustomInactiveColor
-                            ? inactiveLineColor
-                            : undefined,
-                        textShadow: isCurrent
-                          ? textShadow
-                            ? `0 2px 14px rgba(0,0,0,0.72), 0 0 ${textShadowBlur}px ${textShadowColor || "rgba(255,255,255,0.28)"}`
-                            : "0 2px 14px rgba(0,0,0,0.72), 0 0 28px rgba(255,255,255,0.22)"
-                          : "0 1px 6px rgba(0,0,0,0.45)",
-                        WebkitTextStroke:
-                          isCurrent && textStroke
-                            ? `${textStrokeWidth}px ${textStrokeColor}`
-                            : "none",
-                      }}
-                    >
-                      {lyric.original}
-                    </p>
-
-                    {/* 翻译 */}
-                    {showTranslation && lyric.translation && (
-                      <p
-                        className={`${fontFamilyClass} mt-4 font-medium text-fg-secondary`}
-                        style={{
-                          fontSize: isCurrent
-                            ? `${Math.max(18, fontSize + 2)}px`
-                            : `${Math.max(15, fontSize - 2)}px`,
-                          lineHeight: 1.4,
-                          color:
-                            isCurrent && hasCustomTranslationColor ? translationColor : undefined,
-                        }}
-                      >
-                        {lyric.translation}
-                      </p>
-                    )}
-
-                    {/* 音译 */}
-                    {showTransliteration && lyric.transliteration && (
-                      <p
-                        className={`${fontFamilyClass} mt-2 italic font-light text-fg-secondary`}
-                        style={{
-                          fontSize: isCurrent
-                            ? `${Math.max(16, fontSize)}px`
-                            : `${Math.max(13, fontSize - 4)}px`,
-                          lineHeight: 1.4,
-                        }}
-                      >
-                        {lyric.transliteration}
-                      </p>
-                    )}
-                  </motion.div>
-                );
-              })}
-            </motion.div>
           )}
-        </div>
-
-        {/* 底部歌曲信息 */}
-        <div className="absolute bottom-8 left-0 right-0 text-center pointer-events-none">
-          <h3 className="text-fg text-subhead font-medium mb-1">
-            {currentSong?.title || "未选择歌曲"}
-          </h3>
-          <p className="text-fg-secondary text-body">{currentSong?.artist || ""}</p>
-        </div>
-
-        {/* 点击提示 */}
-        <AnimatePresence>
-          {showHint && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.25 }}
-              className="absolute bottom-24 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 pointer-events-none"
-            >
-              <ChevronDown className="w-5 h-5 text-fg-tertiary" />
-              <p className="text-fg-tertiary text-caption">点击歌词区域退出全屏</p>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* 进度指示器 */}
-        <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/10">
           <div
-            data-progress-fill
-            className="h-full bg-fg/75 shadow-glow transition-[width] duration-150"
-            style={{
-              width: `${progressPercent}%`,
-            }}
-          />
-        </div>
-      </motion.div>
+            data-testid="fullscreen-lyrics-area"
+            data-fly="lyrics"
+            data-rings={hasRings || undefined}
+            className={styles.lyrics}
+            onClick={handleLyricsClick}
+          >
+            {hasRings ? (
+              <GrooveRings
+                key={bareSong.id}
+                songId={bareSong.id}
+                groove={typeof groove === "string" ? null : groove}
+                ignoresTap={() => tapOnlyWakes.current}
+              />
+            ) : (
+              <PaperLyrics
+                key={song?.id}
+                song={song}
+                fontSize={computeFullscreenLyricSize(
+                  viewport.width * (hasRecord ? LYRIC_SHARE : 1),
+                  viewport.height,
+                  lyricSize
+                )}
+                emptyHint="点空白处退出"
+                picking={picked ? { picked, onToggle: togglePicked } : undefined}
+              />
+            )}
+          </div>
 
-      {/* 设置面板 */}
+          <div
+            data-keep-visible
+            data-fly="lyrics-head"
+            className={`${styles.head} ${styles.controls}`}
+          >
+            {picked ? (
+              <>
+                <div className={styles.words}>
+                  <button
+                    type="button"
+                    disabled={picked.size === 0}
+                    onClick={() => void copyPicked()}
+                    className="word-line"
+                  >
+                    {picked.size > 0 ? `复制 ${picked.size} 句` : "复制"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={picked.size === 0}
+                    onClick={makePoster}
+                    className="word-line"
+                  >
+                    做成海报
+                  </button>
+                </div>
+                {picked.size === 0 && <p>点一句选上，再点一次放下</p>}
+                <button type="button" onClick={stopPicking} className="word-line">
+                  取消
+                </button>
+              </>
+            ) : (
+              <>
+                <div className={styles.words}>
+                  {hasRings ? (
+                    <>
+                      <span>
+                        <span className={styles.wide}>这首歌</span>还没有歌词
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => openPanel("lyricsSearch")}
+                        className="word-line"
+                      >
+                        搜索歌词
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openPanel("lyricsImport")}
+                        className="word-line"
+                      >
+                        手动导入
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowSettings(true)}
+                      className="word-line"
+                    >
+                      歌词设置
+                    </button>
+                  )}
+                  {song && hasLyrics && (
+                    <button
+                      type="button"
+                      onClick={() => setPicking({ songId: song.id, lines: new Set() })}
+                      className="word-line"
+                    >
+                      选几句
+                    </button>
+                  )}
+                </div>
+                {/* 只有一句“还没有歌词”时，那里已经写着怎么退出 */}
+                {showHint && hasLyrics && <p>点歌词跳转，点空白处退出</p>}
+                {showHint && hasRings && groove && <p>点线跳转，点空白处退出</p>}
+                <button
+                  type="button"
+                  aria-label="退出全屏歌词"
+                  onClick={onClose}
+                  className="word-line"
+                >
+                  退出
+                </button>
+              </>
+            )}
+          </div>
+
+          <div
+            data-keep-visible
+            data-fly="lyrics-foot"
+            className={`${styles.foot} ${styles.controls}`}
+          >
+            <PaperProgress />
+            <div className={styles.row}>
+              <p className={styles.song}>
+                <b>{song?.title ?? "未选择歌曲"}</b>
+                <span>{song && formatArtist(song.artist)}</span>
+              </p>
+              <Transport />
+              <div className={styles.end}>
+                <PaperTime className={styles.time} />
+                {hasTranslation && (
+                  <button
+                    type="button"
+                    aria-label="显示译文"
+                    aria-pressed={showTranslation}
+                    title={showTranslation ? "隐藏译文" : "显示译文"}
+                    onClick={() => setShowTranslation(!showTranslation)}
+                  >
+                    译
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <LyricSettingsPanel isOpen={showSettings} onClose={() => setShowSettings(false)} />
-    </div>
+    </>
   );
-};
+}

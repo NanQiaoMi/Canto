@@ -18,8 +18,13 @@ export function canUseWorker(scope: typeof globalThis = globalThis): boolean {
   }
 }
 
+/**
+ * `create` must contain the literal `new Worker(new URL("./x.worker.ts", import.meta.url))`.
+ * Bundlers only compile a worker when they see that exact expression; passing a bare URL
+ * around ships the raw .ts file, which browsers refuse to run (scripts/check-worker-bundles.mjs).
+ */
 export function createAudioWorker(
-  scriptUrl: URL | string,
+  create: () => Worker,
   scope: typeof globalThis = globalThis
 ): Worker | null {
   if (!canUseWorker(scope)) {
@@ -27,8 +32,7 @@ export function createAudioWorker(
   }
 
   try {
-    const WorkerConstructor = (scope as unknown as { Worker: typeof Worker }).Worker;
-    return new WorkerConstructor(scriptUrl, { type: "module" });
+    return create();
   } catch {
     return null;
   }

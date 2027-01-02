@@ -1,17 +1,17 @@
 "use client";
 
-import { useCallback, useRef, useEffect, useState, memo, useMemo } from "react";
+import { useCallback, useRef, useEffect, useState, useMemo } from "react";
 import type { CSSProperties } from "react";
 import dynamic from "next/dynamic";
 import { motion, AnimatePresence } from "framer-motion";
 
 import { useThemeStore } from "@/store/themeStore";
 import { useUiShellStore } from "@/store/uiShellStore";
+import { useShownView } from "@/hooks/useShownView";
 import { usePlayerStore } from "@/store/playerStore";
 import { useAudioStore } from "@/store/audioStore";
 import { getVisualizationSnapshot } from "@/store/actions/visualizationActions";
 import { getPlaybackClockSnapshot } from "@/lib/playback/playbackClock";
-import { usePlaybackClock } from "@/hooks/usePlaybackClock";
 import {
   useVisualizationStore,
   VisualizationEffect,
@@ -22,13 +22,13 @@ import { useAudioPlayer } from "@/hooks/useAudioPlayer";
 import { featureFlags } from "@/lib/perf/featureFlags";
 import { cancelRaf, requestRaf } from "@/lib/perf/rafScheduler";
 import {
+  createFrameGate,
   visualRuntime,
   type VisualFrameHandle,
   type VisualQualityProfile,
 } from "@/runtime/visualRuntime";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
 import { analyserHub } from "@/lib/audio/AnalyserHub";
-import { X, Maximize2, Minimize2, Settings, Video } from "lucide-react";
 const RecordingPanel = dynamic(
   () => import("@/components/features-v7/RecordingPanel").then((m) => m.RecordingPanel),
   { ssr: false }
@@ -39,43 +39,15 @@ const VisualizationSettingsPanel = dynamic(
 );
 // 进度条订阅 currentTime / duration / bufferedRanges，单独加载成子树：
 // 播放中的时间刷新只重渲染这一小块，不再牵动画布与整块控制层。
-const VisualizationProgressContainer = dynamic(
-  () => import("./VisualizationProgressContainer").then((m) => m.VisualizationProgressContainer),
-  { ssr: false }
-);
-
+import { effectBeside } from "@/lib/visualization/effects";
+import { followFinger } from "@/lib/touch/followFinger";
+import { isAnyPanelOpen } from "@/store/actions/shellActions";
+import { StageControls } from "./StageControls";
 import * as Effects from "./effects";
+import { ease, stepsFor } from "./effects/pace";
 import { resolveEffectPlugin } from "./effectPlugins";
 import { resizeParticlePool, type EffectParticle } from "./particlePool";
 import type { EffectFrame, EffectPlugin } from "@/runtime/effectPlugin";
-
-const PlayIcon = memo(() => (
-  <svg className="w-7 h-7 ml-1" fill="currentColor" viewBox="0 0 24 24">
-    <path d="M8 5v14l11-7z" />
-  </svg>
-));
-PlayIcon.displayName = "PlayIcon";
-
-const PauseIcon = memo(() => (
-  <svg className="w-7 h-7" fill="currentColor" viewBox="0 0 24 24">
-    <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z" />
-  </svg>
-));
-PauseIcon.displayName = "PauseIcon";
-
-const PrevIcon = memo(() => (
-  <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
-    <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
-  </svg>
-));
-PrevIcon.displayName = "PrevIcon";
-
-const NextIcon = memo(() => (
-  <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
-    <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
-  </svg>
-));
-NextIcon.displayName = "NextIcon";
 
 // 画布按设备像素比渲染，消除高分屏上文字与粒子的模糊；上限 2 是为了不让 4K 屏的
 // 填充面积成倍增长（与 Shelf3DView、V8 渲染引擎的上限一致）
@@ -85,26 +57,17 @@ const MAX_RENDER_DPR = 2;
 // 避免两个效果之间直接硬切
 const EFFECT_SWITCH_FADE_MS = 450;
 
-const EFFECTS_LIST: { id: VisualizationEffect; name: string }[] = [
-  { id: "cinematicLyricDrift", name: "温光浮字" },
-  { id: "orientalLandscape", name: "青绿千里" },
-  { id: "cinematicOrientalInk", name: "千里江山" },
-  { id: "cinematicSilkAurora", name: "流金丝绸" },
-  { id: "spatialMesh", name: "流光幻境" },
-  { id: "cyberpunkParticles", name: "粒子网" },
-  { id: "organicFluid", name: "生命流体" },
-  { id: "auroraWave", name: "极光幻影" },
-  { id: "spectrumRing", name: "频谱奇点" },
-  { id: "nebulaField", name: "星海漫游" },
-  { id: "vinylGroove", name: "唱片纹" },
-  { id: "cyberMatrix", name: "赛博矩阵" },
-  { id: "prismPulse", name: "棱镜脉冲" },
-  { id: "gravitationalField", name: "重力场 (隐藏)" },
+/** 划过这么远，或者甩得够快，就换一种画面 */
+const SWIPE_PX = 60;
+const SWIPE_SPEED = 0.5;
+
+/** 封面单独叠在画布上面的几种 */
+const COVER_EFFECTS: readonly VisualizationEffect[] = [
+  "spatialMesh",
+  "organicFluid",
+  "vinylGroove",
 ];
 
-// 画布滤镜/合成层样式只取决于当前效果与该效果的参数，和播放进度无关。
-// 提到模块级纯函数后可以直接单测，再用 useMemo 锁住引用：时间/缓冲以 4Hz 刷新时，
-// canvas 的 style prop 不会每次都换一个新对象。
 export function makeCanvasStyle(
   currentEffect: VisualizationEffect,
   effectSettings: EffectSettings
@@ -167,27 +130,25 @@ export function VisualizationView() {
   // currentTime、duration、bufferedRanges 属于 4Hz 级高频刷新，已下沉到
   // VisualizationProgressContainer；它们若留在这里，一次 timeupdate 就会重渲染
   // 画布、14 个效果按钮与页眉页脚。
-  const currentView = useUiShellStore((state) => state.currentView);
+  // 纸面收成圆时这里先保持全黑，收完才开始画，不和切换抢显卡
+  const { view: shownView, isArriving = false } = useShownView();
+  const currentView = isArriving ? null : shownView;
   const setCurrentView = useUiShellStore((state) => state.setCurrentView);
   const isTransitioning = useUiShellStore((state) => state.isTransitioning);
   const themeColors = useThemeStore((state) => state.themeColors);
   const isFullscreen = useUiShellStore((state) => state.fullscreenSurface === "panel");
   const toggleFullscreen = useUiShellStore((state) => state.toggleFullscreen);
   const currentSong = usePlayerStore((state) => state.currentSong);
-  const isPlaying = usePlaybackClock((state) => state.isPlaying);
-  const prevSong = useAudioStore((state) => state.prevSong);
-  const nextSong = useAudioStore((state) => state.nextSong);
   const currentEffect = useVisualizationStore((state) => state.currentEffect);
   const setCurrentEffect = useVisualizationStore((state) => state.setCurrentEffect);
   const effectSettings = useVisualizationStore((state) => state.effectSettings);
   const setAudioCurrentTime = useAudioStore((state) => state.setCurrentTime);
   const setAudioDuration = useAudioStore((state) => state.setDuration);
-  const togglePlaybackIntent = useAudioStore((state) => state.togglePlaybackIntent);
   const reportProToolsUsage = useStatsAchievementsStore((state) => state.reportProToolsUsage);
-  const { seek, audioRef } = useAudioPlayer();
+  const { audioRef } = useAudioPlayer();
   const [showSettings, setShowSettings] = useState(false);
   const [showRecording, setShowRecording] = useState(false);
-  const [mouseIdle, setMouseIdle] = useState(false);
+  const [frameSize, setFrameSize] = useState("");
 
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -202,7 +163,6 @@ export function VisualizationView() {
   const spectrumStarsRef = useRef<unknown[]>([]);
   const matrixDropsRef = useRef<number[]>([]);
   const timeRef = useRef<number>(0);
-  const smoothDataRef = useRef<Float32Array>(new Float32Array(128));
   const smoothBassRef = useRef(0);
   const smoothMidRef = useRef(0);
   const smoothTrebleRef = useRef(0);
@@ -225,61 +185,54 @@ export function VisualizationView() {
   const effectRefsRef = useRef<EffectFrame["refs"] | null>(null);
   const effectFrameRef = useRef<EffectFrame | null>(null);
 
-  // Mouse idle detection for Zen Mode
-  // 它切换的是本视图的页眉/页脚，因此只在可视化视图内监听即可：
-  // 否则在其他界面上每次移动鼠标都会触发一次 state 变化，并在隐藏的视图里反复挂载/卸载这两块子树
-  useEffect(() => {
-    if (currentView !== "visualization") return;
-
-    let timeout: NodeJS.Timeout;
-    const handleMouseMove = () => {
-      setMouseIdle(false);
-      clearTimeout(timeout);
-      timeout = setTimeout(() => setMouseIdle(true), 3000);
-    };
-    window.addEventListener("mousemove", handleMouseMove);
-    timeout = setTimeout(() => setMouseIdle(true), 3000);
-    return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      clearTimeout(timeout);
-    };
-  }, [currentView]);
-
   // S6-8a：原生全屏状态由 uiShellStore 的唯一 fullscreenchange 监听维护，
   // 这里不再重复监听/写入（旧实现同时写 uiShellStore 与 useVisualizationStore 两份）。
 
-  // Fallback to valid effect if current effect was removed
+  const pickEffect = useCallback(
+    (effect: VisualizationEffect) => {
+      setCurrentEffect(effect);
+      reportProToolsUsage("visualizer_config");
+    },
+    [reportProToolsUsage, setCurrentEffect]
+  );
+  const openRecording = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (canvas) setFrameSize(`${canvas.width} × ${canvas.height}`);
+    setShowRecording(true);
+  }, []);
+  const closeStage = useCallback(() => setCurrentView("player"), [setCurrentView]);
+
+  // Esc 回播放页；开着纸时先收纸，由那张纸自己处理。
+  // 捕获阶段截住，否则全局快捷键会在同一下里再从播放页退回首页
+  const hasSheet = showSettings || showRecording;
   useEffect(() => {
-    const validIds = EFFECTS_LIST.map((e) => e.id);
-    if (!validIds.includes(currentEffect)) {
-      setCurrentEffect("cinematicOrientalInk");
-    }
-  }, [currentEffect, setCurrentEffect]);
-
-  const handleToggleFullscreen = useCallback(() => {
-    toggleFullscreen();
-  }, [toggleFullscreen]);
-
-  const handleDoubleClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    handleToggleFullscreen();
-  };
-
-  // Keyboard shortcut for F key (Fullscreen)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (
-        currentView === "visualization" &&
-        e.key.toLowerCase() === "f" &&
-        !showSettings &&
-        !showRecording
-      ) {
-        handleToggleFullscreen();
-      }
+    if (currentView !== "visualization" || hasSheet) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing || isAnyPanelOpen()) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      closeStage();
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [currentView, handleToggleFullscreen, showRecording, showSettings]);
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => window.removeEventListener("keydown", handleKeyDown, true);
+  }, [currentView, hasSheet, closeStage]);
+
+  // 手指在画面上横着划，换前后一种
+  useEffect(() => {
+    const stage = containerRef.current;
+    if (currentView !== "visualization" || !stage) return;
+    return followFinger(stage, {
+      way: (target) =>
+        target.closest("[data-stage-controls] :is(button, input, [role=radiogroup]), [role=dialog]")
+          ? null
+          : "sideways",
+      onMove: () => undefined,
+      onEnd: (offset, speed) => {
+        if (Math.abs(offset) < SWIPE_PX && Math.abs(speed) < SWIPE_SPEED) return;
+        pickEffect(effectBeside(getVisualizationSnapshot().currentEffect, offset < 0 ? 1 : -1));
+      },
+    });
+  }, [currentView, pickEffect]);
 
   useEffect(() => {
     if (currentView !== "visualization") return;
@@ -502,13 +455,6 @@ export function VisualizationView() {
         if (albumArtRef.current) {
           albumArtRef.current.style.transform = `scale(${albumScale})`;
         }
-
-        // Smooth data for visualization
-        const smooth = smoothDataRef.current;
-        const len = Math.min(data.length, smooth.length);
-        for (let i = 0; i < len; i++) {
-          smooth[i] = smooth[i] * 0.7 + (data[i] / 255) * 0.3;
-        }
       }
 
       // Smooth Hue Transitions
@@ -522,9 +468,10 @@ export function VisualizationView() {
         return (curr + diff * factor + 360) % 360;
       };
 
-      active.primary = lerpHueInternal(active.primary, target.primary, 0.05);
-      active.secondary = lerpHueInternal(active.secondary, target.secondary, 0.05);
-      active.accent = lerpHueInternal(active.accent, target.accent, 0.05);
+      const hueEase = ease(0.05, stepsFor(currentEff, dt));
+      active.primary = lerpHueInternal(active.primary, target.primary, hueEase);
+      active.secondary = lerpHueInternal(active.secondary, target.secondary, hueEase);
+      active.accent = lerpHueInternal(active.accent, target.accent, hueEase);
 
       // 不再要求频谱缓冲必须存在：没有音频时用零值频谱继续绘制待机画面，
       // 否则整块绘制被跳过、画布保持空白，看起来像出错
@@ -558,6 +505,7 @@ export function VisualizationView() {
         effectFrame.dpr = dpr;
         effectFrame.quality = visualRuntime.getQuality();
         effectFrame.dt = dt;
+        effectFrame.steps = stepsFor(currentEff, dt);
         const effectCtx = effectFrame;
 
         // --- SAFETY RESET: Ensure each effect starts with a clean slate ---
@@ -661,7 +609,10 @@ export function VisualizationView() {
       : null;
 
     if (featureFlags.visualRuntime) {
-      subscription = visualRuntime.subscribe("visualization", draw);
+      const isDue = createFrameGate(() => visualRuntime.frameCap);
+      subscription = visualRuntime.subscribe("visualization", (time) => {
+        if (isDue(time)) draw(time);
+      });
     } else {
       const legacyLoop = (timestamp: number) => {
         draw(timestamp);
@@ -734,26 +685,21 @@ export function VisualizationView() {
   // 都要整块重建（画布、1000 个粒子、14 个特效初始化），同时还叠着一个作用在全屏画布上的
   // 缩放动画——两者并发就是"切一下卡一下"的来源。改成与 HomeView / PlayerView 一致的常驻
   // 交叉淡入后，三个主视图的切换手感才统一。
-  const isVisible = currentView === "visualization";
-
-  const handleTogglePlay = () => {
-    if (currentSong) {
-      togglePlaybackIntent();
-    }
-  };
+  const isVisible = shownView === "visualization";
 
   const canvasStyle = useVisualizationCanvasStyle(currentEffect, effectSettings);
 
-  const effectsList = EFFECTS_LIST;
+  const hasCover = COVER_EFFECTS.includes(currentEffect);
 
   return (
     <motion.div
       ref={containerRef}
-      onDoubleClick={handleDoubleClick}
-      className="absolute inset-0 bg-black overflow-hidden font-sans cursor-pointer"
+      data-stage-on={isVisible ? "" : undefined}
+      className="stage-dark absolute inset-0 bg-black overflow-hidden font-sans"
       initial={false}
       animate={{ opacity: isVisible ? 1 : 0 }}
-      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      // 进出都由收圆的动画过渡，自己不再慢慢变淡
+      transition={{ duration: 0 }}
       style={{
         pointerEvents: isVisible ? "auto" : "none",
         // 隐藏时不参与绘制：常驻画布不应有任何渲染开销
@@ -763,195 +709,74 @@ export function VisualizationView() {
     >
       <canvas
         ref={canvasRef}
+        onDoubleClick={() => void toggleFullscreen()}
         className="absolute inset-0 w-full h-full transition-[filter,transform,opacity] duration-1000 ease-out"
-        style={canvasStyle}
+        style={isArriving ? { ...canvasStyle, opacity: 0, transition: "none" } : canvasStyle}
       />
 
       {/* Album Art floating in center */}
       <AnimatePresence>
-        {(currentEffect === "spatialMesh" ||
-          currentEffect === "organicFluid" ||
-          currentEffect === "vinylGroove") &&
-          currentSong?.cover && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.8, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.8, y: -20 }}
-              transition={{ type: "spring", stiffness: 150, damping: 25 }}
-              className="absolute inset-0 flex items-center justify-center pointer-events-none"
+        {hasCover && currentSong?.cover && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.8, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.8, y: -20 }}
+            transition={{ type: "spring", stiffness: 150, damping: 25 }}
+            className="absolute inset-0 flex items-center justify-center pointer-events-none"
+          >
+            <div
+              ref={albumArtRef}
+              className={`relative overflow-hidden ${
+                currentEffect === "vinylGroove"
+                  ? "w-48 h-48 md:w-72 md:h-72 rounded-full"
+                  : "w-[240px] h-[240px] md:w-[360px] md:h-[360px] shadow-stage"
+              }`}
+              style={{
+                willChange: "transform",
+                transition: "transform 0.15s cubic-bezier(0.22, 1, 0.36, 1)",
+              }}
             >
-              <div
-                ref={albumArtRef}
-                className={`relative overflow-hidden ${
-                  currentEffect === "vinylGroove"
-                    ? "w-48 h-48 md:w-72 md:h-72 rounded-full shadow-[0_0_80px_rgba(0,0,0,0.9)]"
-                    : "w-[240px] h-[240px] md:w-[360px] md:h-[360px] rounded-[32px] shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
-                } border border-white/10`}
-                style={{
-                  willChange: "transform",
-                  transition: "transform 0.15s cubic-bezier(0.22, 1, 0.36, 1)",
-                }}
-              >
-                {/* Dynamic glow behind the cover */}
-                <CoverImage
-                  src={currentSong.cover}
-                  alt="cover"
-                  fill
-                  size="hero"
-                  priority
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 border border-white/20 rounded-[inherit] pointer-events-none mix-blend-overlay" />
-
-                {/* Overlay reflection */}
-                <div className="absolute inset-0 bg-gradient-to-tr from-white/10 to-transparent pointer-events-none" />
-              </div>
-            </motion.div>
-          )}
+              <CoverImage
+                src={currentSong.cover}
+                alt="cover"
+                fill
+                size="hero"
+                priority
+                className="w-full h-full object-cover"
+              />
+            </div>
+          </motion.div>
+        )}
       </AnimatePresence>
 
-      <div className="absolute inset-0 flex flex-col pointer-events-none z-20">
-        {/* Header */}
-        <AnimatePresence>
-          {!mouseIdle && (
-            <motion.header
-              initial={{ opacity: 0, y: -20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              className="flex items-center justify-between p-6 md:px-10 md:py-8 z-10 pointer-events-auto"
-            >
-              <button
-                onClick={() => setCurrentView("player")}
-                className="w-12 h-12 rounded-full bg-black/20 backdrop-blur-xl border border-white/10 flex items-center justify-center hover:bg-white/10 hover:scale-105 transition-all duration-300 shrink-0"
-              >
-                <X className="w-5 h-5 text-white/90" />
-              </button>
-
-              <div className="flex items-center gap-1.5 p-1 rounded-full bg-black/35 backdrop-blur-2xl border border-white/[0.12] overflow-x-auto max-w-[70vw] scrollbar-hide shadow-[0_8px_32px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.1)]">
-                {effectsList.map((effect) => (
-                  <button
-                    key={effect.id}
-                    onClick={() => {
-                      setCurrentEffect(effect.id);
-                      reportProToolsUsage("visualizer_config");
-                    }}
-                    className={`px-4 py-1.5 rounded-full text-[11px] font-bold tracking-widest transition-all duration-300 whitespace-nowrap shrink-0 uppercase ${
-                      currentEffect === effect.id
-                        ? "bg-gradient-to-r from-amber-50/95 via-white to-amber-100/95 text-black shadow-[0_0_18px_rgba(255,225,160,0.4)] scale-105"
-                        : "text-white/60 hover:text-white hover:bg-white/[0.08]"
-                    }`}
-                  >
-                    {effect.name}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => setShowSettings(!showSettings)}
-                  className="w-12 h-12 rounded-full bg-black/30 backdrop-blur-xl border border-white/[0.12] flex items-center justify-center hover:bg-white/[0.12] hover:scale-105 transition-all duration-300 shadow-sm"
-                >
-                  <Settings className="w-5 h-5 text-white/90" />
-                </button>
-
-                <button
-                  onClick={() => setShowRecording(!showRecording)}
-                  className="w-12 h-12 rounded-full bg-black/30 backdrop-blur-xl border border-white/[0.12] flex items-center justify-center hover:bg-white/[0.12] hover:scale-105 transition-all duration-300 shadow-sm"
-                >
-                  <Video className="w-5 h-5 text-white/90" />
-                </button>
-
-                <button
-                  onClick={handleToggleFullscreen}
-                  title={isFullscreen ? "退出全屏 (F)" : "进入全屏 (F)"}
-                  className="w-12 h-12 rounded-full bg-black/30 backdrop-blur-xl border border-white/[0.12] flex items-center justify-center hover:bg-white/[0.12] hover:scale-105 transition-all duration-300 shadow-sm"
-                >
-                  {isFullscreen ? (
-                    <Minimize2 className="w-5 h-5 text-white/90" />
-                  ) : (
-                    <Maximize2 className="w-5 h-5 text-white/90" />
-                  )}
-                </button>
-              </div>
-            </motion.header>
-          )}
-        </AnimatePresence>
-
-        <div className="flex-1" />
-
-        {/* Footer Controls - Premium Glassmorphism */}
-        <AnimatePresence>
-          {!mouseIdle && (
-            <motion.footer
-              initial={{ opacity: 0, y: 40 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 40 }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="absolute bottom-8 left-1/2 -translate-x-1/2 w-[90%] max-w-4xl z-10 pointer-events-auto"
-            >
-              <div className="relative overflow-hidden rounded-[32px] bg-[#0a0c14]/65 backdrop-blur-[60px] border border-white/[0.14] shadow-[0_24px_80px_rgba(0,0,0,0.75),inset_0_1px_1px_rgba(255,230,180,0.18)] p-8 md:p-10">
-                {/* Subtle highlight gradient matching silk warmth */}
-                <div className="absolute inset-0 bg-gradient-to-tr from-amber-500/[0.04] via-purple-500/[0.03] to-transparent opacity-80 pointer-events-none" />
-
-                <div className="relative z-10 flex flex-col gap-6">
-                  {currentSong && (
-                    <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-                      <div className="flex-1 min-w-0 flex flex-col items-center md:items-start text-center md:text-left">
-                        <h2 className="text-2xl md:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-white to-white/75 tracking-tight mb-1 truncate w-full">
-                          {currentSong.title}
-                        </h2>
-                        <p className="text-white/60 text-sm md:text-base font-medium truncate w-full flex items-center justify-center md:justify-start gap-2">
-                          <span className="px-2 py-0.5 rounded-md bg-white/10 text-xs font-bold uppercase tracking-wider text-white/80 border border-white/[0.08]">
-                            Hires
-                          </span>
-                          {currentSong.artist} {currentSong.album ? ` · ${currentSong.album}` : ""}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center justify-center gap-4 shrink-0">
-                        <button
-                          onClick={prevSong}
-                          className="w-12 h-12 rounded-full bg-white/[0.08] border border-white/[0.12] text-white flex items-center justify-center transition-all duration-300 hover:bg-white/[0.18] hover:scale-110 active:scale-95 hover:shadow-[0_0_20px_rgba(255,255,255,0.18)]"
-                        >
-                          <PrevIcon />
-                        </button>
-
-                        <button
-                          onClick={handleTogglePlay}
-                          disabled={!currentSong}
-                          className="w-16 h-16 rounded-full bg-gradient-to-b from-white to-amber-50/90 text-black flex items-center justify-center shadow-[0_0_28px_rgba(255,225,160,0.35)] transition-all duration-300 hover:scale-110 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-[0_0_36px_rgba(255,235,180,0.5)]"
-                        >
-                          {isPlaying ? <PauseIcon /> : <PlayIcon />}
-                        </button>
-
-                        <button
-                          onClick={nextSong}
-                          className="w-12 h-12 rounded-full bg-white/10 border border-white/10 text-white flex items-center justify-center transition-all duration-300 hover:bg-white/20 hover:scale-110 active:scale-95 hover:shadow-[0_0_20px_rgba(255,255,255,0.2)]"
-                        >
-                          <NextIcon />
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="w-full px-2">
-                    <VisualizationProgressContainer onSeek={seek} />
-                  </div>
-                </div>
-              </div>
-            </motion.footer>
-          )}
-        </AnimatePresence>
-      </div>
+      {!isArriving && (
+        <StageControls
+          isShown={isVisible}
+          current={currentEffect}
+          onPick={pickEffect}
+          isFullscreen={isFullscreen}
+          onFullscreen={() => void toggleFullscreen()}
+          onSettings={() => setShowSettings(true)}
+          onRecord={openRecording}
+          onClose={closeStage}
+        />
+      )}
 
       {isTransitioning && (
         <div className="absolute inset-0 bg-black/50 z-50 pointer-events-none transition-opacity duration-500" />
       )}
 
-      <VisualizationSettingsPanel isOpen={showSettings} onClose={() => setShowSettings(false)} />
+      <VisualizationSettingsPanel
+        isOpen={showSettings && isVisible}
+        onClose={() => setShowSettings(false)}
+      />
 
       <RecordingPanel
         isOpen={showRecording}
+        isShown={isVisible}
+        hasExtras={hasCover}
+        frameSize={frameSize}
+        onOpen={openRecording}
         onClose={() => setShowRecording(false)}
         canvasRef={canvasRef}
       />

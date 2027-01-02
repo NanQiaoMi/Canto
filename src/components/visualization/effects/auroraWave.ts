@@ -1,3 +1,4 @@
+import { follow } from "./pace";
 import { EffectContext } from "./types";
 
 /**
@@ -10,6 +11,7 @@ export const drawAuroraWave = ({
   ctx,
   width,
   height,
+  steps = 1,
   data,
   params,
   time,
@@ -32,8 +34,8 @@ export const drawAuroraWave = ({
   const rawBass = (getSafeVal(0) + getSafeVal(1) + getSafeVal(2) + getSafeVal(3)) / 4;
   const rawTreble = (getSafeVal(24) + getSafeVal(28) + getSafeVal(32)) / 3;
 
-  refs.smoothBass.current = (refs.smoothBass.current || 0) * 0.88 + rawBass * 0.12;
-  refs.smoothTreble.current = (refs.smoothTreble.current || 0) * 0.92 + rawTreble * 0.08;
+  refs.smoothBass.current = follow(refs.smoothBass.current || 0, rawBass, 0.12, steps);
+  refs.smoothTreble.current = follow(refs.smoothTreble.current || 0, rawTreble, 0.08, steps);
 
   const bass = refs.smoothBass.current;
   const treble = refs.smoothTreble.current;

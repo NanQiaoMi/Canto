@@ -68,6 +68,22 @@ describe("libraryHealthStore", () => {
     expect(state.healthReport?.issueGroups).toEqual({});
   });
 
+  it("说过不用管的，再查一遍也不回来", () => {
+    const songs = [
+      createSong({ id: "a", cover: "" }),
+      createSong({ id: "b", title: "B", cover: "" }),
+    ];
+    const report = generateHealthReport(songs, ["missing_cover-a"]);
+    expect(report.issueGroups.missing_cover.affectedSongIds).toEqual(["b"]);
+    expect(report.healthySongs).toBe(1);
+  });
+
+  it("网上的歌没有地址和歌词是正常的，不算问题", () => {
+    expect(
+      generateHealthReport([createSong({ source: "qq", audioUrl: "", lyrics: "" })]).issues
+    ).toEqual([]);
+  });
+
   it("clears issues without changing auto scan settings", () => {
     const report = generateHealthReport([createSong({ id: "missing-url", audioUrl: "" })]);
     useLibraryHealthStore.getState().setAutoScan(false);

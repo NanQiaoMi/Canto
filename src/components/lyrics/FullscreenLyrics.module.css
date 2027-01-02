@@ -1,0 +1,162 @@
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  background: rgb(var(--c-field));
+  user-select: none;
+}
+.screen[data-idle] {
+  cursor: none;
+}
+/* 整屏都是封面的颜色：不分昼夜，字和控件一律墨色，按钮里的图案用底色 */
+.inked {
+  --c-ink: 25 23 21;
+  --c-soft: 25 23 21;
+  --c-spot: 25 23 21;
+  --c-paper: var(--c-field);
+  --c-on-spot: var(--c-field);
+  --bar-rest: rgb(25 23 21 / 0.22);
+  --bar-fill: #191715;
+  --rest: 0.7;
+  --lyric-keep: 22%;
+  color: #191715;
+}
+/* 唱片从右边切进来，字和控件都让开它，不压在线条上 */
+.inked[data-record] {
+  --d: min(122vh, 80vw);
+  --clear: calc(var(--d) * 0.53 + 3vw);
+}
+.record {
+  position: absolute;
+  top: calc(50vh - var(--d) / 2);
+  left: calc(100vw - var(--d) * 0.53);
+  width: var(--d);
+  height: var(--d);
+  border-radius: 50%;
+}
+.disc {
+  width: 100%;
+  height: 100%;
+}
+.controls {
+  position: absolute;
+  left: 6vw;
+  right: var(--clear, 6vw);
+  transition: opacity 0.4s;
+}
+.screen[data-idle] .controls {
+  opacity: 0;
+  pointer-events: none;
+}
+.lyrics {
+  position: absolute;
+  inset: 72px var(--clear, 6vw) 124px 6vw;
+  cursor: pointer;
+}
+/* 没有歌词时，一圈一圈的线一直铺到唱片边上，宽窄由 GrooveRings 自己定 */
+.lyrics[data-rings] {
+  --rings-top: 88px;
+  inset: var(--rings-top) 0 124px;
+  cursor: default;
+}
+.screen[data-idle] .lyrics {
+  cursor: none;
+}
+.head {
+  top: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 15px;
+}
+.head button {
+  padding: 4px 0;
+  border-bottom: 2px solid;
+  font-weight: 700;
+}
+.head button:disabled {
+  opacity: 0.45;
+}
+.words {
+  display: flex;
+  align-items: baseline;
+  gap: 24px;
+}
+.foot {
+  --reach: 10px;
+  bottom: 22px;
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  margin-top: 14px;
+}
+.song > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.song b {
+  font-size: 17px;
+}
+.song span {
+  font-size: 14px;
+}
+.end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 18px;
+}
+.time {
+  font-size: 14px;
+  white-space: nowrap;
+}
+.end button {
+  width: 36px;
+  height: 36px;
+  border: 2px solid;
+  font-size: 16px;
+  font-weight: 700;
+}
+.end button[aria-pressed="true"] {
+  background: #191715;
+  border-color: #191715;
+  color: rgb(var(--c-field));
+}
+@media (max-width: 759px) {
+  .controls {
+    left: 20px;
+    right: 20px;
+  }
+  .lyrics {
+    inset: 64px 20px 120px;
+  }
+  .lyrics[data-rings] {
+    inset: 84px 0 140px;
+  }
+  .words {
+    gap: 14px;
+  }
+  .head p,
+  .wide,
+  .time {
+    display: none;
+  }
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 10px;
+  }
+}
+
+/* 横线上面是歌词留的空，手指多一点余量 */
+@media (pointer: coarse) {
+  .foot {
+    --reach: 28px;
+  }
+}

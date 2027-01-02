@@ -106,14 +106,14 @@ export const GESTURE_ACTION_DEFINITIONS: readonly GestureActionDefinition[] = [
     label: "下一首",
     shortLabel: "下一首",
     icon: "skip-next",
-    description: "切到播放队列的下一首",
+    description: "切到下一首",
   },
   {
     id: "prev_track",
     label: "上一首",
     shortLabel: "上一首",
     icon: "skip-prev",
-    description: "切到播放队列的上一首",
+    description: "切到上一首",
   },
   {
     id: "volume_up",
@@ -131,7 +131,7 @@ export const GESTURE_ACTION_DEFINITIONS: readonly GestureActionDefinition[] = [
   },
   {
     id: "toggle_play",
-    label: "播放 / 暂停",
+    label: "播放或暂停",
     shortLabel: "播放/暂停",
     icon: "play",
     description: "切换当前歌曲的播放状态",
@@ -166,7 +166,7 @@ export const GESTURE_ACTION_DEFINITIONS: readonly GestureActionDefinition[] = [
   },
   {
     id: "none",
-    label: "不绑定",
+    label: "什么都不做",
     shortLabel: "关闭",
     icon: "none",
     description: "保留手势检测但不执行动作",
@@ -219,7 +219,7 @@ export const GESTURE_COMMAND_DEFINITIONS: readonly GestureCommandDefinition[] = 
     id: "fist_hold",
     label: "握拳停顿",
     posture: "fist",
-    description: "握拳保持约 0.65 秒触发播放 / 暂停",
+    description: "握住拳头停大半秒，等外面那圈走满",
     defaultAction: "toggle_play",
     icon: "fist",
   },

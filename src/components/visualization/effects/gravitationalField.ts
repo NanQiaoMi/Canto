@@ -1,9 +1,11 @@
+import { follow } from "./pace";
 import { EffectContext } from "./types";
 
 export const drawGravitationalField = ({
   ctx,
   width,
   height,
+  steps = 1,
   data,
   params,
   time,
@@ -22,9 +24,9 @@ export const drawGravitationalField = ({
   const rawFull = data ? Array.from(data).reduce((a, b) => a + b, 0) / (data.length * 255) : 0;
 
   // Use the refs for persistent smoothing
-  refs.smoothBass.current = (refs.smoothBass.current || 0) * 0.85 + rawBass * 0.15;
-  refs.smoothMid.current = (refs.smoothMid.current || 0) * 0.88 + rawMid * 0.12;
-  refs.smoothTreble.current = (refs.smoothTreble.current || 0) * 0.9 + rawTreble * 0.1;
+  refs.smoothBass.current = follow(refs.smoothBass.current || 0, rawBass, 0.15, steps);
+  refs.smoothMid.current = follow(refs.smoothMid.current || 0, rawMid, 0.12, steps);
+  refs.smoothTreble.current = follow(refs.smoothTreble.current || 0, rawTreble, 0.1, steps);
 
   const bass = refs.smoothBass.current * (effectParams.sensitivity || 1.0);
   const mid = refs.smoothMid.current * (effectParams.sensitivity || 1.0);
@@ -54,7 +56,7 @@ export const drawGravitationalField = ({
     }));
   }
   refs.particles.current.forEach((p) => {
-    p.y += p.speed * (1 + bass * 2);
+    p.y += p.speed * (1 + bass * 2) * steps;
     if (p.y > height) p.y = -p.len;
     ctx.beginPath();
     ctx.moveTo(p.x, p.y);
@@ -124,7 +126,7 @@ export const drawGravitationalField = ({
   ctx.save();
   ctx.globalCompositeOperation = "screen";
   refs.bokeh.current.forEach((p) => {
-    p.angle += p.speed * (0.5 + bass * 2.5);
+    p.angle += p.speed * (0.5 + bass * 2.5) * steps;
     const r = p.radius * (1 + bass * 0.1);
     const px = Math.cos(p.angle) * r;
     const py = Math.sin(p.angle) * r * 0.42;

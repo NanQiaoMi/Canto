@@ -1,73 +1,76 @@
 "use client";
 
 import React, { useCallback } from "react";
-import { Shuffle } from "lucide-react";
-import { Button, Surface } from "@/components/ui/base";
-import { usePlaylistStore } from "@/store/playlistStore";
-import { selectSongs } from "@/store/selectors/playlistSelectors";
+import { sheetStyles } from "@/components/paper/SideSheet";
 import { useAudioStore } from "@/store/audioStore";
+import { useRecommendationStore } from "@/store/recommendationStore";
+import { collectCandidates } from "@/store/actions/candidateActions";
 import { useListeningHistory } from "@/hooks/useListeningHistory";
+import { usePlayablePick } from "@/hooks/usePlayablePick";
 import { toast } from "@/components/shared/GlassToast";
 import { buildInstantMix } from "@/lib/mix/instantMix";
 
 export const QUICK_MIX_COUNTS = [5, 10, 20] as const;
+/** 多备这么多倍，放不了的才有得换 */
+const SPARE = 5;
 
 /**
- * 智能混音面板里的「快速来一组」（PR-4 并入原「灵感瞬间」）：不选种子曲，
- * 按新鲜度、播放次数和歌手多样性加权随机抽 N 首，直接替换当前队列播放。
+ * 智能混音面板里的「随手来一组」：不选第一首，从曲库、歌单和公开榜单里
+ * 按新鲜度、播放次数和歌手多样性随机抽，每首试过能放再开始。
  */
 export function QuickMixRow({ onPlayed }: { onPlayed?: () => void }) {
-  const songs = usePlaylistStore(selectSongs);
   const playQueue = useAudioStore((state) => state.playQueue);
+  const online = useRecommendationStore((state) => state.onlineSupplementEnabled);
   const { getPlayCount, getLastPlayedAt } = useListeningHistory();
+  const { pick, progress } = usePlayablePick();
 
   const handleGenerate = useCallback(
-    (count: number) => {
-      if (songs.length === 0) {
-        toast.error("请先导入音乐");
+    async (count: number) => {
+      const result = await pick(async (signal) => {
+        const { candidates } = await collectCandidates({ online, signal });
+        const songs = candidates.map(({ song }) => song);
+        return buildInstantMix(songs, count * SPARE, { getPlayCount, getLastPlayedAt });
+      }, count);
+      if (!result) return;
+      if (result.found.length === 0) {
+        toast.error(
+          result.failed > 0
+            ? `试了 ${result.failed} 首都放不了，登录账号或打开一个洛雪脚本再试`
+            : "没找到歌，先导入歌曲，或者看看网络"
+        );
         return;
       }
-      const picked = buildInstantMix(songs, count, { getPlayCount, getLastPlayedAt });
-      if (picked.length === 0) {
-        toast.error("没有可播放的歌曲");
-        return;
-      }
-      playQueue(picked, 0);
-      toast.success(`已随机播放 ${picked.length} 首`);
+      playQueue(result.found, 0);
+      toast.success(`正在放挑好的 ${result.found.length} 首`);
       onPlayed?.();
     },
-    [songs, getPlayCount, getLastPlayedAt, playQueue, onPlayed]
+    [pick, online, getPlayCount, getLastPlayedAt, playQueue, onPlayed]
   );
 
   return (
-    <Surface
-      level="content"
-      as="section"
-      aria-label="快速来一组"
-      className="mt-3 flex flex-wrap items-center gap-3 border border-line p-4"
+    <section
+      aria-label="随手来一组"
+      className="mt-10 flex shrink-0 flex-wrap items-end justify-between gap-x-10 gap-y-3 border-t border-line pt-5"
     >
-      <div className="flex min-w-0 flex-1 items-center gap-3">
-        <Shuffle className="h-4 w-4 shrink-0 text-fg-tertiary" aria-hidden="true" />
-        <div className="min-w-0">
-          <h4 className="text-subhead font-medium text-fg">快速来一组</h4>
-          <p className="text-caption text-fg-tertiary">
-            不选种子曲，优先久未听和没听过的歌，同一歌手不扎堆。
-          </p>
-        </div>
+      <div className={`${sheetStyles.text} !basis-56`}>
+        <h3 className={`${sheetStyles.group} !mt-0`}>随手来一组</h3>
+        <span role="status" className="text-soft">
+          {progress ?? "先挑没听过和很久没听的，同一位歌手不会挤在一起。每首都先试过能放。"}
+        </span>
       </div>
-      <div className="flex gap-2">
+      <div className={sheetStyles.acts}>
         {QUICK_MIX_COUNTS.map((count) => (
-          <Button
+          <button
             key={count}
-            variant="secondary"
-            size="sm"
-            onClick={() => handleGenerate(count)}
-            disabled={songs.length === 0}
+            type="button"
+            className={`${sheetStyles.word} text-title`}
+            onClick={() => void handleGenerate(count)}
+            disabled={progress !== null}
           >
             {count} 首
-          </Button>
+          </button>
         ))}
       </div>
-    </Surface>
+    </section>
   );
 }

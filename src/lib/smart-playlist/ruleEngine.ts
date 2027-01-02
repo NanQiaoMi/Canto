@@ -14,7 +14,6 @@ function textValue(song: Song, field: SmartPlaylistRule["field"]): string {
 function numberValue(song: Song, field: SmartPlaylistRule["field"]): number {
   if (field === "duration") return song.duration || 0;
   if (field === "playCount") return song.playCount || 0;
-  if (field === "addedTime") return song.addedAt || 0;
   return 0;
 }
 
@@ -44,6 +43,18 @@ function matchesNumber(
   return true;
 }
 
+/** 大到不像天数的，是早先存下的具体时刻 */
+export const isOldTimeRule = (value: number): boolean => value > 1e8;
+
+/** 加进曲库多久了，按天算。不知道什么时候加的，哪条都不算符合 */
+function matchesAddedTime(song: Song, operator: SmartPlaylistRule["operator"], value: number) {
+  if (!song.addedAt) return false;
+  if (isOldTimeRule(value)) return matchesNumber(song.addedAt, operator, value);
+  const days = (Date.now() - song.addedAt) / 86_400_000;
+  const isWhole = operator === "equals" || operator === "notEquals";
+  return matchesNumber(isWhole ? Math.floor(days) : days, operator, value);
+}
+
 function matchesQuadrant(point: { x: number; y: number } | undefined, value: string | number) {
   if (!point) return false;
   const quadrant = String(value);
@@ -63,7 +74,11 @@ export function evaluateSmartPlaylistRule(
     return matchesText(textValue(song, rule.field), rule.operator, String(rule.value));
   }
 
-  if (["duration", "playCount", "addedTime"].includes(rule.field)) {
+  if (rule.field === "addedTime") {
+    return matchesAddedTime(song, rule.operator, Number(rule.value));
+  }
+
+  if (["duration", "playCount"].includes(rule.field)) {
     return matchesNumber(numberValue(song, rule.field), rule.operator, Number(rule.value));
   }
 

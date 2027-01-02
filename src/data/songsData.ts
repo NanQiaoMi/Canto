@@ -1,3 +1,4 @@
+import { DEMO_COVERS } from "@/lib/media/demoCovers";
 import { Song } from "@/types/song";
 
 export const songsData: Song[] = [
@@ -6,7 +7,7 @@ export const songsData: Song[] = [
     title: "晴天",
     artist: "周杰伦",
     album: "叶惠美",
-    cover: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=600&h=600&fit=crop",
+    cover: DEMO_COVERS.qingtian,
     audioUrl: "https://music.163.com/song/media/outer/url?id=186016.mp3",
     duration: 269,
     source: "demo",
@@ -18,7 +19,7 @@ export const songsData: Song[] = [
     title: "七里香",
     artist: "周杰伦",
     album: "七里香",
-    cover: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=600&h=600&fit=crop",
+    cover: DEMO_COVERS.qilixiang,
     audioUrl: "https://music.163.com/song/media/outer/url?id=185706.mp3",
     duration: 299,
     source: "demo",
@@ -30,7 +31,7 @@ export const songsData: Song[] = [
     title: "起风了",
     artist: "买辣椒也用券",
     album: "起风了",
-    cover: "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=600&h=600&fit=crop",
+    cover: DEMO_COVERS.qifengle,
     audioUrl: "https://music.163.com/song/media/outer/url?id=1330348068.mp3",
     duration: 325,
     source: "demo",
@@ -42,7 +43,7 @@ export const songsData: Song[] = [
     title: "稻香",
     artist: "周杰伦",
     album: "魔杰座",
-    cover: "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?w=600&h=600&fit=crop",
+    cover: DEMO_COVERS.daoxiang,
     audioUrl: "https://music.163.com/song/media/outer/url?id=185827.mp3",
     duration: 223,
     source: "demo",

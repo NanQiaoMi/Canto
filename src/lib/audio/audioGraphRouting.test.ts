@@ -207,6 +207,25 @@ describe("S2-1 audio graph routing", () => {
     expect(state.reverbNode.connect).toHaveBeenCalledWith(state.wetGain);
   });
 
+  it("录像另接的一路和听到的来自同一级，换音效也跟着，摘掉后不留线", async () => {
+    const { effects, context } = await buildGraph();
+    const tap = new FakeNode(context);
+    const heard = () =>
+      context.edges.filter((e) => e.to === context.destination).map((e) => e.from);
+    const taped = () => context.edges.filter((e) => e.to === tap).map((e) => e.from);
+
+    effects.setTap(tap as unknown as AudioNode);
+    expect(taped()).toEqual(heard());
+    for (const isOn of [true, false]) {
+      effects.setEffectEnabled("reverb", isOn);
+      expect(taped()).toHaveLength(1);
+      expect(taped()).toEqual(heard());
+    }
+    effects.setTap(null);
+    expect(taped()).toHaveLength(0);
+    expect(destinationInbound(context)).toBe(1);
+  });
+
   it("does not accumulate destination or source edges on repeated connects/rebuilds", async () => {
     const { engine, effects, context, analyser } = await buildGraph();
 

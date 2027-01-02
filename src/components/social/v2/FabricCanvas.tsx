@@ -3,7 +3,23 @@
 import React, { useEffect, useRef, useCallback } from "react";
 import * as fabric from "fabric";
 import { usePosterV2Store } from "@/store/posterV2Store";
+import { formatArtist } from "@/components/paper/SideSheet";
+import { parseLyrics } from "../PosterTemplates";
+import { isCreditLine } from "@/lib/lyrics/creditLines";
 import { Song } from "@/types/song";
+
+/** 新版 fabric 默认按中心点定位，这里的坐标都是左上角 */
+const FROM_CORNER = { originX: "left", originY: "top" } as const;
+
+/** 开头两句；没有歌词就留一句提示，双击可以改 */
+function getOpeningLines(lyrics?: string): string {
+  const lines = lyrics
+    ? parseLyrics(lyrics)
+        .filter((line) => !isCreditLine(line))
+        .slice(0, 2)
+    : [];
+  return lines.length > 0 ? lines.join("\n") : "双击这里写一句";
+}
 
 interface FabricCanvasProps {
   song: Song;
@@ -19,6 +35,7 @@ export default function FabricCanvas({
   onExportComplete,
 }: FabricCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const fabricRef = useRef<fabric.Canvas | null>(null);
 
   // Store refs to specific objects for easy updating
@@ -26,7 +43,7 @@ export default function FabricCanvas({
     cover?: fabric.Image;
     title?: fabric.IText;
     artist?: fabric.IText;
-    lyrics?: fabric.IText;
+    lyrics?: fabric.Textbox;
     qr?: fabric.Image;
     brand?: fabric.IText;
   }>({});
@@ -74,6 +91,7 @@ export default function FabricCanvas({
         // Scale to fit nicely
         const scale = 300 / (coverImg.width || 300);
         coverImg.set({
+          ...FROM_CORNER,
           left: 150,
           top: 150,
           scaleX: scale,
@@ -91,6 +109,7 @@ export default function FabricCanvas({
 
         // 2. Title Text
         const titleText = new fabric.IText(song.title, {
+          ...FROM_CORNER,
           left: 150,
           top: 500,
           fontFamily: "sans-serif",
@@ -103,7 +122,8 @@ export default function FabricCanvas({
         canvas.add(titleText);
 
         // 3. Artist Text
-        const artistText = new fabric.IText(song.artist, {
+        const artistText = new fabric.IText(formatArtist(song.artist), {
+          ...FROM_CORNER,
           left: 150,
           top: 550,
           fontFamily: "sans-serif",
@@ -113,9 +133,11 @@ export default function FabricCanvas({
         objectsRef.current.artist = artistText;
         canvas.add(artistText);
 
-        // 4. Dummy Lyrics
-        const lyricsText = new fabric.IText("When the music fades\nAnd all is stripped away", {
-          left: 150,
+        // 4. Lyrics: the song's own first lines; double-click on the canvas to edit
+        const lyricsText = new fabric.Textbox(getOpeningLines(song.lyrics), {
+          width: 400,
+          ...FROM_CORNER,
+          left: 100,
           top: 620,
           fontFamily: "sans-serif",
           fontSize: 24,
@@ -127,7 +149,8 @@ export default function FabricCanvas({
         canvas.add(lyricsText);
 
         // 5. Brand text
-        const brandText = new fabric.IText("MIMI MUSIC", {
+        const brandText = new fabric.IText("Canto", {
+          ...FROM_CORNER,
           left: 30,
           top: 30,
           fontFamily: "sans-serif",
@@ -137,6 +160,33 @@ export default function FabricCanvas({
         });
         objectsRef.current.brand = brandText;
         canvas.add(brandText);
+
+        // 滑杆和画布对上：没动过的记下画布上的位置，动过的照记下的摆
+        const link = (
+          element: "cover" | "title" | "artist",
+          object: fabric.Image | fabric.IText,
+          saved: { x: number; y: number; scaleX: number; scaleY: number }
+        ) => {
+          if (saved.x === 0 && saved.y === 0) {
+            updateTransform(element, {
+              x: object.left,
+              y: object.top,
+              scaleX: object.scaleX,
+              scaleY: object.scaleY,
+            });
+            return;
+          }
+          object.set({
+            left: saved.x,
+            top: saved.y,
+            scaleX: saved.scaleX,
+            scaleY: saved.scaleY,
+          });
+          object.setCoords();
+        };
+        link("cover", coverImg, coverTransform);
+        link("title", titleText, titleTransform);
+        link("artist", artistText, artistTransform);
 
         canvas.renderAll();
       } catch (err) {
@@ -192,7 +242,8 @@ export default function FabricCanvas({
     let cancelled = false;
 
     objectsRef.current.title?.set({ text: song.title });
-    objectsRef.current.artist?.set({ text: song.artist });
+    objectsRef.current.artist?.set({ text: formatArtist(song.artist) });
+    objectsRef.current.lyrics?.set({ text: getOpeningLines(song.lyrics) });
 
     const coverObj = objectsRef.current.cover;
     if (coverObj && song.cover) {
@@ -213,7 +264,7 @@ export default function FabricCanvas({
     return () => {
       cancelled = true;
     };
-  }, [song.title, song.artist, song.cover]);
+  }, [song.title, song.artist, song.cover, song.lyrics]);
 
   // Bi-directional Binding (Store -> Canvas)
   // We use multiple useEffects to watch specific store slices
@@ -259,6 +310,26 @@ export default function FabricCanvas({
     }
   }, [artistTransform]);
 
+  // 画布按 600 宽排版，显示时缩到放得下；拖动的坐标由 fabric 自己换算
+  const fitToFrame = useCallback(() => {
+    const frame = frameRef.current;
+    const canvas = fabricRef.current;
+    if (!frame || !canvas) return;
+    const scale = Math.min(1, frame.clientWidth / canvas.width, frame.clientHeight / canvas.height);
+    if (scale <= 0) return;
+    canvas.setDimensions(
+      { width: `${canvas.width * scale}px`, height: `${canvas.height * scale}px` },
+      { cssOnly: true }
+    );
+  }, []);
+
+  useEffect(() => {
+    if (!frameRef.current) return;
+    const observer = new ResizeObserver(fitToFrame);
+    observer.observe(frameRef.current);
+    return () => observer.disconnect();
+  }, [fitToFrame]);
+
   // Global appearance syncing
   useEffect(() => {
     if (!fabricRef.current) return;
@@ -267,6 +338,7 @@ export default function FabricCanvas({
     const width = 600;
     const height = width / aspectRatio;
     fabricRef.current.setDimensions({ width, height });
+    fitToFrame();
 
     // Update Lyric appearance
     if (objectsRef.current.lyrics) {
@@ -280,7 +352,7 @@ export default function FabricCanvas({
     }
 
     fabricRef.current.requestRenderAll();
-  }, [aspectRatio, primaryColor, lyricColor, lyricAlignment, lineSpacing, lyricFont]);
+  }, [aspectRatio, primaryColor, lyricColor, lyricAlignment, lineSpacing, lyricFont, fitToFrame]);
 
   // Export Logic
   const handleExport = useCallback(
@@ -317,15 +389,8 @@ export default function FabricCanvas({
   }, [copyTrigger, handleExport]);
 
   return (
-    <div className="w-full h-full flex items-center justify-center relative shadow-[0_0_100px_rgba(0,0,0,0.5)]">
-      <div
-        className="rounded-[32px] overflow-hidden border border-white/10"
-        style={{
-          boxShadow: "0 40px 100px -20px rgba(0,0,0,1)",
-        }}
-      >
-        <canvas ref={canvasRef} />
-      </div>
+    <div ref={frameRef} className="flex h-full w-full items-center justify-center overflow-hidden">
+      <canvas ref={canvasRef} />
     </div>
   );
 }

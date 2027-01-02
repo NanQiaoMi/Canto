@@ -1,0 +1,39 @@
+/* 外层往上走、里层往下走同样的距离：心形不动，只有颜色的水位在升 */
+.heart {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  line-height: 0;
+}
+.rest {
+  display: block;
+  opacity: 0.4;
+  transition: opacity var(--touch);
+}
+button:hover > .heart > .rest {
+  opacity: 0.8;
+}
+.fill {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: var(--heart, rgb(var(--c-spot)));
+  transform: translateY(100%);
+}
+.fill > span {
+  display: block;
+  transform: translateY(-100%);
+}
+.fill,
+.fill > span {
+  transition: transform var(--move) linear;
+}
+.heart[data-on] :is(.fill, .fill > span) {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fill,
+  .fill > span {
+    transition: none;
+  }
+}

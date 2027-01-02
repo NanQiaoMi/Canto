@@ -2,29 +2,108 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  X,
-  KeyRound,
-  RotateCcw,
-  CheckCircle2,
-  AlertCircle,
-  LogOut,
-  Heart,
-  ListMusic,
-  ShieldCheck,
-  ChevronRight,
-  RefreshCw,
-  Play,
-} from "lucide-react";
 import Image from "next/image";
-import { Surface, Button } from "@/components/ui/base";
-import { useUserAccountStore, PlatformType } from "@/store/userAccountStore";
+import { SideSheet, SongRow, Word, sheetStyles } from "@/components/paper/SideSheet";
+import { useUserAccountStore, type PlatformType, type UserProfile } from "@/store/userAccountStore";
 import { useAudioStore } from "@/store/audioStore";
 import { useQueueStore } from "@/store/queueStore";
-import { usePlaylistStore } from "@/store/playlistStore";
 import { useIntegratedAudioPipeline } from "@/lib/audio/useIntegratedAudioPipeline";
+import { accountPlace } from "@/store/actions/accountActions";
 import { appendSongsToQueue } from "@/store/actions/playbackActions";
+import styles from "./MultiPlatformAccountModal.module.css";
+
+const PLATFORMS: Record<PlatformType, { name: string; short: string; example: string }> = {
+  netease: { name: "网易云音乐", short: "网易云", example: "MUSIC_U=xxx; __csrf=xxx" },
+  qq: { name: "QQ 音乐", short: "QQ", example: "uin=xxx; qm_keyst=xxx" },
+  kugou: { name: "酷狗音乐", short: "酷狗", example: "KuGou=xxx; kg_mid=xxx" },
+  kuwo: { name: "酷我音乐", short: "酷我", example: "kw_token=xxx" },
+  qishui: { name: "汽水音乐", short: "汽水", example: "session_id=xxx; token=xxx" },
+};
+
+const PLATFORM_IDS = Object.keys(PLATFORMS) as PlatformType[];
+
+interface OverviewProps {
+  users: Record<PlatformType, UserProfile>;
+  counts: Record<PlatformType, number>;
+  isLoading: boolean;
+  onPick: (platform: PlatformType) => void;
+}
+
+/** 五个平台一张总表：谁登录了、有几张歌单 */
+function Overview({ users, counts, isLoading, onPick }: OverviewProps) {
+  const loggedIn = PLATFORM_IDS.filter((id) => users[id].loggedIn);
+  const total = loggedIn.reduce((sum, id) => sum + counts[id], 0);
+
+  const noteOf = (id: PlatformType) => {
+    const user = users[id];
+    if (user.loggedIn) {
+      const lists = counts[id] ? `${counts[id]} 张歌单` : isLoading ? "正在取歌单" : "还没取到歌单";
+      return user.nickname ? `已登录，${user.nickname}，${lists}` : `已登录，${lists}`;
+    }
+    if (id === "qishui") return "还接不上，它没有公开的登录方式";
+    if (id === "kugou" || id === "kuwo")
+      return user.hasCookie ? "存着 Cookie，没办法核对，也读不到歌单" : "没登录，只能粘贴 Cookie";
+    return id === "netease" ? "没登录，扫码就行" : "没登录，粘贴 Cookie";
+  };
+  const wordOf = (id: PlatformType) => {
+    if (users[id].loggedIn) return "看歌单";
+    if (id === "qishui") return "为什么";
+    return users[id].hasCookie ? "看看" : "登录";
+  };
+
+  return (
+    <>
+      <div className={`${sheetStyles.now} mt-6`}>
+        <div>
+          <b className={sheetStyles.big}>
+            {loggedIn.length > 0 ? `登录了 ${loggedIn.length} 家` : "还没登录"}
+          </b>
+          <p className="mt-1.5">
+            {loggedIn.length === 0
+              ? "登录以后，能把自己的歌单搬过来"
+              : total > 0
+                ? `一共 ${total} 张歌单`
+                : isLoading
+                  ? "正在取歌单"
+                  : "还没取到歌单"}
+          </p>
+        </div>
+      </div>
+      <div className="mt-3" role="group" aria-label="音乐平台">
+        {PLATFORM_IDS.map((id) => (
+          <SongRow
+            key={id}
+            title={PLATFORMS[id].name}
+            note={noteOf(id)}
+            lead={
+              <Portrait user={users[id]} fallback={PLATFORMS[id].short.slice(0, 2)} size={50} />
+            }
+            meta={wordOf(id)}
+            onClick={() => onPick(id)}
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Portrait({ user, fallback, size }: { user: UserProfile; fallback: string; size: number }) {
+  const hasPhoto = user.loggedIn && user.avatarUrl;
+  return (
+    <span
+      className={styles.avatar}
+      data-on={user.loggedIn || undefined}
+      data-two={fallback.length > 1 || undefined}
+      style={{ "--avatar": `${size}px` } as React.CSSProperties}
+    >
+      {hasPhoto ? (
+        <Image src={user.avatarUrl!} alt="" fill sizes={`${size}px`} className="object-cover" />
+      ) : (
+        fallback
+      )}
+    </span>
+  );
+}
 
 interface MultiPlatformAccountModalProps {
   isOpen: boolean;
@@ -35,7 +114,9 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
   isOpen,
   onClose,
 }) => {
-  const activePlatform = useUserAccountStore((state) => state.activePlatform);
+  const place = accountPlace.use();
+  const storedPlatform = useUserAccountStore((state) => state.activePlatform);
+  const activePlatform = place ?? storedPlatform;
   const setActivePlatform = useUserAccountStore((state) => state.setActivePlatform);
   const neteaseUser = useUserAccountStore((state) => state.neteaseUser);
   const qqUser = useUserAccountStore((state) => state.qqUser);
@@ -44,6 +125,7 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
   const qishuiUser = useUserAccountStore((state) => state.qishuiUser);
   const userPlaylists = useUserAccountStore((state) => state.userPlaylists);
   const isLoadingPlaylists = useUserAccountStore((state) => state.isLoadingPlaylists);
+  const playlistsError = useUserAccountStore((state) => state.playlistsError);
   const qrImg = useUserAccountStore((state) => state.qrImg);
   const qrStatus = useUserAccountStore((state) => state.qrStatus);
   const qrCountdown = useUserAccountStore((state) => state.qrCountdown);
@@ -66,7 +148,6 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
   const { playTrackWithPipeline } = useIntegratedAudioPipeline();
   const setQueue = useQueueStore((state) => state.setQueue);
   const playQueue = useAudioStore((state) => state.playQueue);
-  const importSongs = usePlaylistStore((state) => state.importSongs);
 
   // 轮询定时器 ref
   const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -79,23 +160,25 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
     }
   }, [isOpen, fetchLoginStatus]);
 
-  // 当切换到网易云且未登录时，自动生成二维码并开始轮询
+  // 在总表里点了网易云、又还没登录时，才生成二维码并开始轮询
   useEffect(() => {
     if (!isOpen) {
       if (pollTimerRef.current) clearInterval(pollTimerRef.current);
       if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
       stopQrPolling();
+      // 下次打开先看总表
+      accountPlace.set(null);
       return;
     }
 
-    if (activePlatform === "netease" && !neteaseUser.loggedIn) {
+    if (place === "netease" && !neteaseUser.loggedIn) {
       generateNeteaseQr();
     }
-  }, [isOpen, activePlatform, neteaseUser.loggedIn, generateNeteaseQr, stopQrPolling]);
+  }, [isOpen, place, neteaseUser.loggedIn, generateNeteaseQr, stopQrPolling]);
 
   // 二维码轮询与倒计时
   useEffect(() => {
-    if (!isPollingQr || !isOpen || activePlatform !== "netease" || neteaseUser.loggedIn) {
+    if (!isPollingQr || !isOpen || place !== "netease" || neteaseUser.loggedIn) {
       if (pollTimerRef.current) clearInterval(pollTimerRef.current);
       if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
       return;
@@ -126,7 +209,7 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
       if (pollTimerRef.current) clearInterval(pollTimerRef.current);
       if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
     };
-  }, [isPollingQr, isOpen, activePlatform, neteaseUser.loggedIn, checkNeteaseQr]);
+  }, [isPollingQr, isOpen, place, neteaseUser.loggedIn, checkNeteaseQr]);
 
   const handleCookieSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,14 +218,14 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
     setCookieSubmitting(true);
     setCookieError(null);
 
-    const success = await loginWithCookie(activePlatform, cookieInput.trim());
+    const problem = await loginWithCookie(activePlatform, cookieInput.trim());
     setCookieSubmitting(false);
 
-    if (success) {
+    if (!problem) {
       setCookieInput("");
       setShowCookieDrawer(false);
     } else {
-      setCookieError("Cookie 无效或已过期，请检查后重试");
+      setCookieError(problem);
     }
   };
 
@@ -151,7 +234,6 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
     if (initialSongs.length > 0) {
       setQueue(initialSongs);
       playQueue(initialSongs, 0);
-      importSongs(initialSongs);
       playTrackWithPipeline(initialSongs[0]);
       onClose();
 
@@ -173,7 +255,6 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
             // S6 保留 appendSongsToQueue helper（现取 queueStore 最新快照）；
             // S1-5 保留 queueStore 单一权威，禁止反写 audioStore 队列镜像（投影由订阅回填）。
             appendSongsToQueue(nextBatch);
-            importSongs(nextBatch);
             currentOffset += nextBatch.length;
           }
         })().catch(() => {});
@@ -181,514 +262,234 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
     }
   };
 
-  if (!isOpen) return null;
-
-  const currentPlatformUser =
-    activePlatform === "netease"
-      ? neteaseUser
-      : activePlatform === "qq"
-        ? qqUser
-        : activePlatform === "kugou"
-          ? kugouUser
-          : activePlatform === "kuwo"
-            ? kuwoUser
-            : qishuiUser;
-
-  const platformMeta: Record<
-    PlatformType,
-    { name: string; activeCard: string; accentText: string; activeBar: string }
-  > = {
-    netease: {
-      name: "网易云音乐",
-      activeCard: "bg-red-500/15 border-red-400/35 shadow-raise",
-      accentText: "text-red-400",
-      activeBar: "bg-red-400",
-    },
-    qq: {
-      name: "QQ 音乐",
-      activeCard: "bg-emerald-500/15 border-emerald-400/35 shadow-raise",
-      accentText: "text-emerald-400",
-      activeBar: "bg-emerald-400",
-    },
-    kugou: {
-      name: "酷狗音乐",
-      activeCard: "bg-sky-500/15 border-sky-400/35 shadow-raise",
-      accentText: "text-sky-400",
-      activeBar: "bg-sky-400",
-    },
-    kuwo: {
-      name: "酷我音乐",
-      activeCard: "bg-amber-500/15 border-amber-400/35 shadow-raise",
-      accentText: "text-amber-400",
-      activeBar: "bg-amber-400",
-    },
-    qishui: {
-      name: "汽水音乐",
-      activeCard: "bg-teal-500/15 border-teal-400/35 shadow-raise",
-      accentText: "text-teal-400",
-      activeBar: "bg-teal-400",
-    },
+  const users = {
+    netease: neteaseUser,
+    qq: qqUser,
+    kugou: kugouUser,
+    kuwo: kuwoUser,
+    qishui: qishuiUser,
   };
+  const user = users[activePlatform];
+  const platform = PLATFORMS[activePlatform];
+  const isNetease = activePlatform === "netease";
+  const myPlaylists = userPlaylists.filter((playlist) => playlist.source === activePlatform);
+  const counts = Object.fromEntries(
+    PLATFORM_IDS.map((id) => [id, userPlaylists.filter(({ source }) => source === id).length])
+  ) as Record<PlatformType, number>;
+  // 酷狗、酷我的 Cookie 没有公开的办法核对，只能存着用
+  const isUnverified = activePlatform === "kugou" || activePlatform === "kuwo";
+  // 除了网易云，别的平台只能粘贴 Cookie，直接把输入框摆出来
+  const showCookieForm =
+    activePlatform !== "qishui" && !user.loggedIn && (showCookieDrawer || !isNetease);
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="多平台账号与云端资产"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 md:p-7 select-none font-sans antialiased overflow-hidden"
+    <SideSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      title="账号"
+      actions={
+        place && (
+          <Word autoFocus onClick={() => accountPlace.set(null)}>
+            全部平台
+          </Word>
+        )
+      }
+      footer={<span className="text-soft">登录信息只存在这台设备上</span>}
     >
-      {/* 遮罩层 */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.2 }}
-        onClick={onClose}
-        className="absolute inset-0 bg-black/60 cursor-pointer"
-        aria-label="点击背景关闭"
-      />
-
-      <motion.div
-        initial={{ opacity: 0, scale: 0.97, y: 12 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.97, y: 12 }}
-        transition={{ type: "spring", stiffness: 360, damping: 32, mass: 0.8 }}
-        onClick={(e) => e.stopPropagation()}
-        className="relative z-10 w-full max-w-[760px]"
-      >
-        <Surface
-          level="float"
-          className="w-full overflow-hidden flex flex-col max-h-[90vh] text-fg"
-        >
-          {/* 顶部标题栏 */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-line bg-gradient-to-b from-white/[0.04] to-transparent backdrop-blur-glass shrink-0">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h3 className="text-title font-semibold text-fg tracking-tight">
-                  多平台账号与云端资产
-                </h3>
-                <span className="px-2 py-0.5 rounded-control text-caption bg-sky-500/12 text-info border border-sky-400/25">
-                  云端直连
-                </span>
-              </div>
-              <p className="text-caption text-fg-tertiary mt-0.5">
-                网易云扫码登录 · 个人歌单同步 · 无损音质权限
-              </p>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onClose}
-              aria-label="关闭"
-              icon={<X className="w-4 h-4" />}
-              className="w-8 h-8 p-0 shrink-0"
-            />
-          </div>
-
-          {/* 平台切换卡片栏 */}
-          <div className="px-6 pt-4 pb-2 shrink-0">
-            <div
-              role="tablist"
-              aria-label="音乐平台"
-              className="grid grid-cols-2 sm:grid-cols-5 gap-2"
-            >
-              {(["netease", "qq", "kugou", "kuwo", "qishui"] as PlatformType[]).map((p) => {
-                const meta = platformMeta[p];
-                const isSelected = activePlatform === p;
-                const isLogged =
-                  p === "netease"
-                    ? neteaseUser.loggedIn
-                    : p === "qq"
-                      ? qqUser.loggedIn
-                      : p === "kugou"
-                        ? kugouUser.loggedIn
-                        : p === "kuwo"
-                          ? kuwoUser.loggedIn
-                          : qishuiUser.loggedIn;
-
-                return (
-                  <button
-                    key={p}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    onClick={() => setActivePlatform(p)}
-                    className={`relative p-3 rounded-card border text-left backdrop-blur-glass transition-all cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60 ${
-                      isSelected
-                        ? `${meta.activeCard} text-fg`
-                        : "bg-surface-content border-line text-fg-secondary hover:border-line-strong hover:text-fg shadow-raise"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`text-body truncate ${
-                          isSelected
-                            ? `font-semibold ${meta.accentText}`
-                            : "font-medium text-fg-secondary"
-                        }`}
-                      >
-                        {meta.name}
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                          isLogged ? "bg-success" : "bg-white/20"
-                        }`}
-                      />
-                    </div>
-                    <div
-                      className={`text-caption font-mono mt-1 truncate ${
-                        isLogged ? "text-success" : "text-fg-tertiary"
-                      }`}
-                    >
-                      {isLogged ? "已连接" : "未登录"}
-                    </div>
-                    {isSelected && (
-                      <span
-                        aria-hidden="true"
-                        className={`absolute inset-x-3 bottom-0 h-0.5 rounded-full ${meta.activeBar}`}
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 主体滚动区 */}
-          <div className="px-6 py-4 overflow-y-auto space-y-5 flex-1 text-left custom-scrollbar">
-            {/* 已登录状态看板 */}
-            {currentPlatformUser.loggedIn ? (
-              <div className="space-y-5">
-                {/* 用户信息卡片 */}
-                <Surface
-                  level="content"
-                  className="relative overflow-hidden p-4 border border-line-strong shadow-raise backdrop-blur-glass flex items-center justify-between gap-4"
-                >
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-white/[0.04] to-transparent"
-                  />
-                  <div className="relative flex items-center gap-3.5 min-w-0">
-                    <div className="relative w-12 h-12 rounded-full overflow-hidden bg-white/[0.08] border border-line-strong shrink-0">
-                      {currentPlatformUser.avatarUrl ? (
-                        <Image
-                          src={currentPlatformUser.avatarUrl}
-                          alt="Avatar"
-                          fill
-                          className="object-cover"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-fg font-semibold text-subhead">
-                          {currentPlatformUser.nickname?.slice(0, 1) || "U"}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h4 className="text-subhead font-semibold text-fg truncate">
-                          {currentPlatformUser.nickname || "已登录用户"}
-                        </h4>
-                        <span className="px-2 py-0.5 rounded-control text-caption font-medium bg-amber-500/12 text-warning border border-amber-400/25">
-                          {currentPlatformUser.vipLabel || "黑胶 SVIP"}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5 text-caption text-fg-tertiary font-mono mt-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-success" />
-                        <span className={platformMeta[activePlatform].accentText}>
-                          {platformMeta[activePlatform].name}
-                        </span>
-                        <span>· 会话正常保持中</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => fetchUserPlaylists()}
-                      aria-label="刷新歌单"
-                      title="刷新歌单"
-                      icon={
-                        <RefreshCw
-                          className={`w-3.5 h-3.5 ${isLoadingPlaylists ? "animate-spin" : ""}`}
-                        />
-                      }
-                    />
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      onClick={() => logout(activePlatform)}
-                      icon={<LogOut className="w-3.5 h-3.5" />}
-                    >
-                      退出
-                    </Button>
-                  </div>
-                </Surface>
-
-                {/* 云端歌单预览列表 */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between px-0.5">
-                    <div className="flex items-center gap-2">
-                      <ListMusic className="w-4 h-4 text-info" />
-                      <span className="text-body font-semibold text-fg">已同步云端歌单</span>
-                      <span className="px-2 py-0.5 rounded-control text-caption font-mono bg-sky-500/12 text-info border border-sky-400/25">
-                        {userPlaylists.length}
-                      </span>
-                    </div>
-                    {isLoadingPlaylists && (
-                      <span className="flex items-center gap-1.5 text-caption text-fg-secondary">
-                        <RefreshCw className="w-3 h-3 animate-spin" />
-                        <span>正在同步歌单...</span>
-                      </span>
-                    )}
-                  </div>
-
-                  {userPlaylists.length === 0 ? (
-                    <Surface
-                      level="content"
-                      className="p-8 border border-line text-center text-body text-fg-tertiary"
-                    >
-                      暂未拉取到歌单，点击上方刷新按钮重新获取
-                    </Surface>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[340px] overflow-y-auto pr-1 custom-scrollbar">
-                      {userPlaylists.map((pl) => (
-                        <button
-                          key={pl.id}
-                          type="button"
-                          onClick={() => handlePlayEntirePlaylist(pl)}
-                          className="group text-left p-3 rounded-card bg-surface-content border border-line-strong shadow-raise backdrop-blur-glass hover:shadow-float transition-all flex items-center gap-3 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emphasis/60"
-                        >
-                          {/* 歌单封面与播放悬浮浮层 */}
-                          <div className="relative w-12 h-12 rounded-control overflow-hidden bg-surface-base border border-line shrink-0">
-                            {pl.isHeart ? (
-                              <div className="w-full h-full bg-rose-500/15 flex items-center justify-center text-rose-400">
-                                <Heart className="w-5 h-5 fill-current" />
-                              </div>
-                            ) : (
-                              <>
-                                <Image
-                                  src={pl.coverImgUrl}
-                                  alt={pl.name}
-                                  fill
-                                  className="object-cover"
-                                />
-                                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                                  <Play className="w-4 h-4 text-fg fill-current ml-0.5" />
-                                </div>
-                              </>
-                            )}
-                          </div>
-
-                          {/* 歌单标题与曲目总数 */}
-                          <div className="min-w-0 flex-1">
-                            <div className="text-body font-medium text-fg truncate">{pl.name}</div>
-                            <div className="text-caption text-fg-tertiary font-mono mt-0.5 flex items-center gap-1.5">
-                              <span>{pl.trackCount} 首歌曲</span>
-                              <span>·</span>
-                              <span className="group-hover:text-fg-secondary transition-colors">
-                                点击播放
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* 右侧交互指示箭头 */}
-                          <ChevronRight className="w-4 h-4 text-fg-tertiary group-hover:text-fg transition-colors shrink-0" />
-                        </button>
-                      ))}
-                    </div>
-                  )}
+      <div className={`${sheetStyles.body} custom-scrollbar pb-4`}>
+        {!place ? (
+          <Overview
+            users={users}
+            counts={counts}
+            isLoading={isLoadingPlaylists}
+            onPick={(id) => {
+              setCookieInput("");
+              setCookieError(null);
+              setShowCookieDrawer(false);
+              setActivePlatform(id);
+              accountPlace.set(id);
+            }}
+          />
+        ) : user.loggedIn ? (
+          <>
+            <div className={`${sheetStyles.now} mt-6`}>
+              <Portrait user={user} fallback={user.nickname?.slice(0, 1) || "我"} size={84} />
+              <div className="min-w-0">
+                <b className={sheetStyles.big}>{user.nickname || "已登录"}</b>
+                <div className="mt-1.5">
+                  {platform.name}
+                  {user.vipLabel ? `，${user.vipLabel}` : ""}
+                </div>
+                <div className={`${sheetStyles.acts} mt-3`}>
+                  <Word disabled={isLoadingPlaylists} onClick={() => fetchUserPlaylists()}>
+                    {isLoadingPlaylists ? "正在同步" : "刷新歌单"}
+                  </Word>
+                  <Word onClick={() => logout(activePlatform)}>退出登录</Word>
                 </div>
               </div>
+            </div>
+            <h3 className={sheetStyles.group}>我的歌单</h3>
+            {playlistsError && (
+              <p role="alert" className="whitespace-pre-line py-2 text-danger">
+                {playlistsError}
+              </p>
+            )}
+            {myPlaylists.length === 0 ? (
+              <p className="py-3 text-soft">
+                {isLoadingPlaylists ? "正在取歌单。" : "还没取到歌单，点「刷新歌单」再试一次。"}
+              </p>
             ) : (
-              /* 未登录状态：扫码 / Cookie 登录 */
-              <div className="space-y-4">
-                {activePlatform === "netease" ? (
-                  /* 网易云动态扫码视窗 */
-                  <Surface
-                    level="content"
-                    className="flex flex-col items-center justify-center p-6 border border-line-strong shadow-raise backdrop-blur-glass text-center space-y-4"
-                  >
-                    <div className="relative p-3 rounded-card bg-white">
-                      {qrImg ? (
-                        <div className="relative w-44 h-44">
-                          <Image
-                            src={qrImg}
-                            alt="NetEase QR Code"
-                            fill
-                            className="object-contain"
-                            unoptimized
-                          />
-                          {/* 过期遮罩 */}
-                          {qrStatus === 800 && (
-                            <div className="absolute inset-0 bg-black/85 rounded-control flex flex-col items-center justify-center text-fg gap-2 p-2">
-                              <AlertCircle className="w-6 h-6 text-warning" />
-                              <span className="text-caption font-medium">二维码已失效</span>
-                              <Button
-                                variant="primary"
-                                size="sm"
-                                onClick={() => generateNeteaseQr()}
-                              >
-                                点击刷新
-                              </Button>
-                            </div>
-                          )}
-                          {/* 待确认遮罩 */}
-                          {qrStatus === 802 && (
-                            <div className="absolute inset-0 bg-surface-base/90 rounded-control flex flex-col items-center justify-center text-fg gap-2 p-2">
-                              <CheckCircle2 className="w-7 h-7 text-success" />
-                              <span className="text-body font-semibold">请在手机上点击确认</span>
-                            </div>
-                          )}
-                        </div>
-                      ) : qrError ? (
-                        <div className="w-44 h-44 flex flex-col items-center justify-center p-3 text-center gap-2">
-                          <AlertCircle className="w-6 h-6 text-danger" />
-                          <span className="text-caption text-zinc-700 font-medium">{qrError}</span>
-                          <Button variant="primary" size="sm" onClick={() => generateNeteaseQr()}>
-                            点击重试
-                          </Button>
-                        </div>
-                      ) : (
-                        <div className="w-44 h-44 flex flex-col items-center justify-center gap-2">
-                          <RefreshCw className="w-6 h-6 text-black/40 animate-spin" />
-                          <span className="text-caption text-black/50 font-mono">
-                            正在生成二维码...
-                          </span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div>
-                      <h4 className="text-subhead font-semibold text-fg">
-                        使用网易云音乐 App 扫一扫
-                      </h4>
-                      <p className="text-caption text-fg-secondary mt-1">
-                        {qrStatus === 802
-                          ? "扫描成功，请在手机端授权登录"
-                          : `二维码有效期剩余 ${qrCountdown} 秒 · 支持 VIP 高清母带权限`}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => generateNeteaseQr()}
-                        icon={<RotateCcw className="w-3.5 h-3.5" />}
-                      >
-                        刷新二维码
-                      </Button>
-                      <span className="text-fg-tertiary">|</span>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setShowCookieDrawer(!showCookieDrawer)}
-                        icon={<KeyRound className="w-3.5 h-3.5" />}
-                      >
-                        Cookie 快捷导入
-                      </Button>
-                    </div>
-                  </Surface>
-                ) : (
-                  /* 其他平台 (QQ/酷狗/酷我/汽水) Cookie 导入提示 */
-                  <Surface
-                    level="content"
-                    className="p-8 border border-line-strong shadow-raise backdrop-blur-glass text-center space-y-4"
-                  >
-                    <div>
-                      <h4
-                        className={`text-subhead font-semibold ${platformMeta[activePlatform].accentText}`}
-                      >
-                        {platformMeta[activePlatform].name} 凭证导入
-                      </h4>
-                      <p className="text-body text-fg-secondary mt-1 max-w-md mx-auto">
-                        粘贴 {platformMeta[activePlatform].name} 网页端 Cookie
-                        即可同步个人歌单与无损音质解析
-                      </p>
-                    </div>
-                    <Button
-                      variant="primary"
-                      onClick={() => setShowCookieDrawer(true)}
-                      icon={<KeyRound className="w-3.5 h-3.5" />}
-                    >
-                      输入 Cookie 凭证
-                    </Button>
-                  </Surface>
-                )}
-
-                {/* Cookie 抽屉表单 */}
-                <AnimatePresence>
-                  {showCookieDrawer && (
-                    <motion.form
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={{ opacity: 0, height: 0 }}
-                      onSubmit={handleCookieSubmit}
-                      className="p-5 rounded-card bg-surface-content border border-line space-y-3 overflow-hidden"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-caption font-semibold text-fg-secondary">
-                          粘贴 {platformMeta[activePlatform].name} Cookie
-                        </span>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setShowCookieDrawer(false)}
-                        >
-                          收起
-                        </Button>
-                      </div>
-                      <textarea
-                        value={cookieInput}
-                        onChange={(e) => setCookieInput(e.target.value)}
-                        placeholder={
-                          activePlatform === "netease"
-                            ? "MUSIC_U=xxx; __csrf=xxx..."
-                            : activePlatform === "qq"
-                              ? "uin=xxx; qm_keyst=xxx..."
-                              : activePlatform === "kugou"
-                                ? "KuGou=xxx; kg_mid=xxx..."
-                                : activePlatform === "kuwo"
-                                  ? "kw_token=xxx; Hm_lvt_xxx..."
-                                  : "session_id=xxx; token=xxx..."
-                        }
-                        rows={3}
-                        className="w-full p-3 rounded-control bg-surface-base border border-line text-caption text-fg font-mono placeholder:text-fg-tertiary focus:outline-none focus:border-emphasis/60 transition-colors"
+              myPlaylists.map((playlist) => (
+                <SongRow
+                  key={playlist.id}
+                  title={playlist.name}
+                  note={`${playlist.trackCount} 首`}
+                  cover={playlist.coverImgUrl}
+                  meta="播放"
+                  onClick={() => handlePlayEntirePlaylist(playlist)}
+                />
+              ))
+            )}
+          </>
+        ) : (
+          <>
+            <div className={`${sheetStyles.now} ${styles.login}`}>
+              {isNetease && (
+                <div className={styles.code}>
+                  {qrImg ? (
+                    <>
+                      <Image
+                        src={qrImg}
+                        alt="网易云音乐登录二维码"
+                        fill
+                        className="object-contain p-3.5"
+                        unoptimized
                       />
-                      {cookieError && (
-                        <p className="text-caption text-danger font-medium">{cookieError}</p>
+                      {qrStatus === 800 && (
+                        <div className={styles.cover}>
+                          <b>二维码过期了</b>
+                          <Word onClick={() => generateNeteaseQr()}>换一张</Word>
+                        </div>
                       )}
-                      <Button
-                        type="submit"
-                        variant="primary"
-                        disabled={cookieSubmitting || !cookieInput.trim()}
-                        className="w-full"
-                      >
-                        {cookieSubmitting ? "正在验证..." : "确认登录并同步"}
-                      </Button>
-                    </motion.form>
+                      {qrStatus === 802 && (
+                        <div className={styles.cover}>
+                          <b>请在手机上点确认</b>
+                        </div>
+                      )}
+                    </>
+                  ) : qrError ? (
+                    <>
+                      <span>{qrError}</span>
+                      <Word onClick={() => generateNeteaseQr()}>再试一次</Word>
+                    </>
+                  ) : (
+                    <span>正在生成二维码</span>
                   )}
-                </AnimatePresence>
+                </div>
+              )}
+              <div className={styles.text}>
+                <b className={sheetStyles.big}>
+                  {isNetease
+                    ? "用网易云音乐扫一扫"
+                    : activePlatform === "qishui"
+                      ? "还接不上"
+                      : isUnverified
+                        ? "保存 Cookie"
+                        : "粘贴 Cookie 登录"}
+                </b>
+                {isNetease ? (
+                  <>
+                    <p>
+                      {qrStatus === 802
+                        ? "扫到了，在手机上点确认就好。"
+                        : qrImg && qrStatus !== 800
+                          ? `${qrCountdown} 秒内有效`
+                          : "在手机上打开网易云音乐，用扫一扫登录。"}
+                    </p>
+                    {qrImg && (
+                      <p>
+                        <Word onClick={() => generateNeteaseQr()}>换一张</Word>
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <p>
+                    {activePlatform === "qishui"
+                      ? "汽水音乐没有公开的登录和取歌方式，做不到就不装作能用。"
+                      : `在${platform.name}网页版登录后，把 Cookie 粘贴到下面。`}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {isUnverified ? (
+              <>
+                <h3 className={sheetStyles.group}>
+                  {user.hasCookie ? "已经保存了一份" : "能做什么"}
+                </h3>
+                <p>
+                  {platform.short}没有公开的办法核对
+                  Cookie，也读不到账号里的歌单，保存后只用来搜歌和取播放链接。
+                  要导入歌单，把歌单的分享链接粘贴到「曲库」的「歌单」里。
+                </p>
+                {user.hasCookie && (
+                  <p className="mt-3">
+                    <Word onClick={() => logout(activePlatform)}>删掉保存的 Cookie</Word>
+                  </p>
+                )}
+              </>
+            ) : (
+              activePlatform !== "qishui" && (
+                <>
+                  <h3 className={sheetStyles.group}>登录后可以</h3>
+                  <p>把自己的歌单同步过来，用账号本来的音质播放。</p>
+                </>
+              )
+            )}
+
+            {isNetease && (
+              <div className={`${sheetStyles.row} mt-6`}>
+                <div className={sheetStyles.text}>
+                  <b className={sheetStyles.name}>扫不了码</b>
+                  <span className={sheetStyles.note}>粘贴 Cookie 登录</span>
+                </div>
+                <Word
+                  aria-expanded={showCookieDrawer}
+                  onClick={() => setShowCookieDrawer(!showCookieDrawer)}
+                >
+                  {showCookieDrawer ? "收起" : "粘贴"}
+                </Word>
               </div>
             )}
-          </div>
-
-          {/* 底部关闭栏 */}
-          <div className="px-6 py-4 border-t border-line backdrop-blur-glass flex items-center justify-between gap-4 shrink-0">
-            <div className="flex items-center gap-2 text-caption text-fg-tertiary">
-              <ShieldCheck className="w-4 h-4 text-success shrink-0" />
-              <span>安全提示：凭据仅保存在本地沙盒，绝不上报第三方</span>
-            </div>
-            <Button variant="secondary" onClick={onClose}>
-              关闭
-            </Button>
-          </div>
-        </Surface>
-      </motion.div>
-    </div>
+            {showCookieForm && (
+              <form onSubmit={handleCookieSubmit} className="mt-3">
+                <textarea
+                  value={cookieInput}
+                  onChange={(e) => setCookieInput(e.target.value)}
+                  aria-label={`${platform.name} Cookie`}
+                  placeholder={`例如 ${platform.example}`}
+                  autoComplete="off"
+                  spellCheck={false}
+                  rows={3}
+                  className={styles.cookie}
+                />
+                {cookieError && (
+                  <p role="alert" className="mb-3 text-danger">
+                    {cookieError}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={cookieSubmitting || !cookieInput.trim()}
+                  className={sheetStyles.solid}
+                >
+                  {cookieSubmitting ? "正在验证" : isUnverified ? "保存" : "登录"}
+                </button>
+              </form>
+            )}
+          </>
+        )}
+      </div>
+    </SideSheet>
   );
 };

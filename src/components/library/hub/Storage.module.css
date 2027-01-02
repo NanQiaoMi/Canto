@@ -1,0 +1,344 @@
+/* 存储：总览、离线下载、整理 */
+.head {
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.soft {
+  margin-top: 6px;
+  max-width: 44em;
+  color: rgb(var(--c-soft));
+}
+.block {
+  margin-top: 56px;
+}
+.block > .head + .setting,
+.block > .soft + div {
+  margin-top: 18px;
+}
+.act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+  margin: 18px 0;
+}
+
+/* 占用空间的唱片 */
+.space {
+  display: grid;
+  grid-template-columns: minmax(220px, 420px) minmax(0, 1fr);
+  gap: 32px 64px;
+  align-items: center;
+}
+.disc {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+}
+.disc g {
+  transition: opacity var(--touch);
+}
+.disc g[data-away] {
+  opacity: 0.25;
+}
+.ring {
+  fill: none;
+  stroke: var(--part);
+}
+.groove {
+  fill: none;
+  stroke: rgb(var(--c-paper) / 0.5);
+  stroke-width: 0.22;
+  pointer-events: none;
+}
+.edge {
+  fill: none;
+  stroke: rgb(var(--c-ink));
+  stroke-width: 0.3;
+  pointer-events: none;
+}
+.label {
+  fill: rgb(var(--c-paper));
+  stroke: rgb(var(--c-ink));
+  stroke-width: 0.3;
+}
+.amount,
+.unit {
+  fill: rgb(var(--c-ink));
+  text-anchor: middle;
+  font-weight: 900;
+}
+.amount {
+  font-size: 9px;
+  letter-spacing: -0.02em;
+}
+.unit {
+  font-size: 5px;
+}
+.space [data-part="music"] {
+  --part: rgb(var(--c-spot));
+}
+.space [data-part="offline"] {
+  --part: rgb(var(--c-ink));
+}
+.space [data-part="cache"] {
+  --part: rgb(var(--c-soft));
+}
+.space [data-part="art"] {
+  --part: rgb(var(--c-ink) / 0.35);
+}
+.space [data-part="lyrics"] {
+  --part: rgb(var(--c-ink) / 0.18);
+}
+.space [data-part="saved"] {
+  --part: rgb(var(--c-spot) / 0.45);
+}
+.space [data-part="rest"] {
+  --part: rgb(var(--c-paper));
+}
+.parts {
+  margin: 20px 0 14px;
+}
+.parts li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto 88px 72px;
+  gap: 14px;
+  align-items: center;
+  min-height: 48px;
+  border-top: 1px solid rgb(var(--c-ink) / 0.16);
+  font-variant-numeric: tabular-nums;
+}
+.parts li[data-pointed] {
+  background: rgb(var(--c-ink) / 0.06);
+}
+.parts i {
+  width: 16px;
+  height: 16px;
+  background: var(--part);
+  border: 1px solid rgb(var(--c-ink));
+}
+.parts button {
+  justify-self: start;
+}
+.parts b,
+.parts li > :last-child {
+  text-align: right;
+}
+.count,
+.parts li > :last-child {
+  font-size: 15px;
+  color: rgb(var(--c-soft));
+}
+
+/* 一行设置 */
+.setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 32px;
+  align-items: center;
+  min-height: 70px;
+  padding: 12px 0;
+  border-top: 1px solid rgb(var(--c-ink) / 0.16);
+}
+.setting b {
+  font-size: 18px;
+  font-weight: 700;
+}
+.setting p {
+  max-width: 44em;
+  font-size: 15px;
+  color: rgb(var(--c-soft));
+}
+.setting [role="group"] p {
+  font-size: inherit;
+  color: inherit;
+}
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  align-items: center;
+  justify-content: flex-end;
+  max-width: 34em;
+}
+
+/* 正在下的和放不了的 */
+.task,
+.bad {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 8px 18px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid rgb(var(--c-ink) / 0.16);
+}
+.cover {
+  position: relative;
+  overflow: hidden;
+  width: 52px;
+  height: 52px;
+  background: rgb(var(--c-sheet));
+}
+.task b,
+.bad b {
+  display: block;
+  overflow: hidden;
+  font-size: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task p,
+.bad p {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  color: rgb(var(--c-soft));
+}
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.bar {
+  grid-column: 1 / -1;
+  height: 4px;
+  background: rgb(var(--c-ink) / 0.16);
+}
+.bar i {
+  display: block;
+  height: 100%;
+  background: rgb(var(--c-spot));
+  transition: width var(--touch);
+}
+.task[data-state="paused"] .bar i,
+.task[data-state="error"] .bar i {
+  background: rgb(var(--c-soft));
+}
+.found {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 2 / -1;
+  gap: 6px 24px;
+  align-items: center;
+  justify-content: space-between;
+}
+.found:has(button) p {
+  color: rgb(var(--c-ink));
+}
+
+/* 重复的歌 */
+.groups > li {
+  padding: 14px 0 10px;
+  border-top: 1px solid rgb(var(--c-ink) / 0.16);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 130px;
+}
+.groupHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: baseline;
+}
+.groupHead b {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.groupHead span {
+  flex: 1;
+  min-width: 0;
+  color: rgb(var(--c-soft));
+}
+.copy {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.copy input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: rgb(var(--c-spot));
+}
+.copy span {
+  overflow-wrap: anywhere;
+}
+.copy em {
+  font-size: 15px;
+  font-style: normal;
+  color: rgb(var(--c-soft));
+}
+.copy:has(:checked) em {
+  font-weight: 700;
+  color: rgb(var(--c-ink));
+}
+
+@media (max-width: 1099px) {
+  .space {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .disc {
+    max-width: 340px;
+  }
+}
+@media (max-width: 759px) {
+  .head {
+    font-size: 26px;
+  }
+  .block {
+    margin-top: 44px;
+  }
+  .setting {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .choice {
+    justify-content: flex-start;
+  }
+  .parts li {
+    grid-template-columns: 16px minmax(0, 1fr) auto auto;
+    gap: 10px;
+  }
+  .count {
+    display: none;
+  }
+  .task,
+  .bad {
+    grid-template-columns: 52px minmax(0, 1fr);
+  }
+  .task .words,
+  .bad > .words {
+    grid-column: 2;
+  }
+}
+
+/* 缺东西的歌：一组一行，点开才列出是哪些 */
+.gaps {
+  margin: 18px 0 8px;
+}
+.gaps > ul {
+  padding-left: 24px;
+}
+@media (max-width: 759px) {
+  .gaps > ul {
+    padding-left: 0;
+  }
+}
+
+/* 从别处跳到的一段：焦点跟过来只为接着按 Tab，不画框 */
+[data-place].place:focus {
+  outline: none;
+}
+.place {
+  scroll-margin-top: 20px;
+}
+/* 开头那段：连着标题和分页一起露出来 */
+.place[data-place="offline"],
+.place[data-place="tidy"],
+.place[data-place="import"],
+.place[data-place="songs"] {
+  scroll-margin-top: 260px;
+}

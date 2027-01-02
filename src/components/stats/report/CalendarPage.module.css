@@ -1,0 +1,239 @@
+/* 听歌日历：大小按这页多宽算，和别的页一样 */
+.head {
+  display: flex;
+  gap: 4cqw;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.month {
+  margin: -1.6cqw 0 0 -0.6cqw;
+  font-size: 9cqw;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+}
+.month b {
+  font-size: 19cqw;
+  font-weight: 900;
+  line-height: 0.86;
+  letter-spacing: -0.04em;
+}
+.side {
+  min-width: 0;
+  text-align: right;
+}
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  justify-content: flex-end;
+  margin-top: 0.8cqw;
+  font-size: max(14px, 2.9cqw);
+}
+.words > span {
+  padding: 2px 0;
+}
+.words [aria-disabled="true"] {
+  color: rgb(var(--c-soft));
+  cursor: default;
+  border-color: transparent;
+}
+
+.grid {
+  --cell: 12cqw;
+  margin-top: 3cqw;
+}
+/* 一个月跨六周时矮一点，下面才留得出写字的地方 */
+.grid[data-tall] {
+  --cell: 10.4cqw;
+}
+.row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.week {
+  padding: 0 0 0.6cqw 0.6cqw;
+  color: rgb(var(--c-soft));
+  font-size: max(13px, 2.5cqw);
+  line-height: 1.4;
+}
+.cell {
+  height: var(--cell);
+}
+.cell button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  text-align: left;
+}
+/* 格子挨着格子，再往外补可点范围就会点到隔壁那天 */
+.cell button::before {
+  content: none;
+}
+.face {
+  position: relative;
+  display: block;
+  width: calc(var(--cell) - 0.9cqw);
+  height: calc(var(--cell) - 0.9cqw);
+}
+.face[data-heard] {
+  box-shadow: inset 0 0 0 1px rgb(var(--c-ink) / 0.32);
+}
+/* 斜边右下方是印出来的部分，斜率和 lib/stats/listeningCalendar.ts 的 PRINT_SLOPE 一致 */
+.print {
+  position: absolute;
+  inset: 0;
+  background: rgb(var(--c-ink));
+  clip-path: polygon(0 var(--edge), 100% calc(var(--edge) - 90%), 100% 200%, 0 200%);
+  animation: print var(--sweep) ease-out;
+}
+.print img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@keyframes print {
+  from {
+    clip-path: polygon(0 190%, 100% 100%, 100% 200%, 0 200%);
+  }
+}
+.number {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-width: 1.5em;
+  padding: 0 0.25em;
+  color: rgb(var(--c-soft));
+  font-size: max(13px, 2.4cqw);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  text-align: center;
+}
+/* 垫一块纸，压在什么封面上都看得清 */
+.face[data-heard] .number {
+  color: rgb(var(--c-ink));
+  background: rgb(var(--c-sheet));
+}
+.cell[aria-selected] .face {
+  outline: 3px solid rgb(var(--c-ink));
+}
+.cell[aria-selected] .number {
+  color: rgb(var(--c-sheet));
+  background: rgb(var(--c-ink));
+}
+.cell button:focus-visible {
+  outline: none;
+}
+.cell button:focus-visible .face {
+  outline: 3px solid rgb(var(--c-spot));
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  .cell:not([aria-selected]) button:hover .number {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 2px;
+  }
+}
+
+.still {
+  margin-top: 4cqw;
+  font-size: 4.2cqw;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.day {
+  margin-top: 2.4cqw;
+}
+.dayHead {
+  font-size: max(15px, 3.2cqw);
+  line-height: 1.4;
+}
+.dayHead b {
+  margin-right: 0.4em;
+  font-size: 1.25em;
+  font-weight: 900;
+}
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.foot button {
+  margin-top: 3cqw;
+  font-size: max(14px, 2.9cqw);
+}
+.soft {
+  color: rgb(var(--c-soft));
+  font-size: max(13px, 2.7cqw);
+  line-height: 1.5;
+}
+.songs {
+  display: grid;
+  gap: 0 4cqw;
+  margin-top: 1.2cqw;
+}
+.songs li {
+  min-width: 0;
+  border-top: 1px solid rgb(var(--c-ink) / 0.16);
+}
+.songs li > * {
+  display: flex;
+  gap: 2.4cqw;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  font-size: max(14px, 2.8cqw);
+  text-align: left;
+}
+.songText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.songs button:hover b {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+@container (min-width: 520px) {
+  /* 只有一首就占整行 */
+  .songs:has(li:nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 460px) {
+  /* 手机上往两边多占一点，一格才够手指点 */
+  .head {
+    gap: 2cqw;
+  }
+  .words {
+    gap: 6px 10px;
+  }
+  .grid,
+  .grid[data-tall] {
+    --cell: 14cqw;
+    margin-inline: -7cqw;
+  }
+}
+
+.grid[data-still] .print {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .print {
+    animation: none;
+  }
+}

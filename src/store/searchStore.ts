@@ -146,10 +146,6 @@ export const useSearchStore = create<SearchState>((set, get) => ({
       lastSearchSongs: localCorpus,
     });
 
-    if (localTotal > 0) {
-      get().addRecentSearch(query);
-    }
-
     if (typeof window !== "undefined") {
       const controller = beginOnlineSearchRequest();
       set({ isSearching: true, onlineSearchError: null });

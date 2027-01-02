@@ -1,20 +1,84 @@
 "use client";
 
-import React, { useState, useCallback, useRef } from "react";
-import { useTrackCuttingStore, CutTrack } from "@/store/trackCuttingStore";
-import { parseCUEFile, validateCUEFile, secondsToTime } from "@/lib/audio/cueParser";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useState, useCallback, useEffect, useRef } from "react";
+import { useTrackCuttingStore, CutTrack, CuttingTask } from "@/store/trackCuttingStore";
 import {
-  Scissors,
-  Upload,
-  FileAudio,
-  CheckCircle,
-  XCircle,
-  Loader2,
-  Download,
-  Trash2,
-  Check,
-} from "lucide-react";
+  decodeCUE,
+  parseCUEFile,
+  validateCUEFile,
+  secondsToTime,
+  type ParsedCUE,
+} from "@/lib/audio/cueParser";
+import {
+  buildCutFileName,
+  getCutExtension,
+  runTrackCuttingWorkerTask,
+} from "@/lib/audio/trackCutting";
+import { AudioWorkerPool, createAudioWorkerPool } from "@/lib/audio/workerPool";
+import { usePanelBusy } from "@/components/shared/panelLifecycle";
+import { TextTabs } from "@/components/library/hub/TextTabs";
+import { SideSheet, SwitchRow, Word, sheetStyles } from "@/components/paper/SideSheet";
+import { useFileSeconds } from "@/hooks/useFileSeconds";
+import { usePreviewPlayer } from "@/hooks/usePreviewPlayer";
+import { resolveAudioSourceBlob } from "@/lib/audio/audioSource";
+import { isWrongSheet, pieceSeconds } from "@/lib/disc/cutRings";
+import { usePlaylistStore } from "@/store/playlistStore";
+import { selectSongs } from "@/store/selectors/playlistSelectors";
+import type { Song } from "@/types/song";
+import { PickRow, SelectRow, TaskRow, saveBlob, saveBlobs } from "./AudioTool";
+import { CutDisc } from "./CutDisc";
+import { SongPicker, describeFile } from "./SongPicker";
+import styles from "./AudioTools.module.css";
+
+/** Album files by task id. Tasks live in memory only, so a reload clears both together. */
+const sourceFiles = new Map<string, File>();
+
+const AUDIO_ACCEPT = "audio/*,.flac,.wav,.mp3,.m4a,.ogg,.wv,.ape,.dsf";
+
+const TASK_STATUS_LABELS: Record<CuttingTask["status"], string> = {
+  loading: "还缺分割表",
+  ready: "可以切了",
+  cutting: "正在切",
+  completed: "切好了",
+  error: "有几首没切成",
+};
+const TRACK_STATUS: Record<
+  CutTrack["status"],
+  { text: string; state: "waiting" | "running" | "done" | "failed" }
+> = {
+  pending: { text: "等着切", state: "waiting" },
+  cutting: { text: "正在切", state: "running" },
+  completed: { text: "切好了", state: "done" },
+  error: { text: "没切成", state: "failed" },
+};
+const FORMATS = [
+  ["mp3", "MP3"],
+  ["wav", "WAV"],
+  ["flac", "FLAC"],
+  ["aac", "AAC (.m4a)"],
+] as const;
+const BITRATES = [128, 192, 256, 320].map((rate) => [rate, `${rate} kbps`] as const);
+const NAMINGS = [
+  ["number_title", "01 - 歌曲名"],
+  ["number", "01"],
+  ["title", "歌曲名"],
+] as const;
+
+/** 浏览器放不了的格式（APE 这类）先切一小段出来听 */
+const SAMPLE_SECONDS = 20;
+
+const makePool = () =>
+  createAudioWorkerPool(
+    () =>
+      new Worker(new URL("../../workers/conversion.worker.ts", import.meta.url), {
+        type: "module",
+      }),
+    { maxWorkers: 1 }
+  );
+
+const extensionOf = (file: File) => file.name.split(".").pop()?.toLowerCase() ?? "";
+const nameOf = (track: CutTrack) =>
+  `${track.trackNumber.toString().padStart(2, "0")} ${track.title}`;
 
 interface TrackCutterProps {
   isOpen: boolean;
@@ -34,10 +98,10 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
   const deselectAllTracks = useTrackCuttingStore((state) => state.deselectAllTracks);
   const updateTrackStatus = useTrackCuttingStore((state) => state.updateTrackStatus);
   const removeTask = useTrackCuttingStore((state) => state.removeTask);
-  const _clearCompletedTasks = useTrackCuttingStore((state) => state.clearCompletedTasks);
+  const updateTrackProgress = useTrackCuttingStore((state) => state.updateTrackProgress);
   const setSettings = useTrackCuttingStore((state) => state.setSettings);
   const incrementCut = useTrackCuttingStore((state) => state.incrementCut);
-  const _incrementFailed = useTrackCuttingStore((state) => state.incrementFailed);
+  const incrementFailed = useTrackCuttingStore((state) => state.incrementFailed);
 
   const [activeTab, setActiveTab] = useState<"upload" | "tracks" | "settings">("upload");
   const [currentTaskId, setCurrentLocalTaskId] = useState<string | null>(null);
@@ -45,505 +109,608 @@ const TrackCutter: React.FC<TrackCutterProps> = ({ isOpen, onClose }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cueInputRef = useRef<HTMLInputElement>(null);
 
+  const pendingCueRef = useRef<ParsedCUE | null>(null);
+  const poolRef = useRef<AudioWorkerPool | null>(null);
+  const cancelledRef = useRef(false);
+  const [isCutting, setIsCutting] = useState(false);
+  usePanelBusy(isCutting);
+  const songs = usePlaylistStore(selectSongs);
+  const preview = usePreviewPlayer(isOpen);
+  const [isChoosing, setIsChoosing] = useState(false);
+  const [pointed, setPointed] = useState<number | null>(null);
+  /** 正在为试听切的那一首 */
+  const [preparing, setPreparing] = useState<number | null>(null);
+  const samplePoolRef = useRef<AudioWorkerPool | null>(null);
+
   const currentTask = tasks.find((t) => t.id === currentTaskId);
+  const finishedTracks = currentTask?.tracks.filter((track) => track.outputBlob) ?? [];
+  const albumFile = currentTaskId ? sourceFiles.get(currentTaskId) : undefined;
+  const total = useFileSeconds(isOpen ? albumFile : undefined);
+  const tracks = currentTask?.tracks ?? [];
+  const isWrong = isWrongSheet(tracks, total);
+  const listening = preview.playingKey === null ? null : Number(preview.playingKey);
   const selectedTrackCount = currentTask?.tracks.filter((track) => track.selected).length ?? 0;
 
-  const handleFileUpload = useCallback(
-    async (e: React.ChangeEvent<HTMLInputElement>, isAudioFile: boolean) => {
+  const cancelCutting = useCallback(() => {
+    cancelledRef.current = true;
+    poolRef.current?.terminateAll();
+    poolRef.current = null;
+  }, []);
+
+  useEffect(() => cancelCutting, [cancelCutting]);
+
+  const dropSample = useCallback(() => {
+    samplePoolRef.current?.terminateAll();
+    samplePoolRef.current = null;
+    setPreparing(null);
+  }, []);
+  useEffect(() => {
+    if (isOpen) return dropSample;
+  }, [isOpen, currentTaskId, dropSample]);
+
+  const listen = async (trackNumber: number) => {
+    const track = tracks.find((item) => item.trackNumber === trackNumber);
+    dropSample();
+    if (!track || !albumFile || listening === trackNumber) return preview.stop();
+    setFeedback(null);
+    const key = String(trackNumber);
+    if (await preview.play(key, albumFile, track.startTime, track.duration || undefined)) return;
+
+    const pool = makePool();
+    samplePoolRef.current = pool;
+    setPreparing(trackNumber);
+    const sample: { blob?: Blob; error?: string } = {};
+    try {
+      await runTrackCuttingWorkerTask({
+        pool,
+        request: {
+          file: albumFile,
+          sourceFormat: extensionOf(albumFile),
+          tracks: [{ ...track, duration: Math.min(SAMPLE_SECONDS, track.duration || Infinity) }],
+          totalTracks: 1,
+          format: "wav",
+          bitrate: 0,
+          writeMetadata: false,
+        },
+        onTrackCutting: () => undefined,
+        onTrackCompleted: (_trackNumber, blob) => {
+          sample.blob = blob;
+        },
+        onTrackError: (_trackNumber, error) => {
+          sample.error = error;
+        },
+      });
+    } catch (error) {
+      sample.error = error instanceof Error ? error.message : undefined;
+    }
+    pool.terminateAll();
+    // 等的时候又点了别的，这一段就不要了
+    if (samplePoolRef.current !== pool) return;
+    samplePoolRef.current = null;
+    setPreparing(null);
+    if (sample.blob) await preview.play(key, sample.blob);
+    else setFeedback(`这一段放不出来：${sample.error ?? "读不懂这个文件"}`);
+  };
+
+  const openAlbum = useCallback(
+    (file: File) => {
+      setFeedback(null);
+      const taskId = createTask(file.name, "");
+      sourceFiles.set(taskId, file);
+      setCurrentLocalTaskId(taskId);
+      if (pendingCueRef.current) {
+        setParsedCUE(taskId, pendingCueRef.current);
+        pendingCueRef.current = null;
+      }
+      setActiveTab("tracks");
+    },
+    [createTask, setParsedCUE]
+  );
+
+  const handleAudioUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) openAlbum(file);
+  };
+
+  const chooseSong = async (song: Song) => {
+    setIsChoosing(false);
+    try {
+      const { blob, inferredFormat } = await resolveAudioSourceBlob(song);
+      openAlbum(new File([blob], `${song.title}.${inferredFormat}`, { type: blob.type }));
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "读不到文件";
+      setFeedback(`《${song.title}》打不开：${reason}`);
+    }
+  };
+
+  const handleCueUpload = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
+      e.target.value = "";
       if (!file) return;
 
       setFeedback(null);
+      const cueContent = decodeCUE(await file.arrayBuffer());
+      const validation = validateCUEFile(cueContent);
+      const parsed = validation.valid ? parseCUEFile(cueContent) : null;
+      if (!parsed) {
+        setFeedback(`这份分割表用不了：${validation.error ?? "读不懂里面的内容"}`);
+        return;
+      }
 
-      if (isAudioFile) {
-        const taskId = createTask(file.name, "");
-        setCurrentLocalTaskId(taskId);
-        updateTaskStatus(taskId, "ready");
-
-        if (cueInputRef.current?.files?.[0]) {
-          const cueContent = await cueInputRef.current.files[0].text();
-          const validation = validateCUEFile(cueContent);
-          if (validation.valid) {
-            const parsed = parseCUEFile(cueContent);
-            if (parsed) {
-              setParsedCUE(taskId, parsed);
-            }
-          }
-        }
-
+      if (currentTaskId) {
+        setParsedCUE(currentTaskId, parsed);
         setActiveTab("tracks");
       } else {
-        const cueContent = await file.text();
-        const validation = validateCUEFile(cueContent);
-        if (!validation.valid) {
-          setFeedback(`CUE 文件无效: ${validation.error}`);
-          return;
-        }
-
-        const parsed = parseCUEFile(cueContent);
-        if (parsed && currentTaskId) {
-          setParsedCUE(currentTaskId, parsed);
-          setFeedback(null);
-        } else if (parsed) {
-          setFeedback("请先上传整轨音频文件，再上传 CUE 分割表文件");
-        }
+        pendingCueRef.current = parsed;
+        setFeedback("分割表读好了，再选整轨音频");
       }
     },
-    [createTask, updateTaskStatus, setParsedCUE, currentTaskId]
+    [setParsedCUE, currentTaskId]
   );
 
-  const startCutting = useCallback(async () => {
-    if (!currentTask) return;
+  const startCutting = async () => {
+    if (!currentTask || isCutting) return;
 
+    const taskId = currentTask.id;
     const selectedTracks = currentTask.tracks.filter((t) => t.selected);
+    const file = sourceFiles.get(taskId);
     if (selectedTracks.length === 0) {
-      setFeedback("请选择至少一个要切割的音轨");
+      setFeedback("至少选一首");
+      return;
+    }
+    if (!file) {
+      setFeedback("找不到整轨音频，重新选一次文件");
       return;
     }
 
     setFeedback(null);
-    updateTaskStatus(currentTask.id, "cutting");
-
+    preview.stop();
+    dropSample();
+    setIsCutting(true);
+    cancelledRef.current = false;
+    updateTaskStatus(taskId, "cutting");
     for (const track of selectedTracks) {
-      updateTrackStatus(currentTask.id, track.trackNumber, "cutting");
-
-      await new Promise((resolve) => setTimeout(resolve, 500));
-
-      updateTrackStatus(currentTask.id, track.trackNumber, "completed");
-      incrementCut();
+      updateTrackStatus(taskId, track.trackNumber, "pending");
+      updateTrackProgress(taskId, track.trackNumber, 0);
     }
 
-    updateTaskStatus(currentTask.id, "completed");
-  }, [currentTask, updateTaskStatus, updateTrackStatus, incrementCut]);
+    const pool = makePool();
+    poolRef.current = pool;
 
-  const downloadTrack = useCallback(
-    (track: CutTrack) => {
-      if (!track.outputBlob) return;
+    const unfinished = new Set(selectedTracks.map((track) => track.trackNumber));
+    let failed = 0;
+    const fail = (trackNumber: number, error: string) => {
+      unfinished.delete(trackNumber);
+      failed += 1;
+      updateTrackStatus(taskId, trackNumber, "error", undefined, error);
+      incrementFailed();
+    };
 
-      const url = URL.createObjectURL(track.outputBlob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${track.trackNumber.toString().padStart(2, "0")} - ${track.title}.${settings.outputFormat}`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    },
-    [settings.outputFormat]
-  );
-
-  const getStatusIcon = (status: CutTrack["status"]) => {
-    switch (status) {
-      case "pending":
-        return <div className="w-4 h-4 rounded-full border-2 border-gray-500" />;
-      case "cutting":
-        return <Loader2 className="w-4 h-4 animate-spin text-blue-500" />;
-      case "completed":
-        return <CheckCircle className="w-4 h-4 text-green-500" />;
-      case "error":
-        return <XCircle className="w-4 h-4 text-red-500" />;
+    try {
+      await runTrackCuttingWorkerTask({
+        pool,
+        request: {
+          file,
+          sourceFormat: extensionOf(file),
+          tracks: selectedTracks.map(({ trackNumber, title, performer, startTime, duration }) => ({
+            trackNumber,
+            title,
+            performer,
+            startTime,
+            duration,
+          })),
+          format: settings.outputFormat,
+          bitrate: settings.bitrate,
+          writeMetadata: settings.preserveMetadata,
+          album: currentTask.parsedCUE?.title,
+          albumPerformer: currentTask.parsedCUE?.performer,
+          totalTracks: currentTask.tracks.length,
+        },
+        onTrackCutting: (trackNumber, progress) => {
+          if (progress === 0) updateTrackStatus(taskId, trackNumber, "cutting");
+          updateTrackProgress(taskId, trackNumber, progress);
+        },
+        onTrackCompleted: (trackNumber, output) => {
+          unfinished.delete(trackNumber);
+          updateTrackStatus(taskId, trackNumber, "completed", output);
+          incrementCut();
+        },
+        onTrackError: fail,
+      });
+      updateTaskStatus(taskId, failed > 0 ? "error" : "completed");
+      if (failed > 0) setFeedback(`${failed} 首没切成，原因写在下面`);
+    } catch (error) {
+      if (cancelledRef.current) {
+        for (const trackNumber of unfinished) updateTrackStatus(taskId, trackNumber, "pending");
+        updateTaskStatus(taskId, "ready");
+      } else {
+        const reason = error instanceof Error ? error.message : "切割失败";
+        for (const trackNumber of [...unfinished]) fail(trackNumber, reason);
+        updateTaskStatus(taskId, "error", reason);
+        setFeedback(reason);
+      }
+    } finally {
+      // Releases the FFmpeg memory right away instead of waiting for the idle timeout.
+      pool.terminateAll();
+      if (poolRef.current === pool) poolRef.current = null;
+      setIsCutting(false);
     }
   };
 
+  const removeCurrentTask = () => {
+    if (!currentTaskId) return;
+    preview.stop();
+    sourceFiles.delete(currentTaskId);
+    removeTask(currentTaskId);
+    setCurrentLocalTaskId(null);
+    setFeedback(null);
+    setActiveTab("upload");
+  };
+
+  const cutName = (track: CutTrack) =>
+    buildCutFileName(track, settings.outputNaming, getCutExtension(track.outputBlob!));
+
+  const shownTrack = tracks.find(({ trackNumber }) => trackNumber === (pointed ?? listening));
+  const describePiece = (track: CutTrack) => {
+    const seconds = pieceSeconds(track, total);
+    return `${secondsToTime(track.startTime)} 开始，${
+      seconds === null ? "到结尾" : `长 ${secondsToTime(seconds)}`
+    }`;
+  };
+
+  const stage = () => {
+    if (shownTrack) {
+      return {
+        headline: nameOf(shownTrack),
+        line: `${describePiece(shownTrack)}${
+          preparing === shownTrack.trackNumber
+            ? "。正在取这一段"
+            : listening === shownTrack.trackNumber
+              ? "。正在放"
+              : ""
+        }`,
+      };
+    }
+    if (tracks.length > 0) {
+      return {
+        headline: currentTask?.parsedCUE?.title || `${tracks.length} 首歌`,
+        line: `一圈是一首，从外往里${
+          total === null ? "" : `，一共 ${secondsToTime(total)}`
+        }。点一圈就能听，看看分得对不对。`,
+      };
+    }
+    if (currentTask) return { headline: "还不知道在哪里切", line: "再选一份分割表。" };
+    return { headline: "一整轨，切成一首一首", line: "先选整轨音频，再选写着时间的分割表。" };
+  };
+  const { headline, line } = stage();
+
+  const tabs = [
+    ["upload", "选文件"],
+    ["tracks", currentTask?.tracks.length ? `歌曲 ${currentTask.tracks.length}` : "歌曲"],
+    ["settings", "存成什么"],
+  ] as const;
+
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/70 backdrop-blur-md z-50"
-            onClick={onClose}
-          />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            className="fixed left-1/2 top-20 -translate-x-1/2 z-50 w-full max-w-2xl"
-          >
-            <div className="bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-2xl mx-4 overflow-hidden">
-              <div className="flex items-center justify-between p-4 border-b border-white/10">
-                <div className="flex items-center gap-3">
-                  <Scissors className="w-6 h-6 text-orange-400" />
-                  <h2 className="text-xl font-bold text-white">整轨切割工具</h2>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="text-xs text-gray-400">
-                    <span className="text-green-400">{totalCut}</span> 成功，
-                    <span className="text-red-400">{totalFailed}</span> 失败
-                  </div>
-                  <button
-                    onClick={onClose}
-                    className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/70 hover:text-white transition-colors"
-                  >
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M6 18L18 6M6 6l12 12"
-                      />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-
-              <div className="p-4">
-                <div className="flex gap-2 mb-6 border-b border-white/10">
-                  <button
-                    onClick={() => setActiveTab("upload")}
-                    className={`px-4 py-2 text-sm font-medium transition-colors ${
-                      activeTab === "upload"
-                        ? "text-orange-400 border-b-2 border-orange-400"
-                        : "text-gray-400 hover:text-white"
-                    }`}
-                  >
-                    上传文件
-                  </button>
-                  <button
-                    onClick={() => setActiveTab("tracks")}
-                    className={`px-4 py-2 text-sm font-medium transition-colors ${
-                      activeTab === "tracks"
-                        ? "text-orange-400 border-b-2 border-orange-400"
-                        : "text-gray-400 hover:text-white"
-                    }`}
-                    disabled={!currentTask}
-                  >
-                    音轨列表 ({currentTask?.tracks.length || 0})
-                  </button>
-                  <button
-                    onClick={() => setActiveTab("settings")}
-                    className={`px-4 py-2 text-sm font-medium transition-colors ${
-                      activeTab === "settings"
-                        ? "text-orange-400 border-b-2 border-orange-400"
-                        : "text-gray-400 hover:text-white"
-                    }`}
-                  >
-                    设置
-                  </button>
-                </div>
-
-                {feedback && (
-                  <div
-                    role="alert"
-                    className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200"
-                  >
-                    {feedback}
-                  </div>
-                )}
-
-                {activeTab === "upload" && (
-                  <div className="space-y-6">
-                    <div
-                      className="border-2 border-dashed border-white/20 rounded-xl p-12 text-center hover:border-orange-400/50 transition-colors cursor-pointer"
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      <Upload className="w-12 h-12 mx-auto text-gray-400 mb-4" />
-                      <p className="text-white font-medium mb-2">点击上传整轨音频文件</p>
-                      <p className="text-gray-400 text-sm">支持 FLAC, WAV, APE, DSF, DFF 等格式</p>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="audio/*"
-                        className="hidden"
-                        onChange={(e) => handleFileUpload(e, true)}
-                      />
-                    </div>
-
-                    <div
-                      className="border-2 border-dashed border-white/20 rounded-xl p-8 text-center hover:border-orange-400/50 transition-colors cursor-pointer"
-                      onClick={() => cueInputRef.current?.click()}
-                    >
-                      <FileAudio className="w-10 h-10 mx-auto text-gray-400 mb-4" />
-                      <p className="text-white font-medium mb-2">点击上传 CUE 分割表文件</p>
-                      <p className="text-gray-400 text-sm">CUE 文件定义了每个音轨的起始时间</p>
-                      <input
-                        ref={cueInputRef}
-                        type="file"
-                        accept=".cue"
-                        className="hidden"
-                        onChange={(e) => handleFileUpload(e, false)}
-                      />
-                    </div>
-
-                    {tasks.length > 0 && (
-                      <div className="mt-6">
-                        <h3 className="text-white font-medium mb-3">最近的任务</h3>
-                        <div className="space-y-2">
-                          {tasks.slice(-3).map((task) => (
-                            <div
-                              key={task.id}
-                              className="flex items-center justify-between p-3 bg-white/5 rounded-lg"
-                            >
-                              <div>
-                                <p className="text-white text-sm">{task.sourceFileName}</p>
-                                <p className="text-gray-400 text-xs">
-                                  {task.tracks.length} 音轨 • {task.status}
-                                </p>
-                              </div>
-                              <button
-                                onClick={() => {
-                                  setCurrentLocalTaskId(task.id);
-                                  setActiveTab("tracks");
-                                }}
-                                className="px-3 py-1 text-xs bg-orange-500/20 hover:bg-orange-500/30 rounded-lg transition-colors text-orange-400"
-                              >
-                                查看
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {activeTab === "tracks" && currentTask && (
-                  <div className="space-y-4">
-                    <div className="flex justify-between items-center">
-                      <div>
-                        <h3 className="text-white font-medium">{currentTask.sourceFileName}</h3>
-                        <p className="text-gray-400 text-xs">
-                          {selectedTrackCount} / {currentTask.tracks.length} 已选择
-                        </p>
-                      </div>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => selectAllTracks(currentTask.id)}
-                          className="px-3 py-1 text-xs bg-white/10 hover:bg-white/20 rounded-lg transition-colors text-white"
-                        >
-                          全选
-                        </button>
-                        <button
-                          onClick={() => deselectAllTracks(currentTask.id)}
-                          className="px-3 py-1 text-xs bg-white/10 hover:bg-white/20 rounded-lg transition-colors text-white"
-                        >
-                          清除
-                        </button>
-                      </div>
-                    </div>
-
-                    {currentTask.status === "ready" && (
-                      <button
-                        onClick={startCutting}
-                        disabled={selectedTrackCount === 0}
-                        className="w-full py-3 bg-orange-500 hover:bg-orange-600 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg transition-colors text-white font-medium flex items-center justify-center gap-2"
-                      >
-                        <Scissors className="w-4 h-4" />
-                        开始切割 ({currentTask.tracks.filter((t) => t.selected).length})
-                      </button>
-                    )}
-
-                    {currentTask.status === "ready" && selectedTrackCount === 0 && (
-                      <p className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-3 py-2 text-sm text-yellow-200">
-                        {"请选择至少一个要切割的音轨"}
-                      </p>
-                    )}
-
-                    <div className="max-h-64 overflow-y-auto space-y-2 pr-2 custom-scrollbar min-h-0">
-                      <AnimatePresence>
-                        {currentTask.tracks.map((track) => (
-                          <motion.div
-                            key={track.trackNumber}
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            className={`flex items-center gap-3 p-4 rounded-lg transition-all ${
-                              track.selected
-                                ? "bg-orange-500/20 border border-orange-500/50"
-                                : "bg-white/5 border border-transparent"
-                            }`}
-                            onClick={() => toggleTrackSelection(currentTask.id, track.trackNumber)}
-                          >
-                            <div
-                              className={`w-6 h-6 rounded border-2 flex items-center justify-center ${
-                                track.selected
-                                  ? "bg-orange-500 border-orange-500"
-                                  : "border-gray-500"
-                              }`}
-                            >
-                              {track.selected && <Check className="w-4 h-4 text-white" />}
-                            </div>
-
-                            {getStatusIcon(track.status)}
-
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2">
-                                <span className="text-orange-400 font-mono text-sm">
-                                  {track.trackNumber.toString().padStart(2, "0")}
-                                </span>
-                                <span className="text-white text-sm truncate">{track.title}</span>
-                              </div>
-                              <div className="text-gray-400 text-xs">
-                                {track.performer} • {secondsToTime(track.startTime)} •{" "}
-                                {secondsToTime(track.duration)}
-                              </div>
-                            </div>
-
-                            {track.status === "cutting" && (
-                              <div className="w-24 bg-gray-700 rounded-full h-1.5">
-                                <motion.div
-                                  className="bg-orange-500 h-1.5 rounded-full"
-                                  animate={{ width: `${track.progress || 0}%` }}
-                                  transition={{ duration: 0.3 }}
-                                />
-                              </div>
-                            )}
-
-                            {track.status === "completed" && track.outputBlob && (
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  downloadTrack(track);
-                                }}
-                                className="p-1.5 bg-green-500/20 hover:bg-green-500/30 rounded-lg transition-colors"
-                                title="下载"
-                              >
-                                <Download className="w-4 h-4 text-green-400" />
-                              </button>
-                            )}
-
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                removeTask(currentTask.id);
-                              }}
-                              className="p-1.5 bg-red-500/20 hover:bg-red-500/30 rounded-lg transition-colors"
-                              title="删除"
-                            >
-                              <Trash2 className="w-4 h-4 text-red-400" />
-                            </button>
-                          </motion.div>
-                        ))}
-                      </AnimatePresence>
-                    </div>
-                  </div>
-                )}
-
-                {activeTab === "tracks" && !currentTask && (
-                  <div className="text-center py-12">
-                    <Scissors className="w-12 h-12 mx-auto text-gray-600 mb-4" />
-                    <p className="text-gray-400">请先上传音频文件和 CUE 文件</p>
-                  </div>
-                )}
-
-                {activeTab === "settings" && (
-                  <div className="space-y-6">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-300 mb-2">
-                        输出格式
-                      </label>
-                      <select
-                        value={settings.outputFormat}
-                        onChange={(e) =>
-                          setSettings({
-                            outputFormat: e.target.value as "mp3" | "wav" | "flac" | "aac",
-                          })
-                        }
-                        className="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
-                      >
-                        <option value="mp3" className="bg-gray-800">
-                          MP3
-                        </option>
-                        <option value="wav" className="bg-gray-800">
-                          WAV
-                        </option>
-                        <option value="flac" className="bg-gray-800">
-                          FLAC
-                        </option>
-                        <option value="aac" className="bg-gray-800">
-                          AAC
-                        </option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-300 mb-2">
-                        比特率 (kbps)
-                      </label>
-                      <select
-                        value={settings.bitrate}
-                        onChange={(e) => setSettings({ bitrate: Number(e.target.value) })}
-                        className="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
-                      >
-                        <option value="128" className="bg-gray-800">
-                          128 kbps
-                        </option>
-                        <option value="192" className="bg-gray-800">
-                          192 kbps
-                        </option>
-                        <option value="256" className="bg-gray-800">
-                          256 kbps
-                        </option>
-                        <option value="320" className="bg-gray-800">
-                          320 kbps
-                        </option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-300 mb-2">
-                        命名格式
-                      </label>
-                      <select
-                        value={settings.outputNaming}
-                        onChange={(e) =>
-                          setSettings({
-                            outputNaming: e.target.value as "title" | "number_title" | "number",
-                          })
-                        }
-                        className="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
-                      >
-                        <option value="number_title" className="bg-gray-800">
-                          01 - 歌曲名
-                        </option>
-                        <option value="number" className="bg-gray-800">
-                          01
-                        </option>
-                        <option value="title" className="bg-gray-800">
-                          歌曲名
-                        </option>
-                      </select>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="checkbox"
-                        id="preserveMetadata"
-                        checked={settings.preserveMetadata}
-                        onChange={(e) => setSettings({ preserveMetadata: e.target.checked })}
-                        className="w-4 h-4 rounded border-gray-600 text-orange-500 focus:ring-orange-500 bg-white/10"
-                      />
-                      <label htmlFor="preserveMetadata" className="text-sm text-gray-300">
-                        保留元数据（标题、艺术家、专辑信息）
-                      </label>
-                    </div>
-
-                    <div className="bg-orange-500/10 border border-orange-500/30 rounded-lg p-4 mt-6">
-                      <div className="flex items-start gap-3">
-                        <Scissors className="w-5 h-5 text-orange-400 mt-0.5" />
-                        <div>
-                          <div className="text-sm font-medium text-orange-300 mb-1">
-                            整轨切割说明
-                          </div>
-                          <ul className="text-xs text-gray-400 space-y-1">
-                            <li>• 上传整轨音频文件和对应的 CUE 分割表文件</li>
-                            <li>• CUE 文件包含每个音轨的起始时间和元数据</li>
-                            <li>• 选择要切割的音轨，点击开始切割</li>
-                            <li>• 切割后的文件会自动按命名格式命名</li>
-                            <li>• 支持批量下载所有切割完成的音轨</li>
-                          </ul>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
+    <SideSheet isOpen={isOpen} onClose={onClose} title="整轨切割" width={720}>
+      <p className={sheetStyles.sub}>
+        把一整张专辑的长音频，按 CUE 分割表切成一首一首。原文件不会改动。
+      </p>
+      <div className={`${styles.stage} ${styles.album}`} data-tool-stage>
+        <CutDisc
+          tracks={tracks}
+          total={total}
+          pointed={pointed ?? listening ?? preparing}
+          onPoint={setPointed}
+          onListen={(trackNumber) => !isCutting && void listen(trackNumber)}
+        />
+        <div className={styles.words}>
+          <p className={styles.headline}>{headline}</p>
+          <p className={styles.line}>{line}</p>
+          {(listening !== null || preparing !== null) && (
+            <div className={styles.act}>
+              <Word
+                onClick={() => {
+                  dropSample();
+                  preview.stop();
+                }}
+              >
+                别放了
+              </Word>
             </div>
-          </motion.div>
+          )}
+        </div>
+      </div>
+      <div className="mb-3 mt-4 shrink-0">
+        <TextTabs label="整轨切割" value={activeTab} options={tabs} onChange={setActiveTab} />
+      </div>
+
+      {feedback && (
+        <p role="alert" className={`${sheetStyles.notice} mb-3 break-words`}>
+          {feedback}
+        </p>
+      )}
+
+      {isWrong && total !== null && (
+        <p role="alert" className={`${sheetStyles.notice} mb-3`}>
+          分割表写到了 {secondsToTime(Math.max(...tracks.map((track) => track.startTime)))}
+          ，音频只有 {secondsToTime(total)}，多半不是同一张。换一份分割表再切。
+        </p>
+      )}
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept={AUDIO_ACCEPT}
+        className="hidden"
+        onChange={handleAudioUpload}
+      />
+      <input
+        ref={cueInputRef}
+        type="file"
+        accept=".cue"
+        className="hidden"
+        onChange={handleCueUpload}
+      />
+
+      {activeTab === "upload" && isChoosing && (
+        <>
+          <div className={`${sheetStyles.sub} !mt-0 mb-2`}>
+            <span>点一首当作整轨</span>
+            <Word onClick={() => setIsChoosing(false)}>返回</Word>
+          </div>
+          <SongPicker
+            songs={songs}
+            onChoose={(song) => void chooseSong(song)}
+            metaOf={(song) => `${secondsToTime(song.duration)}，${describeFile(song)}`}
+          />
         </>
       )}
-    </AnimatePresence>
+
+      {activeTab === "upload" && !isChoosing && (
+        <div className={`${sheetStyles.body} custom-scrollbar`}>
+          <div className={sheetStyles.row}>
+            <div className={sheetStyles.text}>
+              <b className={sheetStyles.name}>整轨音频</b>
+              <span className={sheetStyles.note}>
+                FLAC、APE、WAV、WV、MP3、M4A、OGG、DSF 都可以
+              </span>
+            </div>
+            <div className={`${sheetStyles.acts} items-center`}>
+              {songs.length > 0 && (
+                <Word disabled={isCutting} onClick={() => setIsChoosing(true)}>
+                  从曲库里选
+                </Word>
+              )}
+              <button
+                type="button"
+                className={sheetStyles.solid}
+                disabled={isCutting}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                选音频
+              </button>
+            </div>
+          </div>
+          <div className={sheetStyles.row}>
+            <div className={sheetStyles.text}>
+              <b className={sheetStyles.name}>CUE 分割表</b>
+              <span className={sheetStyles.note}>写着每首歌从哪里开始，一般和音频放在一起</span>
+            </div>
+            <Word disabled={isCutting} onClick={() => cueInputRef.current?.click()}>
+              选分割表
+            </Word>
+          </div>
+          {tasks.length > 0 && (
+            <>
+              <h3 className={sheetStyles.group}>最近选过的</h3>
+              {tasks.slice(-3).map((task) => (
+                <div key={task.id} className={sheetStyles.row}>
+                  <div className={sheetStyles.text}>
+                    <b className={sheetStyles.name} title={task.sourceFileName}>
+                      {task.sourceFileName}
+                    </b>
+                    <span className={sheetStyles.note}>
+                      {task.tracks.length} 首，{TASK_STATUS_LABELS[task.status]}
+                    </span>
+                  </div>
+                  <Word
+                    disabled={isCutting && task.id !== currentTaskId}
+                    onClick={() => {
+                      setCurrentLocalTaskId(task.id);
+                      setActiveTab("tracks");
+                    }}
+                  >
+                    打开
+                  </Word>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+      )}
+
+      {activeTab === "tracks" && !currentTask && (
+        <p className="py-4 text-soft">先选好整轨音频和分割表。</p>
+      )}
+
+      {activeTab === "tracks" && currentTask && (
+        <>
+          <div className={`${sheetStyles.sub} mb-3`}>
+            <span className="min-w-0 break-words">
+              {currentTask.sourceFileName}，选了 {selectedTrackCount} / {currentTask.tracks.length}{" "}
+              首
+              {totalCut + totalFailed > 0 &&
+                `。一共切好过 ${totalCut} 首${totalFailed > 0 ? `，${totalFailed} 首没切成` : ""}`}
+            </span>
+            <div className={sheetStyles.acts}>
+              <Word
+                onClick={() => selectAllTracks(currentTask.id)}
+                disabled={isCutting || currentTask.tracks.length === 0}
+              >
+                全选
+              </Word>
+              <Word
+                onClick={() => deselectAllTracks(currentTask.id)}
+                disabled={isCutting || selectedTrackCount === 0}
+              >
+                不选了
+              </Word>
+              <Word onClick={removeCurrentTask} disabled={isCutting}>
+                移除这张
+              </Word>
+            </div>
+          </div>
+          <div className={`${sheetStyles.body} custom-scrollbar`}>
+            {currentTask.tracks.length === 0 && (
+              <div className={sheetStyles.row}>
+                <p className={sheetStyles.text}>还缺分割表，选了才知道在哪里切。</p>
+                <button
+                  type="button"
+                  className={sheetStyles.solid}
+                  onClick={() => cueInputRef.current?.click()}
+                >
+                  选分割表
+                </button>
+              </div>
+            )}
+            {currentTask.tracks.map((track) => {
+              const note = `${track.performer || "未知歌手"}，${describePiece(track)}`;
+              const title = nameOf(track);
+              const { text, state } = TRACK_STATUS[track.status];
+              const output = track.outputBlob;
+              const isListening = listening === track.trackNumber;
+              const toggle = () => toggleTrackSelection(currentTask.id, track.trackNumber);
+              return (
+                <div
+                  key={track.trackNumber}
+                  data-pointed={(pointed ?? listening) === track.trackNumber ? "" : undefined}
+                  className={state === "waiting" ? styles.pickable : undefined}
+                  onPointerEnter={() => setPointed(track.trackNumber)}
+                  onPointerLeave={() => setPointed(null)}
+                  onFocus={() => setPointed(track.trackNumber)}
+                  onBlur={() => setPointed(null)}
+                >
+                  {state === "waiting" ? (
+                    <>
+                      <PickRow
+                        title={title}
+                        note={note}
+                        picked={track.selected}
+                        disabled={isCutting}
+                        onClick={toggle}
+                      />
+                      <Word
+                        aria-label={isListening ? `停止试听 ${title}` : `试听 ${title}`}
+                        aria-pressed={isListening}
+                        disabled={isCutting}
+                        onClick={() => void listen(track.trackNumber)}
+                      >
+                        {isListening ? "别放了" : "听一下"}
+                      </Word>
+                    </>
+                  ) : (
+                    <TaskRow
+                      title={title}
+                      note={note}
+                      state={state}
+                      status={text}
+                      percent={track.progress || 0}
+                      error={state === "failed" ? track.error : undefined}
+                      isListening={isListening}
+                      onListen={
+                        output && !isCutting
+                          ? () =>
+                              isListening
+                                ? preview.stop()
+                                : void preview.play(String(track.trackNumber), output)
+                          : undefined
+                      }
+                      onDownload={output && (() => saveBlob(output, cutName(track)))}
+                      picked={track.selected}
+                      onPick={isCutting ? undefined : toggle}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {currentTask.tracks.length > 0 && (
+            <div className={sheetStyles.foot}>
+              {finishedTracks.length > 0 && !isCutting ? (
+                <Word
+                  onClick={() =>
+                    void saveBlobs(
+                      finishedTracks.map((track) => ({
+                        blob: track.outputBlob!,
+                        name: cutName(track),
+                      }))
+                    )
+                  }
+                >
+                  全部下载 {finishedTracks.length} 首
+                </Word>
+              ) : (
+                <span className="text-soft">
+                  {selectedTrackCount === 0
+                    ? "至少选一首"
+                    : `存成 ${settings.outputFormat.toUpperCase()}`}
+                </span>
+              )}
+              {isCutting ? (
+                <button type="button" className={sheetStyles.solid} onClick={cancelCutting}>
+                  停下
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={sheetStyles.solid}
+                  disabled={selectedTrackCount === 0}
+                  onClick={startCutting}
+                >
+                  {finishedTracks.length > 0 ? "再切一次" : "开始切"}
+                </button>
+              )}
+            </div>
+          )}
+        </>
+      )}
+
+      {activeTab === "settings" && (
+        <div className={`${sheetStyles.body} custom-scrollbar`}>
+          <SelectRow
+            label="格式"
+            value={settings.outputFormat}
+            options={FORMATS}
+            onChange={(outputFormat) => setSettings({ outputFormat })}
+          />
+          <SelectRow
+            label="比特率"
+            note="只对 MP3 和 AAC 有用"
+            value={settings.bitrate}
+            options={BITRATES}
+            disabled={settings.outputFormat === "wav" || settings.outputFormat === "flac"}
+            onChange={(bitrate) => setSettings({ bitrate })}
+          />
+          <SelectRow
+            label="文件名"
+            value={settings.outputNaming}
+            options={NAMINGS}
+            onChange={(outputNaming) => setSettings({ outputNaming })}
+          />
+          <SwitchRow
+            label="写入歌曲信息"
+            note="歌名、歌手、专辑和曲号"
+            checked={settings.preserveMetadata}
+            onChange={(preserveMetadata) => setSettings({ preserveMetadata })}
+          />
+          <p className="py-4 text-soft">
+            全部下载时，浏览器可能会问要不要允许下载多个文件，选允许。
+          </p>
+        </div>
+      )}
+    </SideSheet>
   );
 };
 

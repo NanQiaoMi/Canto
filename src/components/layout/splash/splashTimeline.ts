@@ -1,143 +1,97 @@
-import type { CSSProperties } from "react";
-
 /**
- * Canto 开屏时间轴 —— 整条编排按 112 BPM 对齐。
+ * Canto 开屏时间轴（毫秒）。改节奏只改这里。
  *
- * 单位是「半拍」（HALF_BEAT_MS ≈ 268ms）：所有 cue 的起点都落在 1/4 半拍格上
- * （即 1/8 拍），这样画面上每一次落位、伸出、拧紧都踩在节拍上。
- * 改节奏只改这里；组件把 cue 换算成 CSS 变量 --t / --len，关键帧本身不写时间。
+ * 光：一束光扫过唱片的刻线，镜头从特写慢慢拉远
+ * 切：一根细斜线展开成色带，唱片被切成月牙
+ * 成：光矛、轨道、字标依次长出来，然后静止
+ * 化：首页在底下画好后，徽标和 CANTO 飞去左上角，其余原地变成首页
  */
 
-export const SPLASH_BPM = 112;
-export const BEAT_MS = 60000 / SPLASH_BPM;
-export const HALF_BEAT_MS = BEAT_MS / 2;
-
 export interface SplashCue {
-  /** 起点（半拍） */
   at: number;
-  /** 时长（半拍） */
-  len: number;
+  end: number;
 }
 
-const cue = (at: number, len: number): SplashCue => ({ at, len });
+const cue = (at: number, end: number): SplashCue => ({ at, end });
 
-/** 节拍 0–1：纸、网格、基准轴 */
-const ACT_AXIS = {
-  frame: cue(0, 1.5),
-  grid: cue(0.25, 2),
-  axisH: cue(0.5, 2.5),
-  axisV: cue(1, 2),
-  reticle: cue(1.5, 1),
-} as const;
-
-/** 节拍 1½–2：斜杠切入 + 三组基本形滑入落位 */
-const ACT_FORM = {
-  bar: cue(2, 2),
-  disc: cue(2, 2),
-  /** 内孔落下后停在开口外侧（第 4 半拍），等切削开始 */
-  hole: cue(2.5, 1.5),
-  squares: cue(3, 2),
-  /** 尺寸标注在内孔停稳时出现，切削进行中淡出 */
-  holeLabel: cue(4, 1.5),
-} as const;
-
-/** 节拍 3：布尔相减出月牙、光矛伸出、轨道描出 */
-const ACT_CUT = {
-  carve: cue(4.5, 1.5),
-  crescent: cue(6, 0.5),
-  /** 真月牙盖上之后，用来切削的两枚圆退场 */
-  lunaOut: cue(6.5, 0.5),
-  /** 第一根光矛的起点；之后按 delayOrder 每级晚 SPEAR_STEP 半拍 */
-  spears: cue(5, 1.5),
-  orbits: cue(5, 2),
-} as const;
-
-/** 节拍 4：拧紧、网格退为盲印、斜杠变下划线 */
-const ACT_LOCK = {
-  stars: cue(7, 1.5),
-  ghost: cue(7, 2),
-  barMorph: cue(7, 2),
-  transientOut: cue(7, 1),
-} as const;
-
-/** 节拍 5：字标与说明 */
-const ACT_TYPE = {
-  /** 第一个字母的起点；之后每个字母晚 LETTER_STEP 半拍 */
-  letters: cue(8, 2),
-  caption: cue(9.5, 1.5),
-} as const;
+/** 所有动作都结束、画面静止的时刻：主界面从这时开始在底下绘制 */
+const STILL_MS = 2360;
+/** 开始变成首页的时刻（主界面没画好会停在这一帧等） */
+const HANDOFF_MS = 2520;
+const h = (from: number, to: number) => cue(HANDOFF_MS + from, HANDOFF_MS + to);
 
 export const SPLASH_CUES = {
-  ...ACT_AXIS,
-  ...ACT_FORM,
-  ...ACT_CUT,
-  ...ACT_LOCK,
-  ...ACT_TYPE,
+  grooves: cue(0, 700),
+  light: cue(0, 1750),
+  camera: cue(60, 1420),
+  bandLine: cue(640, 1240),
+  bandOpen: cue(960, 1720),
+  /** 刻线变粗，直到连成实心的月牙 */
+  solid: cue(1000, 1600),
+  cut: cue(880, 1610),
+  orbits: cue(1330, 2180),
+  rule: cue(1420, 2060),
+  spears: cue(1430, 2130),
+  letters: cue(1520, 2140),
+  stars: cue(1960, STILL_MS),
 } as const;
 
-export type SplashCueName = keyof typeof SPLASH_CUES;
+export const HANDOFF_CUES = {
+  emblem: h(0, 760),
+  wordmark: h(50, 810),
+  grain: h(0, 700),
+  band: h(40, 640),
+  /** 底下不是首页时，纸面淡去 */
+  sheet: h(60, 640),
+  ruleGrow: h(100, 600),
+  ruleRetract: h(300, 900),
+  disc: h(210, 920),
+  title: h(400, 930),
+  details: h(520, 930),
+  nav: h(700, 930),
+} as const;
 
-export const SPEAR_STEP = 0.5;
-export const LETTER_STEP = 0.25;
+/** 逐个出现的序列里，相邻两个的间隔 */
+export const SPEAR_STEP_MS = 55;
+export const LETTER_STEP_MS = 55;
+export const ORBIT_STEP_MS = 90;
+
 export const WORDMARK = "CANTO";
 
-/** 每个基本形落位时在网格交点闪一次的「+」定位记号 */
-export const LOCK_MARK_LEN = 1;
-
-/** 角落步骤索引：每一步在对应 cue 亮起 */
-export const SPLASH_STEPS = [
-  { id: "axis", label: "AXIS", at: ACT_AXIS.axisH.at },
-  { id: "form", label: "FORM", at: ACT_FORM.disc.at },
-  { id: "cut", label: "CUT", at: ACT_CUT.carve.at },
-  { id: "lock", label: "LOCK", at: ACT_LOCK.stars.at },
-  { id: "type", label: "TYPE", at: ACT_TYPE.letters.at },
-] as const;
-
-/** 完整构图出现后再静止 3 个半拍（约 800ms）；退场从这里开始 */
-export const SPLASH_TOTAL_HALF_BEATS = 14;
-
-/** 同会话重复刷新的短版：直接从「锁定」开始 */
-export const SPLASH_SHORT_SKIP_HALF_BEATS = ACT_LOCK.stars.at;
-
-/** 月牙成形之前跳过 → 用淡出而非裂开，避免看到半成品被劈开 */
-export const SPLASH_SPLIT_READY_HALF_BEATS = ACT_CUT.crescent.at + ACT_CUT.crescent.len;
-
-export const toMs = (halfBeats: number): number => Math.round(halfBeats * HALF_BEAT_MS);
-
 export const SPLASH_TIMING = {
-  fullMs: toMs(SPLASH_TOTAL_HALF_BEATS),
-  shortSkipMs: toMs(SPLASH_SHORT_SKIP_HALF_BEATS),
-  splitReadyMs: toMs(SPLASH_SPLIT_READY_HALF_BEATS),
-  /** reduced-motion：静态构图停留时长 */
+  stillMs: STILL_MS,
+  handoffMs: HANDOFF_MS,
+  endMs: HANDOFF_MS + 930,
+  /** 跳过：剩下的部分快进，不论从哪里跳都在这么久之内飞到位 */
+  skipMs: 420,
+  /** 一帧超过它算卡住；偶尔卡一下时只走这么多，动作会顿一下但不会跳过去 */
+  stallMs: 50,
+  /** 每帧都卡的机器照实际时间走，但一步最多这么多 */
+  slowStepMs: 400,
+  /** 开跑前要求连续流畅的时长，和最多等多久 */
+  warmupCalmMs: 20,
+  warmupLimitMs: 1000,
+  /** 主界面画好的判定，和最多等多久 */
+  revealCalmMs: 100,
+  revealLimitMs: 2000,
+  /** 减少动态效果：静止构图停留的时长 */
   reducedHoldMs: 1200,
-  /** 沿横向基准线上下裂开 */
-  splitExitMs: 700,
-  /** 早期跳过 / reduced-motion 的淡出 */
-  fadeExitMs: 320,
+  fadeMs: 220,
 } as const;
 
-/** 一个元素在第 index 个错拍上的 cue（光矛、字母等逐个出现的序列） */
-export function staggerCue(base: SplashCue, index: number, step: number): SplashCue {
-  return { at: base.at + index * step, len: base.len };
-}
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
-type CueVars = CSSProperties & { "--t": string; "--len": string };
+export const progress = (t: number, c: SplashCue, delay = 0): number =>
+  clamp01((t - c.at - delay) / (c.end - c.at));
 
-/** 把 cue 写成 CSS 变量；关键帧时序全部由 --t / --len 驱动 */
-export function cueVars(c: SplashCue): CueVars {
-  return { "--t": `${toMs(c.at)}ms`, "--len": `${toMs(c.len)}ms` };
-}
+/** 先快后慢，稳稳停住 */
+export const settle = (x: number): number => 1 - (1 - x) ** 4;
+/** 慢起慢停 */
+export const glide = (x: number): number => (x < 0.5 ? 8 * x ** 4 : 1 - (2 - 2 * x) ** 4 / 2);
 
-/** 所有 cue（含展开后的错拍序列）的结束点，供测试与时长校验使用 */
-export function listAllCueEnds(spearOrders: readonly number[]): number[] {
-  const ends = Object.values(SPLASH_CUES).map((c) => c.at + c.len);
-  spearOrders.forEach((order) => {
-    const c = staggerCue(SPLASH_CUES.spears, order, SPEAR_STEP);
-    ends.push(c.at + c.len);
-  });
-  for (let i = 0; i < WORDMARK.length; i++) {
-    const c = staggerCue(SPLASH_CUES.letters, i, LETTER_STEP);
-    ends.push(c.at + c.len);
-  }
-  return ends;
+/** 这一帧该往前走多少：见 stallMs / slowStepMs */
+export function stepFor(gap: number, previousGap: number): number {
+  const { stallMs, slowStepMs } = SPLASH_TIMING;
+  if (gap <= stallMs) return Math.max(0, gap);
+  return previousGap > stallMs ? Math.min(gap, slowStepMs) : stallMs;
 }

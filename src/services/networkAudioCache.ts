@@ -15,7 +15,25 @@ const DB_VERSION = 2;
 const AUDIO_STORE = "networkAudio";
 const META_STORE = "networkAudioMeta";
 const MAX_CACHE_COUNT = 200;
-const MAX_CACHE_BYTES = 4 * 1024 * 1024 * 1024; // 4 GB
+const CACHE_LIMIT_KEY = "canto_cache_limit_gb";
+const DEFAULT_CACHE_LIMIT_GB = 4;
+export const CACHE_LIMITS_GB = [1, 2, 4, 8] as const;
+
+/** 放过的歌自动存下来，最多占多少 */
+export function readCacheLimitGb(): number {
+  try {
+    const saved = Number(localStorage.getItem(CACHE_LIMIT_KEY));
+    return CACHE_LIMITS_GB.find((limit) => limit === saved) ?? DEFAULT_CACHE_LIMIT_GB;
+  } catch {
+    return DEFAULT_CACHE_LIMIT_GB;
+  }
+}
+
+/** 改上限，超出的马上清掉最久没听的；返回清了几首 */
+export async function setCacheLimitGb(limit: number): Promise<number> {
+  localStorage.setItem(CACHE_LIMIT_KEY, String(limit));
+  return pruneCacheToLimit();
+}
 
 export interface CachedNetworkAudio {
   cacheKey: string; // `${source}:${songId}`
@@ -287,6 +305,7 @@ export const getAllCachedAudioMeta = async (): Promise<CachedNetworkAudioMeta[]>
 };
 
 export const getCacheStats = async (): Promise<{ count: number; totalSizeBytes: number }> => {
+  if (typeof indexedDB === "undefined") return { count: 0, totalSizeBytes: 0 };
   try {
     const metas = await getAllCachedAudioMeta();
     const totalSizeBytes = metas.reduce((acc, m) => acc + (m.fileSize ?? 0), 0);
@@ -324,7 +343,7 @@ export const updateLastPlayed = async (cacheKey: string): Promise<void> => {
   }
 };
 
-export const pruneCacheToLimit = async (): Promise<void> => {
+export const pruneCacheToLimit = async (): Promise<number> => {
   try {
     // 淘汰依据必须完整，所以要先确保老数据已回填
     await ensureMetaBackfilled();
@@ -341,16 +360,17 @@ export const pruneCacheToLimit = async (): Promise<void> => {
     let totalBytes = allRecords.reduce((acc, r) => acc + (r.fileSize ?? 0), 0);
     let count = allRecords.length;
     const toDelete: string[] = [];
+    const maxBytes = readCacheLimitGb() * 1024 ** 3;
 
     // Oldest first — delete until within limits
     for (const record of allRecords) {
-      if (count <= MAX_CACHE_COUNT && totalBytes <= MAX_CACHE_BYTES) break;
+      if (count <= MAX_CACHE_COUNT && totalBytes <= maxBytes) break;
       toDelete.push(record.cacheKey);
       totalBytes -= record.fileSize ?? 0;
       count--;
     }
 
-    if (toDelete.length === 0) return;
+    if (toDelete.length === 0) return 0;
 
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction([AUDIO_STORE, META_STORE], "readwrite");
@@ -366,8 +386,10 @@ export const pruneCacheToLimit = async (): Promise<void> => {
     });
 
     console.info(`[NetworkAudioCache] Pruned ${toDelete.length} cached items (LRU eviction)`);
+    return toDelete.length;
   } catch (e) {
     console.warn("[NetworkAudioCache] pruneCacheToLimit error:", e);
+    return 0;
   }
 };
 

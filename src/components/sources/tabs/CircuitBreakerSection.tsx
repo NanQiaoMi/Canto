@@ -1,116 +1,64 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import { RotateCcw, ShieldAlert } from "lucide-react";
+import { useState } from "react";
+import { Word, sheetStyles } from "@/components/paper/SideSheet";
 import {
   getCircuitCoolingEntries,
   resetAllCircuitEntries,
   resetCircuitEntry,
-  type CircuitCoolingEntry,
 } from "@/services/resolver/circuitDiagnostics";
 
+/** 连着失败几次、暂时歇着的地址。一个都没有就不占地方 */
 export function CircuitBreakerSection() {
-  const [entries, setEntries] = useState<CircuitCoolingEntry[]>(() => getCircuitCoolingEntries());
+  const [entries, setEntries] = useState(getCircuitCoolingEntries);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const handleRefresh = useCallback(() => {
+  const refresh = (said: string | null) => {
     setEntries(getCircuitCoolingEntries());
-    setFeedback(null);
-  }, []);
+    setFeedback(said);
+  };
 
-  const handleResetOne = useCallback((entry: CircuitCoolingEntry) => {
-    resetCircuitEntry(entry.id);
-    setEntries(getCircuitCoolingEntries());
-    setFeedback(`已解除 ${entry.host} 的熔断冷却`);
-  }, []);
-
-  const handleResetAll = useCallback(() => {
-    resetAllCircuitEntries();
-    setEntries(getCircuitCoolingEntries());
-    setFeedback("已重置全部熔断冷却记录");
-  }, []);
-
+  if (entries.length === 0 && !feedback) return null;
   return (
-    <section
-      data-testid="circuit-breaker-section"
-      className="space-y-3 rounded-card border border-line bg-surface-content p-4"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <ShieldAlert className="h-4 w-4 shrink-0 text-fg-secondary" />
-          <div>
-            <h4 className="text-body font-medium text-fg">熔断冷却状态</h4>
-            <p className="text-caption text-fg-tertiary">
-              查看当前触发熔断冷却的音源端点，可按端点解除或全部重置
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleRefresh}
-            className="rounded-control border border-line px-2.5 py-1 text-caption text-fg-secondary transition-colors hover:bg-white/[0.06] hover:text-fg"
-          >
-            刷新状态
-          </button>
-          <button
-            type="button"
-            onClick={handleResetAll}
-            disabled={entries.length === 0}
-            className="inline-flex items-center gap-1 rounded-control border border-line px-2.5 py-1 text-caption text-fg transition-colors hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>全部重置</span>
-          </button>
+    <section data-testid="circuit-breaker-section" aria-label="暂时歇着的">
+      <h3 className={sheetStyles.group}>暂时歇着的</h3>
+      <div className={`${sheetStyles.sub} mb-3 mt-0`}>
+        <span role="status">{feedback ?? "连着失败几次会先歇一会儿，也可以现在就放它回来"}</span>
+        <div className={sheetStyles.acts}>
+          <Word onClick={() => refresh(null)}>刷新</Word>
+          {entries.length > 0 && (
+            <Word
+              onClick={() => {
+                resetAllCircuitEntries();
+                refresh("已经全部恢复");
+              }}
+            >
+              全部恢复
+            </Word>
+          )}
         </div>
       </div>
-
-      {feedback && (
-        <p role="status" className="text-caption text-fg-secondary">
-          {feedback}
-        </p>
-      )}
-
-      {entries.length === 0 ? (
-        <p className="text-caption text-fg-tertiary">当前没有处于熔断冷却的音源端点</p>
-      ) : (
-        <div className="divide-y divide-line rounded-control border border-line">
-          {entries.map((entry) => (
-            <div
-              key={entry.id}
-              className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"
-            >
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="truncate font-mono text-caption text-fg">{entry.host}</span>
-                  <span
-                    className={
-                      entry.state === "open"
-                        ? "text-caption text-danger"
-                        : "text-caption text-warning"
-                    }
-                  >
-                    {entry.state === "open"
-                      ? `熔断冷却中 · ${entry.remainingSeconds}s`
-                      : "半开探测"}
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 text-caption text-fg-tertiary">
-                  <span>连续失败 {entry.failures} 次</span>
-                  {entry.lastErrorReason && <span>原因：{entry.lastErrorReason}</span>}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleResetOne(entry)}
-                className="shrink-0 rounded-control border border-line px-2.5 py-1 text-caption text-fg transition-colors hover:bg-white/[0.06]"
-              >
-                解除熔断
-              </button>
-            </div>
-          ))}
+      {entries.map((entry) => (
+        <div key={entry.id} className={`${sheetStyles.row} py-2`}>
+          <div className={sheetStyles.text}>
+            <b className="block break-all">{entry.host}</b>
+            <span className={sheetStyles.note}>
+              {entry.state === "open" ? `还要歇 ${entry.remainingSeconds} 秒` : "正在试着恢复"}
+              ，连着失败了 {entry.failures} 次
+              {entry.lastErrorReason && `，原因是 ${entry.lastErrorReason}`}
+            </span>
+          </div>
+          <Word
+            aria-label={`恢复 ${entry.host}`}
+            onClick={() => {
+              resetCircuitEntry(entry.id);
+              refresh(`已恢复 ${entry.host}`);
+            }}
+          >
+            恢复
+          </Word>
         </div>
-      )}
+      ))}
     </section>
   );
 }

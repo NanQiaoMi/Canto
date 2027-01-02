@@ -1,0 +1,115 @@
+.preview {
+  /* 和全屏歌词一样，字印在封面色上 */
+  --c-ink: var(--c-on-field);
+  --lyric-keep: 22%;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+  min-height: 164px;
+  margin-top: 20px;
+  overflow: hidden;
+}
+.preview p {
+  overflow-wrap: anywhere;
+}
+.side {
+  opacity: 0.8;
+}
+/* 封面色上的小字没有变淡的余地 */
+.preview .side {
+  opacity: 1;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 26px;
+}
+.choices button {
+  padding-bottom: 2px;
+  --line-at: -4px;
+  --line-color: rgb(var(--c-spot));
+  color: rgb(var(--c-soft));
+}
+.choices button:hover {
+  color: rgb(var(--c-ink));
+}
+.choices button[aria-pressed="true"] {
+  color: rgb(var(--c-ink));
+}
+.font {
+  font-size: 32px;
+  font-weight: 700;
+}
+/* 样张：这句歌词按各种样子印一遍，左边一道竖线标出在用的 */
+.sample {
+  display: block;
+  width: 100%;
+  padding: 14px 0 12px 16px;
+  text-align: left;
+  border-top: 1px solid rgb(var(--c-ink) / 0.16);
+  box-shadow: inset 0 0 0 rgb(var(--c-spot));
+  transition: box-shadow var(--touch);
+}
+.sample[aria-pressed="true"] {
+  box-shadow: inset 5px 0 0 rgb(var(--c-spot));
+}
+.lines,
+.lines span {
+  display: block;
+}
+.lines {
+  overflow: hidden;
+}
+.lines span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.faint {
+  color: rgb(var(--c-soft));
+}
+.caption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin-top: 6px;
+  color: rgb(var(--c-soft));
+}
+.caption b {
+  color: rgb(var(--c-ink));
+}
+.sample:hover b {
+  color: rgb(var(--c-spot));
+}
+.caption em {
+  margin-left: auto;
+  color: rgb(var(--c-spot));
+  font-style: normal;
+  font-weight: 700;
+}
+.swatches {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+.swatches input {
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+.swatch {
+  width: 22px;
+  height: 22px;
+  box-shadow: inset 0 0 0 1px rgb(var(--c-ink) / 0.4);
+}
+.swatch[aria-pressed="true"] {
+  outline: 3px solid rgb(var(--c-ink));
+  outline-offset: 2px;
+}

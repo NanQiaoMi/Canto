@@ -1,9 +1,11 @@
+import { follow } from "./pace";
 import { EffectContext } from "./types";
 
 export const drawOrganicFluid = ({
   ctx,
   width,
   height,
+  steps = 1,
   data,
   params,
   time,
@@ -27,8 +29,8 @@ export const drawOrganicFluid = ({
   const safeRawTreble = isFinite(rawTreble) ? rawTreble : 0;
   const safeRawMid = isFinite(rawMid) ? rawMid : 0;
 
-  refs.smoothBass.current = (refs.smoothBass.current || 0) * 0.88 + safeRawBass * 0.12;
-  refs.smoothTreble.current = (refs.smoothTreble.current || 0) * 0.9 + safeRawTreble * 0.1;
+  refs.smoothBass.current = follow(refs.smoothBass.current || 0, safeRawBass, 0.12, steps);
+  refs.smoothTreble.current = follow(refs.smoothTreble.current || 0, safeRawTreble, 0.1, steps);
 
   const bass = isFinite(refs.smoothBass.current) ? refs.smoothBass.current : 0;
   const treble = isFinite(refs.smoothTreble.current) ? refs.smoothTreble.current : 0;
@@ -103,8 +105,8 @@ export const drawOrganicFluid = ({
   ctx.save();
   ctx.globalCompositeOperation = "screen";
   refs.particles.current.forEach((p: LegacyAny) => {
-    p.y -= p.sp * (1 + bass * 3);
-    p.rot += p.vrot * (1 + energy);
+    p.y -= p.sp * (1 + bass * 3) * steps;
+    p.rot += p.vrot * (1 + energy) * steps;
     if (p.y < -50) p.y = height + 50;
 
     const pAlpha = (0.08 + treble * 0.25) * (1 - p.depth * 0.8);

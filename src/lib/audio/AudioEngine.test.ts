@@ -46,11 +46,27 @@ class FakeAudioContext {
     };
   }
 
-  createGain() {
-    return {
-      ...connectable(),
-      gain: { value: 1, setTargetAtTime: vi.fn() },
+  gains: ReturnType<FakeAudioContext["makeGain"]>[] = [];
+
+  makeGain() {
+    const gain = {
+      value: 1,
+      setTargetAtTime: vi.fn(),
+      cancelScheduledValues: vi.fn(),
+      setValueAtTime: vi.fn((value: number) => {
+        gain.value = value;
+      }),
+      linearRampToValueAtTime: vi.fn((value: number) => {
+        gain.value = value;
+      }),
     };
+    return { ...connectable(), gain };
+  }
+
+  createGain() {
+    const node = this.makeGain();
+    this.gains.push(node);
+    return node;
   }
 
   createMediaElementSource() {
@@ -167,6 +183,36 @@ describe("AudioEngine", () => {
     engine.setEQEnabled(false);
     expect(sourceNode.disconnect).toHaveBeenCalledTimes(2);
     expect(sourceNode.connect).toHaveBeenLastCalledWith(masterGain);
+  });
+
+  it("keeps the last EQ until the context exists, and only zeroes the filters while comparing", () => {
+    const engine = AudioEngine.getInstance();
+    const bands = new Array(30).fill(0);
+    bands[17] = 6; // 1 kHz 滑杆
+    engine.updateEQ(bands);
+    engine.init(document.createElement("audio"));
+
+    const { eqNodes, eqHeadroom } = engine as unknown as {
+      eqNodes: {
+        frequency: { value: number };
+        gain: { setTargetAtTime: ReturnType<typeof vi.fn> };
+      }[];
+      eqHeadroom: { gain: { setTargetAtTime: ReturnType<typeof vi.fn> } };
+    };
+    const last = (node: { gain: { setTargetAtTime: ReturnType<typeof vi.fn> } }) =>
+      node.gain.setTargetAtTime.mock.lastCall?.[0] as number;
+
+    expect(eqNodes[5].frequency.value).toBe(1000);
+    expect(last(eqNodes[5])).toBeGreaterThan(5);
+    const headroom = last(eqHeadroom);
+    expect(headroom).toBeLessThan(0.52);
+
+    engine.setEQComparing(true);
+    expect(eqNodes.map(last)).toEqual(new Array(10).fill(0));
+    expect(last(eqHeadroom)).toBe(headroom);
+
+    engine.setEQComparing(false);
+    expect(last(eqNodes[5])).toBeGreaterThan(5);
   });
 
   it("writes user volume only to masterGain and keeps the media element at full scale", () => {
@@ -304,5 +350,44 @@ describe("AudioEngine", () => {
 
     engine.ensureContext();
     expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("没打开「每首歌差不多响」时不加节点；打开后夹在中间，改接均衡器也还在", () => {
+    const engine = AudioEngine.getInstance();
+    const audio = {} as HTMLAudioElement;
+    engine.init(audio);
+    const context = engine.getContext() as unknown as FakeAudioContext;
+    const source = engine.createMediaSource(audio) as unknown as ConnectableNode;
+    const before = context.gains.length;
+    engine.setLevel(audio, 1);
+    expect(context.gains).toHaveLength(before);
+    expect(source.disconnect).not.toHaveBeenCalled();
+
+    engine.setLevel(audio, 0.5);
+    const level = context.gains.at(-1)!;
+    expect(context.gains).toHaveLength(before + 1);
+    expect(level.gain.value).toBe(0.5);
+    expect(source.connect).toHaveBeenLastCalledWith(level);
+    expect(level.connect).toHaveBeenLastCalledWith(engine.getMasterGain());
+
+    engine.setEQEnabled(true);
+    expect(level.connect).toHaveBeenLastCalledWith(engine.getEQChainEntry());
+    expect(source.connect).toHaveBeenLastCalledWith(level);
+
+    engine.setLevel(audio, 1, 2);
+    expect(level.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(1, 2);
+    expect(context.gains).toHaveLength(before + 1);
+    expect(engine.releaseElement(audio)).toBe(true);
+    expect(level.disconnect).toHaveBeenCalled();
+  });
+
+  it("声音线路还没建好就定了音量，建好时照着来", () => {
+    const engine = AudioEngine.getInstance();
+    const audio = {} as HTMLAudioElement;
+    engine.setLevel(audio, 0.3);
+    expect(FakeAudioContext.created).toBe(0);
+    engine.init(audio);
+    const context = engine.getContext() as unknown as FakeAudioContext;
+    expect(context.gains.at(-1)!.gain.value).toBe(0.3);
   });
 });

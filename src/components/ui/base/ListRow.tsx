@@ -49,6 +49,7 @@ export function ListRow({
 
   return (
     <div
+      data-list-row={onClick ? "" : undefined}
       data-active={active ? "true" : undefined}
       className={[
         "relative flex items-center gap-3 rounded-control px-3 py-2",
@@ -63,6 +64,7 @@ export function ListRow({
       {onClick ? (
         <button
           type="button"
+          data-row-main
           onClick={onClick}
           disabled={disabled}
           aria-current={active ? "true" : undefined}

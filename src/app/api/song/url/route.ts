@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { neteaseWeApiRequest } from "@/lib/netease/request";
+import { isPlaceholderUrl } from "@/lib/audio/clipCheck";
 import { firstUsable } from "@/lib/resolve/urlRace";
 
 /** 官方通道与跨源嗅探共用的返回形状，便于并发后按优先级取用 */
@@ -250,7 +251,7 @@ async function tryKuwoQuery(
     if (!streamRes.ok) return null;
 
     const streamUrl = (await streamRes.text()).trim();
-    if (streamUrl && streamUrl.startsWith("http")) {
+    if (streamUrl.startsWith("http") && !isPlaceholderUrl(streamUrl)) {
       return { url: streamUrl, source: "kuwo" };
     }
     return null;
@@ -334,7 +335,7 @@ async function resolveOfficialStream(q: OfficialStreamQuery): Promise<StreamCand
         );
         if (directRes.ok) {
           const streamUrl = (await directRes.text()).trim();
-          if (streamUrl && streamUrl.startsWith("http")) {
+          if (streamUrl.startsWith("http") && !isPlaceholderUrl(streamUrl)) {
             return { url: streamUrl, level: "lossless", br: 320000, source: "kuwo" };
           }
         }

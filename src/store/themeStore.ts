@@ -24,14 +24,15 @@ export interface ThemeState {
   setThemeColors: (colors: ThemeColors) => void;
   setIsDynamicTheme: (enabled: boolean) => void;
   toggleTheme: () => void;
-  /** 一次性 legacy 迁移入口：uiStore 从 ui-store-v2 hydrate 后调用。 */
-  adoptLegacyTheme: (
-    patch: Partial<Pick<ThemeState, "themeMode" | "themeColors" | "isDynamicTheme">>
-  ) => void;
+  /**
+   * 一次性 legacy 迁移入口：uiStore 从 ui-store-v2 hydrate 后调用。
+   * 不收 isDynamicTheme：只有已下线的「播放器配色」会把它存成 false，现在没有地方改回来，颜色一律跟封面。
+   */
+  adoptLegacyTheme: (patch: Partial<Pick<ThemeState, "themeMode" | "themeColors">>) => void;
 }
 
 export const defaultThemeState = {
-  themeMode: "dark" as ThemeMode,
+  themeMode: "light" as ThemeMode,
   themeColors: defaultColors,
   isDynamicTheme: true,
 };
@@ -71,19 +72,13 @@ export const useThemeStore = create<ThemeState>()((set, get) => ({
     if (patch.themeColors && patch.themeColors !== current.themeColors) {
       next.themeColors = patch.themeColors;
     }
-    if (
-      typeof patch.isDynamicTheme === "boolean" &&
-      patch.isDynamicTheme !== current.isDynamicTheme
-    ) {
-      next.isDynamicTheme = patch.isDynamicTheme;
-    }
     if (Object.keys(next).length > 0) set(next);
   },
 }));
 
-/** "auto" 解析为具体明暗模式；SSR / 无 matchMedia 时按服务端默认 dark 处理。 */
+/** "auto" 解析为具体明暗模式；SSR / 无 matchMedia 时按服务端默认 light 处理。 */
 export function resolveThemeMode(mode: ThemeMode): "light" | "dark" {
   if (mode !== "auto") return mode;
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return "dark";
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return "light";
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }

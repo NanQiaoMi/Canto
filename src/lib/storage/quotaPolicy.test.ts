@@ -54,4 +54,16 @@ describe("quotaPolicy", () => {
     expect(isQuotaExceededError(new Error("nope"))).toBe(false);
     expect(isQuotaExceededError(null)).toBe(false);
   });
+
+  it("第一份存得下时，后面更小的几份根本不准备", () => {
+    const built: string[] = [];
+    function* candidates() {
+      for (const value of ["full", "small"]) {
+        built.push(value);
+        yield { value };
+      }
+    }
+    expect(writeWithPolicy(candidates(), () => {}).ok).toBe(true);
+    expect(built).toEqual(["full"]);
+  });
 });

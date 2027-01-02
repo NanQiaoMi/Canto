@@ -1,0 +1,522 @@
+/* 从右边滑进来的一张纸：左缘是封面色，后面的页面不变暗 */
+.back {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+}
+.slot {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 200;
+  width: min(var(--sheet-width, 560px), 100vw);
+}
+.sheet {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 30px 40px 0;
+  font-size: 16px;
+  line-height: 1.4;
+  background: rgb(var(--c-sheet));
+  border-left: 10px solid rgb(var(--c-field));
+  box-shadow: -24px 0 60px rgb(0 0 0 / 0.28);
+}
+.full {
+  padding-inline: 60px;
+  background: rgb(var(--c-paper));
+  border-left: 0;
+  box-shadow: none;
+}
+.full .title {
+  font-size: 92px;
+}
+.full .tools {
+  background: rgb(var(--c-paper));
+}
+.sheet:focus {
+  outline: none;
+}
+.head {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 8px 22px;
+}
+.title {
+  flex: 1;
+  margin-left: -3px;
+  font-size: 68px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+}
+.head .acts,
+.close {
+  margin-top: 8px;
+}
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin-inline: -40px;
+  padding-inline: 40px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: rgb(var(--c-ink) / 0.35) transparent;
+  scrollbar-width: thin;
+}
+.foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  padding: 18px 0 24px;
+}
+
+/* 动作就是词：粗体加一条横线，悬停时再画一条粗的（app/touch.css） */
+.word {
+  composes: word-line from global;
+  flex: none;
+  padding: 2px 0;
+  font-weight: 700;
+  white-space: nowrap;
+  border-bottom: 2px solid;
+}
+.word:hover,
+.word[aria-pressed="true"],
+.word[aria-expanded="true"] {
+  color: rgb(var(--c-spot));
+}
+.now .word:hover {
+  color: inherit;
+}
+.word:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.solid {
+  flex: none;
+  padding: 12px 24px;
+  color: rgb(var(--c-sheet));
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: rgb(var(--c-ink));
+}
+.solid:hover {
+  color: rgb(var(--c-on-spot));
+  background: rgb(var(--c-spot));
+}
+.solid:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.now .solid {
+  color: rgb(var(--c-field));
+  background: rgb(var(--c-on-field));
+}
+
+.sub {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 20px;
+  margin-top: 14px;
+  color: rgb(var(--c-soft));
+}
+.sub .word {
+  color: rgb(var(--c-ink));
+}
+.sub .word:hover,
+.sub .word[aria-pressed="true"] {
+  color: rgb(var(--c-spot));
+}
+.group {
+  margin: 28px 0 6px;
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.field {
+  width: 100%;
+  padding: 8px 0;
+  font-size: 17px;
+  background: none;
+  border-bottom: 2px solid rgb(var(--c-ink));
+}
+.field::placeholder {
+  color: rgb(var(--c-soft));
+}
+.field:focus {
+  outline: none;
+  border-color: rgb(var(--c-spot));
+}
+
+/* 多行输入、下拉和要填的框 */
+.box {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  background: rgb(var(--c-paper));
+  border-bottom: 2px solid rgb(var(--c-ink));
+  border-radius: 0;
+}
+.box option {
+  background: rgb(var(--c-sheet));
+}
+.box::placeholder {
+  color: rgb(var(--c-soft));
+}
+.box:focus {
+  outline: none;
+  border-color: rgb(var(--c-spot));
+}
+.notice {
+  flex: none;
+  padding: 10px 0 10px 14px;
+  border-left: 4px solid rgb(var(--c-spot));
+}
+.progress {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr auto;
+  gap: 8px 16px;
+  padding: 14px 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.track {
+  grid-column: 1 / -1;
+  height: 12px;
+  background: rgb(var(--c-ink) / 0.16);
+}
+.track div {
+  height: 100%;
+  background: rgb(var(--c-spot));
+  transition: width var(--touch);
+}
+
+/* 每张纸最多一块色块，铺到纸边 */
+.now {
+  /* 专色压在色块上看不清，焦点框用墨色 */
+  --row-line: rgb(var(--c-on-field));
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 22px;
+  margin-inline: -40px;
+  padding: 22px 40px;
+  color: rgb(var(--c-on-field));
+  background: rgb(var(--c-field));
+}
+.now :focus-visible {
+  outline-color: rgb(var(--c-on-field));
+}
+.big {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  text-align: left;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* 面板顶上的一幅图：画出这里正在说的事，铺到纸边。它就是这张纸的那块色块 */
+.scene {
+  --row-line: rgb(var(--c-on-field));
+  flex: none;
+  margin: 14px -40px 0;
+  padding: 20px 40px 16px;
+  color: rgb(var(--c-on-field));
+  background: rgb(var(--c-field));
+}
+.scene :focus-visible {
+  outline-color: rgb(var(--c-on-field));
+}
+.scene .word:hover {
+  color: inherit;
+}
+/* 屏幕矮的时候列表不会被挤没：留够高度，整张纸往下滚 */
+.sheet:has(> .scene) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.scene ~ .body {
+  flex: 1 0 230px;
+}
+
+/* 一行：封面、两行字、右边的数或词 */
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 70px;
+  text-align: left;
+  border-top: 1px solid rgb(var(--c-ink) / 0.16);
+}
+.group + .row {
+  border-top: 0;
+}
+.song {
+  height: 70px;
+  cursor: pointer;
+}
+/* 用键盘走到这行：内容往里让一点，不压住框线 */
+.song:has(.name:focus-visible) {
+  padding-inline: 12px;
+}
+.song:has(.name:focus-visible) .tools {
+  right: 12px;
+}
+.still {
+  cursor: default;
+}
+.song[aria-current] .name,
+.song:not(.still):hover .name {
+  color: rgb(var(--c-spot));
+}
+.cover {
+  position: relative;
+  flex: none;
+  width: 50px;
+  height: 50px;
+  overflow: hidden;
+  background: rgb(var(--c-ink) / 0.1);
+}
+.number {
+  flex: none;
+  min-width: 24px;
+  color: rgb(var(--c-soft));
+  font-variant-numeric: tabular-nums;
+}
+.text {
+  flex: 1;
+  min-width: 0;
+}
+.name {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 歌名会截断，伪元素撑不出去，用内边距补到手指点得准 */
+@media (pointer: coarse) {
+  button.name {
+    margin-block: -9px;
+    padding-block: 9px;
+  }
+}
+.note {
+  display: block;
+  color: rgb(var(--c-soft));
+  font-size: 15px;
+}
+.song .note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meta {
+  flex: none;
+  color: rgb(var(--c-soft));
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+/* 平时不占地方；鼠标移上去或用键盘走到时换掉时长 */
+.tools {
+  position: absolute;
+  right: 0;
+  display: flex;
+  gap: 16px;
+  padding-left: 14px;
+  font-size: 15px;
+  background: rgb(var(--c-sheet));
+  opacity: 0;
+  pointer-events: none;
+}
+.song:hover .tools,
+.song:focus-within .tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.slider {
+  display: grid;
+  grid-template-columns: 132px 1fr 60px;
+  align-items: center;
+  gap: 18px;
+  min-height: 46px;
+}
+.slider > :last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.bar {
+  position: relative;
+  height: 12px;
+  background: rgb(var(--c-ink) / 0.16);
+}
+.fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: rgb(var(--c-spot));
+}
+.fill::after {
+  content: "";
+  position: absolute;
+  top: -7px;
+  right: -3px;
+  width: 6px;
+  height: 26px;
+  background: rgb(var(--c-ink));
+}
+.bar input {
+  position: absolute;
+  inset: -16px 0;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.bar:has(input:focus-visible) {
+  outline: 3px solid rgb(var(--c-ink));
+  outline-offset: 10px;
+}
+.switch {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 28px;
+  box-shadow: inset 0 0 0 2px rgb(var(--c-ink));
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 16px;
+  height: 16px;
+  background: rgb(var(--c-ink));
+  transition: transform var(--touch) ease-out;
+}
+.switch[aria-checked="true"] {
+  background: rgb(var(--c-spot));
+  box-shadow: none;
+}
+.switch[aria-checked="true"]::after {
+  background: rgb(var(--c-on-spot));
+  transform: translateX(24px);
+}
+.switch:disabled {
+  opacity: 0.35;
+}
+
+@media (max-width: 759px) {
+  .slot {
+    width: 100vw;
+  }
+  .sheet {
+    padding: 16px 20px 0;
+    border-top: 10px solid rgb(var(--c-field));
+    border-left: 0;
+    box-shadow: none;
+  }
+  .head {
+    flex-wrap: wrap;
+  }
+  .title,
+  .full .title {
+    margin-left: -2px;
+    font-size: 46px;
+  }
+  .head .acts {
+    order: 3;
+    width: 100%;
+    margin-top: 0;
+  }
+  .body {
+    margin-inline: -20px;
+    padding-inline: 20px;
+  }
+  .scene {
+    margin-inline: -20px;
+    padding: 14px 20px 12px;
+  }
+  .now {
+    gap: 16px;
+    margin-inline: -20px;
+    padding: 16px 20px;
+  }
+  .big {
+    font-size: 26px;
+  }
+  .row {
+    gap: 12px;
+  }
+  .foot {
+    padding: 10px 0 14px;
+  }
+  .slider {
+    grid-template-columns: 96px 1fr 48px;
+    gap: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch::after {
+    transition: none;
+  }
+}
+
+/* 挑选用的方框：空心是没选，实心打勾是选了 */
+.tick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: rgb(var(--c-on-spot));
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: inset 0 0 0 2px rgb(var(--c-ink));
+}
+[aria-checked="true"] > .tick {
+  background: rgb(var(--c-spot));
+  box-shadow: none;
+}
+.pick {
+  width: 100%;
+}
+.pick:disabled {
+  cursor: default;
+  pointer-events: none;
+}
+.select {
+  width: min(230px, 48%);
+  flex: none;
+}
+.select:disabled {
+  opacity: 0.45;
+}

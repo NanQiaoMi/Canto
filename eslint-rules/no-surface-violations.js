@@ -3,24 +3,29 @@
 "use strict";
 
 /**
- * Enforce Canto visual restraint rules in src/components TSX files (docs/nbl/DESIGN.md):
- * - No arbitrary shadow-[...] classes (use shadow-float / shadow-raise / shadow-none)
- * - No tiny text-[8..10.5px] classes (use text-caption 12px+)
- * - No saturated purple/pink/cyan/indigo/violet/fuchsia color classes outside visualization
- * - No raw backdrop-blur outside src/components/ui/base/Surface.tsx
+ * Enforce the paper-and-ink design rules in src/components TSX files (docs/nbl/DESIGN.md §8):
+ * - No hard-coded white / black / gray classes (they ignore day and night; use ink / soft / sheet…)
+ * - No backdrop-blur, no gradients, no hand-written or Tailwind default shadows
+ * - No rounded corners other than rounded-full (discs, dots, the play button)
+ * - No saturated purple / pink / cyan… classes
+ * - No text smaller than 11px
  *
- * Legacy offending files are grandfathered in eslint-rules/surface-allowlist.json and
- * removed batch-by-batch during Stage 5. Splash and test files are permanently excluded.
+ * STAGE_FILES are the only places drawn on black (visualizer, desktop lyrics): only the text-size
+ * rule applies there. PosterTemplates draws exported pictures, so gradients are allowed.
+ * surface-allowlist.json lists retired components that nothing mounts any more; the rule's test
+ * fails if one of them becomes reachable from src/app again.
  */
 
 const fs = require("node:fs");
 const path = require("node:path");
 
 const ALLOWLIST_PATH = path.join(__dirname, "surface-allowlist.json");
-const BASE_FLOAT_FILES = new Set([
-  "src/components/ui/base/Surface.tsx",
-  "src/components/ui/base/Toast.tsx",
+const STAGE_FILES = new Set([
+  "src/components/features-v7/DesktopLyrics.tsx",
+  "src/components/features-v7/RecordingPanel.tsx",
 ]);
+const POSTER_FILES = new Set(["src/components/social/PosterTemplates.tsx"]);
+const onStage = (ctx) => ctx.isStage;
 let cachedBaselineAllowlist = null;
 
 function getBaselineAllowlist() {
@@ -36,8 +41,9 @@ function getBaselineAllowlist() {
 
 const SURFACE_CHECKS = [
   {
-    id: "arbitraryShadow",
-    pattern: /shadow-\[/,
+    id: "rawShadow",
+    pattern: /(?<![-\w])(?:drop-)?shadow-(?:\[|(?:sm|md|lg|xl|2xl)\b)/,
+    skipIf: onStage,
   },
   {
     id: "tinyText",
@@ -47,12 +53,29 @@ const SURFACE_CHECKS = [
     id: "saturatedColor",
     pattern:
       /\b(?:text|bg|border|from|via|to|ring|shadow|fill|stroke|outline|decoration|divide|caret|accent)-(?:purple|pink|cyan|indigo|violet|fuchsia)-\d{2,3}\b/,
-    skipIf: (ctx) => ctx.isVisualization,
+    skipIf: onStage,
+  },
+  {
+    // bg-black/20…/50 是小弹窗后面的遮罩，白天夜间都成立，放行
+    id: "fixedTone",
+    pattern:
+      /\b(?:text|bg|border|from|via|to|ring|fill|stroke|outline|divide|placeholder|caret|accent)-(?:white|black(?!\/[2-5]\d\b)|(?:gray|zinc|neutral|slate|stone)-\d{2,3})\b/,
+    skipIf: onStage,
+  },
+  {
+    id: "gradient",
+    pattern: /\bbg-gradient-to-|\b(?:linear|radial|conic)-gradient\(/,
+    skipIf: (ctx) => ctx.isStage || ctx.isPoster,
+  },
+  {
+    id: "roundedCorner",
+    pattern: /\brounded(?:-(?:[trblse]{1,2}))?(?:-(?:sm|md|lg|xl|2xl|3xl)\b|-\[|(?![-\w]))/,
+    skipIf: onStage,
   },
   {
     id: "backdropBlur",
-    pattern: /\bbackdrop-blur(?:-(?!float\b|glass\b)[^\s"'`]+)?(?![-\w])/,
-    skipIf: (ctx) => ctx.isBaseFloatPrimitive,
+    pattern: /\bbackdrop-blur(?:-[^\s"'`]+)?(?![-\w])/,
+    skipIf: onStage,
   },
 ];
 
@@ -92,7 +115,7 @@ module.exports = {
     type: "suggestion",
     docs: {
       description:
-        "Disallow arbitrary shadows, tiny text, saturated colors, and raw backdrop-blur outside allowlisted legacy components",
+        "Disallow fixed tones, blur, gradients, shadows, rounded corners and tiny text outside the paper-and-ink design",
       recommended: false,
     },
     schema: [
@@ -108,14 +131,18 @@ module.exports = {
       },
     ],
     messages: {
-      arbitraryShadow:
-        "禁止手写任意阴影 '{{match}}'，请改用 shadow-float、shadow-raise 或 shadow-none（docs/nbl/DESIGN.md §4）。",
+      rawShadow:
+        "不要用 '{{match}}'：平放的东西没有阴影，盖在上层的用 shadow-float（docs/nbl/DESIGN.md §4）。",
       tinyText:
-        "禁止使用小于 11px 的超小字号 '{{match}}'，请改用 text-caption（12px）及以上字阶（docs/nbl/DESIGN.md §3）。",
+        "'{{match}}' 太小看不清，请用 text-caption（12px）及以上（docs/nbl/DESIGN.md §3）。",
       saturatedColor:
-        "禁止在非可视化组件中使用高饱和色类 '{{match}}'，界面仅用中性白强调与语义状态色（docs/nbl/DESIGN.md §2）。",
-      backdropBlur:
-        "禁止在基础浮层组件外直接使用 '{{match}}'，请改用 Surface level=\"float\"（docs/nbl/DESIGN.md §1、§5）。",
+        "不要用彩色类 '{{match}}'：界面只有墨色、封面专色和语义状态色（docs/nbl/DESIGN.md §2）。",
+      fixedTone:
+        "'{{match}}' 不会跟着白天 / 夜间变，请用 ink、soft、paper、sheet 或 fg / surface / line（docs/nbl/DESIGN.md §2）。",
+      gradient: "不要用渐变 '{{match}}'，请用实色（docs/nbl/DESIGN.md §4）。",
+      roundedCorner:
+        "'{{match}}' 是圆角：这里一律直角，圆只留给唱片、圆点和播放键的 rounded-full（docs/nbl/DESIGN.md §4）。",
+      backdropBlur: "不要用 '{{match}}'：纸面不透明，也不做玻璃效果（docs/nbl/DESIGN.md §4）。",
     },
   },
 
@@ -141,8 +168,8 @@ module.exports = {
     }
 
     const fileCtx = {
-      isVisualization: relPath.startsWith("src/components/visualization/"),
-      isBaseFloatPrimitive: BASE_FLOAT_FILES.has(relPath),
+      isStage: relPath.startsWith("src/components/visualization/") || STAGE_FILES.has(relPath),
+      isPoster: POSTER_FILES.has(relPath),
     };
 
     function checkText(node, text) {

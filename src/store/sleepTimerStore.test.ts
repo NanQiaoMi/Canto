@@ -57,4 +57,17 @@ describe("sleepTimerStore", () => {
     expect(useSleepTimerStore.getState().isActive).toBe(false);
     vi.useRealTimers();
   });
+
+  it("后台计时器变慢时，剩余时间仍按结束时刻算", () => {
+    vi.useFakeTimers();
+    useSleepTimerStore.getState().setTimer(30);
+    useSleepTimerStore.getState().startTimer();
+    vi.setSystemTime(Date.now() + 10 * 60 * 1000);
+    useSleepTimerStore.getState().tick();
+    expect(useSleepTimerStore.getState().remainingSeconds).toBe(20 * 60);
+    vi.setSystemTime(Date.now() + 25 * 60 * 1000);
+    useSleepTimerStore.getState().tick();
+    expect(useSleepTimerStore.getState().isActive).toBe(false);
+    vi.useRealTimers();
+  });
 });

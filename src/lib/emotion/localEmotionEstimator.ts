@@ -2,7 +2,7 @@ import { isDetectedBPM, isLowConfidenceBPM, type BPMInfo } from "@/lib/audio/bpm
 import type { EmotionCoordinate, EmotionPoint, EmotionSource } from "@/types/emotion";
 import type { Song } from "@/types/song";
 
-export const EMOTION_LOCAL_ESTIMATE_NOTICE = "已使用本地估算 · 配置 AI 后可进一步校准";
+export const EMOTION_LOCAL_ESTIMATE_NOTICE = "位置是按节拍、调式和歌词估的，设置好 AI 可以更准";
 
 export interface LocalEmotionEstimateOptions {
   /** PR-14 real BPM detection result; records without `detector` are ignored. */
@@ -424,6 +424,17 @@ function describeLocalEstimate(x: number, y: number): string {
   return "舒缓明亮 · 本地估算";
 }
 
+/** 按节奏、曲风和歌词估一首歌多带劲，0 到 1；这些都没有就是 null，不凑数 */
+export function estimateEnergy(song: Song, bpmInfo?: BPMInfo): number | null {
+  const words = `${song.title ?? ""} ${song.album ?? ""} ${song.genre ?? ""} ${song.lyrics ?? ""}`;
+  const hits = countLexiconHits(words);
+  const hasClue =
+    resolveTrustedBPM(song, bpmInfo) !== null ||
+    GENRE_HINTS.some(({ pattern }) => pattern.test(`${song.genre ?? ""} ${song.album ?? ""}`)) ||
+    hits.high !== hits.low;
+  return hasClue ? (estimateSongEmotion(song, { bpmInfo }).y + 1) / 2 : null;
+}
+
 /**
  * Compute deterministic 2D emotion coordinates (x = valence, y = energy/arousal)
  * locally from BPM, optional loudness, musical key/mode, genre, title, album, and lyrics.
@@ -604,7 +615,7 @@ export function parseAIEmotionPayload(rawContent: string): {
 }
 
 export function getEmotionSourceLabel(source?: EmotionSource): string {
-  if (source === "ai") return "AI 校准";
-  if (source === "manual") return "手动标记";
-  return "本地估算";
+  if (source === "ai") return "AI 看过";
+  if (source === "manual") return "自己标的";
+  return "估的";
 }

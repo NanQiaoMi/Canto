@@ -7,7 +7,7 @@
  * cloned). A crashed/timed-out worker is replaced up to `maxRestarts` times;
  * after that the pool reports itself unavailable so callers degrade explicitly.
  */
-import { canUseWorker, WORKER_UNAVAILABLE_MESSAGE } from "./workerCapabilities";
+import { createAudioWorker, WORKER_UNAVAILABLE_MESSAGE } from "./workerCapabilities";
 
 export interface WorkerPoolStats {
   created: number;
@@ -19,9 +19,8 @@ export interface WorkerPoolStats {
 }
 
 export interface WorkerPoolOptions {
-  scriptUrl?: URL | string;
-  /** Test seam; defaults to `new Worker(scriptUrl, { type: "module" })`. */
-  createWorker?: () => Worker | null;
+  /** Creates one worker; `null` marks the pool unavailable. */
+  createWorker: () => Worker | null;
   /** Defaults to `min(2, hardwareConcurrency - 1)`, clamped to >= 1. */
   maxWorkers?: number;
   idleTimeoutMs?: number;
@@ -72,17 +71,8 @@ export class AudioWorkerPool {
   private consecutiveFailures = 0;
   private unavailableReason: string | null = null;
 
-  constructor(options: WorkerPoolOptions = {}) {
-    this.createWorker =
-      options.createWorker ??
-      (() => {
-        if (!options.scriptUrl || !canUseWorker()) return null;
-        try {
-          return new Worker(options.scriptUrl, { type: "module" });
-        } catch {
-          return null;
-        }
-      });
+  constructor(options: WorkerPoolOptions) {
+    this.createWorker = options.createWorker;
     this.maxWorkers =
       options.maxWorkers ?? getDefaultMaxWorkers(globalThis.navigator?.hardwareConcurrency);
     this.idleTimeoutMs = options.idleTimeoutMs ?? 45000;
@@ -285,10 +275,10 @@ export class AudioWorkerPool {
   }
 }
 
-/** Convenience factory for call sites that only know the worker URL. */
+/** Pool factory; `create` must hold a literal `new Worker(new URL(...))` (see createAudioWorker). */
 export function createAudioWorkerPool(
-  scriptUrl: URL | string,
-  options: Omit<WorkerPoolOptions, "scriptUrl" | "createWorker"> = {}
+  create: () => Worker,
+  options: Omit<WorkerPoolOptions, "createWorker"> = {}
 ): AudioWorkerPool {
-  return new AudioWorkerPool({ ...options, scriptUrl });
+  return new AudioWorkerPool({ ...options, createWorker: () => createAudioWorker(create) });
 }

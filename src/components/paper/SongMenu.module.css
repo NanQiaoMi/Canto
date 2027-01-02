@@ -1,0 +1,116 @@
+/* 盖满全屏接住「点别处关掉」，自己看不见 */
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+}
+.menu {
+  position: absolute;
+  width: 220px;
+  max-width: calc(100vw - 16px);
+  border: 2px solid rgb(var(--c-ink));
+  background: rgb(var(--c-paper));
+  color: rgb(var(--c-ink));
+  font-size: 16px;
+  user-select: none;
+  animation: open var(--touch) ease-out;
+}
+@keyframes open {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.song {
+  padding: 10px 14px;
+  border-bottom: 1px solid rgb(var(--c-ink) / 0.16);
+}
+.song > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.song span {
+  color: rgb(var(--c-soft));
+  font-size: 14px;
+}
+.item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 14px;
+  text-align: left;
+}
+.item > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.item small {
+  flex: none;
+  max-width: 60%;
+  color: rgb(var(--c-soft));
+  font-size: 14px;
+}
+.item:is(:hover, :focus-visible) {
+  outline: none;
+  background: rgb(var(--c-ink));
+  color: rgb(var(--c-paper));
+}
+.item:is(:hover, :focus-visible) small {
+  color: inherit;
+}
+.item[aria-disabled] {
+  cursor: default;
+}
+.item[aria-disabled] span {
+  opacity: 0.6;
+}
+.lists {
+  max-height: min(304px, 40vh);
+  overflow-y: auto;
+}
+.make {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px 12px;
+  border-top: 1px solid rgb(var(--c-ink) / 0.16);
+}
+.make input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  border-bottom: 2px solid;
+  background: none;
+}
+.make input:focus {
+  outline: none;
+  border-color: rgb(var(--c-spot));
+}
+.make button {
+  font-weight: 700;
+}
+.make button:disabled {
+  opacity: 0.45;
+}
+/* 手指按得准 */
+@media (pointer: coarse) {
+  .menu {
+    width: 248px;
+  }
+  .item,
+  .make button {
+    min-height: 46px;
+    align-items: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu {
+    animation: none;
+  }
+}

@@ -1,217 +1,206 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AskFirst } from "@/components/paper/AskFirst";
+import { SideSheet, sheetStyles } from "@/components/paper/SideSheet";
+import {
+  RECORD_FPS,
+  RECORD_MB_PER_MINUTE,
+  canRecord,
+  recordStage,
+  type StageRecording,
+} from "@/lib/visualization/stageRecorder";
+import { usePlayerStore } from "@/store/playerStore";
 import { useRecordingStore } from "@/store/recordingStore";
 import { useStatsAchievementsStore } from "@/store/statsAchievementsStore";
-import { AudioEngine } from "@/lib/audio/AudioEngine";
-import { X, Circle, Square, Download, Trash2, Play, Video } from "lucide-react";
+import { useToastStore } from "@/store/toastStore";
+import { formatTime } from "@/utils/formatTime";
 
 interface RecordingPanelProps {
   isOpen: boolean;
+  /** 可视化页是不是露着；离开后画面不再画，录像就停在那里 */
+  isShown: boolean;
+  /** 这种画面另有柔光或封面，不在画布上，录不进去 */
+  hasExtras: boolean;
+  /** 画布现在多大，写给人看 */
+  frameSize: string;
   onClose: () => void;
+  onOpen: () => void;
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
 }
 
-function formatTime(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const secs = Math.floor(seconds % 60);
-  return `${mins}:${secs.toString().padStart(2, "0")}`;
-}
-
-export function RecordingPanel({ isOpen, onClose, canvasRef }: RecordingPanelProps) {
+export function RecordingPanel({
+  isOpen,
+  isShown,
+  hasExtras,
+  frameSize,
+  onClose,
+  onOpen,
+  canvasRef,
+}: RecordingPanelProps) {
   const status = useRecordingStore((state) => state.status);
   const recordingTime = useRecordingStore((state) => state.recordingTime);
   const videoUrl = useRecordingStore((state) => state.videoUrl);
+  const videoBlob = useRecordingStore((state) => state.videoBlob);
   const startRecording = useRecordingStore((state) => state.startRecording);
   const stopRecording = useRecordingStore((state) => state.stopRecording);
   const setRecordingTime = useRecordingStore((state) => state.setRecordingTime);
   const setVideoBlob = useRecordingStore((state) => state.setVideoBlob);
   const clearRecording = useRecordingStore((state) => state.clearRecording);
   const downloadRecording = useRecordingStore((state) => state.downloadRecording);
+  const title = usePlayerStore((state) => state.currentSong?.title);
+  const isSilent = usePlayerStore((state) => state.isMuted || state.volume === 0);
   const reportProToolsUsage = useStatsAchievementsStore((state) => state.reportProToolsUsage);
+  const showToast = useToastStore((state) => state.showToast);
 
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
-
-  useEffect(() => {
-    if (!isOpen) {
-      if (mediaRecorderRef.current && status === "recording") {
-        mediaRecorderRef.current.stop();
-      }
-    }
-  }, [isOpen, status]);
+  const recording = useRef<StageRecording | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  /** 录的是哪首歌，存文件时用 */
+  const [name, setName] = useState("");
+  const [isSaved, setSaved] = useState(false);
 
   useEffect(() => {
-    if (status === "recording") {
-      timerRef.current = setInterval(() => {
-        setRecordingTime((prev) => prev + 1);
-      }, 1000);
-    } else {
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-      }
-    }
-
-    return () => {
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-      }
-    };
+    if (status !== "recording") return;
+    const startedAt = Date.now();
+    const timer = setInterval(
+      () => setRecordingTime(Math.floor((Date.now() - startedAt) / 1000)),
+      500
+    );
+    return () => clearInterval(timer);
   }, [status, setRecordingTime]);
 
-  const handleStartRecording = async () => {
+  const start = () => {
     if (!canvasRef.current) return;
-
     try {
-      const stream = canvasRef.current.captureStream(30);
-
-      const engine = AudioEngine.getInstance();
-      const audioContext = engine.getContext();
-      if (!audioContext) return;
-
-      const destination = audioContext.createMediaStreamDestination();
-      const mixedStream = new MediaStream([
-        ...stream.getVideoTracks(),
-        ...destination.stream.getAudioTracks(),
-      ]);
-
-      const mediaRecorder = new MediaRecorder(mixedStream, {
-        mimeType: "video/webm;codecs=vp9",
-      });
-
-      chunksRef.current = [];
-      mediaRecorder.ondataavailable = (e) => {
-        if (e.data.size > 0) {
-          chunksRef.current.push(e.data);
-        }
-      };
-
-      mediaRecorder.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: "video/webm" });
-        setVideoBlob(blob);
-      };
-
-      mediaRecorderRef.current = mediaRecorder;
-      mediaRecorder.start();
+      recording.current = recordStage(canvasRef.current, setVideoBlob);
+      setError(null);
+      setSaved(false);
+      setName(`${title ?? "可视化"} ${new Date().toLocaleDateString("sv-SE")}`);
       startRecording();
-    } catch (error) {
-      console.error("Recording failed:", error);
+      onClose();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "没能开始录，再试一次");
     }
   };
 
-  const handleStopRecording = () => {
-    if (mediaRecorderRef.current) {
-      mediaRecorderRef.current.stop();
-    }
+  const stop = useCallback(() => {
     stopRecording();
+    recording.current?.stop();
+    recording.current = null;
     reportProToolsUsage("recording");
-  };
+  }, [reportProToolsUsage, stopRecording]);
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (isShown || !recording.current) return;
+    stop();
+    showToast("录像停在这里了，回到可视化页能存下来", "info");
+  }, [isShown, showToast, stop]);
+
+  // 整页关掉时别让录像器和接出去的声音留着
+  useEffect(() => () => recording.current?.stop(), []);
+
+  const sound = !title
+    ? "还没放歌，录出来没有声音。"
+    : isSilent
+      ? "现在是静音，录出来没有声音。"
+      : "声音就是你现在听到的，音量和音效都算在内。";
 
   return (
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0, x: 300 }}
-        animate={{ opacity: 1, x: 0 }}
-        exit={{ opacity: 0, x: 300 }}
-        transition={{ duration: 0.3 }}
-        className="absolute right-0 top-0 bottom-0 w-80 bg-black/90 backdrop-blur-2xl border-l border-white/20 z-50"
-      >
-        <div className="p-6 h-full flex flex-col">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-3">
-              <Video className="w-6 h-6 text-pink-400" />
-              <h2 className="text-xl font-bold text-white">录制</h2>
-            </div>
-            <button
-              onClick={onClose}
-              className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 transition-all"
-            >
-              <X className="w-5 h-5 text-white" />
-            </button>
-          </div>
+    <SideSheet
+      isOpen={isOpen && isShown}
+      onClose={onClose}
+      title={status === "ready" ? "看录像" : "录下来"}
+      width={500}
+    >
+      <div className={`${sheetStyles.body} mt-4 pb-6`}>
+        {error && (
+          <p role="alert" className={`${sheetStyles.notice} mb-4`}>
+            {error}
+          </p>
+        )}
 
-          <div className="flex-1 flex flex-col justify-center space-y-6">
-            <div className="text-center">
-              <div
-                className={`text-4xl font-bold mb-2 ${
-                  status === "recording" ? "text-red-500 animate-pulse" : "text-white"
-                }`}
+        {status === "idle" && (
+          <>
+            <p>
+              录画面和正在放的歌，歌名和按钮不会录进去。{sound}
+              {hasExtras && "这种画面中间的封面和外面的柔光也录不进去，会比看到的清楚一些。"}
+            </p>
+            <p className="mt-3 text-soft">
+              {frameSize}，每秒 {RECORD_FPS} 张，一分钟最多约 {RECORD_MB_PER_MINUTE} MB。
+            </p>
+            <div className="mt-7">
+              <button
+                type="button"
+                disabled={!canRecord()}
+                onClick={start}
+                className={sheetStyles.solid}
               >
-                {formatTime(recordingTime)}
-              </div>
-              <div className="text-sm text-white/60">
-                {status === "idle" && "准备就绪"}
-                {status === "recording" && "录制中..."}
-                {status === "processing" && "处理中..."}
-                {status === "ready" && "录制完成"}
-              </div>
+                开始录
+              </button>
             </div>
-
-            {status === "recording" && (
-              <div className="flex justify-center">
-                <div className="w-4 h-4 bg-red-500 rounded-full animate-pulse" />
-              </div>
+            {!canRecord() && (
+              <p className="mt-3 text-soft">这个浏览器录不了视频，换 Chrome 或 Edge 再试。</p>
             )}
+          </>
+        )}
 
-            {status === "ready" && videoUrl && (
-              <div className="space-y-3">
-                <video src={videoUrl} controls className="w-full rounded-lg bg-black" />
-                <div className="flex gap-2">
-                  <button
-                    onClick={downloadRecording}
-                    className="flex-1 py-3 rounded-full bg-green-500 hover:bg-green-600 text-white font-medium transition-all flex items-center justify-center gap-2"
-                  >
-                    <Download className="w-5 h-5" />
-                    下载
-                  </button>
-                  <button
-                    onClick={clearRecording}
-                    className="px-4 py-3 rounded-full bg-white/10 hover:bg-white/20 text-white transition-all"
-                  >
-                    <Trash2 className="w-5 h-5" />
-                  </button>
-                </div>
-              </div>
-            )}
+        {status === "recording" && (
+          <>
+            <p className="text-[92px] font-black leading-none tabular-nums tracking-tight">
+              {formatTime(recordingTime)}
+            </p>
+            <p className="mt-3 text-soft">关掉这张纸也会接着录，离开可视化页就停。</p>
+            <div className="mt-7">
+              <button
+                type="button"
+                onClick={() => {
+                  stop();
+                  onOpen();
+                }}
+                className={sheetStyles.solid}
+              >
+                停下来
+              </button>
+            </div>
+          </>
+        )}
 
-            {status !== "recording" && status !== "processing" && (
-              <div className="flex justify-center">
-                {status === "idle" && (
-                  <button
-                    onClick={handleStartRecording}
-                    className="w-20 h-20 rounded-full bg-red-500 hover:bg-red-600 flex items-center justify-center transition-all hover:scale-105 shadow-lg shadow-red-500/30"
-                  >
-                    <Circle className="w-10 h-10 text-white" />
-                  </button>
-                )}
-                {status === "ready" && (
-                  <button
-                    onClick={clearRecording}
-                    className="w-20 h-20 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-all hover:scale-105"
-                  >
-                    <Play className="w-10 h-10 text-white ml-1" />
-                  </button>
-                )}
-              </div>
-            )}
+        {status === "processing" && <p role="status">正在整理录像</p>}
 
-            {status === "recording" && (
-              <div className="flex justify-center">
-                <button
-                  onClick={handleStopRecording}
-                  className="w-20 h-20 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition-all hover:scale-105"
-                >
-                  <Square className="w-8 h-8 text-white" />
+        {status === "ready" && videoUrl && (
+          <>
+            <video src={videoUrl} controls aria-label="刚录的视频" className="w-full bg-paper" />
+            <p className="mt-3 text-soft">
+              {name}，{formatTime(recordingTime)}
+              {videoBlob && `，${(videoBlob.size / 1_000_000).toFixed(1)} MB`}
+            </p>
+            <div className="mt-6 flex flex-wrap items-center gap-6">
+              <button
+                type="button"
+                onClick={() => {
+                  downloadRecording(name);
+                  setSaved(true);
+                }}
+                className={sheetStyles.solid}
+              >
+                {isSaved ? "再存一份" : "存成视频"}
+              </button>
+              {isSaved ? (
+                <button type="button" onClick={clearRecording} className={sheetStyles.word}>
+                  再录一段
                 </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </motion.div>
-    </AnimatePresence>
+              ) : (
+                <AskFirst
+                  label="不要了"
+                  question="这段录像还没存，丢掉就找不回来了。"
+                  yes="丢掉"
+                  onYes={clearRecording}
+                />
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </SideSheet>
   );
 }

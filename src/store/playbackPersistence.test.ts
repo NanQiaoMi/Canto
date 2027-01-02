@@ -35,7 +35,7 @@ describe("playback progress persistence (S2-2)", () => {
     localStorage.clear();
     vi.useFakeTimers();
     usePlayerStore.setState({ currentTime: 0, duration: 0 });
-    useAudioStore.setState({ currentTime: 0, persistedCurrentTime: 0, duration: 0 });
+    useAudioStore.setState({ currentTime: 0, duration: 0 });
     // 把 "当前值 0" 落到磁盘并把写入窗口重新对齐，后续断言不依赖前一个用例的状态
     flushAllThrottledStorages();
     localStorage.clear();

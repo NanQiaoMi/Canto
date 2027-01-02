@@ -1,0 +1,33 @@
+/* 听歌报告里的「细看」和「成就」：宽屏分两栏，窄屏一栏 */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 72px;
+  align-items: start;
+  padding-bottom: 40px;
+}
+.columns > section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.awards {
+  max-width: 1200px;
+  padding-bottom: 40px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  gap: 0 48px;
+}
+/* 两栏时色块只往左伸到边，不压到右边那栏 */
+@media (min-width: 1100px) {
+  .columns > section > div:first-child {
+    margin-right: 0;
+  }
+}
+@media (max-width: 1099px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

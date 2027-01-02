@@ -34,14 +34,9 @@ const clearPlaybackRequest = (): void => {
 // 让 partialize 每次落盘都读到同一个最新值；pause/ended/pagehide 的补写见 mediaBridge
 // 与 bootstrap 的 installFlushOnPageHide。seek handler 由 ./playback/helpers 持有（S6-12f）。
 export const createPlaybackSlice: AudioSliceCreator<PlaybackSliceState> = (set, get) => {
-  const flushProgressToStorage = () => {
-    set({ persistedCurrentTime: get().currentTime });
-  };
-
   return {
     isPlaying: usePlayerStore.getState().isPlaying ?? false,
     currentTime: usePlayerStore.getState().currentTime ?? 0,
-    persistedCurrentTime: usePlayerStore.getState().currentTime ?? 0,
     duration: usePlayerStore.getState().duration ?? 0,
     loopMode: usePlayerStore.getState().loopMode ?? "none",
     currentSong: usePlayerStore.getState().currentSong ?? null,
@@ -58,8 +53,6 @@ export const createPlaybackSlice: AudioSliceCreator<PlaybackSliceState> = (set, 
     isEmotionCurveMode: false,
     dynamicCrossfadeDuration: 3,
 
-    flushProgressToStorage,
-
     setIsPlaying: (playing) => {
       const currentSong = usePlayerStore.getState().currentSong ?? get().currentSong;
       if (playing && currentSong && !hasPlayableAudioSource(currentSong)) {
@@ -75,7 +68,6 @@ export const createPlaybackSlice: AudioSliceCreator<PlaybackSliceState> = (set, 
       if (playing) {
         set({ isLoading: true, error: null });
       } else {
-        flushProgressToStorage();
         usePlayerStore.getState().setIsLoading(false);
         set({ isLoading: false });
       }
@@ -89,7 +81,7 @@ export const createPlaybackSlice: AudioSliceCreator<PlaybackSliceState> = (set, 
       const clamped = Math.max(0, time);
       // S6-3：audioStore 即进度权威；playerStore 镜像由 audioStore 订阅单向投影。
       // S2-2：内存快照同步更新，真正写盘由 throttledPersist 节流（<=1 次/秒）。
-      set({ currentTime: clamped, persistedCurrentTime: clamped });
+      set({ currentTime: clamped });
     },
 
     setDuration: (duration) => {
@@ -135,7 +127,6 @@ export const createPlaybackSlice: AudioSliceCreator<PlaybackSliceState> = (set, 
     },
 
     nextSong: () => {
-      flushProgressToStorage();
       const result = advanceQueue("next", { currentSong: get().currentSong });
 
       // S1-5: 队列唯一权威——导航统一走 QueueNavigator（现取 queueStore 快照，
@@ -156,7 +147,6 @@ export const createPlaybackSlice: AudioSliceCreator<PlaybackSliceState> = (set, 
     },
 
     prevSong: () => {
-      flushProgressToStorage();
       const result = advanceQueue("prev", { currentSong: get().currentSong });
 
       if (!result.song) {
@@ -191,7 +181,6 @@ export const createPlaybackSlice: AudioSliceCreator<PlaybackSliceState> = (set, 
         return;
       }
 
-      flushProgressToStorage();
       const queueStore = useQueueStore.getState();
       const currentQueue = queueStore.queue;
       // Position is authoritative (duplicate ids are distinct queue entries):
@@ -240,7 +229,6 @@ export const createPlaybackSlice: AudioSliceCreator<PlaybackSliceState> = (set, 
         return;
       }
 
-      flushProgressToStorage();
       const queueStore = useQueueStore.getState();
       queueStore.setQueue(songs);
       queueStore.setCurrentIndex(index);
@@ -261,7 +249,6 @@ export const createPlaybackSlice: AudioSliceCreator<PlaybackSliceState> = (set, 
         return;
       }
 
-      flushProgressToStorage();
       const queueStore = useQueueStore.getState();
       const currentQueue = queueStore.queue;
       const startIndex = currentQueue.length;
@@ -278,8 +265,7 @@ export const createPlaybackSlice: AudioSliceCreator<PlaybackSliceState> = (set, 
 
     seekTo: (time) => {
       const clampedTime = Math.max(0, time);
-      set({ currentTime: clampedTime, persistedCurrentTime: clampedTime });
-      flushProgressToStorage();
+      set({ currentTime: clampedTime });
       emitAudioSeek(clampedTime);
     },
 

@@ -12,6 +12,17 @@ export const LEGACY_PANEL_ALIASES = {
   smartRandom: "smartMixSession",
   libraryManager: "dataManager",
   cloudMusic: "dataManager",
+  // 2026-12-29：缓存和体检并进曲库的「存储」，统计和成就并进听歌报告
+  offlineCache: "dataManager",
+  libraryHealth: "dataManager",
+  statsAchievements: "dnaJournal",
+  // 2027-01-01：「专业模式」的开关去掉，「画面效果」并进「拓展」的可视化
+  professionalMode: "professionalTools",
+  visualSettings: "extensions",
+  // 2027-01-02：颜色只跟封面走，「播放器配色」收掉
+  playerSkins: "settings",
+  // 2027-01-02：「歌词和封面」并进曲库里的「改信息」
+  lyricsCoverEditor: "dataManager",
 } as const satisfies Record<string, PanelName>;
 
 export type LegacyPanelName = keyof typeof LEGACY_PANEL_ALIASES;

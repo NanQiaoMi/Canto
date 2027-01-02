@@ -1,11 +1,15 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { useKeyboardShortcuts } from "./useKeyboardShortcuts";
+import { useKeyboardShortcuts, validateShortcutMap } from "./useKeyboardShortcuts";
 import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { usePlaybackRuntimeStore } from "@/store/playbackRuntimeStore";
 import { useKeyboardShortcutsStore } from "@/store/keyboardShortcutsStore";
+import { useFavoritesStore } from "@/store/favoritesStore";
+import { usePanelStore } from "@/store/panelStore";
+import { isFavoriteSong } from "@/store/actions/serviceActions";
+import { useToastStore } from "@/store/toastStore";
 
 const Probe = () => {
   useKeyboardShortcuts();
@@ -58,5 +62,46 @@ describe("useKeyboardShortcuts isPlaying consumer", () => {
 
     expect(usePlaybackRuntimeStore.getState().shouldPlay).toBe(false);
     expect(useAudioStore.getState().isPlaying).toBe(false);
+  });
+
+  const press = (init: KeyboardEventInit) =>
+    act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, ...init }));
+    });
+  const lastToast = () => useToastStore.getState().toasts.at(-1)?.message;
+
+  it("Ctrl+D really toggles the favorite", async () => {
+    useFavoritesStore.setState(useFavoritesStore.getInitialState(), true);
+    await press({ key: "d", ctrlKey: true });
+    expect(isFavoriteSong("shortcut-song")).toBe(true);
+    expect(lastToast()).toContain("喜欢《");
+    await press({ key: "d", ctrlKey: true });
+    expect(isFavoriteSong("shortcut-song")).toBe(false);
+    expect(lastToast()).toContain("不再喜欢《");
+  });
+
+  it("Ctrl+K opens search and follows a custom binding", async () => {
+    usePanelStore.getState().closePanel("search");
+    await press({ key: "k", ctrlKey: true });
+    expect(usePanelStore.getState().panels.search).toBe(true);
+
+    usePanelStore.getState().closePanel("search");
+    useKeyboardShortcutsStore.getState().setBinding("open-search", ["Ctrl+Shift+F"]);
+    await press({ key: "k", ctrlKey: true });
+    expect(usePanelStore.getState().panels.search).toBe(false);
+    await press({ key: "F", ctrlKey: true, shiftKey: true });
+    expect(usePanelStore.getState().panels.search).toBe(true);
+    usePanelStore.getState().closePanel("search");
+  });
+
+  it("ships defaults without conflicts and detects clashes inside multi-key bindings", () => {
+    const { defaults, setBinding } = useKeyboardShortcutsStore.getState();
+    expect(
+      validateShortcutMap(Object.fromEntries(defaults.map((d) => [d.id, d.keys]))).conflicts
+    ).toEqual([]);
+    expect(validateShortcutMap({ a: ["Q", "Ctrl+L"], b: ["ctrl+l"] }).conflicts).toEqual([
+      ["a", "b"],
+    ]);
+    expect(setBinding("play-pause", ["ctrl+k"]).conflicts).toEqual(["搜索"]);
   });
 });

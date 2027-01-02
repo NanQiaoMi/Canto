@@ -131,6 +131,15 @@ const nextConfig = {
                   chunks: "initial",
                   reuseExistingChunk: true,
                 },
+                // The root layout and each page are separate entries, so a module
+                // imported by both would otherwise ship once per entry.
+                appShared: {
+                  test: /[\\/]src[\\/]/,
+                  minChunks: 2,
+                  priority: 8,
+                  chunks: "all",
+                  reuseExistingChunk: true,
+                },
                 // Async chunks are not covered by chunks:"initial"; dedupe modules
                 // shared by 2+ lazy chunks so the vendor split does not duplicate them.
                 asyncShared: {

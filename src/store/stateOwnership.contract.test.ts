@@ -92,12 +92,12 @@ describe("toast single owner (S6-8b)", () => {
     expect(stats).not.toMatch(/removeToast\s*:/);
     expect(stats).toContain("useToastStore.getState().showToast(");
 
-    const component = stripComments(read("src/components/shared/AchievementToast.tsx"));
+    const component = stripComments(read("src/components/paper/AwardNote.tsx"));
     expect(component).toContain("useToastStore");
     expect(component).not.toContain("useStatsAchievementsStore");
     expect(component).not.toContain("setTimeout");
 
-    // 自动消失只由 toastStore 的 duration 定时器负责。
+    // 普通提示的自动消失只由 toastStore 的 duration 定时器负责；成就等真的看见了再收。
     const otherTimers = SRC_FILES.filter(
       (rel) =>
         rel !== "src/store/toastStore.ts" &&
@@ -110,9 +110,7 @@ describe("toast single owner (S6-8b)", () => {
     const toast = stripComments(read("src/store/toastStore.ts"));
     expect(toast).toContain("variant?: ToastVariant");
     expect(toast).toContain("achievement?: AchievementToastPayload");
-    expect(read("src/components/shared/AchievementToast.tsx")).toContain(
-      'toast.variant === "achievement"'
-    );
+    expect(read("src/components/paper/AwardNote.tsx")).toContain('variant === "achievement"');
     expect(read("src/components/shared/GlassToast.tsx")).toContain(
       'toast.variant !== "achievement"'
     );
@@ -126,7 +124,10 @@ describe("quality tier single source (S6-8c)", () => {
     expect(perf).not.toMatch(/\bactivePreset\s*:/);
     expect(perf).toContain("visualRuntime.onQualityChange(");
     expect(perf).toContain("projectQuality:");
-    expect(perf).toContain("partialize: (state) => ({ config: state.config })");
+    // picked 是用户亲自选的档位，和自动升降的 config.level 不是一回事
+    expect(perf).toContain(
+      "partialize: ({ config, picked }) => (picked ? { config, picked } : { config })"
+    );
   });
 
   it("routes every explicit tier write through visualRuntime.setQuality", () => {

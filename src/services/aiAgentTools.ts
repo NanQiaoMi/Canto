@@ -4,12 +4,12 @@ import { multiSourceResolver } from "@/services/MultiSourceResolver";
 import { createPlaybackCommands } from "@/domain/playback/playbackCommands";
 import { defaultPlaybackPorts, type PlaybackPorts } from "@/domain/playback/ports";
 import type { LoopMode } from "@/store/playerStore";
-import type { VisualizationEffect } from "@/store/visualizationStore";
+import { EFFECTS, effectName, isEffect } from "@/lib/visualization/effects";
+import { visualPack } from "@/lib/visualization/visualPack";
 import {
   addFavoriteSong,
   appendSongToQueue,
   cancelSleepTimer,
-  clearPlaybackQueue,
   enqueueSongDownload,
   getPlayerLoopMode,
   insertSongNext,
@@ -20,6 +20,7 @@ import {
   startSleepTimer,
   toggleFavoriteSong,
 } from "@/store/actions/serviceActions";
+import { clearQueueWithUndo } from "@/store/actions/undoActions";
 
 /**
  * 歌曲运行时快速缓存，用于根据 ID 在工具调用间共享检索到的完整 Song 结构
@@ -225,8 +226,7 @@ export const AI_AGENT_TOOLS: ToolDefinition[] = [
         properties: {
           effect: {
             type: "string",
-            description:
-              "可视化特效名称或别名，例如：cinematicLyricDrift(弧光伴字/流光歌词), cinematicOrientalInk(东方水墨), orientalLandscape(水墨山水), spectrum(经典频谱), particleField(粒子场), starTrails(星轨), auroraWave(极光)",
+            description: `画面的编号：${EFFECTS.map((effect) => `${effect.id}(${effect.name})`).join("、")}`,
           },
         },
         required: ["effect"],
@@ -322,6 +322,10 @@ export const AI_AGENT_TOOLS: ToolDefinition[] = [
  */
 function normalizeVisualizerEffect(input: string): string {
   const trimmed = input.trim().toLowerCase();
+  const exact = EFFECTS.find(
+    (effect) => effect.id.toLowerCase() === trimmed || effect.name === trimmed
+  );
+  if (exact) return exact.id;
   if (
     trimmed.includes("弧光") ||
     trimmed.includes("歌词") ||
@@ -337,16 +341,16 @@ function normalizeVisualizerEffect(input: string): string {
     return "cinematicOrientalInk";
   }
   if (trimmed.includes("粒子") || trimmed.includes("particle")) {
-    return "particleField";
+    return "cyberpunkParticles";
   }
   if (trimmed.includes("星轨") || trimmed.includes("star")) {
-    return "starTrails";
+    return "nebulaField";
   }
   if (trimmed.includes("极光") || trimmed.includes("aurora")) {
     return "auroraWave";
   }
   if (trimmed.includes("频谱") || trimmed.includes("spectrum")) {
-    return "spectrum";
+    return "spectrumRing";
   }
   return input;
 }
@@ -677,10 +681,10 @@ export async function executeTool(
         const action = typeof args.action === "string" ? args.action.toLowerCase() : "append";
 
         if (action === "clear") {
-          clearPlaybackQueue();
+          clearQueueWithUndo();
           return {
             success: true,
-            message: "已清空播放队列",
+            message: "已清空「接着放」",
           };
         }
 
@@ -732,6 +736,15 @@ export async function executeTool(
       }
 
       case "switch_visualizer": {
+        if (!visualPack.get()) {
+          return {
+            success: false,
+            message:
+              "没有换成：可视化还没添加。告诉用户先在「发现」的「拓展」里添加，这条回答下面有去添加的按钮",
+            error: "Visual pack not added",
+            needsVisualPack: true,
+          };
+        }
         const rawEffect = typeof args.effect === "string" ? args.effect : "";
         if (!rawEffect) {
           return {
@@ -742,11 +755,18 @@ export async function executeTool(
         }
 
         const normalized = normalizeVisualizerEffect(rawEffect);
-        setVisualizationEffect(normalized as VisualizationEffect);
+        if (!isEffect(normalized)) {
+          return {
+            success: false,
+            message: `没有「${rawEffect}」这种画面`,
+            error: "Unknown effect",
+          };
+        }
+        setVisualizationEffect(normalized);
 
         return {
           success: true,
-          message: `已为您切换全屏音乐可视化特效为「${normalized}」✨`,
+          message: `可视化已换成「${effectName(normalized)}」`,
           data: { effect: normalized },
         };
       }

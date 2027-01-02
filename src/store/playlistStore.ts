@@ -1,7 +1,9 @@
 import { create } from "zustand";
 import { songsData, searchSongs, filterSongsByArtist, filterSongsByAlbum } from "@/data/songsData";
-import { getAllStoredMusic } from "@/services/localMusicStorage";
+import { isLocalSong } from "@/lib/search/onlineSearch";
+import { readLibraryRecords } from "@/services/pendingRemovals";
 import { getCoverFromCache, saveCoverToCache, deleteCoverFromCache } from "@/services/coverCache";
+import { followLibrary, withKeptSongs } from "@/lib/library/keptSongs";
 import { Song } from "@/types/song";
 import { describeLoadError, storedMusicToSong } from "@/utils/storedMusicToSong";
 
@@ -9,7 +11,6 @@ export type { Song };
 
 export interface PlaylistState {
   songs: Song[];
-  recentPlayed: Song[];
   selectedSong: Song | null;
   searchQuery: string;
   filteredSongs: Song[];
@@ -23,7 +24,6 @@ export interface PlaylistState {
   removeSong: (songId: string) => void;
   updateSong: (songId: string, updates: Partial<Song>) => void;
   setSelectedSong: (song: Song | null) => void;
-  addToRecentPlayed: (song: Song) => void;
   searchSongs: (query: string) => void;
   filterByArtist: (artist: string) => void;
   filterByAlbum: (album: string) => void;
@@ -40,7 +40,6 @@ export interface PlaylistState {
 
 export const usePlaylistStore = create<PlaylistState>((set, get) => ({
   songs: [],
-  recentPlayed: [],
   selectedSong: null,
   searchQuery: "",
   filteredSongs: [],
@@ -59,8 +58,8 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
     set({ libraryLoadStatus: "loading", libraryLoadError: null });
     let storedSongs: Song[];
     try {
-      const stored = await getAllStoredMusic();
-      storedSongs = stored.map(storedMusicToSong);
+      const stored = await readLibraryRecords();
+      storedSongs = withKeptSongs(stored.map(storedMusicToSong));
     } catch (error) {
       console.error("Error loading stored music:", error);
       // 读取失败时不回落 demo：否则用户会以为自己的曲库被清空、被示例歌替换。
@@ -75,7 +74,6 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
     set({
       songs: allSongs,
       filteredSongs: allSongs,
-      recentPlayed: allSongs,
       libraryLoadStatus: "ready",
       libraryLoadError: null,
     });
@@ -112,11 +110,9 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
               newSongs[existingIndex] = song;
             }
           });
-          const recentPlayed = newRecentPlayedSync(newSongs, state.recentPlayed);
           return {
             songs: newSongs,
             filteredSongs: newSongs,
-            recentPlayed: hasRealSongs(newSongs) ? withoutDemoSongs(recentPlayed) : recentPlayed,
           };
         });
 
@@ -130,13 +126,9 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
     set((state) => {
       const existingSongs = isDemoSong(song) ? state.songs : withoutDemoSongs(state.songs);
       const newSongs = [...existingSongs, song];
-      const recentPlayed = isDemoSong(song)
-        ? state.recentPlayed
-        : withoutDemoSongs(state.recentPlayed);
       return {
         songs: newSongs,
         filteredSongs: newSongs,
-        recentPlayed,
       };
     }),
 
@@ -160,14 +152,6 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
     }),
 
   setSelectedSong: (song) => set({ selectedSong: song }),
-
-  addToRecentPlayed: (song) =>
-    set((state) => {
-      const filtered = state.recentPlayed.filter((s) => s.id !== song.id);
-      return {
-        recentPlayed: [song, ...filtered],
-      };
-    }),
 
   searchSongs: (query) => {
     const { songs } = get();
@@ -200,20 +184,13 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
     set((state) => {
       const importsContainRealSongs = hasRealSongs(newSongs);
       const existingSongs = importsContainRealSongs ? withoutDemoSongs(state.songs) : state.songs;
-      const existingRecentPlayed = importsContainRealSongs
-        ? withoutDemoSongs(state.recentPlayed)
-        : state.recentPlayed;
       const merged = [...existingSongs, ...newSongs];
       const unique = merged.filter(
-        (song, index, self) => index === self.findIndex((s) => s.id === song.id)
-      );
-      const newRecentPlayed = [...newSongs, ...existingRecentPlayed].filter(
         (song, index, self) => index === self.findIndex((s) => s.id === song.id)
       );
       return {
         songs: unique,
         filteredSongs: unique,
-        recentPlayed: newRecentPlayed,
       };
     }),
 
@@ -262,6 +239,19 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
     }),
 }));
 
+// 没读出来之前曲库是空的，那时不能存，会把收进来的冲掉
+usePlaylistStore.subscribe(({ songs, libraryLoadStatus }, before) => {
+  if (songs !== before.songs && libraryLoadStatus === "ready") followLibrary(songs);
+});
+
+/** 从备份恢复后，把收进来的歌重新读一遍 */
+export function reloadKeptSongs(): void {
+  const { songs, libraryLoadStatus } = usePlaylistStore.getState();
+  if (libraryLoadStatus !== "ready") return;
+  const next = withKeptSongs(songs.filter(isLocalSong));
+  if (next.length > 0) usePlaylistStore.setState({ songs: next, filteredSongs: next });
+}
+
 function isDemoSong(song: Song) {
   return song.source === "demo";
 }
@@ -272,9 +262,4 @@ function withoutDemoSongs(songs: Song[]) {
 
 function hasRealSongs(songs: Song[]) {
   return songs.some((song) => !isDemoSong(song));
-}
-
-function newRecentPlayedSync(allSongs: Song[], recentPlayed: Song[]) {
-  const songMap = new Map(allSongs.map((s) => [s.id, s]));
-  return recentPlayed.map((rp) => songMap.get(rp.id) || rp);
 }

@@ -3,11 +3,14 @@
 import { useEffect, useCallback } from "react";
 import { useKeyboardShortcutsStore } from "@/store/keyboardShortcutsStore";
 import { getPlayerSnapshot } from "@/store/actions/playbackActions";
+import { isFavoriteSong, toggleFavoriteSong } from "@/store/actions/serviceActions";
 import { showToast } from "@/store/actions/uiActions";
 import {
   closeSettingsOverlays,
+  isAnyPanelOpen,
   getUiShellSnapshot,
   openAiSettingsPanel,
+  openSearchPanel,
   toggleAiSettingsPanel,
   toggleShelf3DPanel,
 } from "@/store/actions/shellActions";
@@ -19,10 +22,6 @@ export interface ShortcutValidationResult {
   conflicts: [string, string][];
 }
 
-export function normalizeShortcutValue(value: string | string[]): string {
-  return Array.isArray(value) ? value.join("+") : value;
-}
-
 export function validateShortcutMap(
   shortcuts: Record<string, string | string[]>
 ): ShortcutValidationResult {
@@ -30,16 +29,15 @@ export function validateShortcutMap(
   const conflicts: [string, string][] = [];
 
   Object.entries(shortcuts).forEach(([id, value]) => {
-    const normalized = normalizeShortcutValue(value).trim();
-    if (!normalized) return;
+    // 数组里每个元素都是一条独立绑定（见 matchKeys），逐条查重。
+    for (const spec of Array.isArray(value) ? value : [value]) {
+      const normalized = spec.trim().toLowerCase();
+      if (!normalized) continue;
 
-    const existing = seen.get(normalized);
-    if (existing) {
-      conflicts.push([existing, id]);
-      return;
+      const existing = seen.get(normalized);
+      if (existing === undefined) seen.set(normalized, id);
+      else if (existing !== id) conflicts.push([existing, id]);
     }
-
-    seen.set(normalized, id);
   });
 
   return {
@@ -166,9 +164,22 @@ export const useKeyboardShortcuts = () => {
 
       if (matchKeys(e, bind("favorite"))) {
         e.preventDefault();
-        if (playerStore.currentSong) {
-          showToast("收藏快捷键已触发", "success");
+        const song = playerStore.currentSong;
+        if (!song) {
+          showToast("还没有放歌", "info");
+          return;
         }
+        toggleFavoriteSong(song);
+        showToast(
+          isFavoriteSong(song.id) ? `喜欢《${song.title}》` : `不再喜欢《${song.title}》`,
+          "success"
+        );
+        return;
+      }
+
+      if (matchKeys(e, bind("open-search"))) {
+        e.preventDefault();
+        openSearchPanel();
         return;
       }
 
@@ -183,34 +194,33 @@ export const useKeyboardShortcuts = () => {
           single: "单曲循环",
           shuffle: "随机播放",
         };
-        showToast(`播放模式: ${modeNames[nextLoop]}`, "info");
+        showToast(modeNames[nextLoop], "info");
         return;
       }
 
       if (matchKeys(e, bind("toggle-mute"))) {
         e.preventDefault();
         const { isMuted } = playbackCommands.toggleMute();
-        showToast(isMuted ? "已静音" : "已取消静音", "info");
+        showToast(isMuted ? "静音了" : "声音回来了", "info");
         return;
       }
 
       if (matchKeys(e, bind("next-song"))) {
         e.preventDefault();
         playbackCommands.nextTrack();
-        showToast("下一首", "info");
         return;
       }
 
       if (matchKeys(e, bind("prev-song"))) {
         e.preventDefault();
         playbackCommands.prevTrack();
-        showToast("上一首", "info");
         return;
       }
 
       if (matchKeys(e, bind("escape"))) {
         e.preventDefault();
-        if (uiShell.currentView === "player") {
+        // 有面板打开时，这次 Esc 只用来关面板，不同时返回首页
+        if (uiShell.currentView === "player" && !isAnyPanelOpen()) {
           uiShell.setCurrentView("home");
         }
         closeSettingsOverlays();
@@ -242,7 +252,7 @@ export const useKeyboardShortcuts = () => {
         e.preventDefault();
         const nextRate = Math.min(2.0, Math.round((playerStore.playbackRate + 0.25) * 100) / 100);
         playerStore.setPlaybackRate(nextRate);
-        showToast(`播放速度: ${nextRate.toFixed(2)}x`, "info");
+        showToast(`${nextRate} 倍速`, "info");
         return;
       }
 
@@ -250,7 +260,7 @@ export const useKeyboardShortcuts = () => {
         e.preventDefault();
         const nextRate = Math.max(0.5, Math.round((playerStore.playbackRate - 0.25) * 100) / 100);
         playerStore.setPlaybackRate(nextRate);
-        showToast(`播放速度: ${nextRate.toFixed(2)}x`, "info");
+        showToast(`${nextRate} 倍速`, "info");
         return;
       }
 
@@ -260,7 +270,7 @@ export const useKeyboardShortcuts = () => {
       ) {
         e.preventDefault();
         playerStore.resetPlaybackRate();
-        showToast("播放速度已恢复: 1.00x (原速)", "info");
+        showToast("恢复原速", "info");
         return;
       }
 
@@ -283,6 +293,9 @@ export const useKeyboardShortcuts = () => {
         toggleAiSettingsPanel();
         return;
       }
+
+      // 单按 M 一直能静音（原先由悬浮播放器监听）；放在最后，用户自定义的绑定优先
+      if (matchKeys(e, ["M"])) playbackCommands.toggleMute();
     },
     [getBinding]
   );

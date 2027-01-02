@@ -1,4 +1,4 @@
-import { act } from "react";
+import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Song } from "@/types/song";
@@ -13,10 +13,30 @@ const songs: Song[] = ["a", "b", "c", "d", "e", "f", "g"].map((id, index) => ({
 
 const mocks = vi.hoisted(() => ({ playQueue: vi.fn() }));
 
-vi.mock("framer-motion", () => ({ motion: { div: "div" } }));
+vi.mock("framer-motion", () => ({
+  AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  motion: { div: ({ children }: { children: React.ReactNode }) => <div>{children}</div> },
+}));
 
 vi.mock("@/store/playlistStore", () => ({
   usePlaylistStore: (selector: (state: { songs: Song[] }) => unknown) => selector({ songs }),
+}));
+
+vi.mock("@/store/actions/candidateActions", () => ({
+  getRecentSongIds: () => [],
+  getSongFeel: () => ({}),
+  getSongLevel: () => ({ kind: "none", level: null }),
+  collectCandidates: async () => ({
+    candidates: songs.map((song) => ({ song, kind: "library", reason: "" })),
+    problems: [],
+  }),
+  rankMix: async ({ seed }: { seed: Song }) => ({
+    candidates: songs
+      .filter(({ id }) => id !== seed.id)
+      .map((song) => ({ song, kind: "library", reason: "" })),
+    problems: [],
+    reasons: {},
+  }),
 }));
 
 vi.mock("@/store/audioStore", () => ({
@@ -51,7 +71,7 @@ describe("SmartMixSessionPanel (merged 智能混音 panel)", () => {
     });
 
     expect(container.textContent).toContain("智能混音");
-    expect(container.textContent).toContain("快速来一组");
+    expect(container.textContent).toContain("随手来一组");
 
     const fivePick = Array.from(container.querySelectorAll("button")).find(
       (el) => el.textContent === "5 首"

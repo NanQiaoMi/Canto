@@ -146,6 +146,18 @@ describe("S1-10 persistence formats", () => {
     expect(audioState.currentIndex).toBeUndefined();
   });
 
+  it("两百首以上也全部存下，刷新后还停在原来那首", async () => {
+    useQueueStore.getState().setQueue(Array.from({ length: 300 }, (_, i) => song(`q${i}`)));
+    useQueueStore.getState().setCurrentIndex(249);
+    const raw = readRaw(QUEUE_KEY);
+    resetStores();
+    localStorage.setItem(QUEUE_KEY, raw);
+    await useQueueStore.persist.rehydrate();
+    const { queue, currentIndex } = useQueueStore.getState();
+    expect(queue).toHaveLength(300);
+    expect(queue[currentIndex].id).toBe("q249");
+  });
+
   it("player-store, audio-store and eq-store v2 roundtrip without duplicated ownership", async () => {
     usePlayerStore.getState().setCurrentSong(song("persisted"));
     usePlayerStore.getState().setVolume(0.42);
@@ -167,7 +179,7 @@ describe("S1-10 persistence formats", () => {
     expect(player.state).not.toHaveProperty("duration");
     expect(audio.state).toMatchObject({ currentTime: 42.5, duration: 210 });
     for (const key of DUPLICATED_KEYS) expect(audio.state).not.toHaveProperty(key);
-    expect(eq.version).toBe(2);
+    expect(eq.version).toBe(3);
     expect(eq.state.eqBands).toEqual(DEFAULT_EQ_PRESETS.jazz);
     // Reload from the captured envelopes (bootstrap order: player, audio; audio writes paused).
     resetStores();

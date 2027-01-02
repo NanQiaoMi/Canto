@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { Sparkles, Music2, Disc3 } from "lucide-react";
 
 interface AIMarkdownRendererProps {
   content: string;
@@ -25,7 +24,7 @@ function renderInlineContent(text: string): React.ReactNode[] {
 
     if (part.startsWith("**") && part.endsWith("**") && part.length >= 4) {
       return (
-        <strong key={index} className="font-semibold text-white tracking-wide">
+        <strong key={index} className="font-bold">
           {part.slice(2, -2)}
         </strong>
       );
@@ -33,10 +32,7 @@ function renderInlineContent(text: string): React.ReactNode[] {
 
     if (part.startsWith("`") && part.endsWith("`") && part.length >= 2) {
       return (
-        <code
-          key={index}
-          className="px-1.5 py-0.5 mx-0.5 rounded-md bg-white/[0.08] border border-white/[0.12] text-[12px] font-mono text-cyan-300 select-all"
-        >
+        <code key={index} className="select-all bg-paper px-1">
           {part.slice(1, -1)}
         </code>
       );
@@ -45,19 +41,15 @@ function renderInlineContent(text: string): React.ReactNode[] {
     if (part.startsWith("《") && part.endsWith("》") && part.length >= 2) {
       const inner = part.slice(1, -1).replace(/^\*\*|\*\*$/g, "");
       return (
-        <span
-          key={index}
-          className="inline-flex items-center gap-1 px-1.5 py-0.5 mx-0.5 rounded-lg bg-white/[0.08] border border-white/[0.14] text-white font-medium text-[12.5px] shadow-[0_1px_4px_rgba(0,0,0,0.2)] text-white/95"
-        >
-          <Music2 className="w-3 h-3 text-white/70 shrink-0 inline" />
-          <strong>{inner}</strong>
+        <span key={index}>
+          《<strong>{inner}</strong>》
         </span>
       );
     }
 
     if (part.startsWith("*") && part.endsWith("*") && part.length >= 2) {
       return (
-        <em key={index} className="italic text-white/80">
+        <em key={index} className="font-semibold not-italic">
           {part.slice(1, -1)}
         </em>
       );
@@ -106,13 +98,7 @@ function parseMarkdownBlocks(content: string): React.ReactNode[] {
 
     // 2. 水平分割线 (--- / ***)
     if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
-      blocks.push(
-        <div key={`hr-${i}`} className="my-2.5 flex items-center gap-2">
-          <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-white/[0.15] to-transparent" />
-          <div className="w-1.5 h-1.5 rounded-full bg-white/20" />
-          <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-white/[0.15] to-transparent" />
-        </div>
-      );
+      blocks.push(<hr key={`hr-${i}`} className="my-4 border-line" />);
       i++;
       continue;
     }
@@ -120,12 +106,8 @@ function parseMarkdownBlocks(content: string): React.ReactNode[] {
     // 3. 标题 (#, ##, ###)
     if (trimmed.startsWith("### ")) {
       blocks.push(
-        <h4
-          key={`h3-${i}`}
-          className="text-[13.5px] font-semibold text-white/95 mt-2.5 mb-1 flex items-center gap-1.5 tracking-tight"
-        >
-          <Sparkles className="w-3.5 h-3.5 text-white/70 shrink-0" />
-          <span>{renderInlineContent(trimmed.slice(4))}</span>
+        <h4 key={`h3-${i}`} className="mb-1 mt-3 text-subhead font-bold">
+          {renderInlineContent(trimmed.slice(4))}
         </h4>
       );
       i++;
@@ -133,12 +115,8 @@ function parseMarkdownBlocks(content: string): React.ReactNode[] {
     }
     if (trimmed.startsWith("## ")) {
       blocks.push(
-        <h3
-          key={`h2-${i}`}
-          className="text-[14.5px] font-semibold text-white mt-3 mb-1.5 flex items-center gap-1.5 tracking-tight"
-        >
-          <Disc3 className="w-4 h-4 text-white/80 shrink-0 animate-spin-slow" />
-          <span>{renderInlineContent(trimmed.slice(3))}</span>
+        <h3 key={`h2-${i}`} className="mb-1.5 mt-4 text-subhead font-black">
+          {renderInlineContent(trimmed.slice(3))}
         </h3>
       );
       i++;
@@ -146,10 +124,7 @@ function parseMarkdownBlocks(content: string): React.ReactNode[] {
     }
     if (trimmed.startsWith("# ")) {
       blocks.push(
-        <h2
-          key={`h1-${i}`}
-          className="text-[15.5px] font-bold text-white mt-3.5 mb-2 tracking-tight"
-        >
+        <h2 key={`h1-${i}`} className="mb-2 mt-4 text-title font-black">
           {renderInlineContent(trimmed.slice(2))}
         </h2>
       );
@@ -179,33 +154,27 @@ function parseMarkdownBlocks(content: string): React.ReactNode[] {
         const bodyLines = tableLines.slice(1).filter((l) => !/^[|\s\-:]+$/.test(l));
 
         blocks.push(
-          <div
-            key={`table-${i}`}
-            className="my-3 overflow-x-auto rounded-xl bg-white/[0.03] border border-white/[0.1] shadow-sm backdrop-blur-xl"
-          >
-            <table className="w-full text-left text-[12.5px] border-collapse">
+          <div key={`table-${i}`} className="my-3 overflow-x-auto">
+            <table className="w-full border-collapse text-left">
               <thead>
-                <tr className="border-b border-white/[0.1] bg-white/[0.05]">
+                <tr className="border-b-2 border-ink">
                   {headerCells.map((h, hIdx) => (
-                    <th
-                      key={hIdx}
-                      className="px-3 py-2 text-white/80 font-semibold whitespace-nowrap"
-                    >
+                    <th key={hIdx} className="whitespace-nowrap py-2 pr-4 font-bold">
                       {renderInlineContent(h)}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.04]">
+              <tbody className="divide-y divide-line">
                 {bodyLines.map((rowStr, rIdx) => {
                   const cells = rowStr
                     .slice(1, -1)
                     .split("|")
                     .map((c) => c.trim());
                   return (
-                    <tr key={rIdx} className="hover:bg-white/[0.04] transition-colors">
+                    <tr key={rIdx}>
                       {cells.map((cell, cIdx) => (
-                        <td key={cIdx} className="px-3 py-2 text-white/85 leading-relaxed">
+                        <td key={cIdx} className="py-2 pr-4 align-top">
                           {renderInlineContent(cell)}
                         </td>
                       ))}
@@ -218,6 +187,14 @@ function parseMarkdownBlocks(content: string): React.ReactNode[] {
         );
         continue;
       }
+
+      // 只有一行，不成表格：当普通的一段话，不能再往下多跳一行
+      blocks.push(
+        <p key={`p-${i}`} className="my-2 break-words leading-relaxed">
+          {renderInlineContent(tableLines[0])}
+        </p>
+      );
+      continue;
     }
 
     // 5. 引用块 / 提示区 (> text 或 💡 / 🎵 开头)
@@ -225,7 +202,7 @@ function parseMarkdownBlocks(content: string): React.ReactNode[] {
       blocks.push(
         <div
           key={`quote-${i}`}
-          className="my-2 pl-3 py-1.5 border-l-2 border-white/40 bg-white/[0.02] rounded-r-lg text-white/80 text-[13px] leading-relaxed italic"
+          className="my-2 border-l-4 border-line-strong pl-4 leading-relaxed text-soft"
         >
           {renderInlineContent(trimmed.slice(2))}
         </div>
@@ -243,15 +220,12 @@ function parseMarkdownBlocks(content: string): React.ReactNode[] {
       }
 
       blocks.push(
-        <ul key={`ul-${i}`} className="my-2 space-y-1.5 pl-1">
+        <ul
+          key={`ul-${i}`}
+          className="my-2 list-disc space-y-1 pl-5 leading-relaxed marker:text-spot"
+        >
           {listItems.map((item, itemIdx) => (
-            <li
-              key={itemIdx}
-              className="flex items-start gap-2 text-[13px] text-white/90 leading-relaxed"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-white/60 mt-2 shrink-0 shadow-[0_0_4px_rgba(255,255,255,0.4)]" />
-              <div className="flex-1">{renderInlineContent(item)}</div>
-            </li>
+            <li key={itemIdx}>{renderInlineContent(item)}</li>
           ))}
         </ul>
       );
@@ -267,17 +241,9 @@ function parseMarkdownBlocks(content: string): React.ReactNode[] {
       }
 
       blocks.push(
-        <ol key={`ol-${i}`} className="my-2 space-y-1.5 pl-1">
+        <ol key={`ol-${i}`} className="my-2 list-decimal space-y-1 pl-6 leading-relaxed">
           {orderedItems.map((item, itemIdx) => (
-            <li
-              key={itemIdx}
-              className="flex items-start gap-2 text-[13px] text-white/90 leading-relaxed"
-            >
-              <span className="w-4 h-4 rounded-full bg-white/[0.1] border border-white/[0.15] text-[10px] font-semibold text-white/80 flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
-                {itemIdx + 1}
-              </span>
-              <div className="flex-1">{renderInlineContent(item)}</div>
-            </li>
+            <li key={itemIdx}>{renderInlineContent(item)}</li>
           ))}
         </ol>
       );
@@ -286,10 +252,7 @@ function parseMarkdownBlocks(content: string): React.ReactNode[] {
 
     // 8. 普通段落
     blocks.push(
-      <p
-        key={`p-${i}`}
-        className="my-1.5 text-[13.5px] leading-relaxed text-white/90 tracking-normal"
-      >
+      <p key={`p-${i}`} className="my-2 break-words leading-relaxed">
         {renderInlineContent(trimmed)}
       </p>
     );
@@ -300,7 +263,7 @@ function parseMarkdownBlocks(content: string): React.ReactNode[] {
     const firstKey = astBlockCache.keys().next().value;
     if (firstKey) astBlockCache.delete(firstKey);
   }
-  astBlockCache.set(content, blocks);
+  astBlockCache.set(sanitized, blocks);
 
   return blocks;
 }
@@ -312,7 +275,7 @@ export const AIMarkdownRenderer: React.FC<AIMarkdownRendererProps> = React.memo(
   ({ content, className = "" }) => {
     const blocks = useMemo(() => (content ? parseMarkdownBlocks(content) : null), [content]);
     if (!blocks) return null;
-    return <div className={`space-y-1 ${className}`}>{blocks}</div>;
+    return <div className={className}>{blocks}</div>;
   }
 );
 

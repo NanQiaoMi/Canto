@@ -51,7 +51,9 @@ import { useUIStore } from "@/store/uiStore";
 import { useAIAgentStore } from "@/store/useAIAgentStore";
 import { useDataManagerStore } from "@/store/useDataManagerStore";
 import { useUserAccountStore } from "@/store/userAccountStore";
+import { readVisualPack } from "@/lib/visualization/visualPack";
 import { useVisualSettingsStore } from "@/store/visualSettingsStore";
+import { useVisualizationStore } from "@/store/visualizationStore";
 import { useWaveformStore } from "@/store/waveformStore";
 
 export const HYDRATION_PHASES = ["playback", "queue", "audioProjection", "ui", "business"] as const;
@@ -104,6 +106,7 @@ const STORES: Record<string, PersistStore> = {
   useDataManagerStore: useDataManagerStore,
   userAccountStore: useUserAccountStore,
   visualSettingsStore: useVisualSettingsStore,
+  visualizationStore: useVisualizationStore,
   waveformStore: useWaveformStore,
 };
 
@@ -173,6 +176,9 @@ async function runHydration(plan: readonly HydrationStep[]): Promise<HydrateStor
 
   // Never touch localStorage during SSR / prerender.
   if (typeof window === "undefined") return { phases, hydrated };
+
+  // 恢复上次的页面之前，先知道可视化这个包在不在
+  readVisualPack();
 
   // 水合顺序不变；仅暂停 audioStore 的中间写盘，避免默认进度覆盖其待读取快照。
   setAudioPersistenceSuspended(true);

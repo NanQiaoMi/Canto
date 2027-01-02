@@ -1,3 +1,9 @@
+/** 提示里能点的一个词，点了提示就收起 */
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
 export type ToastKind = "playback" | "download" | "playlist" | "favorite";
 
 export interface ParsedToastMessage {

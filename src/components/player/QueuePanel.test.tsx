@@ -34,8 +34,8 @@ vi.mock("next/image", () => ({
 }));
 
 const VIEWPORT_HEIGHT = 480;
-// Must match QUEUE_ROW_HEIGHT in QueuePanel.tsx (66px row + 6px gap).
-const QUEUE_ROW_HEIGHT = 72;
+// Must match QUEUE_ROW_HEIGHT in QueuePanel.tsx.
+const QUEUE_ROW_HEIGHT = 70;
 
 const makeQueue = (count: number): Song[] =>
   Array.from({ length: count }, (_, index) => ({
@@ -108,6 +108,9 @@ describe("QueuePanel", () => {
     return list as HTMLElement;
   };
 
+  const findWord = (text: string) =>
+    Array.from(container.querySelectorAll("button")).find((b) => b.textContent === text);
+
   const renderPanel = async (): Promise<void> => {
     await act(async () => {
       root.render(<QueuePanel isOpen={true} onClose={vi.fn()} />);
@@ -135,7 +138,7 @@ describe("QueuePanel", () => {
       root.render(<QueuePanel isOpen={true} onClose={vi.fn()} />);
     });
 
-    expect(container.textContent).toContain("播放队列");
+    expect(container.textContent).toContain("接着放");
     expect(container.textContent).toContain("2 首");
     expect(container.textContent).toContain("Midnight City");
     expect(container.textContent).toContain("Starboy");
@@ -169,7 +172,7 @@ describe("QueuePanel", () => {
     const firstDuplicateRow = container.querySelector('[data-queue-index="0"]');
     await act(async () => {
       firstDuplicateRow
-        ?.querySelector<HTMLButtonElement>('[title="移出队列"]')
+        ?.querySelector<HTMLButtonElement>('[aria-label^="移除"]')
         ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
 
@@ -186,8 +189,8 @@ describe("QueuePanel", () => {
     await renderPanel();
 
     const rows = container.querySelectorAll("[data-queue-index]");
-    // 480px / 72px = 7 viewport rows + 5 overscan; the other ~488 rows stay unmounted.
-    expect(rows).toHaveLength(12);
+    // 正在放的一首 + 480px / 70px = 7 行 + 5 行预留，其余不挂载
+    expect(rows).toHaveLength(13);
     expect(rows.length).toBeLessThan(100);
     expect(container.textContent).toContain("Track 0");
     expect(container.textContent).not.toContain("Track 400");
@@ -204,11 +207,11 @@ describe("QueuePanel", () => {
     });
 
     expect(container.textContent).toContain("Track 499");
-    expect(container.textContent).not.toContain("Track 0");
 
-    const indices = Array.from(container.querySelectorAll("[data-queue-index]")).map((el) =>
-      Number(el.getAttribute("data-queue-index"))
-    );
+    // 正在放的那首一直固定在上面，这里只看列表
+    const indices = Array.from(
+      container.querySelectorAll("[data-virtual-list] [data-queue-index]")
+    ).map((el) => Number(el.getAttribute("data-queue-index")));
     expect(indices).toContain(499);
     expect(Math.min(...indices)).toBeGreaterThan(480);
     expect(indices.length).toBeLessThan(100);
@@ -248,7 +251,7 @@ describe("QueuePanel", () => {
     expect(row).not.toBeNull();
     await act(async () => {
       row
-        ?.querySelector<HTMLButtonElement>('[title="移出队列"]')
+        ?.querySelector<HTMLButtonElement>('[aria-label^="移除"]')
         ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
 
@@ -262,8 +265,8 @@ describe("QueuePanel", () => {
       root.render(<QueuePanel isOpen={true} onClose={onClose} />);
     });
 
-    const btn3D = container.querySelector('[title*="进入全屏 Mineradio 3D 空间唱片架"]');
-    expect(btn3D).not.toBeNull();
+    const btn3D = findWord("唱片架");
+    expect(btn3D).toBeDefined();
 
     await act(async () => {
       btn3D?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -278,15 +281,15 @@ describe("QueuePanel", () => {
       root.render(<QueuePanel isOpen={true} onClose={vi.fn()} />);
     });
 
-    const searchBtn = container.querySelector('[title*="过滤队列曲目"]');
-    expect(searchBtn).not.toBeNull();
+    const searchBtn = findWord("筛选");
+    expect(searchBtn).toBeDefined();
 
     await act(async () => {
       searchBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
 
     const searchInput = container.querySelector(
-      'input[placeholder*="在队列中搜索"]'
+      'input[aria-label="筛选接着放的歌"]'
     ) as HTMLInputElement;
     expect(searchInput).not.toBeNull();
 
@@ -306,7 +309,7 @@ describe("QueuePanel", () => {
       root.render(<QueuePanel isOpen={true} onClose={onClose} />);
     });
 
-    const closeBtn = container.querySelector('[title*="收起播放列表"]');
+    const closeBtn = container.querySelector('[title^="关闭"]');
     expect(closeBtn).not.toBeNull();
 
     await act(async () => {
@@ -314,5 +317,58 @@ describe("QueuePanel", () => {
     });
 
     expect(onClose).toHaveBeenCalled();
+  });
+
+  describe("拖动排序", () => {
+    const ids = () => useQueueStore.getState().queue.map((song) => song.id.slice(5));
+    const pointer = (type: string, target: EventTarget, clientY: number, buttons = 1) =>
+      act(async () => {
+        const event = new MouseEvent(type, { bubbles: true, clientY, buttons });
+        Object.defineProperty(event, "pointerType", { value: "mouse" });
+        target.dispatchEvent(event);
+      });
+    const rowTitle = (index: number) =>
+      container.querySelector<HTMLElement>(`[data-queue-index="${index}"] [data-row-main]`)!;
+
+    beforeEach(async () => {
+      seedLongQueue(5, 0);
+      await renderPanel();
+    });
+
+    it("拖过两行再松手，顺序跟着换", async () => {
+      vi.useFakeTimers();
+      await pointer("pointerdown", rowTitle(1), 35);
+      await pointer("pointermove", window, 35 + 140);
+      expect(ids()).toEqual(["0", "1", "2", "3", "4"]);
+      await pointer("pointerup", window, 35 + 140, 0);
+      await act(async () => vi.advanceTimersByTime(400));
+      vi.useRealTimers();
+      expect(ids()).toEqual(["0", "2", "3", "1", "4"]);
+    });
+
+    it("只动几像素还是点击；按 Esc 放弃拖动", async () => {
+      vi.useFakeTimers();
+      await pointer("pointerdown", rowTitle(1), 35);
+      await pointer("pointermove", window, 40);
+      expect(container.querySelector("[data-dragging]")).toBeNull();
+      await pointer("pointermove", window, 180);
+      expect(container.querySelector("[data-dragging]")).not.toBeNull();
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
+        vi.advanceTimersByTime(400);
+      });
+      vi.useRealTimers();
+      expect(container.querySelector("[data-dragging]")).toBeNull();
+      expect(ids()).toEqual(["0", "1", "2", "3", "4"]);
+    });
+
+    it("拖到一半列表自己变了，就放弃这次拖动", async () => {
+      await pointer("pointerdown", rowTitle(1), 35);
+      await pointer("pointermove", window, 180);
+      await act(async () => useQueueStore.getState().removeFromQueue(4));
+      expect(container.querySelector("[data-dragging]")).toBeNull();
+      await pointer("pointerup", window, 180, 0);
+      expect(ids()).toEqual(["0", "1", "2", "3"]);
+    });
   });
 });

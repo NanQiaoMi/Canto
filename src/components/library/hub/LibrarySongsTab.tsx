@@ -1,22 +1,30 @@
 "use client";
 
 import React, { useCallback, useMemo, useState } from "react";
-import { ListPlus, Music2, Pencil, Play, Search, Trash2, Upload } from "lucide-react";
+import { Search } from "lucide-react";
 import { Song } from "@/types/song";
 import { usePlaylistStore } from "@/store/playlistStore";
-import {
-  selectRemoveSong,
-  selectSongs,
-  selectUpdateSong,
-} from "@/store/selectors/playlistSelectors";
+import { selectSongs } from "@/store/selectors/playlistSelectors";
+import { removeFromLibrary, removeSongsFromLibrary } from "@/store/actions/libraryActions";
+import { playNextInOrder } from "@/store/actions/playNextActions";
 import { useAudioStore } from "@/store/audioStore";
 import { useQueueStore } from "@/store/queueStore";
-import { CoverImage } from "@/components/shared/ui/CoverImage";
-import { formatSearchDuration, SearchSourceBadge } from "@/components/search/SearchResultsList";
+import { EngravedDisc } from "@/components/paper/EngravedDisc";
 import { isLocalSong } from "@/lib/search/onlineSearch";
 import type { SongsSubView } from "@/lib/library/hubTabs";
-import { SongEditForm } from "@/components/library/SongEditForm";
+import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
+import { SongEditSheet } from "./SongEditSheet";
+import { usePlayerStore } from "@/store/playerStore";
+import { useGradualCount } from "@/hooks/useGradualCount";
+import { LibrarySongRow } from "./LibrarySongRow";
 import { LxMusicSearchTab } from "./LxMusicSearchTab";
+import { RecordWall } from "./RecordWall";
+import { TextTabs } from "./TextTabs";
+import { DragGhost, PlaylistTray } from "../playlists/PlaylistTray";
+import { useSongDrag } from "@/hooks/useSongDrag";
+import { Word } from "@/components/paper/SideSheet";
+import { EmptyNote } from "@/components/paper/EmptyArt";
+import styles from "../LibraryHub.module.css";
 
 interface LibrarySongsTabProps {
   subView: SongsSubView;
@@ -25,6 +33,7 @@ interface LibrarySongsTabProps {
 }
 
 type SourceFilter = "all" | "local" | "online";
+type SongsLayout = "list" | "wall";
 
 export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
   subView,
@@ -32,15 +41,21 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
   onGoToImport,
 }) => {
   const songs = usePlaylistStore(selectSongs);
-  const updateSong = usePlaylistStore(selectUpdateSong);
-  const removeSong = usePlaylistStore(selectRemoveSong);
   const playQueue = useAudioStore((state) => state.playQueue);
+  const currentSong = usePlayerStore((state) => state.currentSong);
+  const currentSongId = currentSong?.id;
   const insertNext = useQueueStore((state) => state.insertNext);
 
   const [filterText, setFilterText] = useState("");
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
-  const [editingSong, setEditingSong] = useState<Song | null>(null);
+  const [layout, setLayout] = useState<SongsLayout>("list");
+  const [editing, setEditing] = useState<Song[] | null>(null);
+  const addBatchDownloads = useOfflineDownloadStore((state) => state.addBatchDownloads);
+  const isSongOffline = useOfflineDownloadStore((state) => state.isSongOffline);
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  const editOne = useCallback((song: Song) => setEditing([song]), []);
+  const stopEditing = useCallback(() => setEditing(null), []);
 
   const filteredSongs = useMemo(() => {
     const q = filterText.trim().toLowerCase();
@@ -56,6 +71,8 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
     });
   }, [songs, filterText, sourceFilter]);
 
+  const rowCount = useGradualCount(filteredSongs.length);
+
   const handlePlay = useCallback(
     (index: number) => {
       if (filteredSongs.length === 0) return;
@@ -67,221 +84,234 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
   const handleQueueNext = useCallback(
     (song: Song) => {
       insertNext(song);
-      setFeedback(`已将《${song.title}》设为下一首播放`);
+      setFeedback(`下一首放《${song.title}》`);
     },
     [insertNext]
   );
 
-  const handleRemove = useCallback(
-    (song: Song) => {
-      removeSong(song.id);
-      setFeedback(`已从曲库移除《${song.title}》`);
-    },
-    [removeSong]
+  /** null 是没在挑歌 */
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  const [isChoosing, setChoosing] = useState(false);
+  const togglePicked = useCallback(
+    (song: Song) =>
+      setPicked((current) => {
+        const next = new Set(current);
+        if (!next.delete(song.id)) next.add(song.id);
+        return next;
+      }),
+    []
   );
+  const pickedSongs = useMemo(
+    () => (picked ? songs.filter(({ id }) => picked.has(id)) : []),
+    [songs, picked]
+  );
+  const stopPicking = () => {
+    setPicked(null);
+    setChoosing(false);
+  };
+  // 拿起选中的一首，就是把选中的都拿起来
+  const drag = useSongDrag((id) => {
+    if (picked?.has(id)) return pickedSongs;
+    const song = songs.find((item) => item.id === id);
+    return song ? [song] : [];
+  });
 
-  const handleSaveEdit = useCallback(
-    (updated: Song) => {
-      updateSong(updated.id, updated);
-      setEditingSong(null);
-      setFeedback(`已更新《${updated.title}》信息`);
-    },
-    [updateSong]
-  );
+  const downloadPicked = () => {
+    const missing = pickedSongs.filter((song) => !isLocalSong(song) && !isSongOffline(song.id));
+    if (missing.length === 0) {
+      setFeedback("选的歌都已经在这台设备上了");
+      return;
+    }
+    void addBatchDownloads(missing);
+    const there = pickedSongs.length - missing.length;
+    setFeedback(
+      `开始下载 ${missing.length} 首${there > 0 ? `，另外 ${there} 首本来就在设备上` : ""}，进度在「存储」里看`
+    );
+    stopPicking();
+  };
+
+  // 正在播的那张从右边切进来；窄屏由样式收起
+  const showRecord = currentSong !== null && layout === "list" && filteredSongs.length > 0;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-1 rounded-card border border-line bg-surface-content p-1">
-          <button
-            type="button"
-            onClick={() => onChangeSubView("library")}
-            className={`rounded-control px-3 py-1.5 text-caption font-medium transition-colors ${
-              subView === "library"
-                ? "bg-emphasis text-emphasis-contrast"
-                : "text-fg-secondary hover:text-fg"
-            }`}
-          >
-            曲库歌曲 ({songs.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeSubView("online")}
-            className={`rounded-control px-3 py-1.5 text-caption font-medium transition-colors ${
-              subView === "online"
-                ? "bg-emphasis text-emphasis-contrast"
-                : "text-fg-secondary hover:text-fg"
-            }`}
-          >
-            全网搜歌
-          </button>
-        </div>
-
-        {subView === "library" && (
-          <button
-            type="button"
-            onClick={onGoToImport}
-            className="inline-flex items-center gap-1.5 rounded-control border border-line bg-surface-content px-3 py-1.5 text-caption text-fg transition-colors hover:bg-white/[0.06]"
-          >
-            <Upload className="h-3.5 w-3.5" />
-            <span>导入本地音乐</span>
-          </button>
-        )}
-      </div>
+    <div className="space-y-5">
+      <TextTabs
+        label="歌曲来源"
+        value={subView}
+        options={[
+          ["library", "曲库歌曲"],
+          ["online", "全网搜歌"],
+        ]}
+        onChange={onChangeSubView}
+      />
 
       {subView === "online" ? (
         <LxMusicSearchTab />
       ) : (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface-content p-3">
-            <div className="flex min-w-[200px] flex-1 items-center gap-2 rounded-control border border-line bg-surface-base px-3 py-1.5">
-              <Search className="h-4 w-4 shrink-0 text-fg-tertiary" />
+        <div className={`space-y-4 ${showRecord ? styles.besideRecord : ""}`}>
+          {showRecord && (
+            <div className={styles.record}>
+              <EngravedDisc song={currentSong} stage />
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+            <label className="flex min-w-[200px] max-w-md flex-1 items-center gap-2 border-b-2 border-ink py-1.5 focus-within:border-spot">
+              <Search className="h-4 w-4 shrink-0" />
               <input
                 type="text"
+                aria-label="筛选曲库"
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
-                placeholder="筛选曲库歌曲、歌手、专辑..."
-                className="w-full min-w-0 bg-transparent text-body text-fg placeholder:text-fg-tertiary focus:outline-none"
+                placeholder="筛选歌名、歌手、专辑"
+                className="w-full min-w-0 bg-transparent text-subhead text-ink placeholder:text-soft focus:outline-none"
               />
-            </div>
-            <div className="flex items-center gap-1">
-              {(
-                [
-                  ["all", "全部"],
-                  ["local", "本地"],
-                  ["online", "在线"],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setSourceFilter(value)}
-                  className={`rounded-control px-2.5 py-1 text-caption transition-colors ${
-                    sourceFilter === value
-                      ? "bg-emphasis text-emphasis-contrast font-medium"
-                      : "text-fg-secondary hover:bg-white/[0.06] hover:text-fg"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            </label>
+            <TextTabs
+              label="筛选范围"
+              value={sourceFilter}
+              options={[
+                ["all", "全部"],
+                ["local", "本地"],
+                ["online", "在线"],
+              ]}
+              onChange={setSourceFilter}
+            />
+            <TextTabs
+              label="显示方式"
+              value={layout}
+              options={[
+                ["list", "列表"],
+                ["wall", "唱片墙"],
+              ]}
+              onChange={setLayout}
+            />
+            {layout === "list" && filteredSongs.length > 0 && (
+              <Word
+                aria-pressed={picked !== null}
+                onClick={() => (picked ? stopPicking() : setPicked(new Set()))}
+              >
+                选几首
+              </Word>
+            )}
           </div>
+          {picked && layout === "list" && (
+            <div className={styles.picking}>
+              <span role="status">选了 {pickedSongs.length} 首</span>
+              <Word disabled={pickedSongs.length === 0} onClick={() => setChoosing(true)}>
+                加进歌单
+              </Word>
+              <Word
+                disabled={pickedSongs.length === 0}
+                onClick={() => {
+                  playNextInOrder(pickedSongs);
+                  setFeedback(`这 ${pickedSongs.length} 首排在正在放的后面了`);
+                  stopPicking();
+                }}
+              >
+                接着放
+              </Word>
+              <Word disabled={pickedSongs.length === 0} onClick={() => setEditing(pickedSongs)}>
+                {pickedSongs.length === 1 ? "改信息" : "改歌手和专辑"}
+              </Word>
+              <Word disabled={pickedSongs.length === 0} onClick={downloadPicked}>
+                下载
+              </Word>
+              <Word
+                disabled={pickedSongs.length === 0}
+                onClick={() => {
+                  if (removeSongsFromLibrary(pickedSongs)) stopPicking();
+                }}
+              >
+                拿掉
+              </Word>
+              <Word onClick={() => setPicked(new Set(filteredSongs.map(({ id }) => id)))}>
+                全选
+              </Word>
+              <Word onClick={stopPicking}>不选了</Word>
+            </div>
+          )}
 
           {feedback && (
             <div
               role="status"
               aria-live="polite"
-              className="rounded-control border border-line bg-surface-content px-3 py-2 text-caption text-fg-secondary"
+              className="border-l-4 border-spot bg-sheet px-4 py-2 text-body text-ink"
             >
               {feedback}
             </div>
           )}
 
           {filteredSongs.length === 0 ? (
-            <div
-              data-state="empty"
-              className="flex min-h-60 flex-col items-center justify-center gap-3 rounded-card border border-line bg-surface-content p-6 text-center"
+            <EmptyNote
+              art={songs.length === 0 ? "record" : "lens"}
+              title={songs.length === 0 ? "曲库还是空的" : "没有符合条件的歌"}
+              hint={
+                songs.length === 0
+                  ? "导入自己的音乐，就会排在这里。"
+                  : "换个词试试，或者把上面的筛选清掉。"
+              }
             >
-              <Music2 className="h-10 w-10 text-fg-tertiary" />
-              <p className="text-body text-fg-secondary">当前没有符合条件的曲库歌曲</p>
-              <button
-                type="button"
-                onClick={onGoToImport}
-                className="rounded-control bg-emphasis px-4 py-1.5 text-caption font-medium text-emphasis-contrast"
-              >
-                导入本地音乐
-              </button>
-            </div>
-          ) : (
-            <div className="divide-y divide-line rounded-card border border-line bg-surface-content">
-              {filteredSongs.map((song, idx) => (
-                <div
-                  key={song.id}
-                  data-library-song-id={song.id}
-                  className="flex items-center justify-between gap-3 px-3 py-2.5 transition-colors hover:bg-white/[0.04]"
+              {songs.length === 0 ? (
+                <button
+                  type="button"
+                  onClick={onGoToImport}
+                  className="bg-ink px-5 py-2.5 text-subhead font-bold text-paper hover:bg-ink/85"
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-control bg-surface-base">
-                      <CoverImage
-                        src={song.cover}
-                        alt={song.title}
-                        fill
-                        size="sm"
-                        sizes="36px"
-                        className="object-cover"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate text-body font-medium text-fg">{song.title}</span>
-                        <SearchSourceBadge source={song.source} />
-                      </div>
-                      <p className="truncate text-caption text-fg-tertiary">
-                        {song.artist} {song.album ? `· ${song.album}` : "· —"}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <span className="mr-2 font-mono text-caption tabular-nums text-fg-tertiary">
-                      {formatSearchDuration(song.duration)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handlePlay(idx)}
-                      className="rounded-control border border-line px-2 py-1 text-caption text-fg hover:bg-white/[0.06]"
-                      title="播放"
-                    >
-                      <Play className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleQueueNext(song)}
-                      className="rounded-control border border-line px-2 py-1 text-caption text-fg-secondary hover:bg-white/[0.06] hover:text-fg"
-                      title="下一首"
-                    >
-                      <ListPlus className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingSong(song)}
-                      className="rounded-control border border-line px-2 py-1 text-caption text-fg-secondary hover:bg-white/[0.06] hover:text-fg"
-                      title="编辑"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleRemove(song)}
-                      className="rounded-control border border-line px-2 py-1 text-caption text-danger hover:bg-white/[0.06]"
-                      title="删除"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
+                  导入本地音乐
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterText("");
+                    setSourceFilter("all");
+                  }}
+                  className="word-line border-b-2 border-current py-1 font-bold"
+                >
+                  看全部歌曲
+                </button>
+              )}
+            </EmptyNote>
+          ) : layout === "wall" ? (
+            <RecordWall songs={filteredSongs} currentSongId={currentSongId} onPlay={handlePlay} />
+          ) : (
+            <div {...drag.rowsProps}>
+              {filteredSongs.slice(0, rowCount).map((song, idx) => (
+                <LibrarySongRow
+                  key={song.id}
+                  song={song}
+                  index={idx}
+                  isCurrent={song.id === currentSongId}
+                  onPlay={handlePlay}
+                  onQueueNext={handleQueueNext}
+                  onEdit={editOne}
+                  onRemove={removeFromLibrary}
+                  removeLabel="从曲库拿掉"
+                  isPicked={picked ? picked.has(song.id) : undefined}
+                  onPick={togglePicked}
+                />
               ))}
             </div>
           )}
         </div>
       )}
 
-      {editingSong && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="编辑歌曲信息"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-        >
-          <div className="w-full max-w-xl">
-            <SongEditForm
-              song={editingSong}
-              onSave={handleSaveEdit}
-              onCancel={() => setEditingSong(null)}
-            />
-          </div>
-        </div>
+      {drag.songs ? (
+        <>
+          <PlaylistTray songs={drag.songs} isDragging onClose={drag.cancel} />
+          <DragGhost songs={drag.songs} ghostRef={drag.ghostRef} />
+        </>
+      ) : (
+        isChoosing && (
+          <PlaylistTray
+            songs={pickedSongs}
+            onAdded={stopPicking}
+            onClose={() => setChoosing(false)}
+          />
+        )
       )}
+
+      <SongEditSheet songs={editing} onClose={stopEditing} />
     </div>
   );
 };

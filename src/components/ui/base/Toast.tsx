@@ -16,7 +16,7 @@ export interface ToastProps {
   className?: string;
 }
 
-// 状态色只出现在左侧小圆点上；正文始终是中性白。
+// 状态色只出现在左侧小圆点上；正文始终是墨色。
 const DOT_CLASS: Record<ToastKind, string> = {
   info: "bg-fg-tertiary",
   success: "bg-fg",
@@ -38,7 +38,7 @@ export function Toast({ kind = "info", message, action, onClose, className }: To
       data-kind={kind}
       className={[
         "flex w-[min(420px,calc(100vw-32px))] items-center gap-3 rounded-float border border-line",
-        "bg-surface-float px-4 py-3 text-body text-fg shadow-float backdrop-blur-float",
+        "bg-surface-float px-4 py-3 text-body text-fg shadow-float",
         className,
       ]
         .filter(Boolean)
@@ -51,7 +51,7 @@ export function Toast({ kind = "info", message, action, onClose, className }: To
         <button
           type="button"
           onClick={action.onClick}
-          className="shrink-0 rounded-control px-2 py-1 font-medium text-fg hover:bg-white/[0.06]"
+          className="shrink-0 rounded-control px-2 py-1 font-medium text-fg hover:bg-fg/[0.06]"
         >
           {action.label}
         </button>

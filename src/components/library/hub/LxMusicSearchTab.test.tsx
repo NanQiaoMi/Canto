@@ -5,7 +5,10 @@ import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { LxMusicSearchTab } from "./LxMusicSearchTab";
 import { useDataManagerStore } from "@/store/useDataManagerStore";
+import { usePanelStore } from "@/store/panelStore";
+import { useSearchStore } from "@/store/searchStore";
 import { useUserAccountStore } from "@/store/userAccountStore";
+import { songMenu } from "@/lib/songMenu/songMenu";
 
 const searchOnlineMusicSegmentedMock = vi.hoisted(() =>
   vi.fn().mockResolvedValue({
@@ -22,6 +25,8 @@ const searchOnlineMusicSegmentedMock = vi.hoisted(() =>
     ],
   })
 );
+
+const playQueueMock = vi.hoisted(() => vi.fn());
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -58,7 +63,7 @@ vi.mock("framer-motion", () => ({
 }));
 
 vi.mock("@/store/audioStore", () => {
-  const state = { playSong: vi.fn(), playQueue: vi.fn() };
+  const state = { playSong: vi.fn(), playQueue: playQueueMock };
   return { useAudioStore: (selector: (input: typeof state) => unknown) => selector(state) };
 });
 
@@ -119,6 +124,8 @@ describe("LxMusicSearchTab", () => {
 
   beforeEach(() => {
     useDataManagerStore.setState(useDataManagerStore.getInitialState(), true);
+    useSearchStore.setState(useSearchStore.getInitialState(), true);
+    searchOnlineMusicSegmentedMock.mockClear();
     useUserAccountStore.setState(useUserAccountStore.getInitialState(), true);
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -138,14 +145,16 @@ describe("LxMusicSearchTab", () => {
       root.render(<LxMusicSearchTab />);
     });
 
-    expect(container.textContent).toContain("全网聚合");
-    expect(container.textContent).toContain("酷我音乐");
-    expect(container.textContent).toContain("QQ 音乐");
-    expect(container.textContent).toContain("网易云");
-    expect(container.textContent).toContain("落雪母带");
-    expect(container.textContent).toContain("歌曲搜索");
-    expect(container.textContent).toContain("歌单搜索");
-    expect(container.textContent).toContain("全网音乐搜索链路未开启");
+    const words = [...container.querySelectorAll("button")].map((button) => button.textContent);
+    expect(words).toEqual(
+      expect.arrayContaining(["搜歌", "搜歌单", "全部平台", "网易云", "QQ 音乐", "酷我", "洛雪源"])
+    );
+    expect(container.querySelector('[data-state="locked"]')?.textContent).toContain(
+      "登录一个平台就能搜"
+    );
+    // 没搜过就没有「最近搜过」，也不替人先搜一次
+    expect(container.textContent).not.toContain("最近搜过");
+    expect(searchOnlineMusicSegmentedMock).not.toHaveBeenCalled();
   });
 
   it("shows a distinct request error and retries a rejected song search with the current query and platform", async () => {
@@ -168,17 +177,15 @@ describe("LxMusicSearchTab", () => {
     await act(async () => {
       root.render(<LxMusicSearchTab />);
     });
-    const searchButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("检索")
-    );
+    const searchButton = container.querySelector<HTMLButtonElement>('button[type="submit"]');
     await act(async () => {
       searchButton?.click();
     });
 
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain("搜索请求失败");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("没搜成");
 
     const retryButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("重试")
+      button.textContent?.includes("再搜一次")
     );
     await act(async () => {
       retryButton?.click();
@@ -187,7 +194,7 @@ describe("LxMusicSearchTab", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(String(fetchMock.mock.calls[1][0])).toContain(encodeURIComponent(query));
     expect(String(fetchMock.mock.calls[1][0])).toContain("/api/search");
-    expect(container.textContent).toContain("未检索到相关曲目");
+    expect(container.textContent).toContain(`没有找到「${query}」`);
   });
 
   it("shows the retry state when aggregate providers fail, then shows empty after an empty success", async () => {
@@ -213,18 +220,16 @@ describe("LxMusicSearchTab", () => {
         neteaseUser: { ...useUserAccountStore.getState().neteaseUser, loggedIn: true },
       });
     });
-    const searchButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("检索")
-    );
+    const searchButton = container.querySelector<HTMLButtonElement>('button[type="submit"]');
     await act(async () => {
       searchButton?.click();
     });
 
     expect(searchOnlineMusicSegmentedMock).toHaveBeenCalledTimes(1);
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain("搜索请求失败");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("没搜成");
 
     const retryButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("重试")
+      button.textContent?.includes("再搜一次")
     );
     await act(async () => {
       retryButton?.click();
@@ -232,7 +237,7 @@ describe("LxMusicSearchTab", () => {
 
     expect(searchOnlineMusicSegmentedMock).toHaveBeenCalledTimes(2);
     expect(container.querySelector('[role="alert"]')).toBeNull();
-    expect(container.textContent).toContain("未检索到相关曲目");
+    expect(container.textContent).toContain("没有找到「aggregate-retry-query-983」");
   });
 
   it("treats non-OK playlist responses as errors and retries with the current query, platform, and mode", async () => {
@@ -255,17 +260,15 @@ describe("LxMusicSearchTab", () => {
     await act(async () => {
       root.render(<LxMusicSearchTab />);
     });
-    const searchButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("检索")
-    );
+    const searchButton = container.querySelector<HTMLButtonElement>('button[type="submit"]');
     await act(async () => {
       searchButton?.click();
     });
 
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain("搜索请求失败");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("没搜成");
 
     const retryButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("重试")
+      button.textContent?.includes("再搜一次")
     );
     await act(async () => {
       retryButton?.click();
@@ -276,7 +279,7 @@ describe("LxMusicSearchTab", () => {
     expect(retriedUrl).toContain("/api/playlist/search");
     expect(retriedUrl).toContain(encodeURIComponent(query));
     expect(retriedUrl).toContain("source=netease");
-    expect(container.textContent).toContain("未检索到相关歌单");
+    expect(container.textContent).toContain(`没有找到叫「${query}」的歌单`);
   });
 
   it("keeps the account login action available when a source is locked", async () => {
@@ -284,14 +287,14 @@ describe("LxMusicSearchTab", () => {
       root.render(<LxMusicSearchTab />);
     });
 
-    const loginButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("立即登录账号开启链路")
+    const loginButton = Array.from(container.querySelectorAll("button")).find(
+      (button) => button.textContent === "登录"
     );
     await act(async () => {
       loginButton?.click();
     });
 
-    expect(useUserAccountStore.getState().isAccountModalOpen).toBe(true);
+    expect(usePanelStore.getState().panels.accountCenter).toBe(true);
   });
 
   it("ignores an older resolve after a newer keyword and source-tab search succeeds", async () => {
@@ -316,9 +319,7 @@ describe("LxMusicSearchTab", () => {
       useUserAccountStore.setState({ neteaseUser: { loggedIn: true } as any });
     });
 
-    const searchButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("检索")
-    );
+    const searchButton = container.querySelector<HTMLButtonElement>('button[type="submit"]');
     await act(async () => searchButton?.click());
 
     await act(async () => {
@@ -377,15 +378,13 @@ describe("LxMusicSearchTab", () => {
       useUserAccountStore.setState({ neteaseUser: { loggedIn: true } as any });
     });
 
-    const searchButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("检索")
-    );
+    const searchButton = container.querySelector<HTMLButtonElement>('button[type="submit"]');
     await act(async () => searchButton?.click());
     await act(async () => {
       useDataManagerStore.setState({ keyword: newQuery });
     });
     const playlistModeButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("歌单搜索")
+      button.textContent?.includes("搜歌单")
     );
     await act(async () => playlistModeButton?.click());
 
@@ -424,12 +423,10 @@ describe("LxMusicSearchTab", () => {
       useUserAccountStore.setState({ neteaseUser: { loggedIn: true } as any });
     });
 
-    const searchButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("检索")
-    );
+    const searchButton = container.querySelector<HTMLButtonElement>('button[type="submit"]');
     await act(async () => searchButton?.click());
     const playlistModeButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("歌单搜索")
+      button.textContent?.includes("搜歌单")
     );
     await act(async () => playlistModeButton?.click());
 
@@ -464,9 +461,7 @@ describe("LxMusicSearchTab", () => {
     await act(async () => {
       useUserAccountStore.setState({ neteaseUser: { loggedIn: true } as any });
     });
-    const searchButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("检索")
-    );
+    const searchButton = container.querySelector<HTMLButtonElement>('button[type="submit"]');
     await act(async () => searchButton?.click());
 
     const input = container.querySelector<HTMLInputElement>('input[type="text"]');
@@ -502,9 +497,7 @@ describe("LxMusicSearchTab", () => {
     await act(async () => {
       useUserAccountStore.setState({ neteaseUser: { loggedIn: true } as any });
     });
-    const searchButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("检索")
-    );
+    const searchButton = container.querySelector<HTMLButtonElement>('button[type="submit"]');
     await act(async () => searchButton?.click());
 
     const input = container.querySelector<HTMLInputElement>('input[type="text"]');
@@ -541,9 +534,7 @@ describe("LxMusicSearchTab", () => {
     await act(async () => {
       useUserAccountStore.setState({ neteaseUser: { loggedIn: true } as any });
     });
-    const firstSearchButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("检索")
-    );
+    const firstSearchButton = container.querySelector<HTMLButtonElement>('button[type="submit"]');
     await act(async () => firstSearchButton?.click());
     await act(async () => root.unmount());
 
@@ -560,9 +551,7 @@ describe("LxMusicSearchTab", () => {
     await act(async () => {
       useUserAccountStore.setState({ neteaseUser: { loggedIn: true } as any });
     });
-    const secondSearchButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("检索")
-    );
+    const secondSearchButton = container.querySelector<HTMLButtonElement>('button[type="submit"]');
     await act(async () => secondSearchButton?.click());
 
     await act(async () => {
@@ -623,26 +612,68 @@ describe("LxMusicSearchTab", () => {
     });
 
     await act(async () => root.render(<LxMusicSearchTab />));
-    const searchButton = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("检索")
-    );
+    const searchButton = container.querySelector<HTMLButtonElement>('button[type="submit"]');
     await act(async () => searchButton?.click());
 
-    expect(container.querySelectorAll("[data-search-index]")).toHaveLength(1);
+    expect(container.querySelectorAll("[data-library-song-id]")).toHaveLength(1);
     const statusBar = container.querySelector('[data-testid="search-provider-status"]');
     expect(statusBar?.textContent).toContain("网易云 1 条");
     expect(statusBar?.textContent).toContain("QQ 音乐 1 条");
 
-    const addToQueueBtn = container.querySelector('button[title="添加到队列"]');
-    expect(addToQueueBtn).not.toBeNull();
+    expect(container.textContent).toContain("另有 1 个来源");
 
-    const altToggle = Array.from(container.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("+1 备用源")
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('[aria-label="更多 晴天"]')?.click()
     );
-    expect(altToggle).toBeDefined();
-    await act(async () => altToggle?.click());
+    const items = songMenu.get()?.options.after ?? [];
+    expect(items.map(({ label }) => label)).toEqual(
+      expect.arrayContaining(["收藏", "放QQ 音乐的这一版", "在网上搜这位歌手", "下载到本机"])
+    );
+    items.find(({ label }) => label.startsWith("放"))?.run();
+    expect(playQueueMock).toHaveBeenCalledWith([expect.objectContaining({ id: "qq-dup" })], 0);
+  });
 
-    const drawer = container.querySelector('[data-testid="search-alternate-sources"]');
-    expect(drawer?.textContent).toContain("QQ 音乐");
+  it("remembers real searches and searches them again on click", async () => {
+    useDataManagerStore.setState({ keyword: "recent-query-108" });
+    useUserAccountStore.setState({ neteaseUser: { loggedIn: true } as any });
+    searchOnlineMusicSegmentedMock.mockReset().mockResolvedValue({ all: [] } as any);
+    await act(async () => root.render(<LxMusicSearchTab />));
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('button[type="submit"]')?.click()
+    );
+    expect(useSearchStore.getState().recentSearches).toEqual(["recent-query-108"]);
+
+    await act(async () => useDataManagerStore.setState({ keyword: "别的" }));
+    const again = [...container.querySelectorAll("button")].find(
+      ({ textContent }) => textContent === "recent-query-108"
+    );
+    await act(async () => again?.click());
+    expect(useDataManagerStore.getState().keyword).toBe("recent-query-108");
+  });
+
+  it("says plainly which platforms cannot be searched instead of offering a login", async () => {
+    useUserAccountStore.setState({ neteaseUser: { loggedIn: true } as any });
+    await act(async () => root.render(<LxMusicSearchTab />));
+    const choose = async (word: string) => {
+      const tab = [...container.querySelectorAll("button")].find(
+        ({ textContent }) => textContent === word
+      );
+      await act(async () => tab?.click());
+      return container.querySelector('[data-state="locked"]')?.textContent;
+    };
+    expect(await choose("咪咕")).toContain("咪咕现在接不上");
+    expect(await choose("酷狗")).toContain("登录酷狗后才能搜");
+    expect(await choose("搜歌单")).toContain("酷狗还不能搜歌单");
+  });
+
+  it("asks to log in again when the platform says the login expired", async () => {
+    useDataManagerStore.setState({ keyword: "expired-109", activeSourceTab: "qq" });
+    useUserAccountStore.setState({ qqUser: { loggedIn: true } as any });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 401 }));
+    await act(async () => root.render(<LxMusicSearchTab />));
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('button[type="submit"]')?.click()
+    );
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("QQ 音乐的登录过期了");
   });
 });

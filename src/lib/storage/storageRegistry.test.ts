@@ -75,10 +75,10 @@ function collectPersistKeys(): string[] {
 }
 
 describe("storageRegistry", () => {
-  it("registers every persisted key exactly once (43 keys)", () => {
+  it("registers every persisted key exactly once (44 keys)", () => {
     const actual = collectPersistKeys().sort();
-    expect(actual).toHaveLength(43);
-    expect(new Set(actual).size).toBe(43);
+    expect(actual).toHaveLength(44);
+    expect(new Set(actual).size).toBe(44);
     expect([...STORAGE_KEYS].sort()).toEqual(actual);
   });
 
@@ -87,7 +87,7 @@ describe("storageRegistry", () => {
       (p) => /\.(ts|tsx)$/.test(p) && !p.includes(".test.") && !p.includes(".spec.")
     );
     const persistFiles = files.filter((p) => fs.readFileSync(p, "utf8").includes("persist("));
-    expect(persistFiles).toHaveLength(43);
+    expect(persistFiles).toHaveLength(44);
     for (const file of persistFiles) {
       expect(fs.readFileSync(file, "utf8"), path.relative(ROOT, file)).toContain(
         "skipHydration: true"
@@ -103,9 +103,23 @@ describe("storageRegistry", () => {
     }
   });
 
-  it("declares the intended 8 backup keys", () => {
-    expect(BACKUP_KEYS).toHaveLength(8);
+  it("backs up user data but never secrets or the backup index", () => {
+    expect(BACKUP_KEYS).toHaveLength(36);
     for (const key of [
+      "backup-restore-store-v4",
+      "mimi-ai-store",
+      "mimi-user-account-storage",
+      "vibe_source_config_v1",
+    ]) {
+      expect(STORAGE_KEYS.has(key), key).toBe(true);
+      expect(BACKUP_KEYS).not.toContain(key);
+    }
+    for (const key of [
+      "favorites-store",
+      "eq-store",
+      "stats-achievements-store-v4",
+      "vibe-emotion-store-v2",
+      "smart-playlist-store-v4",
       "audio-store-v4",
       "visual-settings-v4",
       "player-store",

@@ -1,0 +1,81 @@
+.part + .part {
+  margin-top: 40px;
+}
+.part:last-child {
+  padding-bottom: 24px;
+}
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+}
+.part h3 {
+  margin-top: 0;
+}
+.terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 26px;
+  margin-top: 8px;
+  font-size: 18px;
+}
+.terms > span {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: baseline;
+  gap: 8px;
+}
+.terms .term {
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+.remove {
+  flex: none;
+  color: rgb(var(--c-soft));
+  font-size: 15px;
+}
+.remove:hover {
+  color: rgb(var(--c-ink));
+}
+.wall {
+  --columns: 6;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 18px 14px;
+  margin-top: 12px;
+}
+.sleeve {
+  min-width: 0;
+  text-align: left;
+}
+.cover {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: rgb(var(--c-ink) / 0.1);
+}
+.sleeve b,
+.sleeve b + span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sleeve b {
+  margin-top: 8px;
+}
+.sleeve b + span {
+  color: rgb(var(--c-soft));
+  font-size: 15px;
+}
+.sleeve:hover b {
+  color: rgb(var(--c-spot));
+}
+@media (max-width: 759px) {
+  .wall {
+    --columns: 3;
+  }
+}

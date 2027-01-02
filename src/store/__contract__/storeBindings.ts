@@ -42,6 +42,7 @@ import { useAIAgentStore } from "@/store/useAIAgentStore";
 import { useDataManagerStore } from "@/store/useDataManagerStore";
 import { useUserAccountStore } from "@/store/userAccountStore";
 import { useVisualSettingsStore } from "@/store/visualSettingsStore";
+import { useVisualizationStore } from "@/store/visualizationStore";
 import { useWaveformStore } from "@/store/waveformStore";
 
 export const STORE_BINDINGS = {
@@ -87,5 +88,6 @@ export const STORE_BINDINGS = {
   useDataManagerStore: useDataManagerStore,
   userAccountStore: useUserAccountStore,
   visualSettingsStore: useVisualSettingsStore,
+  visualizationStore: useVisualizationStore,
   waveformStore: useWaveformStore,
 } as const;

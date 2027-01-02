@@ -1,0 +1,228 @@
+/* 情绪矩阵：左边地图，右边挑出来的歌；窄屏上下放 */
+.tools {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-top: 12px;
+}
+.tools > :last-child {
+  display: flex;
+  gap: 18px;
+}
+.stage {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 28px;
+  min-height: 0;
+  margin-top: 12px;
+}
+.map {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+.map canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.map canvas:focus-visible {
+  outline: 3px solid rgb(var(--c-ink));
+  outline-offset: -3px;
+}
+.map canvas[data-cursor="draw"] {
+  cursor: crosshair;
+}
+.map canvas[data-cursor="point"] {
+  cursor: pointer;
+}
+.map canvas[data-cursor="grab"] {
+  cursor: grabbing;
+}
+.sides {
+  font-weight: 700;
+  pointer-events: none;
+}
+.sides span {
+  position: absolute;
+  padding: 1px 6px;
+  background: rgb(var(--c-paper));
+}
+.sides span:nth-child(-n + 2) {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.sides span:nth-child(1) {
+  top: 0;
+}
+.sides span:nth-child(2) {
+  bottom: 0;
+}
+.sides span:nth-child(n + 3) {
+  top: 50%;
+  padding: 6px 1px;
+  transform: translateY(-50%);
+  writing-mode: vertical-rl;
+}
+.sides span:nth-child(3) {
+  left: 0;
+}
+.sides span:nth-child(4) {
+  right: 0;
+}
+.tip {
+  position: absolute;
+  z-index: 1;
+  width: max-content;
+  max-width: 240px;
+  padding: 7px 12px;
+  color: rgb(var(--c-paper));
+  background: rgb(var(--c-ink));
+  pointer-events: none;
+}
+.tip b,
+.tip span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.areas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid rgb(var(--c-ink) / 0.16);
+  border-left: 1px solid rgb(var(--c-ink) / 0.16);
+}
+.areas button {
+  min-height: 84px;
+  padding: 10px 12px;
+  text-align: left;
+  border-right: 1px solid rgb(var(--c-ink) / 0.16);
+  border-bottom: 1px solid rgb(var(--c-ink) / 0.16);
+  transition: background-color var(--touch);
+}
+.areas button:hover {
+  color: rgb(var(--c-on-field));
+  background: rgb(var(--c-field));
+}
+.areas button:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.areas b {
+  display: block;
+  overflow: hidden;
+  font-size: 22px;
+  font-weight: 900;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.areas span {
+  font-variant-numeric: tabular-nums;
+}
+.card {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 16px;
+}
+.cover {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  background: rgb(var(--c-ink) / 0.1);
+}
+.card .acts {
+  grid-column: 1 / -1;
+}
+.acts {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  margin: 12px 0;
+}
+.acts > button:first-child {
+  padding: 9px 20px;
+}
+.set {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.setHead,
+.save {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 16px;
+}
+.setHead h3 {
+  flex: 1;
+}
+.save input {
+  flex: 1;
+  min-width: 0;
+}
+.songs {
+  flex: 1;
+  min-height: 0;
+  margin-top: 14px;
+}
+
+@media (max-width: 899px) {
+  /* 挑了歌就把地方让给地图，放开后再出来 */
+  .extra[data-hidden] {
+    display: none;
+  }
+  .stage {
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .side {
+    max-height: 40dvh;
+    overflow-y: auto;
+  }
+  .areas button {
+    min-height: 0;
+    padding: 6px 10px;
+  }
+  .areas b {
+    font-size: 18px;
+  }
+  .card {
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 8px 14px;
+  }
+  .cover {
+    width: 72px;
+    height: 72px;
+  }
+  .acts {
+    margin: 8px 0;
+  }
+  .set {
+    flex: none;
+  }
+  .songs {
+    flex: none;
+    height: 210px;
+  }
+}

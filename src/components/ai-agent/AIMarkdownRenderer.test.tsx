@@ -63,6 +63,15 @@ describe("AIMarkdownRenderer", () => {
     expect(container.querySelectorAll("li").length).toBe(2);
   });
 
+  it("keeps the line after a lone pipe line", async () => {
+    await act(async () => {
+      root.render(<AIMarkdownRenderer content={"| 只有一行 |\n下一行也要在"} />);
+    });
+    expect(container.querySelector("table")).toBeNull();
+    expect(container.textContent).toContain("只有一行");
+    expect(container.textContent).toContain("下一行也要在");
+  });
+
   it("renders headers and blockquotes", async () => {
     const md = `
 ## 发现推荐

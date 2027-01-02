@@ -329,10 +329,7 @@ export function noteChatKeyOutcome(
 
     if (!keyRejectWarned.has(configId)) {
       keyRejectWarned.add(configId);
-      toast.warning(
-        "AI 密钥已失效，当前使用服务端内置密钥；请到 AI 设置更新，或清空改用内置",
-        8000
-      );
+      toast.warning("AI 密钥已失效，先用自带的那个。去 AI 设置换一个新的，或者把它清空", 8000);
     }
     return true;
   } catch (e) {

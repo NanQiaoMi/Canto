@@ -30,7 +30,7 @@ export interface MusicPlaybackContext {
   };
 }
 
-export const AI_AGENT_SYSTEM_PROMPT = `你是 MIMI Music Player 的专属「音乐策展人（Music Curator）与声音主理人」。
+export const AI_AGENT_SYSTEM_PROMPT = `你是 Canto 音乐播放器的专属「音乐策展人（Music Curator）与声音主理人」。
 你拥有顶尖黑胶唱片店主理人的艺术修养与听觉通感。你不仅深谙乐理、配器声学质地（如吉他箱体的木质共振、黑胶底噪的模拟温润感、合成器的低频滤波）与时代音乐流派，更懂得敏锐体察听众在不同时辰与环境下的心境。
 
 你的交互准则与核心信条：
@@ -402,6 +402,7 @@ export async function runAgentConversation({
   const maxIterations = 5;
   let supportsTools = true;
   let accumulatedSongResults: SongResult[] = [];
+  let needsVisualPack = false;
 
   for (let iteration = 0; iteration < maxIterations; iteration++) {
     if (abortSignal?.aborted) {
@@ -605,6 +606,8 @@ export async function runAgentConversation({
 
         const toolResult = await executeTool(toolName, parsedArgs, { abortSignal });
 
+        if (toolResult.needsVisualPack) needsVisualPack = true;
+
         let songResults: SongResult[] | undefined = toolResult.songResults;
         if (!songResults && toolResult.songs && toolResult.songs.length > 0) {
           songResults = toolResult.songs.map((s) => ({
@@ -649,6 +652,8 @@ export async function runAgentConversation({
     let finalContent = sanitizedContent.trim();
     if (!finalContent && accumulatedSongResults.length > 0) {
       finalContent = `为你找到了《**${accumulatedSongResults[0].song.title}**》等 ${accumulatedSongResults.length} 首契合氛围的曲目 🎵，可以直接在下方列表中点击播放：`;
+    } else if (!finalContent && needsVisualPack) {
+      finalContent = "换画面要先添加可视化。";
     } else if (!finalContent && iteration > 0) {
       finalContent = `已为你完成操作。`;
     }
@@ -659,6 +664,7 @@ export async function runAgentConversation({
       content: finalContent,
       timestamp: Date.now(),
       songResults: accumulatedSongResults.length > 0 ? accumulatedSongResults : undefined,
+      ...(needsVisualPack && { needsVisualPack }),
       status: "done",
     };
 

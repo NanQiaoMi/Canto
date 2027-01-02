@@ -1,838 +1,144 @@
 "use client";
 
-import React, { useState, useRef, useCallback, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { AskFirst } from "@/components/paper/AskFirst";
+import { Waiting } from "@/components/paper/Waiting";
+import { PageShown, useGradualCount } from "@/hooks/useGradualCount";
+import { isOnlineSong } from "@/hooks/useOfflineCache";
+import { readLibraryInfos } from "@/services/pendingRemovals";
+import { startImport, watchImport } from "@/store/actions/importActions";
+import { removeFromLibrary, removeSongsFromLibrary } from "@/store/actions/libraryActions";
+import { showToast } from "@/store/actions/uiActions";
+import { useAudioStore } from "@/store/audioStore";
+import { usePlayerStore } from "@/store/playerStore";
 import { usePlaylistStore } from "@/store/playlistStore";
-import {
-  selectAddSong,
-  selectImportSongs,
-  selectRemoveSong,
-  selectSongs,
-} from "@/store/selectors/playlistSelectors";
-import { Song } from "@/types/song";
-import { generateSongId } from "@/utils/songValidation";
-import {
-  saveMusicFile,
-  getAllStoredMusic,
-  deleteStoredMusic,
-  clearAllStoredMusic,
-  StoredMusic,
-} from "@/services/localMusicStorage";
-import { associateLyricsWithAudioFiles } from "@/services/lyricsService";
-import Image from "next/image";
-
-import type { MediaTagResult } from "jsmediatags";
-import { DIRECTORY_INPUT_PROPS } from "./directoryInputProps";
-import { createPlaceholderCover } from "@/utils/placeholderCover";
+import { useQueueStore } from "@/store/queueStore";
+import { selectImportSongs, selectSongs } from "@/store/selectors/playlistSelectors";
+import type { Song } from "@/types/song";
 import { storedMusicToSong } from "@/utils/storedMusicToSong";
-import {
-  buildImportBatchSummary,
-  createDuplicateDetector,
-  formatDuplicateOriginReason,
-  formatImportSummaryLine,
-  type ImportBatchSummary,
-  type ImportItemResult,
-} from "@/lib/library/importSummary";
+import { LibrarySongRow } from "./hub/LibrarySongRow";
+import { SongEditSheet } from "./hub/SongEditSheet";
+import { ImportStage } from "./ImportStage";
+import styles from "./Import.module.css";
 
-// Supported audio formats
-const SUPPORTED_AUDIO_FORMATS = [".mp3", ".wav", ".flac", ".aac", ".ogg", ".m4a", ".wma", ".opus"];
-const DEFAULT_COVER_SRC = "/default-cover.svg";
-
-interface ProcessingFile {
-  file: File;
-  status: "pending" | "processing" | "done" | "duplicate" | "error";
-  error?: string;
-  detail?: string;
+interface LocalMusicManagerProps {
+  /** 拖到曲库页任意位置的文件，由外层转交 */
+  droppedFiles?: File[] | null;
+  onDropHandled?: () => void;
 }
 
-export const LocalMusicManager: React.FC = () => {
-  const addSong = usePlaylistStore(selectAddSong);
-  const removeSong = usePlaylistStore(selectRemoveSong);
+export const LocalMusicManager = React.memo(function LocalMusicManager({
+  droppedFiles,
+  onDropHandled,
+}: LocalMusicManagerProps) {
+  const isShown = useContext(PageShown);
   const importSongs = usePlaylistStore(selectImportSongs);
   const playlistSongs = usePlaylistStore(selectSongs);
-  const [localSongs, setLocalSongs] = useState<Song[]>([]);
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [processingFiles, setProcessingFiles] = useState<ProcessingFile[]>([]);
-  const [showProcessModal, setShowProcessModal] = useState(false);
-  const [dragActive, setDragActive] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [importError, setImportError] = useState<string | null>(null);
-  const [lastImportSummary, setLastImportSummary] = useState<ImportBatchSummary | null>(null);
-  const [showSkippedDuplicates, setShowSkippedDuplicates] = useState(false);
-
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const folderInputRef = useRef<HTMLInputElement>(null);
-  const autoCloseTimerRef = useRef<number | null>(null);
+  const playQueue = useAudioStore((state) => state.playQueue);
+  const insertNext = useQueueStore((state) => state.insertNext);
+  const currentSongId = usePlayerStore((state) => state.currentSong?.id);
+  /** null 是还没读出来 */
+  const [storedSongs, setStoredSongs] = useState<Song[] | null>(null);
+  // 刚改过信息的，记录还在写，以曲库里的样子为准
+  const localSongs = useMemo(() => {
+    if (!storedSongs) return null;
+    const listed = new Map(playlistSongs.map((song) => [song.id, song]));
+    return storedSongs.map((song) => listed.get(song.id) ?? song);
+  }, [storedSongs, playlistSongs]);
+  const [isUnreadable, setUnreadable] = useState(false);
+  const [editing, setEditing] = useState<Song[] | null>(null);
+  const editOne = useCallback((song: Song) => setEditing([song]), []);
+  const stopEditing = useCallback(() => setEditing(null), []);
+  const rowCount = useGradualCount(localSongs?.length ?? 0);
 
   const loadStoredMusic = useCallback(async () => {
-    setIsLoading(true);
     try {
-      const stored = await getAllStoredMusic();
-      const songList: Song[] = stored.map(storedMusicToSong);
-
-      setLocalSongs(songList);
-
-      // Also add to playlist store if not already there
-      const existingIds = new Set(playlistSongs.map((s) => s.id));
-      const newSongs = songList.filter((s) => !existingIds.has(s.id));
-      if (newSongs.length > 0) {
-        importSongs(newSongs);
-      }
+      const songs = (await readLibraryInfos()).map(storedMusicToSong);
+      // 网上的歌存下的文件也在同一处，归「存储」里的「离线」管，不算导入的
+      const online = new Set(playlistSongs.filter(isOnlineSong).map(({ id }) => id));
+      // 刚导入的排在前面
+      setStoredSongs(
+        songs
+          .filter(({ id }) => !online.has(id))
+          .sort((a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0))
+      );
+      setUnreadable(false);
+      const listed = new Set(playlistSongs.map(({ id }) => id));
+      const missing = songs.filter(({ id }) => !listed.has(id));
+      if (missing.length > 0) importSongs(missing);
     } catch (error) {
-      console.error("Error loading stored music:", error);
-    } finally {
-      setIsLoading(false);
+      console.error("[LocalMusicManager] 没读出导入过的歌", error);
+      setUnreadable(true);
     }
   }, [importSongs, playlistSongs]);
 
-  // Load stored music on mount
+  // 打开时读一遍；曲库变了，等这一页看得见时再读
   useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      void loadStoredMusic();
+    if (!isShown) return;
+    const timeout = window.setTimeout(() => void loadStoredMusic(), 0);
+    return () => window.clearTimeout(timeout);
+  }, [isShown, loadStoredMusic]);
+  useEffect(() => (isShown ? watchImport() : undefined), [isShown]);
+
+  useEffect(() => {
+    if (!droppedFiles) return;
+    const timer = window.setTimeout(() => {
+      void startImport(droppedFiles).finally(() => onDropHandled?.());
     }, 0);
+    return () => window.clearTimeout(timer);
+  }, [droppedFiles, onDropHandled]);
 
-    return () => {
-      window.clearTimeout(timeout);
-      if (autoCloseTimerRef.current !== null) {
-        window.clearTimeout(autoCloseTimerRef.current);
-        autoCloseTimerRef.current = null;
-      }
-    };
-  }, [loadStoredMusic]);
-
-  const isSupportedAudioFile = (file: File): boolean => {
-    const extension = "." + file.name.split(".").pop()?.toLowerCase();
-    return SUPPORTED_AUDIO_FORMATS.includes(extension);
-  };
-
-  const formatFileSize = (bytes: number): string => {
-    if (bytes === 0) return "0 Bytes";
-    const k = 1024;
-    const sizes = ["Bytes", "KB", "MB", "GB"];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
-  };
-
-  const extractMetadata = async (
-    file: File
-  ): Promise<{ title: string; artist: string; album: string; cover?: string }> => {
-    const fileName = file.name.replace(/\.[^/.]+$/, "");
-    const parts = fileName.split(/\s*[-–—]\s*/);
-
-    const defaultResult = {
-      title: parts.length >= 2 ? parts[1].trim() : fileName.trim(),
-      artist: parts.length >= 2 ? parts[0].trim() : "未知艺术家",
-      album: "未知专辑",
-    };
-
-    let jsmediatags: (typeof import("jsmediatags"))["default"];
-    try {
-      // S4-1: load on demand so jsmediatags stays out of the initial route chunk.
-      ({ default: jsmediatags } = await import("jsmediatags"));
-    } catch (error) {
-      console.warn("[LocalMusicManager] jsmediatags 加载失败，降级文件名解析", error);
-      return defaultResult;
-    }
-
-    return new Promise((resolve) => {
-      jsmediatags.read(file, {
-        onSuccess: async (tag: MediaTagResult) => {
-          const tags = tag.tags || {};
-          let coverData: string | undefined;
-
-          if (tags.picture) {
-            const { data, format } = tags.picture;
-            const byteArray = new Uint8Array(data);
-            // Convert to base64 for persistent storage (safe for large arrays)
-            let binary = "";
-            for (let i = 0; i < byteArray.length; i++) {
-              binary += String.fromCharCode(byteArray[i]);
-            }
-            const base64 = btoa(binary);
-            coverData = `data:${format};base64,${base64}`;
-          }
-
-          resolve({
-            title: tags.title || defaultResult.title,
-            artist: tags.artist || defaultResult.artist,
-            album: tags.album || defaultResult.album,
-            cover: coverData,
-          });
-        },
-        onError: () => resolve(defaultResult),
-      });
-    });
-  };
-
-  const getAudioDuration = (file: File): Promise<number> => {
-    return new Promise((resolve, reject) => {
-      const audio = new Audio();
-      const url = URL.createObjectURL(file);
-      let settled = false;
-
-      const cleanup = () => {
-        window.clearTimeout(timer);
-        URL.revokeObjectURL(url);
-      };
-
-      const timer = window.setTimeout(() => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        resolve(180);
-      }, 3000);
-
-      audio.addEventListener("loadedmetadata", () => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        const duration =
-          Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 180;
-        resolve(duration);
-      });
-
-      audio.addEventListener("error", () => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        reject(new Error("音频文件损坏或格式不受支持"));
-      });
-
-      audio.src = url;
-    });
-  };
-
-  const fileToArrayBuffer = (file: File): Promise<ArrayBuffer> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as ArrayBuffer);
-      reader.onerror = () => reject(reader.error || new Error("读取文件失败"));
-      reader.readAsArrayBuffer(file);
-    });
-  };
-
-  const processFile = async (
-    file: File,
-    normalizedDuration: number,
-    lyricsContent?: string
-  ): Promise<StoredMusic> => {
-    const [metadata, fileData] = await Promise.all([
-      extractMetadata(file),
-      fileToArrayBuffer(file),
-    ]);
-
-    const id = generateSongId();
-
-    return {
-      id,
-      fileData,
-      fileType: file.type || "audio/mpeg",
-      fileName: file.name,
-      fileSize: file.size,
-      title: metadata.title,
-      artist: metadata.artist,
-      album: metadata.album,
-      duration: normalizedDuration,
-      coverData: metadata.cover,
-      lyrics: lyricsContent,
-      addedAt: Date.now(),
-    };
-  };
-
-  const handleFiles = async (files: File[]) => {
-    if (autoCloseTimerRef.current !== null) {
-      window.clearTimeout(autoCloseTimerRef.current);
-      autoCloseTimerRef.current = null;
-    }
-
-    const audioFiles = files.filter(isSupportedAudioFile);
-    if (files.length === 0) {
-      setImportError(null);
-      return;
-    }
-
-    if (audioFiles.length === 0) {
-      const visibleNames = files
-        .slice(0, 3)
-        .map((file) => file.name)
-        .join(", ");
-      const moreCount = files.length > 3 ? ` 等 ${files.length} 个文件` : "";
-      setImportError(`未找到支持的音频文件${visibleNames ? `：${visibleNames}${moreCount}` : ""}`);
-      return;
-    }
-
-    setImportError(null);
-    setLastImportSummary(null);
-    setShowSkippedDuplicates(false);
-    setProcessingFiles(audioFiles.map((f) => ({ file: f, status: "pending" })));
-    setShowProcessModal(true);
-    setIsProcessing(true);
-
-    let existingRecords: StoredMusic[] = [];
-    try {
-      existingRecords = await getAllStoredMusic();
-    } catch (error) {
-      console.warn("[LocalMusicManager] 读取已有本地曲库失败，跳过历史查重", error);
-    }
-    const duplicateDetector = createDuplicateDetector(existingRecords);
-
-    // Associate lyrics files with audio files
-    let lyricsAssociations: Map<string, string> = new Map();
-    try {
-      lyricsAssociations = await associateLyricsWithAudioFiles(audioFiles, files);
-    } catch (error) {
-      console.warn("Failed to associate lyrics files:", error);
-    }
-
-    const batchResults: ImportItemResult[] = [];
-
-    for (let i = 0; i < audioFiles.length; i++) {
-      const file = audioFiles[i];
-
-      setProcessingFiles((prev) =>
-        prev.map((pf, idx) => (idx === i ? { ...pf, status: "processing" } : pf))
-      );
-
-      if (file.size === 0) {
-        const reason = "文件为空";
-        setProcessingFiles((prev) =>
-          prev.map((pf, idx) => (idx === i ? { ...pf, status: "error", error: reason } : pf))
-        );
-        batchResults.push({
-          fileName: file.name,
-          fileSize: file.size,
-          status: "failed",
-          reason,
-        });
-        continue;
-      }
-
-      let rawDuration: number;
-      try {
-        rawDuration = await getAudioDuration(file);
-      } catch (error) {
-        const reason =
-          error instanceof Error && error.message ? error.message : "音频文件损坏或格式不受支持";
-        setProcessingFiles((prev) =>
-          prev.map((pf, idx) => (idx === i ? { ...pf, status: "error", error: reason } : pf))
-        );
-        batchResults.push({
-          fileName: file.name,
-          fileSize: file.size,
-          status: "failed",
-          reason,
-        });
-        continue;
-      }
-
-      const normalizedDuration = Math.round(rawDuration) || 180;
-      const fingerprint = {
-        fileName: file.name,
-        fileSize: file.size,
-        duration: normalizedDuration,
-      };
-      const duplicateCheck = duplicateDetector.check(fingerprint);
-
-      if (duplicateCheck.isDuplicate) {
-        const reason = formatDuplicateOriginReason(duplicateCheck.origin);
-        setProcessingFiles((prev) =>
-          prev.map((pf, idx) =>
-            idx === i ? { ...pf, status: "duplicate", detail: `重复已跳过（${reason}）` } : pf
-          )
-        );
-        batchResults.push({
-          fileName: file.name,
-          fileSize: file.size,
-          status: "duplicate",
-          reason,
-          duplicateOrigin: duplicateCheck.origin,
-        });
-        continue;
-      }
-
-      // Get associated lyrics content if available
-      const lyricsContent = lyricsAssociations.get(file.name);
-
-      let storedMusic: StoredMusic;
-      try {
-        storedMusic = await processFile(file, normalizedDuration, lyricsContent);
-      } catch (error) {
-        console.error("Error processing file:", file.name, error);
-        const reason = error instanceof Error && error.message ? error.message : "处理失败";
-        setProcessingFiles((prev) =>
-          prev.map((pf, idx) => (idx === i ? { ...pf, status: "error", error: reason } : pf))
-        );
-        batchResults.push({
-          fileName: file.name,
-          fileSize: file.size,
-          status: "failed",
-          reason,
-        });
-        continue;
-      }
-
-      try {
-        // Save to IndexedDB
-        await saveMusicFile(storedMusic);
-
-        // Create song object
-        const song: Song = {
-          id: storedMusic.id,
-          title: storedMusic.title,
-          artist: storedMusic.artist,
-          album: storedMusic.album,
-          cover:
-            storedMusic.coverData || createPlaceholderCover(storedMusic.title, storedMusic.artist),
-          audioUrl: `stored://${storedMusic.id}`,
-          lyrics: lyricsContent,
-          duration: storedMusic.duration,
-          source: "local",
-        };
-
-        // Add to playlist
-        addSong(song);
-        duplicateDetector.recordImported(fingerprint);
-
-        setProcessingFiles((prev) =>
-          prev.map((pf, idx) => (idx === i ? { ...pf, status: "done" } : pf))
-        );
-        batchResults.push({
-          fileName: file.name,
-          fileSize: file.size,
-          status: "succeeded",
-        });
-      } catch (error) {
-        console.error("Error saving file:", error);
-        const reason =
-          error instanceof Error && error.message ? `保存失败：${error.message}` : "保存失败";
-        setProcessingFiles((prev) =>
-          prev.map((pf, idx) => (idx === i ? { ...pf, status: "error", error: reason } : pf))
-        );
-        batchResults.push({
-          fileName: file.name,
-          fileSize: file.size,
-          status: "failed",
-          reason,
-        });
-      }
-    }
-
-    const summary = buildImportBatchSummary(batchResults);
-    setLastImportSummary(summary);
-    setShowSkippedDuplicates(summary.duplicates > 0 && summary.duplicates <= 5);
-    setIsProcessing(false);
-
-    // Reload songs
-    await loadStoredMusic();
-
-    // Auto close modal only when all files succeeded cleanly
-    if (summary.failed === 0 && summary.duplicates === 0) {
-      autoCloseTimerRef.current = window.setTimeout(() => {
-        setShowProcessModal(false);
-        setProcessingFiles([]);
-        autoCloseTimerRef.current = null;
-      }, 1500);
-    }
-  };
-
-  const handleDrag = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.type === "dragenter" || e.type === "dragover") {
-      setDragActive(true);
-    } else if (e.type === "dragleave") {
-      setDragActive(false);
-    }
-  }, []);
-
-  const handleDrop = async (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragActive(false);
-
-    const files = Array.from(e.dataTransfer.files);
-    await handleFiles(files);
-  };
-
-  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    await handleFiles(files);
-
-    // Reset input
-    if (fileInputRef.current) fileInputRef.current.value = "";
-    if (folderInputRef.current) folderInputRef.current.value = "";
-  };
-
-  const handleDelete = async (songId: string) => {
-    if (confirm("确定要删除这首本地音乐吗？")) {
-      try {
-        await deleteStoredMusic(songId);
-        removeSong(songId);
-        await loadStoredMusic();
-      } catch (error) {
-        console.error("Error deleting music:", error);
-      }
-    }
-  };
-
-  const handleClearAll = async () => {
-    if (confirm(`确定要清空所有 ${localSongs.length} 首本地音乐吗？`)) {
-      try {
-        await clearAllStoredMusic();
-        localSongs.forEach((song) => removeSong(song.id));
-        setLocalSongs([]);
-      } catch (error) {
-        console.error("Error clearing music:", error);
-      }
-    }
-  };
+  const play = useCallback(
+    (index: number) => localSongs && playQueue(localSongs, index),
+    [localSongs, playQueue]
+  );
+  const playNext = useCallback(
+    (song: Song) => {
+      insertNext(song);
+      showToast(`下一首放《${song.title}》`, "success");
+    },
+    [insertNext]
+  );
+  const count = localSongs?.length ?? 0;
 
   return (
-    <div className="space-y-6">
-      {/* Upload Area */}
-      <div
-        className={`relative border-2 border-dashed rounded-2xl p-8 text-center transition-all ${
-          dragActive ? "border-pink-500 bg-pink-500/10" : "border-white/20 hover:border-white/40"
-        }`}
-        onDragEnter={handleDrag}
-        onDragLeave={handleDrag}
-        onDragOver={handleDrag}
-        onDrop={handleDrop}
-      >
-        <div className="space-y-4">
-          <div className="w-16 h-16 mx-auto bg-white/10 rounded-full flex items-center justify-center">
-            <svg
-              className="w-8 h-8 text-white/60"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
+    <div>
+      <ImportStage />
+      {isUnreadable ? (
+        <p role="alert" className={styles.error}>
+          没读出导入过的歌，歌还在。刷新页面再看看。
+        </p>
+      ) : localSongs === null ? (
+        <Waiting className="justify-center py-12 text-soft">正在读导入过的歌</Waiting>
+      ) : (
+        count > 0 && (
+          <>
+            <div className={styles.listHead}>
+              <h2>导入过 {count} 首</h2>
+              <AskFirst
+                label="都拿掉"
+                question={`会从曲库拿掉导入的 ${count} 首，歌单和喜欢的歌里的也一起拿掉。原来的文件不动，想要时再导入。`}
+                yes={`拿掉 ${count} 首`}
+                onYes={() => removeSongsFromLibrary(localSongs)}
               />
-            </svg>
-          </div>
-          <div>
-            <p className="text-white font-medium mb-1">拖拽音乐文件到此处导入</p>
-            <p className="text-white/40 text-sm">支持 MP3, WAV, FLAC, AAC, OGG, M4A, WMA 格式</p>
-          </div>
-          <div className="flex justify-center gap-3">
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="px-4 py-2 bg-pink-500 hover:bg-pink-600 text-white rounded-lg transition-colors"
-            >
-              选择文件
-            </button>
-            <button
-              onClick={() => folderInputRef.current?.click()}
-              className="px-4 py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg transition-colors"
-            >
-              选择文件夹
-            </button>
-          </div>
-        </div>
-
-        {importError && (
-          <div className="mt-4 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100">
-            {importError}
-          </div>
-        )}
-
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          accept=".mp3,.wav,.flac,.aac,.ogg,.m4a,.wma,.opus"
-          onChange={handleFileSelect}
-          className="hidden"
-        />
-        <input
-          ref={folderInputRef}
-          type="file"
-          {...DIRECTORY_INPUT_PROPS}
-          multiple
-          onChange={handleFileSelect}
-          className="hidden"
-        />
-      </div>
-
-      {/* Batch Import Summary */}
-      {lastImportSummary && (
-        <div
-          role="status"
-          aria-live="polite"
-          data-testid="import-batch-summary"
-          className="rounded-card border border-line bg-surface-content p-4 space-y-3"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="space-y-1">
-              <p className="text-body font-medium text-fg">
-                导入完成：{formatImportSummaryLine(lastImportSummary)}
-              </p>
-              <p className="text-caption text-fg-tertiary">
-                共处理 {lastImportSummary.total} 个音频文件
-              </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setLastImportSummary(null)}
-              className="rounded-control px-2.5 py-1 text-caption text-fg-secondary hover:text-fg transition-colors"
-            >
-              关闭
-            </button>
-          </div>
-
-          {lastImportSummary.failedFiles.length > 0 && (
-            <div className="space-y-1.5 border-t border-line pt-3">
-              <p className="text-caption font-medium text-danger">
-                失败文件（{lastImportSummary.failedFiles.length}）
-              </p>
-              <ul className="space-y-1 max-h-32 overflow-y-auto custom-scrollbar">
-                {lastImportSummary.failedFiles.map((item, idx) => (
-                  <li
-                    key={`${item.fileName}-${idx}`}
-                    className="flex items-baseline justify-between gap-2 text-caption"
-                  >
-                    <span className="text-fg truncate">{item.fileName}</span>
-                    <span className="text-danger flex-shrink-0">{item.reason || "处理失败"}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {lastImportSummary.duplicateFiles.length > 0 && (
-            <div className="space-y-1.5 border-t border-line pt-3">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-caption font-medium text-warning">
-                  重复已跳过（{lastImportSummary.duplicateFiles.length}）
-                </p>
-                <button
-                  type="button"
-                  aria-expanded={showSkippedDuplicates}
-                  onClick={() => setShowSkippedDuplicates((prev) => !prev)}
-                  className="text-caption text-fg-secondary hover:text-fg transition-colors"
-                >
-                  {showSkippedDuplicates ? "收起列表" : "展开列表"}
-                </button>
-              </div>
-              {showSkippedDuplicates && (
-                <ul className="space-y-1 max-h-32 overflow-y-auto custom-scrollbar">
-                  {lastImportSummary.duplicateFiles.map((item, idx) => (
-                    <li
-                      key={`${item.fileName}-${idx}`}
-                      className="flex items-baseline justify-between gap-2 text-caption"
-                    >
-                      <span className="text-fg-secondary truncate">{item.fileName}</span>
-                      <span className="text-fg-tertiary flex-shrink-0">
-                        {item.reason || "已在曲库中"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Stats */}
-      <div className="flex justify-between items-center">
-        <div className="text-white/60">
-          本地音乐库: <span className="text-white font-medium">{localSongs.length}</span> 首
-          {isLoading && <span className="text-white/40 ml-2">(加载中...)</span>}
-        </div>
-        {localSongs.length > 0 && (
-          <button
-            onClick={handleClearAll}
-            className="text-red-400 hover:text-red-300 text-sm transition-colors"
-          >
-            清空全部
-          </button>
-        )}
-      </div>
-
-      {/* Song List */}
-      <div className="space-y-2 max-h-[400px] overflow-y-auto custom-scrollbar min-h-0">
-        {isLoading ? (
-          <div className="text-center py-12 text-white/40">
-            <div className="w-8 h-8 border-2 border-white/30 border-t-white rounded-full animate-spin mx-auto mb-4" />
-            <p>正在加载本地音乐...</p>
-          </div>
-        ) : (
-          <AnimatePresence>
-            {localSongs.map((song, index) => (
-              <motion.div
+            {localSongs.slice(0, rowCount).map((song, index) => (
+              <LibrarySongRow
                 key={song.id}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, x: -100 }}
-                transition={{ delay: index * 0.03 }}
-                className="flex items-center gap-3 p-3 bg-white/5 hover:bg-white/10 rounded-xl transition-colors group"
-              >
-                <div className="relative w-12 h-12 rounded-lg overflow-hidden flex-shrink-0">
-                  <Image
-                    src={song.cover || DEFAULT_COVER_SRC}
-                    alt={song.title}
-                    fill
-                    className="object-cover"
-                  />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h4 className="text-white font-medium truncate">{song.title}</h4>
-                  <p className="text-white/50 text-sm truncate">{song.artist}</p>
-                </div>
-                <span className="text-white/40 text-sm">
-                  {Math.floor(song.duration / 60)}:
-                  {(song.duration % 60).toString().padStart(2, "0")}
-                </span>
-                <button
-                  onClick={() => handleDelete(song.id)}
-                  className="p-2 text-white/40 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all"
-                >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                    />
-                  </svg>
-                </button>
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        )}
-
-        {!isLoading && localSongs.length === 0 && (
-          <div className="text-center py-12 text-white/40">
-            <svg
-              className="w-16 h-16 mx-auto mb-4 opacity-30"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={1.5}
-                d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"
+                song={song}
+                index={index}
+                isCurrent={song.id === currentSongId}
+                onPlay={play}
+                onQueueNext={playNext}
+                onEdit={editOne}
+                onRemove={removeFromLibrary}
+                removeLabel="从曲库拿掉"
               />
-            </svg>
-            <p>暂无本地音乐</p>
-            <p className="text-sm mt-1">导入音乐文件开始构建您的音乐库</p>
-            <p className="text-xs mt-2 text-white/30">音乐将保存在浏览器本地存储中</p>
-          </div>
-        )}
-      </div>
-
-      {/* Processing Modal */}
-      <AnimatePresence>
-        {showProcessModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50"
-          >
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-gray-900 rounded-2xl p-6 max-w-md w-full mx-4 border border-white/20"
-            >
-              <h3 className="text-xl font-semibold text-white mb-4">导入音乐</h3>
-
-              <div className="space-y-2 mb-4 max-h-60 overflow-y-auto custom-scrollbar min-h-0">
-                {processingFiles.map((pf, index) => (
-                  <div key={index} className="flex items-center gap-3 p-2 bg-white/5 rounded-lg">
-                    {pf.status === "pending" && (
-                      <div className="w-5 h-5 rounded-full border-2 border-white/20" />
-                    )}
-                    {pf.status === "processing" && (
-                      <div className="w-5 h-5 border-2 border-pink-500 border-t-transparent rounded-full animate-spin" />
-                    )}
-                    {pf.status === "done" && (
-                      <svg
-                        className="w-5 h-5 text-green-400"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M5 13l4 4L19 7"
-                        />
-                      </svg>
-                    )}
-                    {pf.status === "duplicate" && (
-                      <svg
-                        className="w-5 h-5 text-warning flex-shrink-0"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                        />
-                      </svg>
-                    )}
-                    {pf.status === "error" && (
-                      <svg
-                        className="w-5 h-5 text-danger flex-shrink-0"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M6 18L18 6M6 6l12 12"
-                        />
-                      </svg>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <p className="text-white text-sm truncate">{pf.file.name}</p>
-                      <p className="text-white/40 text-xs">
-                        {formatFileSize(pf.file.size)}
-                        {pf.status === "duplicate" && pf.detail ? ` · ${pf.detail}` : ""}
-                        {pf.status === "error" && pf.error ? ` · ${pf.error}` : ""}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {!isProcessing && lastImportSummary && (
-                <p className="text-caption text-fg-secondary mb-3">
-                  {formatImportSummaryLine(lastImportSummary)}
-                </p>
-              )}
-
-              {!isProcessing && (
-                <button
-                  onClick={() => {
-                    setShowProcessModal(false);
-                    setProcessingFiles([]);
-                  }}
-                  className="w-full px-4 py-2 bg-pink-500 hover:bg-pink-600 text-white rounded-lg transition-colors"
-                >
-                  完成
-                </button>
-              )}
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            ))}
+          </>
+        )
+      )}
+      <SongEditSheet songs={editing} onClose={stopEditing} />
     </div>
   );
-};
+});

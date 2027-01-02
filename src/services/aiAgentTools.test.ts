@@ -15,6 +15,7 @@ import { usePlayerStore } from "@/store/playerStore";
 import { useFavoritesStore } from "@/store/favoritesStore";
 import { useQueueStore } from "@/store/queueStore";
 import { useVisualizationStore } from "@/store/visualizationStore";
+import { visualPack } from "@/lib/visualization/visualPack";
 import { useSleepTimerStore } from "@/store/sleepTimerStore";
 import { useOfflineDownloadStore } from "@/store/useOfflineDownloadStore";
 import { Song } from "@/types/song";
@@ -133,6 +134,7 @@ vi.mock("@/store/useOfflineDownloadStore", () => {
 
 describe("aiAgentTools - Complete Player Tools Suite", () => {
   beforeEach(() => {
+    visualPack.set(true);
     vi.clearAllMocks();
     clearSongCache();
     usePlayerStore.setState({
@@ -234,6 +236,38 @@ describe("aiAgentTools - Complete Player Tools Suite", () => {
       const res = await executeTool("search_songs", { query: "" });
       expect(res.success).toBe(false);
       expect(res.error).toBe("Empty search query");
+    });
+  });
+
+  describe("换可视化画面", () => {
+    it("没添加可视化时说要先添加，不动现在的", async () => {
+      const { setCurrentEffect } = useVisualizationStore.getState();
+      vi.mocked(setCurrentEffect).mockClear();
+      visualPack.set(false);
+      const res = await executeTool("switch_visualizer", { effect: "唱片纹" });
+      expect(res).toMatchObject({ success: false, needsVisualPack: true });
+      expect(res.message).toContain("拓展");
+      expect(setCurrentEffect).not.toHaveBeenCalled();
+      visualPack.set(true);
+    });
+
+    it.each([
+      ["唱片纹", "vinylGroove"],
+      ["粒子场", "cyberpunkParticles"],
+      ["星轨", "nebulaField"],
+      ["spectrum", "spectrumRing"],
+    ])("「%s」换到真有的画面", async (name, id) => {
+      const res = await executeTool("switch_visualizer", { effect: name });
+      expect(res).toMatchObject({ success: true, data: { effect: id } });
+      expect(useVisualizationStore.getState().setCurrentEffect).toHaveBeenLastCalledWith(id);
+    });
+
+    it("没有的画面说没有，不动现在的", async () => {
+      const { setCurrentEffect } = useVisualizationStore.getState();
+      vi.mocked(setCurrentEffect).mockClear();
+      const res = await executeTool("switch_visualizer", { effect: "烟花" });
+      expect(res.success).toBe(false);
+      expect(setCurrentEffect).not.toHaveBeenCalled();
     });
   });
 
@@ -526,10 +560,13 @@ describe("aiAgentTools - Complete Player Tools Suite", () => {
     });
 
     it("should clear queue on clear action", async () => {
-      const queueState = useQueueStore.getState();
+      const queueState = Object.assign(useQueueStore.getState(), {
+        queue: [{ id: "q1", title: "q1" }],
+      });
       const res = await executeTool("add_to_queue", { action: "clear" });
       expect(res.success).toBe(true);
       expect(queueState.clearQueue).toHaveBeenCalled();
+      queueState.queue = [];
     });
   });
 

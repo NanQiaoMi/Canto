@@ -1,0 +1,408 @@
+/* 展台：整条铺满这张唱片的颜色，封面的线刻直接印在颜色上。动作在 stageFlight.ts */
+.stage {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: var(--s);
+}
+.stage[data-empty] {
+  height: 0;
+}
+.ghosts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.set {
+  /* 颜色上只印黑，不分昼夜 */
+  --c-ink: 25 23 21;
+  --c-soft: 25 23 21;
+  --c-spot: 25 23 21;
+  --c-on-spot: 255 253 248;
+  --c-paper: 245 241 232;
+  --c-sheet: 255 253 248;
+  position: relative;
+  height: 100%;
+  color: #191715;
+}
+.set[data-shadow] {
+  position: absolute;
+  inset: 0 0 auto;
+}
+.curtain,
+.crop {
+  position: absolute;
+  inset: 0;
+}
+.curtain {
+  background: rgb(var(--cover-field));
+}
+.crop {
+  overflow: hidden;
+}
+.disc {
+  position: absolute;
+  left: calc(var(--side) + var(--cover) + 40px);
+  top: 50%;
+  width: var(--disc-size);
+  height: var(--disc-size);
+  margin: calc(var(--disc-size) / -2) 0 0 calc(var(--disc-size) / -2);
+}
+.spin,
+.spin > .print {
+  width: 100%;
+  height: 100%;
+}
+.spin > .print {
+  background: none;
+}
+
+/* 一圈一首歌；中间那圈缝和底色一样 */
+.rings,
+.label {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.rings {
+  touch-action: pan-y;
+  fill: none;
+}
+.rings:focus-visible {
+  outline: 3px solid #191715;
+  outline-offset: -4px;
+  border-radius: 50%;
+}
+.rings[data-pointed] {
+  cursor: pointer;
+}
+.gap {
+  stroke: rgb(var(--cover-field));
+  stroke-width: 0.8;
+}
+.playing {
+  stroke: #fffdf8;
+  stroke-opacity: 0.85;
+}
+.pointed {
+  stroke: #fffdf8;
+  stroke-opacity: 0.5;
+}
+.label {
+  fill: rgb(var(--cover-field));
+}
+.ringName {
+  position: absolute;
+  z-index: 3;
+  max-width: 240px;
+  padding: 3px 10px;
+  overflow: hidden;
+  background: #191715;
+  color: #f5f1e8;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.ringName b {
+  margin-right: 8px;
+}
+
+/* 封套：两面叠在一起，点一下翻过去 */
+.cover {
+  position: absolute;
+  left: var(--side);
+  top: calc((var(--s) - var(--cover)) / 2);
+  z-index: 2;
+  width: var(--cover);
+  height: var(--cover);
+  transform-origin: 0 0;
+}
+.flip {
+  position: absolute;
+  inset: 0;
+  transform: perspective(1100px) rotateY(0deg);
+  transform-style: preserve-3d;
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.flip[data-back] {
+  transform: perspective(1100px) rotateY(-180deg);
+}
+.flip > * {
+  backface-visibility: hidden;
+}
+.front {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  overflow: hidden;
+  background: rgb(var(--cover-field, var(--c-field)));
+  color: #191715;
+}
+.flip > .front {
+  box-shadow: var(--shadow-stage, 0 14px 34px rgb(0 0 0 / 0.3));
+}
+.front[data-grid] {
+  grid-template-columns: 1fr 1fr;
+}
+.front span {
+  position: relative;
+}
+.front b {
+  align-self: end;
+  padding: 18px;
+  font-size: calc(var(--cover) * 0.13);
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.back {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  /* 三条都要放得下，字跟着封套大小走 */
+  gap: 4px;
+  padding: calc(var(--cover) * 0.055);
+  overflow: hidden;
+  background: #191715;
+  color: #f5f1e8;
+  font-size: min(14px, var(--cover) * 0.062);
+  line-height: 1.35;
+  transform: rotateY(180deg);
+}
+.back p {
+  padding-top: calc(var(--cover) * 0.02);
+  border-top: 2px solid;
+}
+.back b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: min(32px, var(--cover) * 0.115);
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.turn {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.turn:focus-visible {
+  outline: none;
+  border: 3px solid #191715;
+  box-shadow: inset 0 0 0 2px #f5f1e8;
+}
+
+/* 整张放到哪里：走在展台的底边上 */
+.whole {
+  position: absolute;
+  inset: auto 0 0;
+  height: 6px;
+  pointer-events: none;
+}
+.whole::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #191715;
+  transform: scaleX(var(--share));
+  transform-origin: 0 50%;
+}
+
+/* 右边的字。名字按这一栏的宽度放到最大 */
+.info {
+  position: absolute;
+  left: calc(var(--side) + var(--cover) + 64px + var(--disc-size) / 2);
+  right: var(--side);
+  top: 26px;
+  bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  container-type: inline-size;
+}
+.name {
+  flex: none;
+  overflow: hidden;
+  font-size: clamp(30px, 100cqw / var(--units), min(88px, var(--s) * 0.21));
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.about {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 20px;
+  min-height: 36px;
+}
+.about span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.about input {
+  width: 160px;
+  padding-block: 4px;
+  font-size: 16px;
+}
+.about input::placeholder {
+  color: #191715;
+}
+.acts {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin: 6px 0 8px;
+}
+.acts > :first-child {
+  padding: 9px 20px;
+}
+.tracks {
+  flex: 1;
+  min-height: 0;
+}
+.list {
+  scrollbar-color: rgb(25 23 21 / 0.55) transparent;
+  scrollbar-width: thin;
+}
+.pair {
+  display: grid;
+  gap: 28px;
+}
+.pair[data-columns="2"] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 44px;
+}
+/* 时长线：最长的一首占满，其他按比例 */
+.track u {
+  position: absolute;
+  bottom: 2px;
+  left: 0;
+  width: calc(100% * var(--long));
+  height: 2px;
+  background: #191715;
+}
+.track[aria-current] u {
+  height: 6px;
+  background: rgb(25 23 21 / 0.3);
+}
+.track u s {
+  position: absolute;
+  inset: 0;
+  background: #191715;
+  transform-origin: 0 50%;
+}
+.track > [data-row-main] {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+  height: 100%;
+  align-items: center;
+  text-align: left;
+}
+.track i {
+  flex: none;
+  min-width: 20px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.track span {
+  flex: 1;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.track b {
+  margin-right: 10px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.track:is(:hover, [data-pointed], [aria-current]) b {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.heart {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 100%;
+}
+
+/* 矮窗口：省下上下的空，多露一行曲目 */
+[data-short] .info {
+  top: 14px;
+  bottom: 10px;
+}
+[data-short] .acts {
+  margin: 2px 0 4px;
+}
+[data-short] .acts > :first-child {
+  padding-block: 7px;
+}
+
+/* 窄屏：展台在架子下面，高度跟着内容 */
+[data-narrow] > .stage {
+  position: relative;
+  height: auto;
+  min-height: calc(100dvh - var(--h) - 220px);
+}
+[data-narrow] > .stage[data-empty] {
+  min-height: 0;
+}
+[data-narrow] .set {
+  height: auto;
+  min-height: inherit;
+}
+[data-narrow] .curtain {
+  position: relative;
+  min-height: inherit;
+  padding: calc(var(--cover) + 40px) var(--side) 28px;
+}
+[data-narrow] .cover {
+  top: 22px;
+}
+[data-narrow] .disc {
+  left: calc(var(--side) + var(--cover) * 1.72);
+  top: calc(var(--cover) * 0.18);
+}
+[data-narrow] .info {
+  position: relative;
+  inset: auto;
+}
+[data-narrow] .name {
+  font-size: clamp(30px, 100cqw / var(--units), 52px);
+  white-space: normal;
+}
+[data-narrow] .tracks {
+  flex: none;
+  height: max(80px, min(var(--rows), 70dvh));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flip {
+    transition: none;
+  }
+}

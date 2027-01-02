@@ -91,7 +91,7 @@ export const DEFAULT_SOURCES: Record<MusicSourceId, SingleSourceConfig> = {
   },
   local: {
     id: "local",
-    name: "本地母带",
+    name: "本地音乐",
     badgeName: "本地",
     badgeColor: "bg-orange-500/20 text-orange-300 border-orange-500/30",
     dotColor: "bg-orange-500",
@@ -106,7 +106,7 @@ export const DEFAULT_SOURCES: Record<MusicSourceId, SingleSourceConfig> = {
   },
   lx_custom: {
     id: "lx_custom",
-    name: "洛雪扩展源",
+    name: "洛雪脚本",
     badgeName: "洛雪源",
     badgeColor: "bg-cyan-500/20 text-cyan-300 border-cyan-500/30",
     dotColor: "bg-cyan-400",
@@ -125,8 +125,8 @@ export const DEFAULT_SOURCES: Record<MusicSourceId, SingleSourceConfig> = {
 export const PRESET_SCHEMES: PresetScheme[] = [
   {
     id: "high_quality",
-    name: "全网高音质 Hi-Res 模式",
-    description: "优先拉取 FLAC 与 320kbps 无损音轨，开启全平台抢答",
+    name: "都打开",
+    description: "平台和洛雪脚本都用，洛雪先要无损",
     config: {
       netease: { enabled: true, qualityPreference: "flac", priority: 1 },
       qq: { enabled: true, qualityPreference: "flac", priority: 2 },
@@ -139,8 +139,8 @@ export const PRESET_SCHEMES: PresetScheme[] = [
   },
   {
     id: "fast_traffic_saving",
-    name: "极速省流秒开模式",
-    description: "优先 128kbps 标准流畅音频，极速抢答，低流量消耗",
+    name: "只用平台",
+    description: "关掉洛雪脚本，只用登录了的平台",
     config: {
       netease: { enabled: true, qualityPreference: "128k", priority: 1 },
       qq: { enabled: true, qualityPreference: "128k", priority: 2 },
@@ -153,8 +153,8 @@ export const PRESET_SCHEMES: PresetScheme[] = [
   },
   {
     id: "pure_local_master",
-    name: "纯本地母带发烧模式",
-    description: "仅启用本地母带与高清私有音源，免受网络波动干扰",
+    name: "只听本地",
+    description: "平台和洛雪脚本都关掉",
     config: {
       local: { enabled: true, qualityPreference: "hires", priority: 1 },
       netease: { enabled: false, qualityPreference: "auto", priority: 2 },
@@ -173,7 +173,7 @@ export interface SourceConfigState {
   activePreset: string | null;
   resolutionMode: ResolutionMode;
   isManagementModalOpen: boolean;
-  activeManagementTab: "matrix" | "lx_scripts" | "diagnostics" | "backup" | "offline_cache";
+  activeManagementTab: "matrix" | "lx_scripts" | "diagnostics" | "backup";
 
   // Actions
   setResolutionMode: (mode: ResolutionMode) => void;
@@ -200,13 +200,9 @@ export interface SourceConfigState {
   resetToDefaults: () => void;
 
   // UI Modal
-  openManagementModal: (
-    initialTab?: "matrix" | "lx_scripts" | "diagnostics" | "backup" | "offline_cache"
-  ) => void;
+  openManagementModal: (initialTab?: "matrix" | "lx_scripts" | "diagnostics" | "backup") => void;
   closeManagementModal: () => void;
-  setActiveManagementTab: (
-    tab: "matrix" | "lx_scripts" | "diagnostics" | "backup" | "offline_cache"
-  ) => void;
+  setActiveManagementTab: (tab: "matrix" | "lx_scripts" | "diagnostics" | "backup") => void;
 }
 
 export const DEFAULT_BUILTIN_LX_SCRIPTS: LXCustomScript[] = [
@@ -285,5 +281,5 @@ export interface RawBuiltinSource {
   version: string;
   description: string;
   author: string;
-  content?: string;
+  defaultEnabled?: boolean;
 }

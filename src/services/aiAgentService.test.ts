@@ -260,6 +260,43 @@ describe("aiAgentService", () => {
       expect(finalMsg.status).toBe("done");
     });
 
+    it("没添加可视化时，最后的回答带上去添加的按钮", async () => {
+      vi.mocked(executeTool).mockResolvedValue({
+        success: false,
+        message: "可视化还没添加",
+        needsVisualPack: true,
+      });
+      const reply = (message: object) => ({
+        ok: true,
+        json: async () => ({ choices: [{ message }] }),
+      });
+      global.fetch = vi
+        .fn()
+        .mockResolvedValueOnce(
+          reply({
+            role: "assistant",
+            content: null,
+            tool_calls: [
+              {
+                id: "call_1",
+                type: "function",
+                function: { name: "switch_visualizer", arguments: '{"effect":"唱片纹"}' },
+              },
+            ],
+          })
+        )
+        .mockResolvedValueOnce(reply({ role: "assistant", content: "" }));
+      const result = await runAgentConversation({
+        messages: [{ id: "u", role: "user", content: "换个可视化", timestamp: 1 }],
+        config: mockConfig,
+        onUpdate: vi.fn(),
+      });
+      expect(result.at(-1)).toMatchObject({
+        content: "换画面要先添加可视化。",
+        needsVisualPack: true,
+      });
+    });
+
     it("should handle request abort cleanly", async () => {
       const controller = new AbortController();
       controller.abort();

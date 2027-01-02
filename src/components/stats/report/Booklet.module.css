@@ -1,0 +1,135 @@
+/* 小册子：纸绕书脊转，不加渐变，翻起来的那张只靠角度看出来 */
+.scroll {
+  flex: 1;
+  min-height: 0;
+  margin-top: 18px;
+  margin-inline: -20px;
+  overflow: hidden auto;
+  scrollbar-color: rgb(var(--c-ink) / 0.35) transparent;
+  scrollbar-width: thin;
+}
+.stage {
+  display: grid;
+  container-type: size;
+  place-items: center;
+  height: 100%;
+  min-height: 400px;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.book {
+  position: relative;
+  width: min(100cqw - 40px, 86cqh);
+  height: calc(100cqh - 4px);
+  transition: transform var(--sweep) ease-in-out;
+}
+.book[data-wide] {
+  --page: min(50cqw - 24px, 80cqh - 4px);
+  width: calc(var(--page) * 2);
+  height: calc(var(--page) * 1.25);
+}
+.leaf {
+  --turn: 0deg;
+  position: absolute;
+  inset: 0;
+  z-index: var(--order);
+  transform: perspective(2600px) rotateY(var(--turn));
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  /* 转到一半正好侧着，这时换上下次序看不出来 */
+  transition:
+    transform var(--sweep) ease-in-out,
+    z-index 0s calc(var(--sweep) / 2);
+}
+.book[data-wide] .leaf {
+  left: 50%;
+}
+.leaf[data-turned] {
+  --turn: -180deg;
+}
+.leaf[data-leaf="0"]:not([data-turned]) {
+  cursor: pointer;
+}
+.front,
+.back {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: rgb(var(--c-sheet));
+  box-shadow: 0 0 0 1px rgb(var(--c-ink) / 0.16);
+  container-type: inline-size;
+  backface-visibility: hidden;
+}
+.back {
+  transform: rotateY(180deg);
+}
+/* 一次一页时，翻过去的那张不留在左边 */
+.book:not([data-wide]) .back {
+  display: none;
+}
+
+.nav {
+  display: flex;
+  flex: none;
+  gap: 8px 24px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 0 20px;
+}
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  justify-content: center;
+}
+.nameWord {
+  --line-at: 0px;
+  --line-color: rgb(var(--c-spot));
+  padding: 4px 0 6px;
+  color: rgb(var(--c-soft));
+  font-size: 15px;
+  white-space: nowrap;
+}
+.nameWord:hover,
+.nameWord[aria-current] {
+  color: rgb(var(--c-ink));
+}
+.nameWord[aria-current] {
+  font-weight: 700;
+}
+.nameWord[aria-current]::after {
+  transform: none;
+}
+.place {
+  color: rgb(var(--c-soft));
+  font-size: 15px;
+  text-align: center;
+}
+.place b {
+  display: block;
+  color: rgb(var(--c-ink));
+}
+/* 目录和「第几页」二选一：窄屏放不下目录 */
+@media (min-width: 900px) {
+  .place {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 899px) {
+  .names {
+    display: none;
+  }
+  .nav {
+    padding: 10px 0 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .book,
+  .leaf {
+    transition: none;
+  }
+}

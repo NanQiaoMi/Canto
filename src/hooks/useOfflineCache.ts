@@ -1,17 +1,31 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { usePlaylistStore } from "@/store/playlistStore";
 import { selectSongs } from "@/store/selectors/playlistSelectors";
+import { isLocalSong } from "@/lib/search/onlineSearch";
+import { createSignal } from "@/lib/state/signal";
 import { Song } from "@/types/song";
 import {
   saveMusicFile,
   deleteStoredMusic,
-  getAllStoredMusic,
+  deleteStoredMusics,
   StoredMusic,
 } from "@/services/localMusicStorage";
+import { readLibraryInfos } from "@/services/pendingRemovals";
 
 const CACHE_STATUS_KEY = "offline_cache_status";
+
+/** 一口气全存时存到第几首；离开这一页再回来也接得上。null 是没在存 */
+export const savingAll = createSignal<{ done: number; total: number } | null>(null);
+
+/** 网上的歌。收进曲库的有些没有地址，放的时候才取 */
+export const isOnlineSong = (song: Song): boolean =>
+  !song.audioUrl?.startsWith("stored://") && Boolean(song.audioUrl || !isLocalSong(song));
+
+/** 有网上地址、能存到这台电脑的 */
+export const canCache = ({ audioUrl }: Song): boolean =>
+  Boolean(audioUrl && !/^(stored|offline|cached):/.test(audioUrl));
 
 export interface CacheStatus {
   songId: string;
@@ -28,6 +42,8 @@ export interface OfflineCacheStats {
 
 export const useOfflineCache = () => {
   const songs = usePlaylistStore(selectSongs);
+  /** 导入的歌和缓存存在同一处。只有曲库里网上的歌才算缓存，导入的绝不能当缓存删 */
+  const onlineIds = useMemo(() => new Set(songs.filter(isOnlineSong).map(({ id }) => id)), [songs]);
   const [cacheStatus, setCacheStatus] = useState<Record<string, CacheStatus>>({});
   const [isLoading, setIsLoading] = useState(false);
   const [isCaching, setIsCaching] = useState<string | null>(null);
@@ -37,14 +53,14 @@ export const useOfflineCache = () => {
       const stored = localStorage.getItem(CACHE_STATUS_KEY);
       const newStatus: Record<string, CacheStatus> = stored ? JSON.parse(stored) : {};
 
-      const storedMusic = await getAllStoredMusic();
+      const storedMusic = await readLibraryInfos();
 
       storedMusic.forEach((music) => {
         newStatus[music.id] = {
           songId: music.id,
           cached: true,
           cachedAt: music.addedAt,
-          size: music.fileData.byteLength,
+          size: music.fileSize,
         };
       });
 
@@ -54,13 +70,16 @@ export const useOfflineCache = () => {
     }
   }, []);
 
+  // 全部存完时再读一遍：中途离开过这一页的，存好的也要认得出来
+  const isSavingAll = savingAll.use() !== null;
   useEffect(() => {
+    if (isSavingAll) return;
     const timeout = window.setTimeout(() => {
       void loadCacheStatus();
     }, 0);
 
     return () => window.clearTimeout(timeout);
-  }, [loadCacheStatus]);
+  }, [loadCacheStatus, isSavingAll]);
 
   const saveCacheStatus = useCallback((status: Record<string, CacheStatus>) => {
     try {
@@ -69,6 +88,17 @@ export const useOfflineCache = () => {
       console.error("Error saving cache status:", error);
     }
   }, []);
+
+  /** 从最新的那份改起：连着存几首时，前面存好的不能被后面的盖掉 */
+  const changeCacheStatus = useCallback(
+    (change: (now: Record<string, CacheStatus>) => Record<string, CacheStatus>) =>
+      setCacheStatus((now) => {
+        const next = change(now);
+        saveCacheStatus(next);
+        return next;
+      }),
+    [saveCacheStatus]
+  );
 
   const cacheSong = useCallback(
     async (song: Song): Promise<boolean> => {
@@ -102,18 +132,13 @@ export const useOfflineCache = () => {
 
         await saveMusicFile(storedMusic);
 
-        const newStatus: Record<string, CacheStatus> = {
-          ...cacheStatus,
-          [song.id]: {
-            songId: song.id,
-            cached: true,
-            cachedAt: Date.now(),
-            size: arrayBuffer.byteLength,
-          },
+        const saved = {
+          songId: song.id,
+          cached: true,
+          cachedAt: Date.now(),
+          size: arrayBuffer.byteLength,
         };
-
-        setCacheStatus(newStatus);
-        saveCacheStatus(newStatus);
+        changeCacheStatus((now) => ({ ...now, [song.id]: saved }));
 
         return true;
       } catch (error) {
@@ -123,19 +148,16 @@ export const useOfflineCache = () => {
         setIsCaching(null);
       }
     },
-    [cacheStatus, saveCacheStatus]
+    [changeCacheStatus]
   );
 
   const removeCachedSong = useCallback(
     async (songId: string): Promise<boolean> => {
+      if (!onlineIds.has(songId)) return false;
       try {
         await deleteStoredMusic(songId);
 
-        const newStatus = { ...cacheStatus };
-        delete newStatus[songId];
-
-        setCacheStatus(newStatus);
-        saveCacheStatus(newStatus);
+        changeCacheStatus(({ [songId]: _gone, ...rest }) => rest);
 
         return true;
       } catch (error) {
@@ -143,14 +165,14 @@ export const useOfflineCache = () => {
         return false;
       }
     },
-    [cacheStatus, saveCacheStatus]
+    [changeCacheStatus, onlineIds]
   );
 
   const isSongCached = useCallback(
     (songId: string): boolean => {
-      return cacheStatus[songId]?.cached || false;
+      return (onlineIds.has(songId) && cacheStatus[songId]?.cached) || false;
     },
-    [cacheStatus]
+    [cacheStatus, onlineIds]
   );
 
   const getCacheStats = useCallback((): OfflineCacheStats => {
@@ -158,7 +180,7 @@ export const useOfflineCache = () => {
     let totalSize = 0;
 
     Object.values(cacheStatus).forEach((status) => {
-      if (status.cached) {
+      if (status.cached && onlineIds.has(status.songId)) {
         cachedSongs.push(status.songId);
         totalSize += status.size || 0;
       }
@@ -169,7 +191,7 @@ export const useOfflineCache = () => {
       totalSize,
       cachedSongs,
     };
-  }, [cacheStatus]);
+  }, [cacheStatus, onlineIds]);
 
   const formatSize = useCallback((bytes: number): string => {
     if (bytes === 0) return "0 B";
@@ -181,11 +203,7 @@ export const useOfflineCache = () => {
 
   const clearAllCache = useCallback(async (): Promise<boolean> => {
     try {
-      const storedMusic = await getAllStoredMusic();
-      for (const music of storedMusic) {
-        await deleteStoredMusic(music.id);
-      }
-
+      await deleteStoredMusics(getCacheStats().cachedSongs);
       setCacheStatus({});
       saveCacheStatus({});
 
@@ -194,18 +212,18 @@ export const useOfflineCache = () => {
       console.error("Error clearing cache:", error);
       return false;
     }
-  }, [saveCacheStatus]);
+  }, [getCacheStats, saveCacheStatus]);
 
   const cacheAllSongs = useCallback(async (): Promise<{ success: number; failed: number }> => {
+    if (savingAll.get()) return { success: 0, failed: 0 };
     setIsLoading(true);
     let success = 0;
     let failed = 0;
 
-    const songsToCache = songs.filter(
-      (song) => song.audioUrl && !song.audioUrl.startsWith("stored://") && !isSongCached(song.id)
-    );
+    const songsToCache = songs.filter((song) => canCache(song) && !isSongCached(song.id));
 
-    for (const song of songsToCache) {
+    for (const [done, song] of songsToCache.entries()) {
+      savingAll.set({ done, total: songsToCache.length });
       const result = await cacheSong(song);
       if (result) {
         success++;
@@ -214,6 +232,7 @@ export const useOfflineCache = () => {
       }
     }
 
+    savingAll.set(null);
     setIsLoading(false);
 
     return { success, failed };

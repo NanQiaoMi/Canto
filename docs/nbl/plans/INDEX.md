@@ -24,6 +24,7 @@
 | 2026-10-21 | [Architecture & Performance Optimization Master Plan](./2026-10-21-architecture-performance-optimization.md) | Active         | 整合 4 份审计（store/渲染/音频/构建）；10 个 P0；S0-S8 路线（约 60-65 个逻辑 PR / ~129 个执行子 PR）；性能预算与质量门禁；D1-D8 决策。状态：规划完成，未修改产品代码。                                                                                                                                       |
 | 2026-10-21 | [Architecture & Performance Execution Pack](./2026-10-21-arch-perf-execution/README.md)                      | Active         | 9 份实现级阶段计划（S0-S8）+ 74 任务 TRACKING + D1-D8/Q01-Q23 决策记录；逐任务文件级步骤/测试/验收/回滚。状态：计划包完成，实施未开始；关键阻塞 Q01/Q02/Q04/Q05/Q07/Q10。                                                                                                                                    |
 | 2026-12-05 | [Canto 功能补全与去 AI 感重设计](./2026-12-05-canto-honesty-and-restraint-redesign.md)                       | Done           | PR-0 至 PR-24 全量合入（#10–#33 + wrapup）：诚实化、面板收敛、克制设计底座与 ESLint 执法、搜索/曲库/BPM/情感/推荐功能补全、4 批面板换皮与 3 个核心视图重构；UI emoji 70→0、伪科技词 31→0、allowlist 144→112。实机验收见计划 §5。                                                                             |
+| 2026-12-28 | [Canto 界面重做：纸与专色](./2026-12-28-canto-paper-and-ink-redesign.md)                                     | Proposed       | 待确认：底色改用开屏的纸色，封面提供一个专色；8 步，未改产品代码。                                                                                                                                                                                                                                           |
 
 ## Active Design Review
 
@@ -33,3 +34,7 @@
 ## 2026-10-20 Handwritten MV refinement
 
 [Editorial refinement implementation and evidence](2026-10-20-handwritten-mv-editorial-refinement.md): implementation and browser/static verification complete; local integration receipts are recorded in the plan. [Latest visual design](../specs/2026-10-19-handwritten-lyric-mv-design.md) includes the v4 update. Device/fullscreen/audio-output acceptance remains separate.
+| 2026-12-29 | [唱片架展台和日常细节](./2026-12-29-canto-shelf-stage.md) | 已完成 | 六步都已做完。 |
+| 2026-12-30 | [可视化拓展包、性能和剩下的细节](./2026-12-30-canto-visual-pack-and-speed.md) | 已完成 | 六步都已做完。 |
+| 2026-12-30 | [真的音效、不丢的歌和剩下的细节](./2026-12-30-canto-real-sound-and-small-pages.md) | 已完成 | 六步都已做完。 |
+| 2027-01-02 | [循环一段、响度拉齐和剩下的细节](./2027-01-02-canto-loop-loudness-details.md) | 第 1–5 步已完成 | 第 2 步「循环一段」按样张「印一块色」做完；第 3 步「每首歌差不多响」默认关着；第 4 步「门面」做完；第 5 步收掉「歌词和封面」面板，[没人用的旧文件](./2027-01-02-canto-unused-files.md)已按清单删掉。 |

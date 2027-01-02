@@ -160,7 +160,7 @@ describe("importSummary", () => {
       expect(summary.failed).toBe(1);
       expect(summary.duplicateFiles).toHaveLength(2);
       expect(summary.failedFiles).toHaveLength(1);
-      expect(formatImportSummaryLine(summary)).toBe("7 首成功 / 2 首重复已跳过 / 1 首失败");
+      expect(formatImportSummaryLine(summary)).toBe("导入了 7 首，跳过 2 首重复的，1 首没导入成");
     });
   });
 });

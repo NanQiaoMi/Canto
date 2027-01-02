@@ -20,45 +20,39 @@ const NEW_PANEL = "src/components/player/NewPanel.tsx";
 
 ruleTester.run("no-surface-violations", rule, {
   valid: [
-    // Clean Canto design tokens
+    // Paper-and-ink tokens
     {
       filename: NEW_PANEL,
       options: NO_ALLOWLIST,
-      code: `export const Card = () => <div className="bg-surface-content rounded-card shadow-raise text-body text-fg">ok</div>;`,
-    },
-    {
-      filename: NEW_PANEL,
-      options: NO_ALLOWLIST,
-      code: `export const Text = () => <span className="text-caption text-[11px] text-danger border-line">11px+</span>;`,
-    },
-    // Token-based backdrop-blur-float and backdrop-blur-glass are allowed in any component
-    {
-      filename: NEW_PANEL,
-      options: NO_ALLOWLIST,
-      code: `export const GlassBtn = () => <button className="backdrop-blur-glass shadow-stage shadow-glow" />;`,
+      code: `export const Card = () => <div className="bg-sheet text-ink border-line shadow-float rounded-card rounded-full text-body">ok</div>;`,
     },
     {
       filename: NEW_PANEL,
       options: NO_ALLOWLIST,
-      code: `export const FloatBar = () => <div className="backdrop-blur-float bg-surface-float shadow-float" />;`,
+      code: `export const Text = () => <span className="text-caption text-[11px] text-danger text-soft bg-field text-field-on">11px+</span>;`,
     },
-    // Base float primitives (Surface, Toast) are allowed to declare backdrop-blur
+    // Scrims behind small dialogs work by day and by night
     {
-      filename: "src/components/ui/base/Surface.tsx",
+      filename: NEW_PANEL,
       options: NO_ALLOWLIST,
-      code: `export const Surface = () => <div className="bg-surface-float backdrop-blur-float shadow-float rounded-float" />;`,
+      code: `export const Scrim = () => <div className="fixed inset-0 bg-black/50" />;`,
     },
+    // Exported posters are pictures and may use gradients
     {
-      filename: "src/components/ui/base/Toast.tsx",
+      filename: "src/components/social/PosterTemplates.tsx",
       options: NO_ALLOWLIST,
-      code: `export const Toast = () => <div className="bg-surface-float backdrop-blur-float shadow-float rounded-float" />;`,
+      code: `export const P = () => <div style={{ background: "linear-gradient(#000, #fff)" }} />;`,
     },
-    // Visualization components may use saturated colors
-    {
-      filename: "src/components/visualization/effects/Demo.tsx",
+    // Drawn on black: only the text size is checked
+    ...[
+      "src/components/visualization/effects/Demo.tsx",
+      "src/components/features-v7/RecordingPanel.tsx",
+      "src/components/features-v7/DesktopLyrics.tsx",
+    ].map((filename) => ({
+      filename,
       options: NO_ALLOWLIST,
-      code: `export const Demo = () => <div className="text-purple-400 bg-cyan-500/20" />;`,
-    },
+      code: `export const Demo = () => <div className="bg-black text-white text-purple-400 rounded-xl shadow-lg backdrop-blur-md bg-gradient-to-t" />;`,
+    })),
     // Splash is excluded from app surface rules
     {
       filename: "src/components/layout/splash/CantoSplashScreen.tsx",
@@ -90,47 +84,47 @@ ruleTester.run("no-surface-violations", rule, {
     },
   ],
   invalid: [
-    {
+    ...[
+      ["shadow-[0_12px_40px_rgba(0,0,0,0.6)]", "rawShadow"],
+      ["hover:shadow-lg", "rawShadow"],
+      ["drop-shadow-2xl", "rawShadow"],
+      ["text-[9px]", "tinyText"],
+      ["text-[10.5px]", "tinyText"],
+      ["text-purple-400", "saturatedColor"],
+      ["bg-cyan-500/20 border-fuchsia-400", "saturatedColor"],
+      ["text-white", "fixedTone"],
+      ["bg-white/10", "fixedTone"],
+      ["border-white/[0.08]", "fixedTone"],
+      ["bg-black", "fixedTone"],
+      ["bg-black/90", "fixedTone"],
+      ["text-neutral-400", "fixedTone"],
+      ["bg-gradient-to-r", "gradient"],
+      ["bg-[radial-gradient(circle,red,blue)]", "gradient"],
+      ["rounded", "roundedCorner"],
+      ["rounded-xl", "roundedCorner"],
+      ["rounded-t-2xl", "roundedCorner"],
+      ["rounded-[14px]", "roundedCorner"],
+      ["backdrop-blur", "backdropBlur"],
+      ["backdrop-blur-xl", "backdropBlur"],
+    ].map(([cls, messageId]) => ({
       filename: NEW_PANEL,
       options: NO_ALLOWLIST,
-      code: `export const A = () => <div className="shadow-[0_12px_40px_rgba(0,0,0,0.6)]" />;`,
-      errors: [{ messageId: "arbitraryShadow" }],
-    },
+      code: `export const A = () => <div className="${cls}" />;`,
+      errors: [{ messageId }],
+    })),
+    // Base components get no exemption
     {
-      filename: NEW_PANEL,
+      filename: "src/components/ui/base/Surface.tsx",
       options: NO_ALLOWLIST,
-      code: `export const B = () => <span className="text-[9px]" />;`,
-      errors: [{ messageId: "tinyText" }],
-    },
-    {
-      filename: NEW_PANEL,
-      options: NO_ALLOWLIST,
-      code: `export const B2 = () => <span className="text-[10.5px]" />;`,
-      errors: [{ messageId: "tinyText" }],
-    },
-    {
-      filename: NEW_PANEL,
-      options: NO_ALLOWLIST,
-      code: `export const C = () => <span className="text-purple-400" />;`,
-      errors: [{ messageId: "saturatedColor" }],
-    },
-    {
-      filename: NEW_PANEL,
-      options: NO_ALLOWLIST,
-      code: `export const C2 = () => <span className="bg-cyan-500/20 border-fuchsia-400" />;`,
-      errors: [{ messageId: "saturatedColor" }],
-    },
-    {
-      filename: NEW_PANEL,
-      options: NO_ALLOWLIST,
-      code: `export const D = () => <div className="backdrop-blur-xl" />;`,
+      code: `export const S = () => <div className="backdrop-blur-float" />;`,
       errors: [{ messageId: "backdropBlur" }],
     },
+    // Text size still counts on the black stage
     {
-      filename: "src/components/ui/base/Button.tsx",
+      filename: "src/components/visualization/effects/Demo.tsx",
       options: NO_ALLOWLIST,
-      code: `export const Btn = () => <button className="backdrop-blur-xl" />;`,
-      errors: [{ messageId: "backdropBlur" }],
+      code: `export const D = () => <div className="text-white text-[9px]" />;`,
+      errors: [{ messageId: "tinyText" }],
     },
     {
       filename: NEW_PANEL,
@@ -138,19 +132,45 @@ ruleTester.run("no-surface-violations", rule, {
       code: "export const T = ({ ok }) => <div className={`text-[10px] ${ok ? 'bg-surface-base' : ''}`} />;",
       errors: [{ messageId: "tinyText" }],
     },
-    {
-      filename: NEW_PANEL,
-      options: NO_ALLOWLIST,
-      code: `export const Multi = () => <div className="backdrop-blur-[40px] shadow-[0_8px_20px_#000] text-[8.5px] text-indigo-400" />;`,
-      errors: [
-        { messageId: "arbitraryShadow" },
-        { messageId: "tinyText" },
-        { messageId: "saturatedColor" },
-        { messageId: "backdropBlur" },
-      ],
-    },
   ],
 });
+
+/** 从 src/app 出发，沿 import / import() / export from 能走到的全部源文件 */
+function reachableFromApp(root) {
+  const exists = (p) => fs.existsSync(p) && fs.statSync(p).isFile();
+  const resolve = (from, spec) => {
+    const base = spec.startsWith("@/")
+      ? path.join(root, "src", spec.slice(2))
+      : spec.startsWith(".")
+        ? path.resolve(path.dirname(from), spec)
+        : null;
+    if (!base) return null;
+    return [
+      base,
+      `${base}.tsx`,
+      `${base}.ts`,
+      path.join(base, "index.ts"),
+      path.join(base, "index.tsx"),
+    ].find(exists);
+  };
+  const queue = fs
+    .readdirSync(path.join(root, "src", "app"), { recursive: true })
+    .map((rel) => path.join(root, "src", "app", String(rel)))
+    .filter((p) => /\.tsx?$/.test(p) && !/\.(?:test|spec)\./.test(p));
+  const seen = new Set(queue);
+  while (queue.length) {
+    const file = queue.pop();
+    const text = fs.readFileSync(file, "utf8");
+    for (const m of text.matchAll(/(?:from\s+|import\s*\(\s*|import\s+)["']([^"']+)["']/g)) {
+      const next = resolve(file, m[1]);
+      if (next && /\.tsx?$/.test(next) && !seen.has(next)) {
+        seen.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  return new Set([...seen].map((p) => path.relative(root, p).split(path.sep).join("/")));
+}
 
 describe("eslint-rules/surface-allowlist.json integrity", () => {
   const root = process.cwd();
@@ -173,5 +193,13 @@ describe("eslint-rules/surface-allowlist.json integrity", () => {
       expect(rel.startsWith("src/components/layout/splash/")).toBe(false);
       expect(fs.existsSync(path.join(root, rel))).toBe(true);
     }
+  });
+
+  it("lists only retired components that the app no longer mounts", () => {
+    const reachable = reachableFromApp(root);
+    // 先确认扫描真的走到了界面里，免得空集合让下面的断言白过
+    expect(reachable.has("src/components/paper/SideSheet.tsx")).toBe(true);
+    expect(reachable.has("src/components/visualization/VisualizationView.tsx")).toBe(true);
+    expect(allowlist.filter((rel) => reachable.has(rel))).toEqual([]);
   });
 });

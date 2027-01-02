@@ -8,6 +8,9 @@ import { shallow } from "zustand/shallow";
 import { createLazyPanelComponent, LazyPanel, prefetchPanel } from "@/components/shared/LazyPanel";
 import { PanelRetentionProvider } from "@/components/shared/panelLifecycle";
 import type { PanelKeepAlive } from "@/components/shared/panelLifecycle";
+import { usePanelEscape } from "@/hooks/usePanelEscape";
+import { shownArtist } from "@/lib/library/artistSheet";
+import { searchArtist } from "@/store/actions/songMenuActions";
 
 // ─── Module Factories (Extracted for prefetching) ─────────────────
 const FACTORIES = {
@@ -24,14 +27,10 @@ const FACTORIES = {
   lyricsSearch: () => import("@/components/lyrics/LyricsSearchPanel"),
   lyricsImport: () =>
     import("@/components/lyrics/LyricsImportPanel").then((m) => ({ default: m.LyricsImportPanel })),
-  lyricsCoverEditor: () =>
-    import("@/components/lyrics/LyricsCoverEditor").then((m) => ({ default: m.LyricsCoverEditor })),
   eq: () =>
     import("@/components/audio/AudioEqualizer").then((m) => ({ default: m.AudioEqualizer })),
-  visualSettings: () =>
-    import("@/components/settings/VisualSettings").then((m) => ({
-      default: m.VisualSettingsPanel,
-    })),
+  soundLooks: () =>
+    import("@/components/audio/SoundLooksPanel").then((m) => ({ default: m.SoundLooksPanel })),
   listeningHistory: () =>
     import("@/components/library/ListeningHistory").then((m) => ({ default: m.ListeningHistory })),
   listeningJournal: () =>
@@ -44,13 +43,7 @@ const FACTORIES = {
     import("@/components/library/SmartPlaylistPanel").then((m) => ({
       default: m.SmartPlaylistPanel,
     })),
-  offlineCache: () =>
-    import("@/components/library/OfflineCachePanel").then((m) => ({
-      default: m.OfflineCachePanel,
-    })),
   share: () => import("@/components/social/SharePanel").then((m) => ({ default: m.SharePanel })),
-  playerSkins: () =>
-    import("@/components/player/PlayerSkinsPanel").then((m) => ({ default: m.PlayerSkinsPanel })),
   keyboardShortcuts: () =>
     import("@/components/settings/KeyboardShortcutsHelp").then((m) => ({
       default: m.KeyboardShortcutsHelp,
@@ -62,14 +55,6 @@ const FACTORIES = {
   backupRestore: () =>
     import("@/components/library/BackupRestorePanel").then((m) => ({
       default: m.BackupRestorePanel,
-    })),
-  statsAchievements: () =>
-    import("@/components/widgets/StatsAchievementsPanel").then((m) => ({
-      default: m.StatsAchievementsPanel,
-    })),
-  professionalMode: () =>
-    import("@/components/widgets/ProfessionalModeToggle").then((m) => ({
-      default: m.ProfessionalModePanel,
     })),
   professionalTools: () =>
     import("@/components/features-v7/ProfessionalToolsPanel").then((m) => ({
@@ -83,30 +68,29 @@ const FACTORIES = {
     import("@/components/interaction/FingerprintScannerPanel").then((m) => ({
       default: m.FingerprintScannerPanel,
     })),
-  libraryHealth: () =>
-    import("@/components/library/LibraryHealthPanel").then((m) => ({
-      default: m.LibraryHealthPanel,
-    })),
   smartMixSession: () =>
     import("@/components/widgets/SmartMixSessionPanel").then((m) => ({
       default: m.SmartMixSessionPanel,
     })),
   dnaJournal: () =>
-    import("@/components/widgets/DNAJournal").then((m) => ({ default: m.DNAJournal })),
+    import("@/components/widgets/DNAJournal").then((m) => ({ default: m.DNAJournalPanel })),
   emotionMatrix: () => import("@/components/emotion/EmotionMatrixView"),
   aiSettings: () => import("@/components/settings/AISettingsPanel"),
   aiAgent: () =>
     import("@/components/ai-agent/AIAgentPanel").then((m) => ({ default: m.AIAgentPanel })),
   shelf3D: () =>
-    import("@/components/library/Shelf3DView").then((m) => ({ default: m.Shelf3DView })),
+    import("@/components/library/shelf/RecordShelf").then((m) => ({ default: m.RecordShelf })),
   accountCenter: () =>
     import("@/components/account/MultiPlatformAccountModal").then((m) => ({
       default: m.MultiPlatformAccountModal,
     })),
+  artist: () => import("@/components/artist/ArtistPoster"),
+  recordClock: () => import("@/components/clock/RecordClock"),
   dataManager: () =>
     import("@/components/library/UnifiedDataManagerHub").then((m) => ({
       default: m.UnifiedDataManagerHub,
     })),
+  extensions: () => import("@/components/extensions/ExtensionsPanel"),
 };
 
 export { FACTORIES };
@@ -124,36 +108,33 @@ export const KEEPALIVE_CONFIG = {
   lyricSettings: "lru",
   lyricsSearch: "lru",
   lyricsImport: "lru",
-  lyricsCoverEditor: "lru",
   eq: "always",
-  visualSettings: "always",
+  soundLooks: "lru",
   listeningHistory: "lru",
   listeningJournal: "lru",
   dailyRecommendation: "lru",
   smartPlaylist: "lru",
-  offlineCache: "lru",
   share: "lru",
-  playerSkins: "lru",
   keyboardShortcuts: "lru",
   gestureSettings: "lru",
   backupRestore: "lru",
-  statsAchievements: "lru",
-  professionalMode: "lru",
   professionalTools: "lru",
   formatConverter: "never",
   dsdConverter: "never",
   trackCutter: "never",
   crossfadeMixer: "never",
   fingerprintScanner: "never",
-  libraryHealth: "never",
   smartMixSession: "lru",
   dnaJournal: "lru",
+  artist: "lru",
+  recordClock: "never",
   emotionMatrix: "lru",
   aiSettings: "lru",
   aiAgent: "lru",
   shelf3D: "always",
   accountCenter: "lru",
   dataManager: "never",
+  extensions: "lru",
 } as const satisfies Record<PanelName, PanelKeepAlive>;
 
 const PANEL_COMPONENTS = Object.fromEntries(
@@ -204,6 +185,8 @@ export function PanelOrchestrator() {
   const panels = useStoreWithEqualityFn(usePanelStore, (s) => s.panels, shallow);
   const closePanel = usePanelStore((s) => s.closePanel);
   const openPanel = usePanelStore((s) => s.openPanel);
+  const artist = shownArtist.use();
+  usePanelEscape();
 
   // LRU order only tracks lru-tier panels; always/never panels never consume a slot
   const openLruPanels = React.useMemo(
@@ -264,10 +247,6 @@ export function PanelOrchestrator() {
               closePanel("settings");
               openPanel("eq");
             },
-            onOpenVisualSettings: () => {
-              closePanel("settings");
-              openPanel("visualSettings");
-            },
           }}
         />
         <LazyPanel
@@ -302,12 +281,6 @@ export function PanelOrchestrator() {
           onClose={() => closePanel("lyricsImport")}
           component={PANEL_COMPONENTS.lyricsImport}
         />
-        <LazyPanel
-          name="lyricsCoverEditor"
-          isOpen={panels.lyricsCoverEditor}
-          onClose={() => closePanel("lyricsCoverEditor")}
-          component={PANEL_COMPONENTS.lyricsCoverEditor}
-        />
 
         {/* Audio and visual settings */}
         <LazyPanel
@@ -318,11 +291,11 @@ export function PanelOrchestrator() {
           keepAlive={KEEPALIVE_CONFIG.eq}
         />
         <LazyPanel
-          name="visualSettings"
-          isOpen={panels.visualSettings}
-          onClose={() => closePanel("visualSettings")}
-          component={PANEL_COMPONENTS.visualSettings}
-          keepAlive={KEEPALIVE_CONFIG.visualSettings}
+          name="soundLooks"
+          isOpen={panels.soundLooks}
+          onClose={() => closePanel("soundLooks")}
+          component={PANEL_COMPONENTS.soundLooks}
+          keepAlive={KEEPALIVE_CONFIG.soundLooks}
         />
 
         {/* Library and discovery */}
@@ -353,22 +326,10 @@ export function PanelOrchestrator() {
 
         {/* Sharing and customization */}
         <LazyPanel
-          name="offlineCache"
-          isOpen={panels.offlineCache}
-          onClose={() => closePanel("offlineCache")}
-          component={PANEL_COMPONENTS.offlineCache}
-        />
-        <LazyPanel
           name="share"
           isOpen={panels.share}
           onClose={() => closePanel("share")}
           component={PANEL_COMPONENTS.share}
-        />
-        <LazyPanel
-          name="playerSkins"
-          isOpen={panels.playerSkins}
-          onClose={() => closePanel("playerSkins")}
-          component={PANEL_COMPONENTS.playerSkins}
         />
         <LazyPanel
           name="keyboardShortcuts"
@@ -390,33 +351,13 @@ export function PanelOrchestrator() {
           onClose={() => closePanel("backupRestore")}
           component={PANEL_COMPONENTS.backupRestore}
         />
-        <LazyPanel
-          name="statsAchievements"
-          isOpen={panels.statsAchievements}
-          onClose={() => closePanel("statsAchievements")}
-          component={PANEL_COMPONENTS.statsAchievements}
-        />
 
-        {/* Professional tools */}
-        <LazyPanel
-          name="professionalMode"
-          isOpen={panels.professionalMode}
-          onClose={() => closePanel("professionalMode")}
-          component={PANEL_COMPONENTS.professionalMode}
-        />
+        {/* Audio tools */}
         <LazyPanel
           name="professionalTools"
           isOpen={panels.professionalTools}
           onClose={() => closePanel("professionalTools")}
           component={PANEL_COMPONENTS.professionalTools}
-          extraProps={{
-            onOpenFormatConverter: () => openPanel("formatConverter"),
-            onOpenTrackCutter: () => openPanel("trackCutter"),
-            onOpenFingerprintScanner: () => openPanel("fingerprintScanner"),
-            onOpenDSDConverter: () => openPanel("dsdConverter"),
-            onOpenCrossfadeMixer: () => openPanel("crossfadeMixer"),
-            onOpenLibraryHealth: () => openPanel("libraryHealth"),
-          }}
         />
         <LazyPanel
           name="formatConverter"
@@ -446,19 +387,13 @@ export function PanelOrchestrator() {
           component={PANEL_COMPONENTS.crossfadeMixer}
           keepAlive={KEEPALIVE_CONFIG.crossfadeMixer}
         />
+        {/* 还没做好，界面上没有入口，代码留着 */}
         <LazyPanel
           name="fingerprintScanner"
           isOpen={panels.fingerprintScanner}
           onClose={() => closePanel("fingerprintScanner")}
           component={PANEL_COMPONENTS.fingerprintScanner}
           keepAlive={KEEPALIVE_CONFIG.fingerprintScanner}
-        />
-        <LazyPanel
-          name="libraryHealth"
-          isOpen={panels.libraryHealth}
-          onClose={() => closePanel("libraryHealth")}
-          component={PANEL_COMPONENTS.libraryHealth}
-          keepAlive={KEEPALIVE_CONFIG.libraryHealth}
         />
 
         {/* Mix and intelligence */}
@@ -467,6 +402,19 @@ export function PanelOrchestrator() {
           isOpen={panels.smartMixSession}
           onClose={() => closePanel("smartMixSession")}
           component={PANEL_COMPONENTS.smartMixSession}
+        />
+        <LazyPanel
+          name="artist"
+          isOpen={panels.artist}
+          onClose={() => closePanel("artist")}
+          component={PANEL_COMPONENTS.artist}
+          extraProps={{ artist, onSearch: searchArtist }}
+        />
+        <LazyPanel
+          name="recordClock"
+          isOpen={panels.recordClock}
+          onClose={() => closePanel("recordClock")}
+          component={PANEL_COMPONENTS.recordClock}
         />
         <LazyPanel
           name="dnaJournal"
@@ -515,6 +463,12 @@ export function PanelOrchestrator() {
           onClose={() => closePanel("dataManager")}
           component={PANEL_COMPONENTS.dataManager}
           keepAlive={KEEPALIVE_CONFIG.dataManager}
+        />
+        <LazyPanel
+          name="extensions"
+          isOpen={panels.extensions}
+          onClose={() => closePanel("extensions")}
+          component={PANEL_COMPONENTS.extensions}
         />
       </>
     </PanelRetentionProvider>

@@ -29,7 +29,7 @@ describe("keyboardShortcutsStore", () => {
     const result = useKeyboardShortcutsStore.getState().setBinding("play-pause", ["ArrowLeft"]);
 
     expect(result.success).toBe(false);
-    expect(result.conflicts).toEqual(["快退 5秒"]);
+    expect(result.conflicts).toEqual(["快退 5 秒"]);
     expect(useKeyboardShortcutsStore.getState().getBinding("play-pause")).toEqual(["Space"]);
   });
 
@@ -79,7 +79,7 @@ describe("keyboardShortcutsStore", () => {
 
     expect(bindings).toBe(useKeyboardShortcutsStore.getState().defaults);
     expect(bindings).toContainEqual(
-      expect.objectContaining({ id: "play-pause", keys: ["Space"], label: "播放/暂停" })
+      expect.objectContaining({ id: "play-pause", keys: ["Space"], label: "播放或暂停" })
     );
   });
 });

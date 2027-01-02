@@ -11,7 +11,7 @@ const h = vi.hoisted(() => ({
       kugou: { enabled: false },
       kuwo: { enabled: false },
       qishui: { enabled: false },
-      lx_custom: { enabled: false },
+      lx_custom: { enabled: true },
     },
   },
   loggedIn: false,
@@ -130,7 +130,7 @@ describe("MultiSourceResolver.resolvePlayableAudio 并发改造", () => {
     ]);
 
     const result = await resolver.resolvePlayableAudio(
-      { title: "优先级测试", artist: "测试", source: "netease" },
+      { id: "1", title: "优先级测试", artist: "测试", source: "netease" },
       true
     );
 
@@ -187,10 +187,15 @@ describe("MultiSourceResolver.resolvePlayableAudio 并发改造", () => {
       { match: "/api/song/url", delayMs: 0, body: { url: "http://fallback.example/bounded.mp3" } },
     ]);
 
-    for (let i = 0; i < 305; i += 1) {
-      await resolver.resolvePlayableAudio(
-        { title: `bounded-${i}`, artist: "测试", source: "netease" },
-        false
+    // 一批一批同时解析：一首接一首要等好几秒，电脑忙时会超时
+    for (let start = 0; start < 305; start += 61) {
+      await Promise.all(
+        Array.from({ length: 61 }, (_, i) =>
+          resolver.resolvePlayableAudio(
+            { title: `bounded-${start + i}`, artist: "测试", source: "netease" },
+            false
+          )
+        )
       );
     }
 
@@ -392,5 +397,51 @@ describe("MultiSourceResolver.searchOnlineMusicSegmented provider failures", () 
     await expect(
       resolver.searchOnlineMusicSegmented("aborted-search-2026", { signal: controller.signal })
     ).rejects.toMatchObject({ name: "AbortError" });
+  });
+});
+
+describe("洛雪脚本解析", () => {
+  beforeEach(() => {
+    h.config.sources.lx_custom.enabled = true;
+  });
+
+  it("别的路都没有结果时，等慢的洛雪脚本回来", async () => {
+    vi.mocked(LXRunner.getMusicUrl).mockImplementation(async () => {
+      await sleep(2300);
+      return { url: "http://lx.example/slow.mp3", quality: "320k" };
+    });
+    installFetchMock([]);
+    const result = await resolver.resolvePlayableAudio(
+      { id: "1", title: "慢脚本", artist: "测试", source: "netease" },
+      true
+    );
+    expect(result?.url).toBe("http://lx.example/slow.mp3");
+  }, 10000);
+
+  it("原平台拿不到时，换个平台找歌名歌手都对得上的同一首", async () => {
+    const song = (id: string, title: string, artist: string) => ({
+      id,
+      title,
+      artist,
+      duration: 269,
+      source: "lx_custom",
+    });
+    vi.mocked(LXRunner.getMusicUrl).mockImplementation(async (_script, { id }) =>
+      id === "lx:kw:2" ? { url: "http://lx.example/kw.mp3", quality: "320k" } : null
+    );
+    vi.mocked(LXRunner.search).mockResolvedValue([
+      song("lx:kw:1", "晴天", "别人"),
+      song("lx:kw:2", "晴天", "周杰伦"),
+    ]);
+    const query = { id: "9", title: "晴天", artist: "周杰伦", duration: 269, source: "netease" };
+    expect((await resolver.resolveLxScript(query))?.url).toBe("http://lx.example/kw.mp3");
+  });
+
+  it("洛雪音源关掉后不再使用脚本", async () => {
+    h.config.sources.lx_custom.enabled = false;
+    const query = { id: "1", title: "晴天", artist: "周杰伦", source: "netease" };
+    expect(await resolver.resolveLxScript(query)).toBeNull();
+    expect(LXRunner.getMusicUrl).not.toHaveBeenCalled();
+    h.config.sources.lx_custom.enabled = true;
   });
 });

@@ -3,8 +3,8 @@
 import type { Achievement, ListeningStats, StatsPeriod } from "./types";
 import { createSpecialAchievements } from "./achievements";
 
-/** 成就 toast 的展示时长（=拆前 AchievementToastItem 的 4000ms 定时器）。 */
-export const ACHIEVEMENT_TOAST_DURATION = 4000;
+/** 0：不自己消失。顶栏里真的看见了几秒，AwardNote 才收起它。 */
+export const ACHIEVEMENT_TOAST_DURATION = 0;
 
 function generateTierAchievements(): Achievement[] {
   const achievements: Achievement[] = [];

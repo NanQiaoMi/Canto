@@ -1,195 +1,143 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { LXCustomScript } from "@/types/sourceConfig";
+import type { LxSessionInfo } from "./lx/protocol";
 import { LXRunner } from "./lxRunner";
 
-const cryptoLoads = vi.hoisted(() => ({ count: 0 }));
+const host = vi.hoisted(() => ({
+  ready: Promise.resolve() as unknown,
+  updateNotice: "",
+  callAction: vi.fn(),
+  callExport: vi.fn(),
+}));
+vi.mock("./lx/scriptHost", () => ({
+  getLxScriptHost: () => host,
+  closeLxScriptHost: vi.fn(),
+}));
 
-vi.mock("crypto-js", async (importOriginal) => {
-  cryptoLoads.count += 1;
-  return await importOriginal<typeof import("crypto-js")>();
-});
-
-const customScriptBase = {
-  name: "Concurrent Source",
-  author: "Tester",
-  version: "1.0.0",
+const script: LXCustomScript = {
+  id: "s",
+  name: "测试",
+  author: "",
+  version: "1",
   description: "",
+  scriptContent: "code",
   enabled: true,
   lastUpdated: 0,
-  supportedActions: ["search" as const],
+  supportedActions: ["songUrl"],
 };
+const song = { id: "lx:kw:1", title: "晴天", artist: "周杰伦", duration: 269, source: "lx_custom" };
 
-describe("LXRunner", () => {
-  it("loads crypto-js once for concurrent LX entries and reuses it afterwards", async () => {
-    const script = `module.exports = { search: async () => [] };`;
+const becomeReady = (info: Partial<LxSessionInfo>) => {
+  host.ready = Promise.resolve({
+    sources: { kw: { actions: ["musicUrl"], qualitys: ["128k", "320k"] } },
+    hasRequestHandler: true,
+    exportNames: [],
+    ...info,
+  });
+};
+const audio = (status = 206, type = "audio/mpeg") =>
+  new Response("ab", { status, headers: { "content-type": type } });
 
-    await Promise.all([
-      LXRunner.testScript(script),
-      LXRunner.testScript(script),
-      LXRunner.search(
-        { ...customScriptBase, scriptContent: script, id: "concurrent-search" },
-        "keyword"
-      ),
-    ]);
-    expect(cryptoLoads.count).toBe(1);
+let fetchMock: ReturnType<typeof vi.fn>;
+beforeEach(() => {
+  fetchMock = vi.fn(async () => audio());
+  vi.stubGlobal("fetch", fetchMock);
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  host.callAction.mockReset();
+  host.callExport.mockReset();
+  host.updateNotice = "";
+  becomeReady({});
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
-    await LXRunner.testScript(script);
-    expect(cryptoLoads.count).toBe(1);
+describe("LXRunner.getMusicUrl", () => {
+  it("高音质拿不到就降一档，告诉调用方实际是哪一档", async () => {
+    host.callAction.mockRejectedValueOnce(new Error("no 320k"));
+    host.callAction.mockResolvedValueOnce("https://cdn.example/a.mp3");
+    const result = await LXRunner.getMusicUrl(script, song, "flac");
+    expect(result).toEqual({ url: "https://cdn.example/a.mp3", quality: "128k" });
+    expect(host.callAction.mock.calls.map(([call]) => call.info.type)).toEqual(["320k", "128k"]);
+    expect(host.callAction.mock.calls[0][0]).toMatchObject({ source: "kw", action: "musicUrl" });
   });
 
-  it("validates valid JavaScript source scripts", async () => {
-    const script = `
-      module.exports = {
-        name: "Test Source",
-        search: async function(kw) { return []; },
-        url: async function(id) { return "https://example.com/audio.mp3"; }
-      };
-    `;
-
-    const result = await LXRunner.testScript(script);
-    expect(result.success).toBe(true);
-    expect(result.details?.hasSearch).toBe(true);
+  it("给的链接打不开或不是音频，就当没拿到", async () => {
+    host.callAction.mockResolvedValue("https://cdn.example/a.mp3");
+    fetchMock.mockImplementation(async () => audio(403));
+    expect(await LXRunner.getMusicUrl(script, song, "128k")).toBeNull();
+    fetchMock.mockImplementation(async () => audio(200, "text/html"));
+    expect(await LXRunner.getMusicUrl(script, song, "128k")).toBeNull();
   });
 
-  it("keeps LX crypto helpers byte-compatible with the previous crypto-js output", async () => {
-    const script = `
-      lx.send(lx.EVENT_NAMES.inited, {
-        md5: lx.utils.crypto.md5("hello"),
-        sha256: lx.utils.crypto.sha256("hello"),
-        base64: lx.utils.crypto.base64.encode("hello"),
-        base64Decoded: lx.utils.crypto.base64.decode("aGVsbG8="),
-        hexToUtf8: lx.utils.buffer.bufToString(lx.utils.buffer.from("68656c6c6f", "hex"), "utf8"),
-        aes: lx.utils.crypto.aesEncrypt("hello", "cbc", "1234567890123456", "6543210987654321")
-      });
-    `;
+  it("脚本不支持这个平台、或脚本关着时不去打扰它", async () => {
+    const other = { ...song, id: "lx:mg:1" };
+    expect(await LXRunner.getMusicUrl(script, other)).toBeNull();
+    expect(await LXRunner.getMusicUrl({ ...script, enabled: false }, song)).toBeNull();
+    expect(host.callAction).not.toHaveBeenCalled();
+  });
+});
 
-    const result = await LXRunner.testScript(script);
-
-    expect(result.success).toBe(true);
-    expect(result.details?.initedInfo).toEqual({
-      md5: "5d41402abc4b2a76b9719d911017c592",
-      sha256: "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
-      base64: "aGVsbG8=",
-      base64Decoded: "hello",
-      hexToUtf8: "hello",
-      aes: "WcQYnUww0VTFgh1HE4gepg==",
-    });
+describe("LXRunner.checkScript", () => {
+  it("真的要一次链接，才说能用", async () => {
+    host.callAction.mockResolvedValue("https://cdn.example/a.mp3");
+    const result = await LXRunner.checkScript("s", "code");
+    expect(result).toMatchObject({ success: true, message: "连上了，酷我能用" });
   });
 
-  it("reports syntax errors on broken scripts", async () => {
-    const brokenScript = `
-      module.exports = {
-        broken: function( {
-      };
-    `;
-
-    const result = await LXRunner.testScript(brokenScript);
+  it("服务器给不出链接时说清原因，并带上作者的提醒", async () => {
+    host.callAction.mockRejectedValue(new Error("卡密无效"));
+    host.updateNotice = "请更新到 v9";
+    const result = await LXRunner.checkScript("s", "code");
     expect(result.success).toBe(false);
+    expect(result.message).toContain("请更新到 v9");
+    expect(result.platforms[0].message).toBe("卡密无效");
+  });
+
+  it("运行出错时报告异常", async () => {
+    host.ready = Promise.reject(new Error("Unexpected token"));
+    const result = await LXRunner.checkScript("s", "code");
     expect(result.message).toContain("异常");
   });
+});
 
-  it("executes search and normalizes song objects", async () => {
-    const customScript = {
-      id: "test-script-1",
-      name: "Custom Test Script",
-      author: "Tester",
-      version: "1.0.0",
-      description: "Test description",
-      scriptContent: `
-        module.exports = {
-          search: async function(keyword) {
-            return [{
-              id: "test-123",
-              title: keyword + " Live",
-              artist: "Artist A",
-              album: "Album A",
-              duration: 300,
-              format: "flac"
-            }];
-          }
-        };
-      `,
-      enabled: true,
-      lastUpdated: Date.now(),
-      supportedActions: ["search" as const],
-    };
+describe("LXRunner.search", () => {
+  const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
 
-    const songs = await LXRunner.search(customScript, "七里香");
-    expect(songs.length).toBe(1);
-    expect(songs[0].id).toBe("test-123");
-    expect(songs[0].title).toBe("七里香 Live");
-    expect(songs[0].source).toBe("lx_custom");
-  });
-
-  it("preserves a successful empty custom script search without trying fallback APIs", async () => {
-    const script = {
-      id: "empty-success-script",
-      name: "Empty Search Source",
-      author: "Tester",
-      version: "1.0.0",
-      description: "",
-      scriptContent: `module.exports = { search: async () => [] };`,
-      enabled: true,
-      lastUpdated: Date.now(),
-      supportedActions: ["search" as const],
-    };
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-
-    const songs = await LXRunner.search(script, "no matches");
-
-    expect(songs).toEqual([]);
+  it("优先用脚本自带的搜索，空结果也算数", async () => {
+    becomeReady({ exportNames: ["search"] });
+    host.callExport.mockResolvedValueOnce([{ id: "1", title: "七里香", artist: "周杰伦" }]);
+    const [found] = await LXRunner.search(script, "七里香");
+    expect(found).toMatchObject({ id: "1", title: "七里香", source: "lx_custom" });
+    host.callExport.mockResolvedValueOnce([]);
+    expect(await LXRunner.search(script, "没有")).toEqual([]);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("throws when every fallback search API request fails", async () => {
-    const script = {
-      id: "fallback-failure-script",
-      name: "Fallback Failure Source",
-      author: "Tester",
-      version: "1.0.0",
-      description: "",
-      scriptContent: `module.exports = {};`,
-      enabled: true,
-      lastUpdated: Date.now(),
-      supportedActions: ["search" as const],
-    };
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      if (String(input).includes("/api/search?")) throw new Error("network unavailable");
-      return { ok: false, status: 503, json: async () => ({}) } as Response;
-    });
-    vi.stubGlobal("fetch", fetchMock);
-
-    await expect(LXRunner.search(script, "unavailable query")).rejects.toThrow(
-      /all fallback search providers failed/i
-    );
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+  it("只搜脚本支持的平台，同名同歌手只留一首", async () => {
+    const twin = { ...song, id: "lx:kg:2" };
+    fetchMock.mockResolvedValue(json({ results: { kw: [song], kg: [twin] } }));
+    expect(await LXRunner.search(script, "晴天")).toEqual([song]);
+    expect(String(fetchMock.mock.calls[0][0])).toContain("platforms=kw");
   });
 
-  it("keeps an empty fallback result when one API responds successfully and another fails", async () => {
-    const script = {
-      id: "partial-fallback-script",
-      name: "Partial Fallback Source",
-      author: "Tester",
-      version: "1.0.0",
-      description: "",
-      scriptContent: `module.exports = {};`,
-      enabled: true,
-      lastUpdated: Date.now(),
-      supportedActions: ["search" as const],
-    };
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      if (String(input).includes("/api/search?")) throw new Error("one provider unavailable");
-      return { ok: true, status: 200, json: async () => ({ songs: [] }) } as Response;
-    });
-    vi.stubGlobal("fetch", fetchMock);
-
-    const songs = await LXRunner.search(script, "partial fallback query");
-
-    expect(songs).toEqual([]);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+  it("脚本迟迟没准备好，就先搜全部平台", async () => {
+    vi.useFakeTimers();
+    try {
+      host.ready = new Promise(() => {});
+      fetchMock.mockResolvedValue(Response.json({ results: { kw: [song] } }));
+      const found = LXRunner.search(script, "晴天");
+      await vi.advanceTimersByTimeAsync(2_500);
+      expect(await found).toEqual([song]);
+      expect(String(fetchMock.mock.calls[0][0])).not.toContain("platforms=");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
+  it("搜索整体失败时抛出，不假装没有结果", async () => {
+    fetchMock.mockResolvedValue(json({}, 502));
+    await expect(LXRunner.search(script, "晴天")).rejects.toThrow("502");
   });
 });

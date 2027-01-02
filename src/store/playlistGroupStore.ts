@@ -29,8 +29,7 @@ interface PlaylistGroupState {
   getDefaultGroups: () => PlaylistGroup[];
 }
 
-const DEFAULT_COVER =
-  "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=600&h=600&fit=crop";
+const DEFAULT_COVER = "/default-cover.svg";
 
 const generateId = () => Math.random().toString(36).substring(2, 15);
 
@@ -51,7 +50,7 @@ function createDefaultGroups(): PlaylistGroup[] {
       id: "favorites",
       type: "favorites",
       name: "Favorites",
-      cover: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=600&h=600&fit=crop",
+      cover: DEFAULT_COVER,
       songs: [],
       createdAt: now,
       updatedAt: now,
@@ -60,7 +59,7 @@ function createDefaultGroups(): PlaylistGroup[] {
       id: "daily",
       type: "daily",
       name: "Daily Recommendations",
-      cover: "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?w=600&h=600&fit=crop",
+      cover: DEFAULT_COVER,
       songs: [],
       createdAt: now,
       updatedAt: now,

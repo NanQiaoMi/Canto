@@ -50,10 +50,11 @@ function expectRestrained() {
 }
 
 describe("Surface", () => {
-  it("只有浮层带 backdrop-blur", () => {
+  it("都不带模糊，只有浮层有投影", () => {
     expect(surfaceClassName("base")).not.toContain("backdrop-blur");
     expect(surfaceClassName("content")).not.toContain("backdrop-blur");
-    expect(surfaceClassName("float")).toContain("backdrop-blur-float");
+    expect(surfaceClassName("float")).not.toContain("backdrop-blur");
+    expect(surfaceClassName("float")).toContain("shadow-float");
   });
 
   it("默认是内容层，并透传 className 与属性", () => {

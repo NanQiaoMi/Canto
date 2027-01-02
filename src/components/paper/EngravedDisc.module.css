@@ -1,0 +1,72 @@
+.disc {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 50%;
+  background: rgb(var(--disc, var(--c-field)));
+}
+/* 没印到的地方是纸色，不分昼夜 */
+.unprinted {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #f5f1e8;
+  transition: transform 0.3s linear;
+}
+/* 新唱片刻出来之前盖在上面的空白（动法见 lib/disc/drawIn.ts），平时缩成一点 */
+.blank {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: #f5f1e8;
+  transform: scale(0);
+}
+.blank[data-full] {
+  fill: rgb(var(--disc, var(--c-field)));
+}
+.disc canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* 手拨着的时候一步不落，不用过渡 */
+.unprinted[data-held] {
+  transition: none;
+}
+/* 大唱片的边缘能抓着转（hooks/useDiscScrub.ts） */
+.disc[data-stage] {
+  touch-action: none;
+}
+/* 描边画在唱片外面，不用重画唱片，第一次碰到也不顿 */
+.disc[data-edge] {
+  cursor: grab;
+  outline: 4px solid rgb(var(--c-ink));
+}
+.disc[data-edge="held"] {
+  cursor: grabbing;
+}
+.time {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  padding: 4px 12px;
+  background: #191715;
+  color: #f5f1e8;
+  font-size: clamp(18px, 2.4vw, 34px);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+/* 全屏歌词只露出左半张，时间写在露出来的这边 */
+.disc[data-full] .time {
+  left: 27%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .unprinted {
+    transition: none;
+  }
+}

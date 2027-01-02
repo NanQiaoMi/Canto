@@ -229,11 +229,13 @@ export function useNetworkAudioCache() {
     [refreshStats]
   );
 
-  const clearAllCache = useCallback(async () => {
+  /** 返回还剩几首没清掉 */
+  const clearAllCache = useCallback(async (): Promise<number> => {
     await clearAllNetworkCache();
     cachedStatusMap.clear();
     cachingTasks.clear();
     await refreshStats();
+    return (await getCacheStats()).count;
   }, [refreshStats]);
 
   return {

@@ -1,0 +1,242 @@
+/* 字直接印在画面上，每一块后面垫一条实心的黑，像字幕：画面再亮也读得清 */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+  transition: opacity var(--move) ease-out;
+}
+.layer button,
+.layer input,
+.film {
+  pointer-events: auto;
+}
+.layer[data-asleep] {
+  opacity: 0;
+}
+/* 收起来以后点一下只是叫回来，不会误点到看不见的按钮 */
+.layer[data-asleep] :is(button, input, .film) {
+  pointer-events: none;
+}
+
+.words {
+  display: flex;
+  align-self: flex-end;
+  margin: 24px 2.6vw 0 0;
+  background: rgb(var(--c-paper));
+}
+.word {
+  composes: word-line from global;
+  --line-at: 8px;
+  --line-height: 3px;
+  min-height: 44px;
+  margin: 0 14px;
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.word[data-recording] {
+  color: rgb(var(--c-danger));
+  font-variant-numeric: tabular-nums;
+}
+
+.line {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 0 2.6vw 22px;
+}
+.song {
+  min-width: 0;
+}
+.title {
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0.02em 0.14em 0.06em;
+  font-size: clamp(34px, 5.4vw, 84px);
+  font-weight: 900;
+  line-height: 1.16;
+  letter-spacing: -0.03em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: rgb(var(--c-paper));
+}
+.subs {
+  display: flex;
+  flex-wrap: wrap;
+}
+.sub {
+  max-width: 100%;
+  overflow: hidden;
+  width: fit-content;
+  padding: 5px 0 5px 12px;
+  color: rgb(var(--c-ink));
+  font-size: 17px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: rgb(var(--c-paper));
+}
+.sub:last-child {
+  padding-right: 12px;
+}
+.spec:empty {
+  display: none;
+}
+.spec,
+.time {
+  color: rgb(var(--c-soft));
+}
+.transport {
+  flex: none;
+  padding: 8px 14px;
+  background: rgb(var(--c-paper));
+}
+.transport button:not([style]) {
+  width: 44px;
+  height: 44px;
+}
+
+/* 胶片：上沿就是进度线，两排齿孔夹着 14 格 */
+.progress {
+  --bar: 8px;
+  --bar-rest: rgb(74 74 78);
+  background: rgb(var(--c-paper));
+}
+.film {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  padding: 26px 2.6vw 22px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  background: rgb(var(--c-paper));
+}
+.film::before,
+.film::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  /* 14 格加两边留白的长度；齿孔要跟着胶片一起卷 */
+  width: max(100%, calc(var(--frame) * 14 + 130px + 5.2vw));
+  height: 8px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='23' height='8'%3E%3Crect x='6' width='11' height='8' rx='2' fill='%2348484c'/%3E%3C/svg%3E")
+    repeat-x;
+  pointer-events: none;
+}
+.film::before {
+  top: 9px;
+}
+.film::after {
+  bottom: 7px;
+}
+.film,
+.frame {
+  --frame: 128px;
+}
+.frame {
+  flex: none;
+  width: var(--frame);
+  color: rgb(var(--c-soft));
+  font-size: 15px;
+  line-height: 1.3;
+  text-align: left;
+}
+.frame img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 5;
+  object-fit: cover;
+  margin-bottom: 5px;
+  outline: 0 solid rgb(var(--c-spot));
+  transition: outline-width var(--touch) ease-out;
+}
+.frame:hover {
+  color: rgb(var(--c-ink));
+}
+.frame:hover img {
+  outline-width: 2px;
+}
+.frame[aria-checked="true"] {
+  color: rgb(var(--c-ink));
+  font-weight: 700;
+}
+.frame[aria-checked="true"] img {
+  outline-width: 4px;
+}
+.frame:focus-visible {
+  outline: none;
+}
+.frame:focus-visible img {
+  outline: 4px solid rgb(var(--c-ink));
+}
+
+/* 横过来的手机：高度不够，胶片只留图 */
+@media (max-height: 520px) {
+  .words {
+    margin-top: 8px;
+  }
+  .title {
+    font-size: 30px;
+  }
+  .line {
+    padding-bottom: 10px;
+  }
+  .film,
+  .frame {
+    --frame: 84px;
+  }
+  .frame span {
+    display: none;
+  }
+}
+@media (max-width: 759px) {
+  .words {
+    margin: 12px 12px 0 0;
+  }
+  .word {
+    margin: 0 9px;
+    font-size: 16px;
+  }
+  .line {
+    gap: 12px;
+    padding: 0 12px 12px;
+  }
+  .title {
+    font-size: 30px;
+  }
+  .sub {
+    padding-left: 5px;
+    font-size: 15px;
+  }
+  .spec {
+    display: none;
+  }
+  .transport {
+    padding: 4px;
+  }
+  .transport > div {
+    gap: 0;
+  }
+  .film {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+  /* 一屏至少看到三格 */
+  .film,
+  .frame {
+    --frame: clamp(88px, 28vw, 108px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .layer,
+  .frame img {
+    transition: none;
+  }
+}

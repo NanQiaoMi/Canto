@@ -1,0 +1,82 @@
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 20px;
+}
+.state {
+  color: rgb(var(--c-soft));
+}
+
+/* 一版小样，铺到纸边；它就是这张纸的那块色块 */
+.prints {
+  --row-line: rgb(var(--c-on-field));
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 14px 10px;
+  margin: 18px -40px 0;
+  padding: 22px 40px;
+  color: rgb(var(--c-on-field));
+  background: rgb(var(--c-field));
+}
+.prints :focus-visible {
+  outline-color: rgb(var(--c-on-field));
+}
+.prints li {
+  min-width: 0;
+}
+.prints button {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+.prints img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: grayscale(1);
+  opacity: 0.6;
+  transition:
+    filter 0.4s,
+    opacity 0.4s;
+}
+.prints img[data-inked] {
+  filter: none;
+  opacity: 1;
+}
+.prints span {
+  display: block;
+  margin-top: 5px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.prints button:hover span {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.count {
+  align-self: start;
+}
+.count b {
+  display: block;
+  font-size: 54px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+@media (max-width: 759px) {
+  .prints {
+    grid-template-columns: repeat(3, 1fr);
+    margin-inline: -20px;
+    padding-inline: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prints img {
+    transition: none;
+  }
+}

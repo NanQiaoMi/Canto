@@ -2,7 +2,9 @@
 // 全屏面板互斥。跨 store 的兼容转发与持久化格式在 uiStore.facade.test.ts。
 import { beforeEach, describe, expect, it } from "vitest";
 import { LEGACY_PANEL_ALIASES, resolvePanelName } from "@/lib/panels/panelAliases";
+import { markPanelBusy } from "@/lib/panels/panelExclusivity";
 import { createDefaultPanels, FULLSCREEN_PANELS, PANEL_NAMES, usePanelStore } from "./panelStore";
+import { useToastStore } from "./toastStore";
 
 const initialPanelState = usePanelStore.getInitialState();
 
@@ -34,26 +36,51 @@ describe("panelStore (S6-6b)", () => {
     const store = usePanelStore.getState();
     store.openPanel("queue");
     store.openPanel("search");
-    store.openPanel("playerSkins");
+    store.openPanel("eq");
 
     usePanelStore.getState().closeAllPanels();
 
     expect(Object.values(usePanelStore.getState().panels).every((isOpen) => !isOpen)).toBe(true);
   });
 
-  it("keeps fullscreen panels mutually exclusive while preserving non-fullscreen panels", () => {
+  const openNames = () => PANEL_NAMES.filter((name) => usePanelStore.getState().panels[name]);
+
+  it("keeps a single panel open, whichever pair is opened", () => {
+    const store = usePanelStore.getState();
+    store.openPanel("backupRestore");
+    store.openPanel("eq");
+    expect(openNames()).toEqual(["eq"]);
+
+    store.openPanel("share");
+    expect(openNames()).toEqual(["share"]);
+  });
+
+  it("lets search float over a panel but closes it when another panel opens", () => {
     const store = usePanelStore.getState();
     store.openPanel("queue");
-    store.openPanel("emotionMatrix");
+    store.openPanel("search");
+    expect(openNames()).toEqual(["queue", "search"]);
 
-    expect(usePanelStore.getState().panels.queue).toBe(true);
-    expect(usePanelStore.getState().panels.emotionMatrix).toBe(true);
+    store.openPanel("eq");
+    expect(openNames()).toEqual(["eq"]);
+  });
 
-    usePanelStore.getState().openPanel("share");
+  it("does not replace a panel whose task is still running", () => {
+    const store = usePanelStore.getState();
+    store.openPanel("formatConverter");
+    const release = markPanelBusy("formatConverter");
 
-    expect(usePanelStore.getState().panels.queue).toBe(true);
-    expect(usePanelStore.getState().panels.emotionMatrix).toBe(false);
-    expect(usePanelStore.getState().panels.share).toBe(true);
+    store.openPanel("eq");
+    expect(openNames()).toEqual(["formatConverter"]);
+    expect(useToastStore.getState().toasts.at(-1)?.type).toBe("warning");
+
+    store.openPanel("search");
+    expect(openNames()).toEqual(["search", "formatConverter"]);
+    store.closePanel("search");
+
+    release();
+    store.openPanel("eq");
+    expect(openNames()).toEqual(["eq"]);
   });
 
   it("keeps opening an already-open fullscreen panel idempotent", () => {
@@ -67,7 +94,7 @@ describe("panelStore (S6-6b)", () => {
   it("registers every panel exactly once with a closed default", () => {
     const defaults = createDefaultPanels();
 
-    expect(PANEL_NAMES).toHaveLength(37);
+    expect(PANEL_NAMES).toHaveLength(34);
     expect(new Set(PANEL_NAMES).size).toBe(PANEL_NAMES.length);
     expect(Object.keys(defaults).sort()).toEqual([...PANEL_NAMES].sort());
     expect(Object.values(defaults).every((isOpen) => !isOpen)).toBe(true);
@@ -81,6 +108,7 @@ describe("panelStore (S6-6b)", () => {
     expect(resolvePanelName("smartRandom")).toBe("smartMixSession");
     expect(resolvePanelName("libraryManager")).toBe("dataManager");
     expect(resolvePanelName("cloudMusic")).toBe("dataManager");
+    expect(resolvePanelName("lyricsCoverEditor")).toBe("dataManager");
     expect(resolvePanelName("queue")).toBe("queue");
     for (const [legacy, target] of Object.entries(LEGACY_PANEL_ALIASES)) {
       expect(PANEL_NAMES).not.toContain(legacy);
@@ -109,6 +137,11 @@ describe("panelStore (S6-6b)", () => {
     expect(usePanelStore.getState().panels.dataManager).toBe(true);
     store.closePanel("cloudMusic");
     expect(usePanelStore.getState().panels.dataManager).toBe(false);
+  });
+
+  it("收掉的「播放器配色」转到设置", () => {
+    usePanelStore.getState().openPanel("playerSkins");
+    expect(openNames()).toEqual(["settings"]);
   });
 
   it("keeps the shelf3D aliases equivalent to the panel actions", () => {

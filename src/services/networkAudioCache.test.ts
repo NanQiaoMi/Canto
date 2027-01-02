@@ -11,7 +11,6 @@ import {
   deleteCachedAudio,
   clearAllNetworkCache,
   updateLastPlayed,
-  pruneCacheToLimit,
   CachedNetworkAudio,
 } from "./networkAudioCache";
 
@@ -369,25 +368,31 @@ describe("NetworkAudioCache Service", () => {
   it("超过条数上限时按 lastPlayedAt 淘汰最旧的，并同时清掉两个 store", async () => {
     const buf = new Uint8Array(8).buffer;
     const base = 1_000_000;
-    // MAX_CACHE_COUNT = 200，存 201 条后应当淘汰 1 条最旧的
-    for (let i = 0; i < 201; i++) {
-      await saveCachedAudio({
-        cacheKey: `netease:prune-${i}`,
-        songId: `prune-${i}`,
-        source: "netease",
-        title: `Song ${i}`,
-        artist: "Tester",
-        duration: 100,
-        fileData: buf,
-        fileType: "audio/mpeg",
-        originalUrl: "",
-        cachedAt: base + i,
-        lastPlayedAt: base + i,
-        fileSize: 8,
-      });
+    const makeRecord = (i: number): CachedNetworkAudio => ({
+      cacheKey: `netease:prune-${i}`,
+      songId: `prune-${i}`,
+      source: "netease",
+      title: `Song ${i}`,
+      artist: "Tester",
+      duration: 100,
+      fileData: buf,
+      fileType: "audio/mpeg",
+      originalUrl: "",
+      cachedAt: base + i,
+      lastPlayedAt: base + i,
+      fileSize: 8,
+    });
+
+    // MAX_CACHE_COUNT = 200：前 200 条直接写入 mock（逐条保存要等上千次定时器，机器繁忙时会超时），
+    // 倒序写入让最旧的排在最后，避免“按插入顺序淘汰”也能通过。
+    for (let i = 199; i >= 0; i--) {
+      const { fileData, ...meta } = makeRecord(i);
+      idbStores!.audio.set(meta.cacheKey, { ...meta, fileData });
+      idbStores!.meta.set(meta.cacheKey, meta);
     }
 
-    await pruneCacheToLimit();
+    // 存第 201 条时应当淘汰 1 条最旧的
+    await saveCachedAudio(makeRecord(200));
 
     const stats = await getCacheStats();
     expect(stats.count).toBe(200);

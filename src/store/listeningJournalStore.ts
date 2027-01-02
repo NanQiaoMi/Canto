@@ -7,6 +7,9 @@ import {
   type JournalPlayEvent,
 } from "@/lib/journal/listeningJournal";
 
+/** 放了哪些歌留多久，和每天听了多久的统计一样长 */
+const KEEP_DAYS = 90;
+
 interface ListeningJournalState {
   days: Record<string, JournalDay>;
   eventsByDate: Record<string, JournalPlayEvent[]>;
@@ -20,6 +23,12 @@ interface ListeningJournalState {
   clear: () => void;
 }
 
+/** 清掉太早的日志 */
+function recentOnly<T>(byDate: Record<string, T>): Record<string, T> {
+  const cutoff = getIsoDate(-KEEP_DAYS);
+  return Object.fromEntries(Object.entries(byDate).filter(([date]) => date >= cutoff));
+}
+
 function emptyDay(date: string): JournalDay {
   return {
     date,
@@ -30,7 +39,7 @@ function emptyDay(date: string): JournalDay {
 }
 
 function getWeekDates(anchorDate: string): string[] {
-  const anchor = new Date(`${anchorDate}T00:00:00.000Z`);
+  const anchor = new Date(`${anchorDate}T12:00:00`);
   return Array.from({ length: 7 }, (_, index) => getIsoDate(index - 6, anchor));
 }
 
@@ -50,12 +59,18 @@ const safeStateStorage: StateStorage = {
     } catch (e) {
       const quotaErr = e as { name?: string; code?: number };
       if (quotaErr?.name === "QuotaExceededError" || quotaErr?.code === 22) {
+        const saved = localStorage.getItem(name);
         try {
-          // 配额超限时自动清理旧版缓存
-          localStorage.removeItem("journal-store-v1");
+          // 有的浏览器要先腾出旧的一份才写得下
+          localStorage.removeItem(name);
           localStorage.setItem(name, value);
         } catch {
-          // 降级内存运行
+          // 还是写不下：把旧的放回去，不能连以前的日志一起丢了
+          try {
+            if (saved !== null) localStorage.setItem(name, saved);
+          } catch {
+            // 降级内存运行
+          }
         }
       }
     }
@@ -86,26 +101,9 @@ export const useListeningJournalStore = create<ListeningJournalState>()(
           const current = state.days[date] || emptyDay(date);
           const day = rollupDay(date, events, current.note);
 
-          // 保留最近 14 天数据，自动清理历史旧日志
-          const cutoff = getIsoDate(-14);
-          const newDays: Record<string, JournalDay> = { [date]: day };
-          const newEvents: Record<string, JournalPlayEvent[]> = { [date]: events };
-
-          Object.entries(state.days).forEach(([d, v]) => {
-            if (d.localeCompare(cutoff) >= 0 && d !== date) {
-              newDays[d] = v;
-            }
-          });
-
-          Object.entries(state.eventsByDate).forEach(([d, v]) => {
-            if (d.localeCompare(cutoff) >= 0 && d !== date) {
-              newEvents[d] = v.slice(-25);
-            }
-          });
-
           return {
-            days: newDays,
-            eventsByDate: newEvents,
+            days: recentOnly({ ...state.days, [date]: day }),
+            eventsByDate: recentOnly({ ...state.eventsByDate, [date]: events }),
           };
         }),
 
@@ -139,17 +137,10 @@ export const useListeningJournalStore = create<ListeningJournalState>()(
       },
 
       trimToLast90Days: () =>
-        set((state) => {
-          const cutoff = getIsoDate(-90);
-          return {
-            days: Object.fromEntries(
-              Object.entries(state.days).filter(([date]) => date.localeCompare(cutoff) >= 0)
-            ),
-            eventsByDate: Object.fromEntries(
-              Object.entries(state.eventsByDate).filter(([date]) => date.localeCompare(cutoff) >= 0)
-            ),
-          };
-        }),
+        set((state) => ({
+          days: recentOnly(state.days),
+          eventsByDate: recentOnly(state.eventsByDate),
+        })),
 
       clear: () => set({ days: {}, eventsByDate: {}, selectedDate: getIsoDate() }),
     }),

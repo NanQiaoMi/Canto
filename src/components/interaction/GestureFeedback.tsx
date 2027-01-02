@@ -65,12 +65,14 @@ const ICONS: Record<GestureIconName, LucideIcon> = {
   none: Ban,
 };
 
-const TONE_COLORS: Record<GestureFeedbackTone, string> = {
-  info: "#2997ff",
-  success: "#30d158",
-  warning: "#ffd60a",
-  error: "#ff453a",
+const TONE_CLASSES: Record<GestureFeedbackTone, string> = {
+  info: "text-ink",
+  success: "text-success",
+  warning: "text-warning",
+  error: "text-danger",
 };
+/** 盖在页面最上面的一小张纸 */
+const SLIP = "paper bg-sheet text-ink shadow-raise";
 
 const VOLUME_ACTIONS: readonly string[] = ["volume_up", "volume_down"];
 const PLAY_ACTIONS: readonly string[] = ["toggle_play", "toggle_mute"];
@@ -185,17 +187,14 @@ export const GestureFeedback: React.FC = () => {
             exit={toastMotion.exit}
             transition={toastTransition}
           >
-            <div className="flex items-center gap-3 rounded-full border border-white/[0.12] bg-[#1c1c1e]/70 px-5 py-2.5 shadow-[0_12px_36px_rgba(0,0,0,0.45)] backdrop-blur-2xl">
-              <ToastIcon
-                className="h-4 w-4 shrink-0"
-                style={{ color: TONE_COLORS[lastEvent.tone] }}
-              />
+            <div
+              className={`${SLIP} flex items-center gap-3 border-l-[6px] border-field px-5 py-3`}
+            >
+              <ToastIcon className={`h-5 w-5 shrink-0 ${TONE_CLASSES[lastEvent.tone]}`} />
               <div className="min-w-0">
-                <div className="truncate text-[13px] font-semibold tracking-tight text-white">
-                  {lastEvent.label}
-                </div>
+                <div className="truncate text-subhead font-bold">{lastEvent.label}</div>
                 {lastEvent.detail && (
-                  <div className="truncate text-[11px] text-[#86868b]">{lastEvent.detail}</div>
+                  <div className="truncate text-body text-soft">{lastEvent.detail}</div>
                 )}
               </div>
             </div>
@@ -215,22 +214,20 @@ export const GestureFeedback: React.FC = () => {
             exit={volumeMotion.exit}
             transition={toastTransition}
           >
-            <div className="flex flex-col items-center gap-2 rounded-2xl border border-white/[0.12] bg-[#1c1c1e]/70 px-3 py-4 shadow-[0_12px_36px_rgba(0,0,0,0.45)] backdrop-blur-2xl">
+            <div className={`${SLIP} flex flex-col items-center gap-2 px-4 py-4`}>
               {volumePercent === 0 ? (
-                <VolumeX className="h-5 w-5 text-white/80" />
+                <VolumeX className="h-5 w-5" />
               ) : (
-                <Volume2 className="h-5 w-5 text-white/80" />
+                <Volume2 className="h-5 w-5" />
               )}
-              <div className="relative h-24 w-1.5 overflow-hidden rounded-full bg-white/15">
+              <div className="relative h-24 w-3 bg-ink/15">
                 <div
-                  className="absolute bottom-0 left-0 right-0 rounded-full bg-gradient-to-t from-[#0071e3] to-[#2997ff]"
+                  className="absolute bottom-0 left-0 right-0 bg-spot"
                   style={{ height: volumePercent + "%" }}
                 />
               </div>
-              <span className="font-mono text-[11px] font-semibold text-white">
-                {volumePercent}%
-              </span>
-              <span className="text-[10px] text-[#86868b]">音量</span>
+              <span className="text-subhead font-bold tabular-nums">{volumePercent}%</span>
+              <span className="text-body text-soft">音量</span>
             </div>
           </motion.div>
         )}
@@ -248,18 +245,16 @@ export const GestureFeedback: React.FC = () => {
             exit={badgeMotion.exit}
             transition={toastTransition}
           >
-            <div className="flex flex-col items-center gap-2 rounded-3xl border border-white/[0.12] bg-[#1c1c1e]/70 px-7 py-5 shadow-[0_16px_48px_rgba(0,0,0,0.5)] backdrop-blur-2xl">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10">
+            <div className={`${SLIP} flex flex-col items-center gap-2 px-8 py-6`}>
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-ink text-sheet">
                 {isPlaying ? (
-                  <Pause className="h-6 w-6 text-white" />
+                  <Pause className="h-6 w-6 fill-current" />
                 ) : (
-                  <Play className="h-6 w-6 text-white" />
+                  <Play className="h-6 w-6 fill-current" />
                 )}
               </div>
-              <span className="text-[14px] font-semibold text-white">
-                {isPlaying ? "播放中" : "已暂停"}
-              </span>
-              <span className="max-w-[180px] truncate text-[11px] text-[#86868b]">
+              <span className="text-title font-bold">{isPlaying ? "播放中" : "已暂停"}</span>
+              <span className="max-w-[220px] truncate text-body text-soft">
                 {currentSong?.title ?? "未在播放"}
               </span>
             </div>
@@ -277,37 +272,36 @@ export const GestureFeedback: React.FC = () => {
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.94 }}
             transition={{ duration: 0.15 }}
-            className="flex flex-col items-center"
+            className={`${SLIP} flex flex-col items-center px-5 py-4`}
           >
-            <div className="relative h-[88px] w-[88px]">
+            <div className="relative h-[88px] w-[88px] text-spot">
               <svg className="h-[88px] w-[88px] -rotate-90" viewBox="0 0 88 88" aria-hidden="true">
                 <circle
                   cx={44}
                   cy={44}
                   r={DWELL_RADIUS}
                   fill="none"
-                  stroke="rgba(255,255,255,0.18)"
-                  strokeWidth={4}
+                  stroke="currentColor"
+                  strokeOpacity={0.2}
+                  strokeWidth={8}
                 />
                 <circle
                   cx={44}
                   cy={44}
                   r={DWELL_RADIUS}
                   fill="none"
-                  stroke="#0071e3"
-                  strokeWidth={4}
-                  strokeLinecap="round"
+                  stroke="currentColor"
+                  strokeWidth={8}
                   strokeDasharray={DWELL_CIRCUMFERENCE}
                   strokeDashoffset={DWELL_CIRCUMFERENCE * (1 - dwellClamped)}
                   style={{ transition: "stroke-dashoffset 120ms linear" }}
                 />
               </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-0.5">
-                <Hand className="h-4 w-4 text-white/85" />
-                <span className="font-mono text-[11px] text-white/80">{dwellPercent}%</span>
+              <div className="absolute inset-0 flex items-center justify-center text-ink">
+                <span className="text-subhead font-bold tabular-nums">{dwellPercent}%</span>
               </div>
             </div>
-            <span className="mt-1 text-[10px] text-[#86868b]">{dwellLabel}</span>
+            <span className="mt-1 text-body">{dwellLabel}</span>
           </motion.div>
         </div>
       )}

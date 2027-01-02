@@ -1,0 +1,64 @@
+.grid {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid rgb(var(--c-ink) / 0.16);
+  border-left: 1px solid rgb(var(--c-ink) / 0.16);
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  padding: 18px 16px 16px;
+  text-align: left;
+  border-right: 1px solid rgb(var(--c-ink) / 0.16);
+  border-bottom: 1px solid rgb(var(--c-ink) / 0.16);
+}
+.tile svg {
+  width: 100%;
+  height: auto;
+  margin-bottom: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.tile b {
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+.tile span {
+  margin-top: 4px;
+  color: rgb(var(--c-soft));
+  font-size: 15px;
+}
+.tile:hover svg {
+  stroke: rgb(var(--c-spot));
+}
+.tile[aria-pressed="true"] {
+  color: rgb(var(--c-on-field));
+  background: rgb(var(--c-field));
+}
+.tile[aria-pressed="true"] span {
+  color: inherit;
+}
+.tile[aria-pressed="true"] svg {
+  stroke: currentColor;
+}
+.tile:focus-visible {
+  position: relative;
+  outline-offset: -4px;
+}
+.tile[aria-pressed="true"]:focus-visible {
+  outline-color: rgb(var(--c-on-field));
+}
+@media (max-width: 759px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tile {
+    padding: 14px 12px 12px;
+  }
+  .tile b {
+    font-size: 19px;
+  }
+}

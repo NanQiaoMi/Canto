@@ -1,14 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-  <defs>
-    <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#667eea;stop-opacity:1" />
-      <stop offset="100%" style="stop-color:#764ba2;stop-opacity:1" />
-    </linearGradient>
-  </defs>
-  <rect width="200" height="200" fill="url(#grad1)"/>
-  <circle cx="100" cy="80" r="30" fill="rgba(255,255,255,0.3)"/>
-  <ellipse cx="100" cy="160" rx="50" ry="30" fill="rgba(255,255,255,0.2)"/>
-  <path d="M100 50 L100 30 M70 60 L55 45 M130 60 L145 45" stroke="rgba(255,255,255,0.4)" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="100" cy="110" r="8" fill="rgba(255,255,255,0.5)"/>
-  <rect x="85" y="110" width="30" height="25" rx="5" fill="rgba(255,255,255,0.3)"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">
+  <rect width="600" height="600" fill="#e9e2d4"/>
+  <g fill="none" stroke="#191715">
+    <circle cx="300" cy="300" r="252" stroke-width="9"/>
+    <path d="M64 300A232 232 0 0 1 528 300A224 224 0 0 1 80 300A216 216 0 0 1 512 300A208 208 0 0 1 96 300A200 200 0 0 1 496 300A192 192 0 0 1 112 300A184 184 0 0 1 480 300A176 176 0 0 1 128 300A168 168 0 0 1 464 300A160 160 0 0 1 144 300A152 152 0 0 1 448 300A144 144 0 0 1 160 300A136 136 0 0 1 432 300A128 128 0 0 1 176 300A120 120 0 0 1 416 300A112 112 0 0 1 192 300" stroke-width="4"/>
+  </g>
+  <path fill="#191715" fill-rule="evenodd" d="M300 212a88 88 0 1 0 .01 0zM300 284a16 16 0 1 1-.01 0z"/>
+  <circle cx="300" cy="300" r="70" fill="none" stroke="#e9e2d4" stroke-width="3"/>
 </svg>

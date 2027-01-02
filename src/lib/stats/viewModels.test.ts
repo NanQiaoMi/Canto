@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildDailyHistory,
   buildListeningStreak,
   buildOverviewMetrics,
   buildWeeklyMomentum,
+  fillRecentDays,
 } from "./viewModels";
 import type { ListeningStats } from "@/store/statsAchievementsStore";
 
@@ -136,6 +137,18 @@ describe("stats view models", () => {
     expect(streak.currentDays).toBe(2);
     expect(streak.bestDays).toBe(3);
     expect(streak.lastActiveDate).toBe("2026-05-19");
-    expect(streak.label).toBe("2-day streak");
+    expect(streak.label).toBe("连着 2 天");
+  });
+
+  it("fillRecentDays 补齐到今天，中间没听歌的日子记 0", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 4, 20, 12));
+    const days = fillRecentDays([{ date: "2026-05-18", playCount: 4, listenTime: 60 }], 3);
+    vi.useRealTimers();
+    expect(days.map((day) => [day.date, day.playCount])).toEqual([
+      ["2026-05-18", 4],
+      ["2026-05-19", 0],
+      ["2026-05-20", 0],
+    ]);
   });
 });

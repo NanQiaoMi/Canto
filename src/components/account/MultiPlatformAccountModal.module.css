@@ -1,0 +1,80 @@
+.login {
+  gap: 30px;
+  margin-top: 26px;
+  padding-block: 34px;
+}
+.code {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 216px;
+  height: 216px;
+  padding: 14px;
+  color: #191715;
+  text-align: center;
+  background: #fff;
+}
+.cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 14px;
+  background: rgb(255 255 255 / 0.95);
+}
+.text {
+  min-width: 0;
+}
+.text p {
+  margin-top: 10px;
+}
+.avatar {
+  position: relative;
+  flex: none;
+  width: var(--avatar);
+  height: var(--avatar);
+  overflow: hidden;
+  font-size: calc(var(--avatar) * 0.4);
+  font-weight: 900;
+  line-height: var(--avatar);
+  text-align: center;
+  color: rgb(var(--c-ink));
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.avatar[data-two] {
+  font-size: calc(var(--avatar) * 0.34);
+}
+/* 登录了的整块印上墨色 */
+.avatar[data-on] {
+  color: rgb(var(--c-sheet));
+  background: rgb(var(--c-ink));
+  box-shadow: none;
+}
+.cookie {
+  width: 100%;
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  font-size: 15px;
+  background: rgb(var(--c-paper));
+  border: 0;
+  border-bottom: 2px solid rgb(var(--c-ink));
+  resize: vertical;
+}
+.cookie::placeholder {
+  color: rgb(var(--c-soft));
+}
+@media (max-width: 759px) {
+  .login {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 18px;
+    padding-block: 22px;
+  }
+}

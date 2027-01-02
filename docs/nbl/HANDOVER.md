@@ -32,7 +32,7 @@ MIMI Music Player 是一个"音乐播放 + 视觉舞台 + 情感分析"的沉浸
 
 - 本地/网络音乐播放、队列、歌词、封面、音效（17 种 effect）、均衡器、交叉淡入淡出。
 - 可视化：当前挂载的是 V7 可视化（14 个 Canvas 2D 效果）；V8 可视化组件树（38 文件 / 11,355 行）**未接线**，属于待处置死代码（见 ADR 0001）。
-- 情感矩阵：2D valence/energy 坐标、AI 歌词笔记（依赖外部 AI Key）。
+- 情绪矩阵：2D valence/energy 坐标、AI 歌词笔记（依赖外部 AI Key）。
 - 手势控制：MediaPipe HandLandmarker + 手势会话（属于当前未提交 WIP，见第 9 节）。
 - 桌面：Electron 41（Windows portable/NSIS 构建脚本存在，但当前发布链路冻结）。
 - 后端：Python FastAPI（当前仅 health/capabilities 桩 + 3 个占位模型；"12 个 AI 模型"是历史规划，见 ARCHITECTURE 第 6 节已修正）。
@@ -122,8 +122,8 @@ npm run sync:mediapipe          # 从 node_modules 复制 wasm，必要时下载
 | 框架      | Next.js 16.2.4（App Router，`--webpack` 构建；默认 server build）           |
 | UI        | React 19.2.5、TypeScript 5.4 strict、Tailwind 3.4 + OKLCH、Framer Motion 12 |
 | 状态      | Zustand 5（60 store / 44 persist；含手写 storage wrapper）                  |
-| 渲染      | Canvas 2D（V7 可视化/手书）、Three.js 0.183（Shelf3D）、WebGL               |
-| 音频      | Web Audio API（AudioEngine 单例、30-band EQ、17 effects、Analyser）         |
+| 渲染      | Canvas 2D（V7 可视化/手书）、Three.js 0.183（停用的 Shelf3D）、WebGL        |
+| 音频      | Web Audio API（AudioEngine 单例、10-band EQ、17 effects、Analyser）         |
 | 手势      | @mediapipe/tasks-vision、@mediapipe/hands                                   |
 | 文件/格式 | jsmediatags、@ffmpeg/ffmpeg（浏览器转码）、fabric（海报）、html-to-image    |
 | 桌面      | Electron 41、electron-builder 26                                            |
@@ -215,7 +215,7 @@ UI 播放按钮 → useAudioPlayer.playSong()
 
 - 当前挂载：`src/components/visualization/VisualizationView.tsx`（747 行，14 个 effect，Canvas 2D）。
 - 未接线：`src/components/visualization-v8/**`（38 非测试文件 / 11,355 行）仅自身测试引用；`visualizationV8Store` 仍被导航岛/AI 工具写入（空操作），`performanceV8Store` 被 V7 3 个文件使用。处置方案见 `docs/nbl/adr/0001-v8-visualization.md`（推荐"移植契约→重定向→删除"）。
-- 3D 书架：`src/components/library/Shelf3DView.tsx`（2,521 行，Three.js）。
+- 唱片架：`src/components/library/shelf/`（书脊架子，CSS 3D）。以前的 Three.js 场景 `src/components/library/Shelf3DView.tsx` 已于 2027-01-02 删除，要看旧代码从 Git 找。
 - 性能注意：43 处 rAF / 20 文件、13 处 setInterval；常驻视图（Home/Player/Visualization）都有整店订阅，优化计划 S3/S5。
 
 ### 5.4 状态管理

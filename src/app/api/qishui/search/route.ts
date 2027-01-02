@@ -44,36 +44,6 @@ export async function GET(request: NextRequest) {
     console.warn("[api/qishui/search] Live proxy fallback:", err);
   }
 
-  // 汽水热歌智能模拟 fallback
-  const fallbackSongs = [
-    {
-      id: `qs-${encodeURIComponent(keywords.trim())}-1`,
-      title: `${keywords.trim()} (汽水潮流热播版)`,
-      artist: "抖音热歌潮流榜",
-      album: "汽水音乐·独家热播企划",
-      duration: 195,
-      cover: "/default-cover.svg",
-      source: "qishui",
-      audioUrl: "",
-      format: "mp3",
-    },
-    {
-      id: `qs-${encodeURIComponent(keywords.trim())}-2`,
-      title: `${keywords.trim()} (短视频爆款原声)`,
-      artist: "潮流新声代",
-      album: "抖音热榜精选",
-      duration: 172,
-      cover: "/default-cover.svg",
-      source: "qishui",
-      audioUrl: "",
-      format: "mp3",
-    },
-  ];
-
-  return NextResponse.json({
-    songs: fallbackSongs,
-    code: 200,
-    count: fallbackSongs.length,
-    source: "qishui",
-  });
+  // 搜不到就是没有，不拿编出来的歌充数
+  return NextResponse.json({ songs: [], code: 200, count: 0, source: "qishui" });
 }

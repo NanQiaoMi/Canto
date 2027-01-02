@@ -29,20 +29,14 @@ export const VirtualCursor: React.FC = () => {
   const progress = Math.min(1, Math.max(0, dwell?.progress ?? 0));
   const showDwell = dwell !== null && progress > 0;
 
-  const dotClass = pinching
-    ? "h-2.5 w-2.5 bg-white shadow-[0_0_14px_rgba(255,255,255,0.9)]"
-    : "h-3.5 w-3.5 bg-white/85 shadow-[0_0_10px_rgba(255,255,255,0.65)]";
-  const haloClass = dragging
-    ? "border-[#30d158]/80 bg-[#30d158]/10"
-    : pinching
-      ? "border-[#ffd60a]/80 bg-[#ffd60a]/10"
-      : "border-white/45 bg-white/[0.06]";
+  // 墨色圈外面再描一道纸色，浅色页面和纯黑的可视化上都看得清
+  const haloClass = dragging ? "bg-success/40" : pinching ? "bg-field/60" : "bg-sheet/30";
 
   return (
     <div
       data-gesture-ignore="true"
       aria-hidden="true"
-      className="pointer-events-none fixed z-[10000]"
+      className="paper pointer-events-none fixed z-[10000] bg-transparent"
       style={{
         left: x * 100 + "%",
         top: y * 100 + "%",
@@ -54,7 +48,7 @@ export const VirtualCursor: React.FC = () => {
     >
       {showDwell && (
         <svg
-          className="absolute inset-0 -rotate-90"
+          className="absolute inset-0 -rotate-90 text-spot"
           width={CURSOR_SIZE}
           height={CURSOR_SIZE}
           viewBox="0 0 48 48"
@@ -64,17 +58,17 @@ export const VirtualCursor: React.FC = () => {
             cy={24}
             r={RING_RADIUS}
             fill="none"
-            stroke="rgba(255,255,255,0.16)"
-            strokeWidth={3}
+            stroke="currentColor"
+            strokeOpacity={0.2}
+            strokeWidth={6}
           />
           <circle
             cx={24}
             cy={24}
             r={RING_RADIUS}
             fill="none"
-            stroke="#0071e3"
-            strokeWidth={3}
-            strokeLinecap="round"
+            stroke="currentColor"
+            strokeWidth={6}
             strokeDasharray={RING_CIRCUMFERENCE}
             strokeDashoffset={RING_CIRCUMFERENCE * (1 - progress)}
             style={{ transition: "stroke-dashoffset 100ms linear" }}
@@ -88,18 +82,19 @@ export const VirtualCursor: React.FC = () => {
       >
         <div
           className={
-            "absolute inset-0 rounded-full border backdrop-blur-[2px] transition-colors duration-150 " +
+            "absolute inset-1 rounded-full border-2 border-ink outline outline-2 outline-sheet transition-colors duration-150 " +
             haloClass
           }
         />
         <div className="absolute inset-0 flex items-center justify-center">
-          <div className={"rounded-full transition-all duration-100 " + dotClass} />
+          <div
+            className={
+              "rounded-full bg-ink outline outline-2 outline-sheet " +
+              (pinching ? "h-3 w-3" : "h-4 w-4")
+            }
+          />
         </div>
       </div>
-
-      {dragging && (
-        <div className="absolute inset-1 rounded-full border border-dashed border-[#30d158]/70" />
-      )}
     </div>
   );
 };

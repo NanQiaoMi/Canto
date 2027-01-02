@@ -56,7 +56,7 @@ describe("Apple3DQueueDrawer", () => {
       root.render(<Apple3DQueueDrawer />);
     });
 
-    const handle = container.querySelector('[title*="点击或停驻呼出 3D 空间唱片架"]');
+    const handle = container.querySelector('[title*="打开唱片架"]');
     expect(handle).not.toBeNull();
   });
 
@@ -65,7 +65,7 @@ describe("Apple3DQueueDrawer", () => {
       root.render(<Apple3DQueueDrawer />);
     });
 
-    const handle = container.querySelector('[title*="点击或停驻呼出 3D 空间唱片架"]');
+    const handle = container.querySelector('[title*="打开唱片架"]');
     expect(handle).not.toBeNull();
 
     await act(async () => {

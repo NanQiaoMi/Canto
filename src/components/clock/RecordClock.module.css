@@ -1,0 +1,234 @@
+/* 白天整屏是封面的颜色；夜里只有唱片上色，四周是暗的纸，放在床边不刺眼 */
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 210;
+  overflow: hidden;
+  background: rgb(var(--c-field));
+  color: #191715;
+  cursor: pointer;
+  user-select: none;
+  animation: appear var(--touch) linear;
+}
+:global(.dark) .screen {
+  background: rgb(var(--c-paper));
+  color: rgb(var(--c-ink));
+}
+.screen:focus {
+  outline: none;
+}
+.screen[data-idle] {
+  cursor: none;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 四周至少留 10 像素：整个画面每三分钟挪几像素（lib/disc/clock.ts） */
+.layout {
+  --d: min(100vw - 20px, 100vh - 112px);
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  height: 100%;
+  padding: 10px 24px 16px;
+  transition: transform var(--sweep) ease-in-out;
+}
+.words {
+  flex: none;
+  width: 100%;
+}
+.digits {
+  display: none;
+}
+.caption {
+  display: grid;
+  align-items: end;
+  height: 76px;
+}
+.caption > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.song > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.song b {
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.3;
+}
+.song span,
+.note {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.song[data-covered] {
+  visibility: hidden;
+}
+
+.face {
+  position: relative;
+  flex: none;
+  width: var(--d);
+  height: var(--d);
+  margin-block: auto;
+  border-radius: 50%;
+  background: rgb(var(--c-field));
+  color: #191715;
+}
+/* 刻纹只到这里，外面留一圈素边给刻度和秒 */
+.record {
+  position: absolute;
+  inset: 5%;
+  /* 整屏都是退出，不能抓着边缘拨唱片 */
+  pointer-events: none;
+}
+.disc,
+.blank {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.blank {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 0.3;
+}
+
+/* 每根针是一条过圆心的窄条，绕圆心转，真正画出来的是 ::before */
+.arm {
+  position: absolute;
+  top: 0;
+  left: calc(50% - var(--w) / 2);
+  width: var(--w);
+  height: 100%;
+}
+.arm::before {
+  content: "";
+  position: absolute;
+  inset: var(--from) 0 var(--to);
+  background: currentColor;
+}
+.mark {
+  --w: calc(var(--d) * 0.004);
+  --from: 1.4%;
+  --to: 96.6%;
+}
+.mark[data-quarter] {
+  --w: calc(var(--d) * 0.01);
+}
+.second {
+  --w: calc(var(--d) * 0.028);
+  --from: 0;
+  --to: 95.4%;
+  transition: transform var(--touch) cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.second[data-jump] {
+  transition: none;
+}
+/* 刻纹有深有浅，墨色的针四周留一道纸边，压在哪张封面上都看得清 */
+.hour::before,
+.minute::before,
+.pin {
+  border: calc(var(--d) * 0.009) solid #f5f1e8;
+}
+.hour,
+.minute {
+  animation: swing-in var(--sweep) cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.hour {
+  --w: calc(var(--d) * 0.074);
+  --from: 23%;
+  --to: 43%;
+}
+.minute {
+  --w: calc(var(--d) * 0.048);
+  --from: 7%;
+  --to: 43%;
+}
+.pin {
+  position: absolute;
+  inset: 47%;
+  border-radius: 50%;
+  background: currentColor;
+}
+/* 打开时两根针从十二点转到现在 */
+@keyframes swing-in {
+  from {
+    transform: rotate(0deg);
+  }
+}
+
+.close {
+  position: absolute;
+  top: 16px;
+  right: 24px;
+  padding: 4px 0;
+  border-bottom: 2px solid;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  transition: opacity var(--touch);
+}
+.screen[data-idle] .close:not(:focus-visible) {
+  opacity: 0;
+}
+.close:focus-visible {
+  outline-color: currentColor;
+}
+
+/* 横着放：唱片靠右顶满高，左边空出来的地方写大字时间 */
+@media (min-aspect-ratio: 3/2) {
+  .layout {
+    --d: calc(100vh - 24px);
+    --side: calc(100vw - var(--d) - 24px);
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 12px;
+  }
+  .words {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    width: var(--side);
+    height: 100%;
+    padding: 2vh 2vw 2vh 3vw;
+  }
+  .digits {
+    display: grid;
+    font-size: min(41vh, var(--side) * 0.68);
+    font-weight: 900;
+    line-height: 0.82;
+    letter-spacing: -0.01em;
+  }
+  .caption {
+    height: auto;
+    min-height: 70px;
+  }
+  .song b {
+    font-size: clamp(20px, 3.4vh, 38px);
+  }
+  .song span,
+  .note {
+    font-size: clamp(14px, 1.9vh, 20px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen,
+  .hour,
+  .minute {
+    animation: none;
+  }
+  .layout,
+  .second,
+  .close {
+    transition: none;
+  }
+}

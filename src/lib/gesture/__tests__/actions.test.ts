@@ -133,7 +133,7 @@ describe("executeGestureAction 播放控制", () => {
     const nextOutcome = executeGestureAction("next_track", createDeps(audio, createUiMock()));
     expect(nextOutcome.ok).toBe(false);
     expect(nextOutcome.tone).toBe("error");
-    expect(nextOutcome.detail).toContain("队列为空");
+    expect(nextOutcome.detail).toContain("没有歌");
     expect(audio.nextSong).not.toHaveBeenCalled();
 
     const prevOutcome = executeGestureAction("prev_track", createDeps(audio, createUiMock()));
@@ -268,7 +268,7 @@ describe("executeGestureAction 进度与歌词", () => {
     expect(outcome.ok).toBe(true);
     expect(outcome.tone).toBe("info");
     expect(outcome.action).toBe("none");
-    expect(outcome.label).toBe("不绑定");
+    expect(outcome.label).toBe("什么都不做");
     expect(audio.setVolume).not.toHaveBeenCalled();
     expect(ui.toggleFullscreenLyrics).not.toHaveBeenCalled();
   });

@@ -1,0 +1,204 @@
+/* 改信息：一块封面色，左边封面，右边直接在色块上改字 */
+.form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin-inline: -40px;
+  padding: 0 40px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: rgb(var(--c-ink) / 0.35) transparent;
+  scrollbar-width: thin;
+}
+.card {
+  --row-line: rgb(var(--c-on-field));
+  display: grid;
+  flex: none;
+  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 14px 30px;
+  margin: 18px -40px 0;
+  padding: 26px 40px;
+  color: rgb(var(--c-on-field));
+  background: rgb(var(--c-field));
+}
+.card :focus-visible {
+  outline-color: rgb(var(--c-on-field));
+}
+.card button:hover {
+  color: inherit;
+}
+.picture {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: rgb(var(--c-on-field) / 0.14);
+}
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  align-content: start;
+}
+.fields {
+  display: grid;
+  grid-row: 1 / 3;
+  grid-column: 2;
+  gap: 14px;
+  align-content: start;
+}
+.field {
+  display: grid;
+  gap: 2px;
+}
+.field > :first-child {
+  font-size: 15px;
+}
+.field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 0;
+  font-size: 20px;
+  font-weight: 700;
+  background: none;
+  border-bottom: 2px solid;
+  border-radius: 0;
+}
+.field input[data-big] {
+  font-size: 32px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.field input::placeholder {
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: inherit;
+  opacity: 0.8;
+}
+.field input:focus {
+  outline: none;
+  border-bottom-width: 4px;
+  margin-bottom: -2px;
+}
+.swap {
+  justify-self: start;
+}
+.error {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.form > .error {
+  margin-top: 8px;
+  color: rgb(var(--c-danger));
+}
+
+.lyricsHead {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: baseline;
+  margin: 26px 0 10px;
+}
+.lyricsHead h3 {
+  font-size: 26px;
+  font-weight: 900;
+}
+.lyricsHead > span {
+  margin-right: auto;
+}
+.lyrics {
+  flex: 1 0 200px;
+  line-height: 1.7;
+  resize: none;
+}
+
+/* 几首一起改：封面扇开叠着 */
+.card[data-many] {
+  grid-template-rows: auto auto;
+}
+.fan {
+  position: relative;
+  height: 156px;
+}
+.fan span {
+  position: absolute;
+  top: calc(var(--at) * 9px);
+  left: calc(var(--at) * 22px);
+  width: 126px;
+  height: 126px;
+  overflow: hidden;
+  background: rgb(var(--c-field));
+  outline: 1px solid rgb(var(--c-on-field));
+}
+.count {
+  font-size: 20px;
+  font-weight: 700;
+}
+.count b {
+  font-size: 46px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.list {
+  flex: 1 0 auto;
+  margin-top: 14px;
+}
+.list > :first-child {
+  border-top: 0;
+}
+
+.ask {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  align-items: center;
+}
+.ask b {
+  flex: 1 1 100px;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+@media (max-width: 759px) {
+  .form {
+    margin-inline: -20px;
+    padding-inline: 20px;
+  }
+  .card {
+    grid-template-columns: 116px minmax(0, 1fr);
+    gap: 16px 18px;
+    margin-inline: -20px;
+    padding: 20px;
+  }
+  .words {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .fields {
+    grid-row: auto;
+    grid-column: 1 / -1;
+  }
+  .field input[data-big] {
+    font-size: 26px;
+  }
+  .fan {
+    height: 106px;
+  }
+  .fan span {
+    width: 82px;
+    height: 82px;
+    top: calc(var(--at) * 7px);
+    left: calc(var(--at) * 11px);
+  }
+  .count {
+    align-self: end;
+  }
+}

@@ -4,6 +4,9 @@ import React from "react";
 import { Music, QrCode } from "lucide-react";
 import type { Song } from "@/types/song";
 import type { PosterConfig } from "@/utils/posterWorkshop";
+import { DEFAULT_POSTER_CONFIG, isPaperTemplate } from "@/utils/posterWorkshop";
+import { PaperPoster } from "./PaperPosters";
+import { NOISE as noiseSvg, lyricFontOf, lyricShadowOf } from "./posterStyle";
 
 const RENDER_WIDTH = 800;
 
@@ -11,8 +14,9 @@ export const parseLyrics = (lyricString?: string): string[] => {
   if (!lyricString) return [];
   const lines = lyricString.split("\n");
   const textLines = lines
-    .map((line) => line.replace(/\[\d{2}:\d{2}\.\d{2,3}\]/g, "").trim())
-    .filter((line) => line.length > 0);
+    .map((line) => line.replace(/\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]/g, "").trim())
+    // [ti:]、[ar:] 这类标签，和洛雪音乐在文件末尾附的 [awlrc:…] 整段编码，都不是歌词
+    .filter((line) => line.length > 0 && !/^\[[a-z]+:/i.test(line));
   return Array.from(new Set(textLines));
 };
 
@@ -41,45 +45,34 @@ export const PosterPreview = ({
   // derived lyric styling
   const lyricAlignment = config.lyricAlignment;
   const lyricLineHeight = config.lineSpacing;
-  const lyricColor = config.lyricColor;
+  // 底色浅的样子上，没改过的默认白字看不见，换成深色
+  const isLightPaper = ["minimal", "vinyl", "cassette"].includes(config.template);
+  const lyricColor =
+    isLightPaper && config.lyricColor === DEFAULT_POSTER_CONFIG.lyricColor
+      ? "#191715"
+      : config.lyricColor;
 
-  const getFontFamily = (font: string) => {
-    switch (font) {
-      case "serif":
-        return "Georgia, 'Times New Roman', serif";
-      case "mono":
-        return "'Courier New', Courier, monospace";
-      case "cursive":
-        return "'Comic Sans MS', cursive, sans-serif";
-      default:
-        return "system-ui, -apple-system, sans-serif";
-    }
-  };
-  const lyricFontFamily = getFontFamily(config.lyricFont);
+  const lyricFontFamily = lyricFontOf(config.lyricFont);
 
-  const getTextShadow = (effect: string, color: string) => {
-    switch (effect) {
-      case "shadow":
-        return "0 4px 12px rgba(0,0,0,0.5)";
-      case "glow":
-        return `0 0 15px ${color}, 0 0 30px ${color}`;
-      case "neon":
-        return `0 0 5px #fff, 0 0 10px #fff, 0 0 20px ${color}, 0 0 40px ${color}`;
-      case "stroke":
-        return "-1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000";
-      default:
-        return "none";
-    }
-  };
-  const lyricTextShadow = getTextShadow(config.textEffect, config.primaryColor);
+  const lyricTextShadow = lyricShadowOf(config.textEffect, config.primaryColor);
 
   const artistPx = Math.max(14, titlePx * 0.52);
   const lyricPx = Math.max(16, Math.min(42, W * 0.04 * config.lyricSize));
   const pad = Math.round(W * 0.06);
 
-  // noise SVG data URI (shared)
-  const noiseSvg = `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`;
   const waveHeights = [10, 18, 26, 20, 30, 16, 22, 12, 24, 14];
+
+  if (isPaperTemplate(config.template)) {
+    return (
+      <PaperPoster
+        song={song}
+        lyric={lyric}
+        config={config}
+        posterRef={posterRef}
+        renderHeight={renderHeight}
+      />
+    );
+  }
 
   // --- APPLE TEMPLATE ---
   if (config.template === "apple") {
@@ -233,7 +226,7 @@ export const PosterPreview = ({
                   textTransform: "uppercase",
                 }}
               >
-                mimimusic
+                Canto
               </span>
             </div>
             {config.showWaveform && (
@@ -1176,7 +1169,7 @@ export const PosterPreview = ({
                 textTransform: "uppercase",
               }}
             >
-              mimimusic
+              Canto
             </span>
             {config.showWaveform && (
               <div style={{ display: "flex", gap: 3, alignItems: "flex-end", marginLeft: 8 }}>

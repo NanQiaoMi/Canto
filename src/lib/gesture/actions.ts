@@ -156,7 +156,7 @@ export function executeGestureAction(
       case "next_track":
       case "prev_track": {
         if (audio.queue.length === 0) {
-          return buildOutcome(actionId, false, "播放队列为空，无法切换歌曲", "error");
+          return buildOutcome(actionId, false, "「接着放」里没有歌，切不了歌", "error");
         }
         if (actionId === "next_track") {
           audio.nextSong();

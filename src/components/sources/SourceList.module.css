@@ -1,0 +1,78 @@
+.entry {
+  border-top: 1px solid rgb(var(--c-ink) / 0.16);
+}
+.line {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 70px;
+  padding-block: 8px;
+}
+.main {
+  flex: 1;
+  min-width: 0;
+}
+.main b {
+  display: block;
+  font-size: 19px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+/* 状态都是同一种字，靠话说清楚；连不上的用错误色 */
+.main p {
+  color: rgb(var(--c-soft));
+  overflow-wrap: anywhere;
+}
+.main p[data-tone="ok"],
+.main p[data-tone="need"] {
+  color: rgb(var(--c-ink));
+}
+.main p[data-tone="bad"] {
+  color: rgb(var(--c-danger));
+}
+.more {
+  padding: 2px 0 20px;
+}
+.more dl > div {
+  display: flex;
+  gap: 16px;
+  padding-block: 4px;
+}
+.more dt {
+  flex: none;
+  width: 4.5em;
+  color: rgb(var(--c-soft));
+}
+.more dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.label {
+  display: block;
+  margin-bottom: 4px;
+  color: rgb(var(--c-soft));
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  margin-top: 14px;
+}
+.form {
+  display: grid;
+  gap: 18px;
+  margin-bottom: 20px;
+  padding: 16px 0 22px;
+  border-block: 1px solid rgb(var(--c-ink) / 0.16);
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 18px 24px;
+}
+@media (max-width: 559px) {
+  .line {
+    gap: 14px;
+  }
+}

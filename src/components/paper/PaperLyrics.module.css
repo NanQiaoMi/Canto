@@ -1,0 +1,150 @@
+.box {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, #000 16%, #000 84%, transparent);
+}
+.box[data-short] {
+  mask-image: none;
+}
+.list {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  transition: transform var(--move) cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.line {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  /* 全局给按钮指定了界面字体，这里要用歌词设置里选的 */
+  font-family: inherit;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  opacity: var(--rest, 0.55);
+  transition:
+    transform 0.35s ease-out,
+    opacity 0.35s ease-out;
+}
+.line:hover {
+  opacity: 0.85;
+}
+.line[data-active="true"] {
+  opacity: 1;
+}
+.line small {
+  margin-top: 0.2em;
+  font-size: 0.56em;
+  font-weight: 500;
+}
+/* 选句：自己翻着选，选上的反白印出来 */
+.box[data-picking] {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.box[data-picking] .list {
+  position: relative;
+  padding: 50vh 0.4em;
+  transition: none;
+}
+.line[aria-pressed="true"] {
+  background: rgb(var(--c-ink));
+  box-shadow: 0 0 0 0.14em rgb(var(--c-ink));
+  color: rgb(var(--c-field));
+  opacity: 1;
+}
+/* 播放页循环一段：下面让出一行；左右放宽，色块一直铺到窗口边上 */
+.box[data-foot] {
+  inset: 0 calc(var(--bleed-right, 0px) * -1) 52px calc(var(--bleed-left, 0px) * -1);
+}
+.box[data-foot] .list {
+  left: var(--bleed-left, 0);
+  right: var(--bleed-right, 0);
+  isolation: isolate;
+}
+.box[data-foot][data-picking] .list {
+  left: 0;
+  right: auto;
+  padding: 50vh var(--bleed-right, 0) 50vh var(--bleed-left, 0);
+}
+.box[data-piece] {
+  --rest: 0.32;
+  mask-image: none;
+}
+.block {
+  position: absolute;
+  left: calc(var(--bleed-left, 0px) * -1);
+  right: calc(var(--bleed-right, 0px) * -1);
+  z-index: -1;
+  margin-top: -10px;
+  box-sizing: content-box;
+  padding-bottom: 20px;
+  background: rgb(var(--c-field));
+}
+.line[data-in],
+.box[data-foot] .line[aria-pressed="true"] {
+  color: #191715;
+}
+.line[data-in] {
+  --rest: 0.72;
+}
+.box[data-foot] .line[aria-pressed="true"] {
+  background: rgb(var(--c-field));
+  box-shadow: 0 0 0 0.14em rgb(var(--c-field));
+}
+.foot {
+  position: absolute;
+  inset: auto 0 0;
+}
+.empty {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 18px;
+}
+.emptyArt {
+  flex: none;
+  width: auto;
+  height: 110px;
+}
+/* 太矮时先保住字和按钮 */
+@media (max-height: 559px) {
+  .emptyArt {
+    display: none;
+  }
+}
+.empty p {
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+.empty div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+}
+.empty button {
+  padding: 4px 0;
+  border-bottom: 2px solid;
+  font-size: 16px;
+  font-weight: 700;
+}
+.empty small {
+  font-size: 14px;
+}
+@media (max-width: 759px) {
+  .empty p {
+    font-size: 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .list,
+  .line {
+    transition: none;
+  }
+}

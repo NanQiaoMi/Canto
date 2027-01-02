@@ -55,6 +55,12 @@ export function applyThemeClass(resolved: "light" | "dark"): void {
   const root = document.documentElement;
   root.classList.toggle("dark", resolved === "dark");
   root.classList.toggle("light", resolved === "light");
+  // 装成单独的窗口时，标题栏和纸一个颜色
+  const paper = getComputedStyle(root).getPropertyValue("--c-paper").trim();
+  if (paper)
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", `rgb(${paper.split(/\s+/).join(", ")})`);
 }
 
 function applyModeDefaults(mode: "light" | "dark"): void {

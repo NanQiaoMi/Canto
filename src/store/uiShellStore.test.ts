@@ -102,6 +102,19 @@ describe("fullscreenSurface enum (S6-8a)", () => {
     expect(surface()).toBe("lyrics");
   });
 
+  it("opens lyrics on the player view and closes them when leaving it", () => {
+    useUiShellStore.getState().toggleFullscreenLyrics();
+    expect(useUiShellStore.getState().currentView).toBe("player");
+    expect(surface()).toBe("lyrics");
+
+    // 窗口全屏切换不影响已打开的歌词
+    useUiShellStore.getState().syncNativeFullscreen(true);
+    expect(surface()).toBe("lyrics");
+
+    useUiShellStore.getState().setCurrentView("home");
+    expect(surface()).toBe("none");
+  });
+
   it("does not notify subscribers for a no-op surface write", () => {
     const listener = vi.fn();
     const unsubscribe = useUiShellStore.subscribe(listener);
@@ -211,7 +224,8 @@ describe("uiShellStore persistence projection (S6-6c)", () => {
 
     expect(useUiShellStore.getState().currentView).toBe("visualization");
     expect(useUIStore.getState().themeMode).toBe("light");
-    expect(useUIStore.getState().isDynamicTheme).toBe(false);
+    // 存下的「不跟封面」不再生效，投影跟着 themeStore 走
+    expect(useUIStore.getState().isDynamicTheme).toBe(true);
     expect(surface()).toBe("none");
   });
 

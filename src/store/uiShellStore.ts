@@ -17,6 +17,7 @@
  * uiShellStore 不进 storageRegistry，store 图方向固定为 uiStore -> uiShellStore（S6-11c SCC=0）。
  */
 import { create } from "zustand";
+import { readNativeFullscreen } from "@/lib/shell/nativeFullscreen";
 
 export type ViewType = "home" | "player" | "visualization" | "emotion";
 export type FullscreenSurface = "none" | "lyrics" | "panel";
@@ -33,7 +34,7 @@ interface UIShellState {
   setFullscreenSurface: (surface: FullscreenSurface) => void;
   /** 进入/切换全屏 surface；再次对同一 surface 调用则回到 none。 */
   toggleFullscreenSurface: (surface: OpenFullscreenSurface) => void;
-  /** 兼容旧语义：setIsFullscreenLyrics(value)。 */
+  /** 全屏歌词只长在播放页上：打开时一并切到播放页，离开播放页时自动关闭。 */
   setFullscreenLyrics: (open: boolean) => void;
   toggleFullscreenLyrics: () => void;
   /** 原生全屏状态同步（document fullscreenchange / 旧 setIsFullscreen 语义）。 */
@@ -41,9 +42,12 @@ interface UIShellState {
   toggleFullscreen: () => Promise<void>;
 }
 
-function canUseDocument(): boolean {
-  return typeof document !== "undefined";
-}
+/** Electron 窗口全屏没有 document.fullscreenElement 可查，只能记住上次切换的结果。 */
+let electronFullscreen = false;
+
+/** 关掉歌词后该回到哪种状态：窗口仍是全屏就回到 panel。 */
+const surfaceBehindLyrics = (): FullscreenSurface =>
+  electronFullscreen || readNativeFullscreen() ? "panel" : "none";
 
 export const useUiShellStore = create<UIShellState>()((set, get) => ({
   currentView: "home",
@@ -51,7 +55,15 @@ export const useUiShellStore = create<UIShellState>()((set, get) => ({
   isNavMenuOpen: false,
   fullscreenSurface: "none",
 
-  setCurrentView: (view) => set({ currentView: view, isNavMenuOpen: false }),
+  setCurrentView: (view) =>
+    set((state) => ({
+      currentView: view,
+      isNavMenuOpen: false,
+      fullscreenSurface:
+        view !== "player" && state.fullscreenSurface === "lyrics"
+          ? surfaceBehindLyrics()
+          : state.fullscreenSurface,
+    })),
   setIsTransitioning: (transitioning) => set({ isTransitioning: transitioning }),
   setIsNavMenuOpen: (open) => set({ isNavMenuOpen: open }),
 
@@ -65,37 +77,37 @@ export const useUiShellStore = create<UIShellState>()((set, get) => ({
   setFullscreenLyrics: (open) => {
     const current = get().fullscreenSurface;
     if (open) {
-      if (current !== "lyrics") set({ fullscreenSurface: "lyrics" });
+      if (current !== "lyrics" || get().currentView !== "player") {
+        set({ fullscreenSurface: "lyrics", currentView: "player", isNavMenuOpen: false });
+      }
       return;
     }
     // 关闭歌词只清歌词，不误伤整窗全屏（旧实现只把 isFullscreenLyrics 置 false）。
-    if (current === "lyrics") set({ fullscreenSurface: "none" });
+    if (current === "lyrics") set({ fullscreenSurface: surfaceBehindLyrics() });
   },
-  toggleFullscreenLyrics: () => get().toggleFullscreenSurface("lyrics"),
+  toggleFullscreenLyrics: () => get().setFullscreenLyrics(get().fullscreenSurface !== "lyrics"),
 
   syncNativeFullscreen: (native) => {
-    const current = get().fullscreenSurface;
-    if (native) {
-      if (current !== "panel") set({ fullscreenSurface: "panel" });
-    } else if (current === "panel") {
-      set({ fullscreenSurface: "none" });
-    }
+    // 歌词开着时切换窗口全屏，歌词继续留着
+    if (get().fullscreenSurface === "lyrics") return;
+    get().setFullscreenSurface(native ? "panel" : "none");
   },
 
   toggleFullscreen: async () => {
     const electronAPI = typeof window !== "undefined" ? window.electronAPI : null;
     if (electronAPI?.toggleFullscreen) {
       const newState = await electronAPI.toggleFullscreen();
-      set({ fullscreenSurface: newState ? "panel" : "none" });
+      electronFullscreen = newState;
+      get().syncNativeFullscreen(newState);
     } else {
       if (!document.fullscreenElement) {
         document.documentElement.requestFullscreen().catch((err) => {
           console.error(`Error attempting to enable full-screen mode: ${err.message}`);
         });
-        set({ fullscreenSurface: "panel" });
+        get().syncNativeFullscreen(true);
       } else if (document.exitFullscreen) {
         document.exitFullscreen();
-        set({ fullscreenSurface: "none" });
+        get().syncNativeFullscreen(false);
       }
     }
   },
@@ -112,22 +124,7 @@ const FULLSCREEN_EVENTS = [
   "MSFullscreenChange",
 ];
 
-function readNativeFullscreen(): boolean {
-  if (!canUseDocument()) return false;
-  const doc = document as Document & {
-    webkitFullscreenElement?: Element | null;
-    mozFullScreenElement?: Element | null;
-    msFullscreenElement?: Element | null;
-  };
-  return Boolean(
-    doc.fullscreenElement ||
-    doc.webkitFullscreenElement ||
-    doc.mozFullScreenElement ||
-    doc.msFullscreenElement
-  );
-}
-
-if (canUseDocument()) {
+if (typeof document !== "undefined") {
   const sync = () => useUiShellStore.getState().syncNativeFullscreen(readNativeFullscreen());
   FULLSCREEN_EVENTS.forEach((event) => document.addEventListener(event, sync));
   // 首帧对齐：Electron 窗口/浏览器可能已在全屏状态挂载。

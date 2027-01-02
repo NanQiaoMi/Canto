@@ -62,17 +62,23 @@ vi.mock("framer-motion", async () => {
     }
   );
   return {
+    useReducedMotion: () => false,
     motion,
     AnimatePresence: ({ children }: { children?: React.ReactNode }) => children ?? null,
   };
 });
+
+// 进度和时间本来就该跟着播放走（PaperProgress.test 里管），这里只看其余部分有没有被带着重画
+vi.mock("@/components/paper/PaperProgress", () => ({
+  PaperProgress: () => null,
+  PaperTime: () => null,
+}));
 
 import {
   VisualizationView,
   makeCanvasStyle,
   useVisualizationCanvasStyle,
 } from "./VisualizationView";
-import { VisualizationProgressContainer } from "./VisualizationProgressContainer";
 import { NebulaFieldPlugin } from "./effects/nebulaFieldPlugin";
 import { SpatialMeshPlugin } from "./effects/spatialMeshPlugin";
 import { useAudioStore } from "@/store/audioStore";
@@ -390,46 +396,6 @@ describe("VisualizationView selector 隔离", () => {
   });
 });
 
-describe("VisualizationProgressContainer", () => {
-  let container: HTMLDivElement;
-  let root: Root;
-  const counter = createCommitCounter();
-  const onSeek = vi.fn();
-
-  beforeEach(() => {
-    resetStores();
-    counter.reset();
-    onSeek.mockClear();
-    container = document.createElement("div");
-    document.body.appendChild(container);
-    root = createRoot(container);
-  });
-
-  afterEach(async () => {
-    await act(async () => root.unmount());
-    container.remove();
-  });
-
-  it("audioStore.currentTime 变化 10 次，进度子树 commit 10 次", async () => {
-    await act(async () => {
-      root.render(
-        <Profiler id="progress" onRender={counter.onRender}>
-          <VisualizationProgressContainer onSeek={onSeek} />
-        </Profiler>
-      );
-    });
-    counter.reset();
-
-    for (let i = 1; i <= 10; i += 1) {
-      await act(async () => {
-        useAudioStore.setState({ currentTime: i });
-      });
-    }
-
-    expect(counter.updates()).toBe(10);
-    expect(container.textContent).toContain("0:10");
-  });
-});
 // S5-4：插件 dispatch 的真实接线。绘制调用需要完整的 Canvas2D 方法集，
 // jsdom 的全局 stub 只有少量方法，这里按用例替换成记录型 Proxy。
 function createRecordingCanvasContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {

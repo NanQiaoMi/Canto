@@ -1,0 +1,62 @@
+.map {
+  flex: none;
+  margin-top: 20px;
+}
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.row {
+  display: flex;
+  gap: 5px;
+}
+/* 宽度按格数分，每排两头对齐 */
+.key {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 42px;
+  overflow: hidden;
+  color: rgb(var(--c-soft));
+  font-size: 14px;
+  line-height: 1;
+  border: 1px solid rgb(var(--c-ink) / 0.2);
+  user-select: none;
+}
+.key[data-use] {
+  color: rgb(var(--c-spot));
+  font-weight: 700;
+  border: 2px solid rgb(var(--c-spot));
+}
+.key[data-use="alone"] {
+  color: rgb(var(--c-on-spot));
+  background: rgb(var(--c-spot));
+}
+.key[data-use]:hover,
+.key[data-lit] {
+  color: rgb(var(--c-sheet));
+  background: rgb(var(--c-ink));
+  border-color: rgb(var(--c-ink));
+}
+/* 固定两行高，指来指去时下面的列表不跳 */
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 22px;
+  align-content: flex-start;
+  min-height: 46px;
+  margin-top: 12px;
+  color: rgb(var(--c-soft));
+}
+.note b {
+  color: rgb(var(--c-ink));
+}
+/* 手机没有这些键，画出来也太小；矮窗口把地方让给列表 */
+@media (max-width: 759px), (max-height: 639px) {
+  .map {
+    display: none;
+  }
+}

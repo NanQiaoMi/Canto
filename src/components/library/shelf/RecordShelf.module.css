@@ -1,0 +1,428 @@
+/* 唱片架：架子和书脊。上面的展台在 ShelfStage.module.css。规则见 docs/nbl/DESIGN.md「唱片架」 */
+.shelf {
+  /* 书脊高度 --h 由 RecordShelf.tsx 按窗口算好 */
+  --side: 44px;
+  --pull: 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  padding-bottom: env(safe-area-inset-bottom);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  /* 展台打开时自己算滚到哪，不让浏览器代劳 */
+  overflow-anchor: none;
+  background: rgb(var(--c-paper));
+  color: rgb(var(--c-ink));
+  font-size: 16px;
+  line-height: 1.4;
+  scrollbar-color: rgb(var(--c-ink) / 0.35) transparent;
+  scrollbar-width: thin;
+}
+.shelf:focus {
+  outline: none;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 34px;
+  padding: calc(20px + env(safe-area-inset-top)) var(--side) 12px;
+}
+.head h2 {
+  margin-left: -3px;
+  font-size: 58px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.tabs {
+  flex: 1;
+}
+.search {
+  width: 220px;
+}
+.order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 20px;
+  padding: 0 var(--side) 14px;
+  color: rgb(var(--c-soft));
+}
+.found {
+  padding-inline: var(--side);
+  color: rgb(var(--c-soft));
+}
+
+.row {
+  display: flex;
+  padding: 22px var(--side) 0;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+}
+.piece {
+  flex: none;
+}
+.rest {
+  flex: 1;
+}
+.records {
+  display: flex;
+  gap: 3px;
+  height: var(--h);
+}
+.piece .records {
+  padding-right: 30px;
+}
+.board {
+  height: 10px;
+  background: rgb(var(--c-ink));
+}
+.tag {
+  height: 40px;
+  /* 一段只有一两张时，字比书脊宽，右边也得空开 */
+  padding: 7px 30px 0 0;
+  color: rgb(var(--c-soft));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tag b {
+  margin-right: 10px;
+  color: rgb(var(--c-ink));
+  font-size: 18px;
+}
+
+/* 一张唱片 */
+.record {
+  position: relative;
+  flex: none;
+  width: var(--t);
+  height: var(--h);
+  transition: translate var(--touch);
+}
+/* 打开和换分类时从右边依次推进来 */
+.row[data-arriving] .record {
+  animation: arrive var(--pull) backwards;
+  animation-delay: calc(var(--at) * 12ms);
+}
+@keyframes arrive {
+  from {
+    translate: 100vw;
+  }
+}
+.record[data-leaning] {
+  margin-left: 22px;
+  transform: rotate(-5deg);
+  transform-origin: 0 100%;
+}
+.record[data-dimmed] {
+  opacity: 0.16;
+}
+.spine {
+  --spine: rgb(var(--cover-field));
+  --band: var(--spine);
+  --art: var(--art-dark);
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  width: var(--t);
+  overflow: hidden;
+  background: var(--spine);
+  color: #191715;
+  scroll-margin: calc(var(--above) + 30px) 24px 70px;
+  transition:
+    transform var(--touch),
+    background-color var(--touch);
+}
+/* 整层那幅画里属于这条书脊的一段；从 30% 的高度开始，名字盖在上面 */
+.spine u {
+  position: absolute;
+  inset: 30% 0 0;
+  background: var(--art, none) var(--art-at) 0 / var(--art-width) 100% no-repeat;
+}
+.record[data-look="spot"] .spine {
+  --spine: rgb(var(--cover-day));
+  --art: var(--art-light);
+  color: #fff;
+}
+:global(.dark) .record[data-look="spot"] .spine {
+  --spine: rgb(var(--cover-night));
+  --art: var(--art-dark);
+  color: #191715;
+}
+.record[data-look="ink"] .spine {
+  --spine: rgb(var(--c-ink));
+  --band: rgb(var(--cover-field));
+  --art: var(--art-light);
+  color: rgb(var(--c-paper));
+}
+:global(.dark) .record[data-look="ink"] .spine {
+  --art: var(--art-dark);
+}
+.record[data-look="sheet"] .spine {
+  --spine: rgb(var(--c-sheet));
+  --band: rgb(var(--cover-field));
+  color: rgb(var(--c-ink));
+}
+:global(.dark) .record[data-look="sheet"] .spine {
+  --art: var(--art-light);
+}
+/* 白书脊的边线压在画和名字上面 */
+.record[data-look="sheet"] .spine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgb(var(--c-ink) / 0.3);
+}
+.spine b {
+  position: relative;
+  max-height: calc(100% - 36px);
+  padding: 14px 0 12px;
+  overflow: hidden;
+  background: var(--spine);
+  font-size: var(--letter);
+  /* 竖排时行高就是宽度：底色铺满整条书脊 */
+  line-height: var(--t);
+  letter-spacing: 0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+/* 底下那条色带，数字印在上面 */
+.spine i {
+  position: relative;
+  align-self: stretch;
+  height: 36px;
+  background: var(--band);
+  font-size: 12px;
+  line-height: 36px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.record:is([data-look="ink"], [data-look="sheet"]) .spine i {
+  color: #191715;
+}
+/* 选中框要压在名字和画上面，所以不用 outline；两道线，深浅底上都看得见 */
+.spine:focus-visible {
+  outline: none;
+}
+.record .spine:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid rgb(var(--c-ink));
+  box-shadow: inset 0 0 0 2px rgb(var(--c-paper));
+}
+.record[data-state="in"] .spine:focus-visible {
+  transform: translateY(-14px);
+}
+/* 封面从书脊后面侧着露一条边，像把唱片转过来一点看一眼 */
+.peek {
+  position: absolute;
+  left: 100%;
+  top: 0;
+  width: var(--h);
+  height: var(--h);
+  overflow: hidden;
+  transform: perspective(900px) rotateY(90deg);
+  transform-origin: 0 50%;
+  transition: transform var(--touch);
+  pointer-events: none;
+}
+.record[data-held] > .peek,
+.spine:focus-visible + .peek {
+  transform: translateY(-14px) perspective(900px) rotateY(74deg);
+  animation: peek var(--touch) ease-out;
+}
+.record[data-held],
+.record:has(> .peek):has(> .spine:is(:hover, :focus-visible, :active)) {
+  z-index: 2;
+}
+@keyframes peek {
+  from {
+    transform: perspective(900px) rotateY(90deg);
+  }
+}
+@media (hover: hover) {
+  .spine:hover + .peek {
+    transform: translateY(-14px) perspective(900px) rotateY(74deg);
+    animation: peek var(--touch) ease-out;
+  }
+}
+/* 像用手指拨开：抬起来的那张，两边各让一点，越远让得越少 */
+.record:has(> .spine:focus-visible) + .record {
+  translate: 6px;
+}
+.record:has(+ .record > .spine:focus-visible) {
+  translate: -6px;
+}
+.record:has(> .spine:focus-visible) + .record + .record {
+  translate: 4px;
+}
+.record:has(+ .record + .record > .spine:focus-visible) {
+  translate: -4px;
+}
+.record:has(> .spine:focus-visible) + .record + .record + .record {
+  translate: 2px;
+}
+.record:has(+ .record + .record + .record > .spine:focus-visible) {
+  translate: -2px;
+}
+@media (hover: hover) {
+  .record[data-state="in"] .spine:hover {
+    transform: translateY(-14px);
+  }
+  .record[data-state="in"]:hover + .record {
+    translate: 6px;
+  }
+  .record:has(+ .record[data-state="in"]:hover) {
+    translate: -6px;
+  }
+  .record[data-state="in"]:hover + .record + .record {
+    translate: 4px;
+  }
+  .record:has(+ .record + .record[data-state="in"]:hover) {
+    translate: -4px;
+  }
+  .record[data-state="in"]:hover + .record + .record + .record {
+    translate: 2px;
+  }
+  .record:has(+ .record + .record + .record[data-state="in"]:hover) {
+    translate: -2px;
+  }
+}
+.record[data-state="in"] .spine:active {
+  transform: translateY(-4px);
+  transition-duration: 0.06s;
+}
+/* 按下去时封面跟着书脊一起落 */
+.record .spine:active + .peek {
+  transform: translateY(-4px) perspective(900px) rotateY(74deg);
+}
+/* 手指按住和鼠标指着一样 */
+.record[data-held][data-state="in"] .spine {
+  transform: translateY(-14px);
+}
+.record[data-held] .spine + .peek {
+  transform: translateY(-14px) perspective(900px) rotateY(74deg);
+}
+/* 抽走以后留一道空，只剩名字；底下一条颜色说明是哪张 */
+.record[data-state="open"] .spine {
+  background: none;
+  color: rgb(var(--c-soft));
+}
+.record[data-state="open"] .spine :is(u, i, div) {
+  visibility: hidden;
+}
+.record[data-state="open"] .spine b {
+  background: none;
+  font-weight: 400;
+}
+.record[data-state="open"] .spine:hover b {
+  color: rgb(var(--c-ink));
+}
+.record[data-state="open"] .spine:not(:focus-visible)::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  border: 0;
+  background: rgb(var(--cover-field));
+}
+
+/* 架子有空，封面朝外摆 */
+.record[data-face] .spine {
+  background: rgb(var(--cover-field));
+  color: #191715;
+}
+.record[data-face] .spine b {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  max-width: 100%;
+  max-height: none;
+  padding: 6px 12px;
+  background: rgb(var(--cover-field));
+  font-size: 16px;
+  line-height: 1.35;
+  writing-mode: horizontal-tb;
+}
+.record[data-face][data-state="in"] .spine:not(:focus-visible)::after {
+  content: none;
+}
+.record[data-face][data-state="open"] .spine {
+  background: none;
+  color: rgb(var(--c-soft));
+}
+.record[data-face][data-state="open"] .spine b {
+  background: none;
+}
+
+/* 换排法时书脊走到别的层，不裁 */
+[data-shuffling] .row {
+  overflow: visible;
+}
+
+/* 矮窗口：标题小一号，排法够宽时并到同一行 */
+.shelf[data-short] .head {
+  padding-block: calc(12px + env(safe-area-inset-top)) 10px;
+}
+.shelf[data-short] .head h2 {
+  font-size: 44px;
+}
+.shelf[data-short] .order {
+  padding-bottom: 10px;
+}
+.head .order {
+  flex-wrap: nowrap;
+  padding: 0;
+}
+.shelf[data-short] .head .order {
+  padding: 0;
+}
+.head .order > :first-child {
+  color: rgb(var(--c-soft));
+}
+
+/* 窄屏：一行书脊左右划，展台在架子下面 */
+.shelf[data-narrow] {
+  --side: 20px;
+}
+.shelf[data-narrow] .head {
+  gap: 8px 20px;
+  padding-top: calc(16px + env(safe-area-inset-top));
+  padding-bottom: 0;
+}
+.shelf[data-narrow] .head h2 {
+  flex: 1;
+  font-size: 46px;
+}
+.shelf[data-narrow] .tabs {
+  order: 3;
+  flex-basis: 100%;
+}
+.shelf[data-narrow] .search {
+  order: 4;
+  flex-basis: 100%;
+}
+.shelf[data-narrow] .order {
+  padding-top: 12px;
+}
+/* 窄屏省下「排法」两个字的位置，四种排法一行放得下 */
+.shelf[data-narrow] .order > :first-child {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .row {
+    scroll-behavior: auto;
+  }
+  .record,
+  .record * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

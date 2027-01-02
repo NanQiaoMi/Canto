@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { pickLyricCandidate } from "@/lib/lyrics/matchLyricCandidate";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id") || "";
   const title = searchParams.get("title") || searchParams.get("name") || "";
   const artist = searchParams.get("artist") || "";
+  const duration = Number(searchParams.get("duration")) || undefined;
 
   const numericId = id.replace(/^[a-zA-Z_-]+/, "");
   const effectiveId = numericId || id;
@@ -41,7 +43,7 @@ export async function GET(request: NextRequest) {
   if (title) {
     try {
       const kw = encodeURIComponent(`${title} ${artist}`.trim());
-      const searchUrl = `https://music.163.com/api/search/get/web?s=${kw}&type=1&offset=0&total=true&limit=5`;
+      const searchUrl = `https://music.163.com/api/search/get/web?s=${kw}&type=1&offset=0&total=true&limit=10`;
       const searchRes = await fetch(searchUrl, {
         headers: {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
@@ -52,7 +54,12 @@ export async function GET(request: NextRequest) {
 
       if (searchRes.ok) {
         const searchJson = await searchRes.json();
-        const foundSong = searchJson?.result?.songs?.[0];
+        // 宁可没有歌词，也不能显示别人的歌词：歌名、歌手必须对得上才采用。
+        const foundSong = pickLyricCandidate(searchJson?.result?.songs, {
+          title,
+          artist,
+          duration,
+        });
         if (foundSong?.id) {
           const lrcRes = await fetch(
             `https://music.163.com/api/song/lyric?os=pc&id=${foundSong.id}&lv=-1&kv=-1&tv=-1`,

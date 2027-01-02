@@ -1,37 +1,24 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import {
-  Activity,
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
-  Camera,
-  Eye,
-  Gauge,
-  Hand,
-  HandMetal,
-  LoaderCircle,
-  RotateCcw,
-  ShieldCheck,
-  SlidersHorizontal,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
-import { GlassPanel, GlassSelect, GlassToggle } from "@/components/shared/Glass";
+import { SelectRow } from "@/components/audio/AudioTool";
+import { BarSlider, SideSheet, SwitchRow, Word, sheetStyles } from "@/components/paper/SideSheet";
 import { listGestureCameras } from "@/lib/gesture/camera";
 import { useGestureStore } from "@/store/gestureStore";
 import { useGestureSettingsStore } from "@/store/gestureSettingsStore";
 import {
   GESTURE_ACTION_DEFINITIONS,
   GESTURE_COMMAND_DEFINITIONS,
+  findGestureCommandDefinition,
   type GestureActionId,
   type GestureCameraDevice,
-  type GestureCommandId,
+  type GestureCommandDefinition,
   type GestureMode,
   type GesturePosture,
   type GestureStatus,
 } from "@/lib/gesture/types";
+import styles from "./GestureSettings.module.css";
+import { GestureFigure, Hand } from "./HandDrawing";
 
 interface GestureSettingsProps {
   isOpen: boolean;
@@ -50,7 +37,7 @@ const STATUS_LABELS: Record<GestureStatus, string> = {
 
 const POSTURE_LABELS: Record<GesturePosture, string> = {
   none: "未识别",
-  unknown: "识别中",
+  unknown: "看不清是什么姿势",
   point: "食指指向",
   open_palm: "张开手掌",
   fist: "握拳",
@@ -66,115 +53,102 @@ const MODE_LABELS: Record<GestureMode, string> = {
   cooldown: "冷却中",
 };
 
-const COMMAND_ICONS: Record<GestureCommandId, LucideIcon> = {
-  swipe_left: ArrowLeft,
-  swipe_right: ArrowRight,
-  swipe_up: ArrowUp,
-  swipe_down: ArrowDown,
-  fist_hold: HandMetal,
-};
+/** 认出一个动作后，那一行亮多久 */
+const LIT_MS = 1600;
 
-const ACTION_OPTIONS = GESTURE_ACTION_DEFINITIONS.map((definition) => ({
-  value: definition.id,
-  label: definition.label,
-}));
-
-interface SectionProps {
-  icon: LucideIcon;
-  title: string;
-  description?: string;
-  children: React.ReactNode;
+/** 刚认出的动作。面板打开以前的不算 */
+function useJustSeen() {
+  const event = useGestureStore((state) => state.lastEvent);
+  const [cleared, setCleared] = useState(event?.seq ?? 0);
+  useEffect(() => {
+    if (!event) return;
+    const timer = setTimeout(() => setCleared(event.seq), LIT_MS);
+    return () => clearTimeout(timer);
+  }, [event]);
+  return event && event.seq > cleared ? event : null;
 }
 
-function Section({ icon: Icon, title, description, children }: SectionProps) {
+/** 顶上那幅图：打开后照着认出来的姿势换 */
+function SeenHand({ enabled }: { enabled: boolean }) {
+  const status = useGestureStore((state) => state.status);
+  const handPresent = useGestureStore((state) => state.handPresent);
+  const posture = useGestureStore((state) => state.posture);
+  const seen = useJustSeen();
+  const isRunning = enabled && status === "running";
+  const pose = isRunning && (posture === "fist" || posture === "point") ? posture : "open_palm";
+
+  let title = "还没打开";
+  let note = "打开后把手举到摄像头前，认出什么姿势，这里就画什么";
+  if (seen) {
+    title = seen.label;
+    note = findGestureCommandDefinition(seen.command ?? "fist_hold").label;
+  } else if (isRunning && !handPresent) {
+    title = "没看到手";
+    note = "把手举到摄像头前，离开半米左右";
+  } else if (isRunning) {
+    title = POSTURE_LABELS[posture];
+    note = "照着下面的图挥一下，对应的那行会亮";
+  } else if (enabled) {
+    title = STATUS_LABELS[status];
+    note = "摄像头和模型准备好以后就能用";
+  }
   return (
-    <section className="space-y-3">
-      <div className="flex items-start gap-2.5">
-        <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-[#2997ff]">
-          <Icon className="h-3.5 w-3.5" />
-        </div>
-        <div className="min-w-0">
-          <h3 className="text-[13px] font-semibold tracking-tight text-white">{title}</h3>
-          {description && (
-            <p className="mt-0.5 text-[11px] leading-relaxed text-[#86868b]">{description}</p>
-          )}
-        </div>
+    <div className={`${sheetStyles.scene} ${styles.seen}`}>
+      <svg
+        viewBox="10 0 92 130"
+        aria-hidden="true"
+        data-pose={pose}
+        data-idle={!isRunning || !handPresent || undefined}
+        className={styles.seenHand}
+      >
+        <Hand pose={pose} />
+      </svg>
+      <div role="status">
+        <b className={sheetStyles.big}>{title}</b>
+        <p>{note}</p>
       </div>
-      <div className="pl-[34px]">{children}</div>
-    </section>
-  );
-}
-
-interface SwitchRowProps {
-  label: string;
-  description?: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}
-
-function SwitchRow({ label, description, checked, onChange }: SwitchRowProps) {
-  return (
-    <div className="flex items-center justify-between gap-3 py-1">
-      <div className="min-w-0">
-        <div className="text-[13px] text-white/90">{label}</div>
-        {description && (
-          <div className="mt-0.5 text-[11px] leading-relaxed text-[#86868b]">{description}</div>
-        )}
-      </div>
-      <GlassToggle checked={checked} onChange={onChange} />
     </div>
   );
 }
 
-interface RangeRowProps {
-  label: string;
-  description?: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  valueLabel: string;
-  onChange: (value: number) => void;
-}
-
-function RangeRow(props: RangeRowProps) {
-  const { label, description, value, min, max, step, valueLabel, onChange } = props;
-
-  return (
-    <div className="space-y-1.5 py-1">
-      <div className="flex items-baseline justify-between gap-2">
-        <div className="min-w-0">
-          <span className="text-[13px] text-white/90">{label}</span>
-          {description && <span className="ml-2 text-[11px] text-[#86868b]">{description}</span>}
-        </div>
-        <span className="shrink-0 font-mono text-[12px] font-semibold text-[#2997ff]">
-          {valueLabel}
-        </span>
-      </div>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
-        aria-label={label}
-        className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/15 accent-[#0071e3]"
-      />
-    </div>
+/** 一个手势一行：小图、说明、要做的事。认出来时整行亮 */
+function GestureRow({ command }: { command: GestureCommandDefinition }) {
+  const action = useGestureSettingsStore((state) => state.bindings[command.id]);
+  const setBinding = useGestureSettingsStore((state) => state.setBinding);
+  const seen = useJustSeen();
+  const isReady = useGestureStore(
+    (state) => state.handPresent && state.posture === command.posture
   );
-}
-
-interface StatusCellProps {
-  label: string;
-  value: string;
-}
-
-function StatusCell({ label, value }: StatusCellProps) {
+  const progress = useGestureStore((state) =>
+    state.dwell?.command === command.id ? state.dwell.progress : undefined
+  );
   return (
-    <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] px-2.5 py-1.5">
-      <div className="text-[10px] text-[#86868b]">{label}</div>
-      <div className="truncate text-[12px] font-medium text-white/85">{value}</div>
+    <div
+      data-play
+      data-gesture={command.id}
+      data-lit={seen?.command === command.id || undefined}
+      data-ready={isReady || undefined}
+      className={styles.gesture}
+    >
+      <div className={styles.figure}>
+        <GestureFigure command={command.id} progress={progress} />
+      </div>
+      <div>
+        <b className={sheetStyles.name}>{command.label}</b>
+        <span className={sheetStyles.note}>{command.description}</span>
+      </div>
+      <select
+        aria-label={command.label}
+        value={action}
+        onChange={(event) => setBinding(command.id, event.target.value as GestureActionId)}
+        className={sheetStyles.box}
+      >
+        {GESTURE_ACTION_DEFINITIONS.map(({ id, label }) => (
+          <option key={id} value={id}>
+            {label}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }
@@ -196,10 +170,8 @@ export const GestureSettings: React.FC<GestureSettingsProps> = ({ isOpen, onClos
   const pointerSmoothing = useGestureSettingsStore((state) => state.pointerSmoothing);
   const volumeStep = useGestureSettingsStore((state) => state.volumeStep);
   const cameraDeviceId = useGestureSettingsStore((state) => state.cameraDeviceId);
-  const bindings = useGestureSettingsStore((state) => state.bindings);
   const setEnabled = useGestureSettingsStore((state) => state.setEnabled);
   const update = useGestureSettingsStore((state) => state.update);
-  const setBinding = useGestureSettingsStore((state) => state.setBinding);
   const resetSettings = useGestureSettingsStore((state) => state.resetSettings);
 
   const status = useGestureStore((state) => state.status);
@@ -238,214 +210,143 @@ export const GestureSettings: React.FC<GestureSettingsProps> = ({ isOpen, onClos
     };
   }, [isOpen]);
 
-  if (!isOpen) return null;
-
-  const backendLabel = backend === "local" ? "本地模型" : backend === "cdn" ? "CDN 模型" : "未加载";
   const cameraOptions = [
-    { value: "", label: cameraLoading ? "正在检测可用摄像头…" : "自动（默认摄像头）" },
-    ...cameras.map((camera, index) => ({
-      value: camera.deviceId,
-      label: camera.label || "摄像头 " + String(index + 1),
-    })),
+    ["", "自动"],
+    ...cameras.map(
+      (camera, index) =>
+        [camera.deviceId, camera.label || "摄像头 " + String(index + 1)] as [string, string]
+    ),
+  ] as [string, string][];
+  const facts = [
+    ["识别状态", STATUS_LABELS[status]],
+    ["手", handPresent ? "已识别" : "未识别"],
+    ["姿势", POSTURE_LABELS[posture]],
+    ["动作", MODE_LABELS[mode]],
+    ["摄像头", cameraActive ? "已开启" : "未开启"],
+    [
+      "识别模型",
+      modelReady ? (backend === "cdn" ? "已就绪，从网上加载" : "已就绪，在本机") : "未加载",
+    ],
+    ["速度", `每秒 ${fps} 帧`],
   ];
 
   return (
-    <GlassPanel position="right" size="md" isOpen={isOpen} onClose={onClose} title="隔空手势">
-      <div className="space-y-6 px-5 py-4 text-white">
-        <Section
-          icon={ShieldCheck}
-          title="隐私说明"
-          description="手势识别完全在你的设备本地完成，摄像头数据不离开本机。"
-        >
-          <ul className="space-y-1 text-[11px] leading-relaxed text-[#86868b]">
-            <li>· 摄像头画面仅用于实时关键点计算，不会录制、保存或上传任何画面。</li>
-            <li>· 手势判定与光标位置都在本地内存中完成，关闭手势后立即停止读取摄像头。</li>
-            <li>· 仅首次加载模型时可能从 CDN 下载模型文件，不涉及你的画面数据。</li>
-          </ul>
-        </Section>
-
-        <Section
-          icon={Hand}
-          title="手势控制"
-          description="开启后使用摄像头识别手势；随时可按 ESC 或 G 关闭。"
-        >
-          <SwitchRow
-            label="隔空手势总开关"
-            description="关闭后释放摄像头，并隐藏 HUD、光标与动作反馈。"
-            checked={enabled}
-            onChange={setEnabled}
-          />
-        </Section>
-
-        <Section
-          icon={Activity}
-          title="实时状态"
-          description="状态与帧率实时刷新，可用于排查权限或性能问题。"
-        >
-          <div className="grid grid-cols-2 gap-2">
-            <StatusCell label="识别状态" value={STATUS_LABELS[status]} />
-            <StatusCell label="手部" value={handPresent ? "已识别" : "未识别"} />
-            <StatusCell label="模型" value={modelReady ? "已就绪" : "未加载"} />
-            <StatusCell label="模型来源" value={backendLabel} />
-            <StatusCell label="摄像头" value={cameraActive ? "已开启" : "未开启"} />
-            <StatusCell label="姿态" value={POSTURE_LABELS[posture]} />
-            <StatusCell label="模式" value={MODE_LABELS[mode]} />
-            <StatusCell label="帧率" value={String(fps) + " FPS"} />
-          </div>
-          {error && (
-            <div className="mt-2 rounded-xl border border-[#ff453a]/30 bg-[#ff453a]/10 px-3 py-2 text-[11px] leading-relaxed text-[#ff8a80]">
-              {error.message}
-              {error.hint ? "（" + error.hint + "）" : ""}
-            </div>
-          )}
-        </Section>
-
-        <Section
-          icon={SlidersHorizontal}
-          title="灵敏度与步进"
-          description="灵敏度越高越容易触发；指针平滑越高越稳，但延迟会略微增加。"
-        >
-          <RangeRow
-            label="识别灵敏度"
-            value={sensitivity}
-            min={0.5}
-            max={2}
-            step={0.05}
-            valueLabel={"x" + sensitivity.toFixed(2)}
-            onChange={(value) => update({ sensitivity: value })}
-          />
-          <RangeRow
-            label="指针平滑"
-            value={pointerSmoothing}
-            min={0}
-            max={1}
-            step={0.01}
-            valueLabel={String(Math.round(pointerSmoothing * 100)) + "%"}
-            onChange={(value) => update({ pointerSmoothing: value })}
-          />
-          <RangeRow
-            label="音量步进"
-            value={volumeStep}
-            min={0.01}
-            max={0.2}
-            step={0.01}
-            valueLabel={String(Math.round(volumeStep * 100)) + "%"}
-            onChange={(value) => update({ volumeStep: value })}
-          />
-        </Section>
-
-        <Section
-          icon={Camera}
-          title="摄像头"
-          description="优先使用系统默认摄像头；有多个摄像头时可手动指定。"
-        >
-          {cameraLoading && (
-            <div className="mb-2 flex items-center gap-1.5 text-[11px] text-[#86868b]">
-              <LoaderCircle className="h-3 w-3 animate-spin" />
-              正在检测可用摄像头…
-            </div>
-          )}
-          {cameraUnavailable && (
-            <div className="mb-2 rounded-xl border border-[#ffd60a]/30 bg-[#ffd60a]/10 px-3 py-2 text-[11px] leading-relaxed text-[#ffd60a]">
-              摄像头列表不可用，请检查系统摄像头权限后重新打开本面板。
-            </div>
-          )}
-          <GlassSelect
-            value={cameraDeviceId ?? ""}
-            options={cameraOptions}
-            onChange={(value) => update({ cameraDeviceId: value === "" ? null : value })}
-            disabled={cameraLoading || cameraUnavailable}
-          />
-          <p className="mt-1.5 text-[10px] text-[#86868b]">
-            切换摄像头后会在下一次开启手势时生效。
+    <SideSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      title="隔空手势"
+      width={640}
+      actions={<Word onClick={resetSettings}>恢复默认</Word>}
+    >
+      <SeenHand enabled={enabled} />
+      <div className={`${sheetStyles.body} custom-scrollbar pb-6`}>
+        <SwitchRow
+          label="打开隔空手势"
+          note="对着摄像头挥手切歌、调音量。按 Esc 或 G 随时关掉"
+          checked={enabled}
+          onChange={setEnabled}
+        />
+        <p className="pb-3 text-soft">
+          画面只在这台设备上识别，不会录制、保存或上传。第一次打开可能要从网上下载识别模型。
+        </p>
+        {error && (
+          <p role="alert" className={`${sheetStyles.notice} text-danger`}>
+            {error.message}
+            {error.hint}
           </p>
-        </Section>
+        )}
 
-        <Section
-          icon={Gauge}
-          title="命令手势绑定"
-          description="为每个命令手势指定动作；选择「不绑定」只保留检测，不执行操作。"
-        >
-          <div className="space-y-2.5">
-            {GESTURE_COMMAND_DEFINITIONS.map((command) => {
-              const CommandIcon = COMMAND_ICONS[command.id];
-              return (
-                <div
-                  key={command.id}
-                  className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-2.5"
-                >
-                  <div className="flex items-center gap-2">
-                    <CommandIcon className="h-3.5 w-3.5 shrink-0 text-[#2997ff]" />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[12px] font-medium text-white/90">{command.label}</div>
-                      <div className="mt-0.5 text-[10px] leading-relaxed text-[#86868b]">
-                        {command.description}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="mt-2">
-                    <GlassSelect
-                      value={bindings[command.id]}
-                      options={ACTION_OPTIONS}
-                      onChange={(value) => setBinding(command.id, value as GestureActionId)}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </Section>
+        <h3 className={sheetStyles.group}>每个手势做什么</h3>
+        {GESTURE_COMMAND_DEFINITIONS.map((command) => (
+          <GestureRow key={command.id} command={command} />
+        ))}
 
-        <Section
-          icon={Eye}
-          title="显示与调试"
-          description="控制 HUD、摄像头预览、手部骨骼与虚拟光标的可见性。"
-        >
-          <div className="space-y-1">
-            <SwitchRow
-              label="悬浮 HUD"
-              description="右上角显示手势状态、摄像头预览与快捷键提示。"
-              checked={showHud}
-              onChange={(checked) => update({ showHud: checked })}
-            />
-            <SwitchRow
-              label="HUD 摄像头预览"
-              description="在 HUD 中显示镜像后的摄像头画面。"
-              checked={showPreview}
-              onChange={(checked) => update({ showPreview: checked })}
-            />
-            <SwitchRow
-              label="HUD 手部骨骼"
-              description="在预览画面上叠加 21 个手部关键点。"
-              checked={showSkeleton}
-              onChange={(checked) => update({ showSkeleton: checked })}
-            />
-            <SwitchRow
-              label="虚拟光标"
-              description="手势指向时在屏幕上显示跟随光标。"
-              checked={showCursor}
-              onChange={(checked) => update({ showCursor: checked })}
-            />
-            <SwitchRow
-              label="HUD 诊断信息"
-              description="显示帧率、姿态、模式与模型来源，便于调参。"
-              checked={showDebugStats}
-              onChange={(checked) => update({ showDebugStats: checked })}
-            />
-          </div>
-        </Section>
+        <h3 className={sheetStyles.group}>手感</h3>
+        <BarSlider
+          label="灵敏度"
+          value={sensitivity}
+          min={0.5}
+          max={2}
+          step={0.05}
+          display={"x" + sensitivity.toFixed(2)}
+          onChange={(value) => update({ sensitivity: value })}
+        />
+        <BarSlider
+          label="光标平稳"
+          value={pointerSmoothing}
+          max={1}
+          step={0.01}
+          display={String(Math.round(pointerSmoothing * 100)) + "%"}
+          onChange={(value) => update({ pointerSmoothing: value })}
+        />
+        <BarSlider
+          label="每次调音量"
+          value={volumeStep}
+          min={0.01}
+          max={0.2}
+          step={0.01}
+          display={String(Math.round(volumeStep * 100)) + "%"}
+          onChange={(value) => update({ volumeStep: value })}
+        />
 
-        <div className="border-t border-white/[0.08] pt-4">
-          <button
-            type="button"
-            onClick={resetSettings}
-            className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.06] px-3 py-2 text-[12px] text-white/80 transition-colors hover:bg-white/[0.12]"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            恢复默认设置
-          </button>
-        </div>
+        <h3 className={sheetStyles.group}>摄像头</h3>
+        <SelectRow
+          label="用哪个摄像头"
+          note={
+            cameraLoading
+              ? "正在找摄像头"
+              : cameraUnavailable
+                ? "没找到摄像头，检查一下系统的摄像头权限，再重新打开这里"
+                : "换了之后，下次打开手势时生效"
+          }
+          value={cameraDeviceId ?? ""}
+          options={cameraOptions}
+          onChange={(value) => update({ cameraDeviceId: value === "" ? null : value })}
+          disabled={cameraLoading || cameraUnavailable}
+        />
+
+        <h3 className={sheetStyles.group}>屏幕上显示什么</h3>
+        <SwitchRow
+          label="手势小窗"
+          note="右上角的小窗，显示识别状态"
+          checked={showHud}
+          onChange={(checked) => update({ showHud: checked })}
+        />
+        <SwitchRow
+          label="摄像头画面"
+          note="在小窗里看到自己，左右是镜像的"
+          checked={showPreview}
+          onChange={(checked) => update({ showPreview: checked })}
+        />
+        <SwitchRow
+          label="手的骨架"
+          note="在画面上画出识别到的手指"
+          checked={showSkeleton}
+          onChange={(checked) => update({ showSkeleton: checked })}
+        />
+        <SwitchRow
+          label="手指光标"
+          note="食指指向屏幕时跟着走的光标"
+          checked={showCursor}
+          onChange={(checked) => update({ showCursor: checked })}
+        />
+        <SwitchRow
+          label="识别详情"
+          note="在小窗里显示速度、姿势和模型，识别不准时用来找原因"
+          checked={showDebugStats}
+          onChange={(checked) => update({ showDebugStats: checked })}
+        />
+
+        <h3 className={sheetStyles.group}>现在的情况</h3>
+        <dl>
+          {facts.map(([label, value]) => (
+            <div key={label} className="flex justify-between gap-4 border-t border-line py-2">
+              <dt className="text-soft">{label}</dt>
+              <dd className="tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
-    </GlassPanel>
+    </SideSheet>
   );
 };

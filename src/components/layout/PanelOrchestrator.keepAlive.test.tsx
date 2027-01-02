@@ -8,14 +8,14 @@ describe("PanelOrchestrator keepAlive config", () => {
   it("covers every panel registered in panelStore and every factory exactly once", () => {
     expect(Object.keys(KEEPALIVE_CONFIG).sort()).toEqual([...PANEL_NAMES].sort());
     expect(Object.keys(KEEPALIVE_CONFIG).sort()).toEqual(Object.keys(FACTORIES).sort());
-    expect(Object.keys(FACTORIES)).toHaveLength(37);
-    expect(configEntries).toHaveLength(37);
+    expect(Object.keys(FACTORIES)).toHaveLength(34);
+    expect(configEntries).toHaveLength(34);
   });
 
-  it("keeps the three expensive panels on the always tier", () => {
+  it("keeps the two expensive panels on the always tier", () => {
     const always = configEntries.filter(([, tier]) => tier === "always").map(([name]) => name);
 
-    expect(always.sort()).toEqual(["eq", "shelf3D", "visualSettings"]);
+    expect(always.sort()).toEqual(["eq", "shelf3D"]);
   });
 
   it("marks one-shot tools as never and never overlaps always", () => {
@@ -28,7 +28,7 @@ describe("PanelOrchestrator keepAlive config", () => {
       "dsdConverter",
       "fingerprintScanner",
       "formatConverter",
-      "libraryHealth",
+      "recordClock",
       "trackCutter",
     ]);
     expect(never.filter((name) => always.includes(name))).toEqual([]);
@@ -37,7 +37,7 @@ describe("PanelOrchestrator keepAlive config", () => {
   it("uses the lru tier for the remaining panels", () => {
     const lru = configEntries.filter(([, tier]) => tier === "lru").map(([name]) => name);
 
-    expect(lru).toHaveLength(27);
+    expect(lru).toHaveLength(25);
     expect(lru).not.toContain("shelf3D");
     expect(lru).not.toContain("dataManager");
   });

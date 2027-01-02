@@ -1,88 +1,202 @@
 "use client";
 
-import React, { useCallback, useEffect, useId, useRef, useState } from "react";
-import { SPLASH_SKIP_VAR, readSplashMode } from "./splashBoot";
-import { SPLASH_TIMING } from "./splashTimeline";
-import { SPLASH_ROOT_VARS, SplashArtwork, cx } from "./SplashArtwork";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { readSplashMode } from "./splashBoot";
+import { watchFrames } from "./splashFrames";
+import {
+  boxOf,
+  enterHome,
+  isHomePending,
+  measureLanding,
+  readInk,
+  type HomeEntrance,
+} from "./splashHome";
+import { createSplashPainter, type SplashLanding, type SplashStage } from "./splashPainter";
+import { SPLASH_TIMING, stepFor } from "./splashTimeline";
 import styles from "./CantoSplash.module.css";
 
 /**
- * Canto 开屏（构成主义版）。
+ * Canto 开屏「落针」。
  *
- * 画面全部由 CSS 关键帧驱动（见 CantoSplash.module.css），这里只负责：
- * 1) 把时间轴 / 构图常量写成 CSS 变量；
- * 2) 在水合挂载后锚定播放起点并解除暂停（data-armed="true"），确保 CSS 动画与 JS 退场
- *    计时器完全同步，不被漫长水合吃掉播放时长；
- * 3) 状态机 playing → split | fade → done（done 后整体卸载，不留任何 DOM）。
+ * 光扫过唱片的刻线，色带切出月牙，长成徽标，然后原地变成首页：徽标和 CANTO 飞到左上角。
+ * 画面画在一张画布上（splashPainter.ts），首页的入场跟同一个时钟走（splashHome.ts）。
+ * 这里只管时钟和阶段：
  *
- * 播不播、播完整版还是短版由 <head> 里的 CantoSplashBootScript 在首帧前决定；
- * 这里读取同一结果来安排退场时刻。
+ *   playing → reveal → home | fade → done
+ *
+ * playing 时主界面不绘制（见 CSS）；reveal 是构图静止、主界面在底下画好的那一小段；
+ * 左上角看不到 logo 或减少动态效果时走 fade。done 后整体卸载，首页不留痕迹。
+ *
+ * 播不播由 <head> 里的 CantoSplashBootScript 在首帧前决定；要播就每次都播完整版。
  */
 
-type Phase = "playing" | "split" | "fade" | "done";
+type Phase = "playing" | "reveal" | "home" | "fade" | "done";
 
-interface PlaybackContext {
-  t0: number;
-  skipMs: number;
-  reduced: boolean;
-  exited: boolean;
-}
+const MAX_PIXEL_RATIO = 2;
+const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock"]);
 
-function prefersReducedMotion(): boolean {
-  return typeof window.matchMedia === "function"
-    ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    : false;
+const prefersReducedMotion = () =>
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+/** 刷新时按住的键会在新页面继续连发，组合键是别的操作，都不算「跳过」 */
+function isSkipKey(event: KeyboardEvent): boolean {
+  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return false;
+  return !MODIFIER_KEYS.has(event.key);
 }
 
 export function CantoSplashScreen() {
   const [phase, setPhase] = useState<Phase>("playing");
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const ctxRef = useRef<PlaybackContext | null>(null);
-  const idPrefix = `canto-splash-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-
-  const exit = useCallback(() => {
-    const ctx = ctxRef.current;
-    if (!ctx || ctx.exited) return;
-    ctx.exited = true;
-    const progress = performance.now() - ctx.t0 + ctx.skipMs;
-    setPhase(ctx.reduced || progress < SPLASH_TIMING.splitReadyMs ? "fade" : "split");
-  }, []);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const discRef = useRef<HTMLDivElement>(null);
+  const ruleRef = useRef<HTMLDivElement>(null);
+  const skipRef = useRef<() => void>(() => undefined);
+  const skip = useCallback(() => skipRef.current(), []);
 
   useEffect(() => {
-    const root = document.documentElement;
-    const mode = readSplashMode(root, window.location);
-    if (mode === "off") {
-      const t = window.setTimeout(() => setPhase("done"), 0);
-      return () => window.clearTimeout(t);
+    if (readSplashMode(document.documentElement, window.location) === "off") {
+      const timer = window.setTimeout(() => setPhase("done"), 0);
+      return () => window.clearTimeout(timer);
     }
 
-    const reduced = prefersReducedMotion();
-    const skipMs = mode === "short" ? SPLASH_TIMING.shortSkipMs : 0;
-    if (mode === "short" && !root.style.getPropertyValue(SPLASH_SKIP_VAR)) {
-      root.style.setProperty(SPLASH_SKIP_VAR, `${skipMs}ms`);
-    }
+    const canvas = canvasRef.current!;
+    const ctx = canvas.getContext("2d");
+    const pixelRatio = Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1);
+    const painter =
+      ctx && typeof Path2D !== "undefined" ? createSplashPainter(ctx, pixelRatio) : null;
+    const ink = readInk();
+    const isReduced = prefersReducedMotion();
+    const lastMs = isReduced ? SPLASH_TIMING.reducedHoldMs : SPLASH_TIMING.stillMs;
+    const leaveMs = isReduced ? SPLASH_TIMING.reducedHoldMs : SPLASH_TIMING.handoffMs;
 
-    // 锚定到实际挂载时刻并同步启动 CSS 关键帧，防止冷启动/慢水合提前触发退场
-    const t0 = performance.now();
-    rootRef.current?.setAttribute("data-armed", "true");
-    ctxRef.current = { t0, skipMs, reduced, exited: false };
+    let current: Phase = "playing";
+    let stage: SplashStage;
+    let landing: SplashLanding | null = null;
+    let entrance: HomeEntrance | null = null;
+    let t = 0;
+    let rate = 1;
+    let isSkipped = false;
+    let lastGap = 0;
+    let lastAt = 0;
+    let waited = 0;
+    let calm = 0;
+    let faded = 0;
+    let frame = 0;
 
-    const total = reduced ? SPLASH_TIMING.reducedHoldMs : SPLASH_TIMING.fullMs - skipMs;
-    const timer = window.setTimeout(exit, total);
-    const onKeyDown = () => exit();
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("keydown", onKeyDown);
+    const go = (next: Phase) => {
+      current = next;
+      setPhase(next);
     };
-  }, [exit]);
+    const paint = () => painter?.paint(isReduced ? SPLASH_TIMING.stillMs : t, stage, ink, landing);
+    const measureStage = () => {
+      const { width, height } = boxOf(rootRef.current!);
+      const disc = boxOf(discRef.current!);
+      const radius = disc.width / 2;
+      canvas.width = Math.round(width * pixelRatio);
+      canvas.height = Math.round(height * pixelRatio);
+      stage = {
+        width,
+        height,
+        disc: { x: disc.x + radius, y: disc.y + radius, radius },
+        rule: boxOf(ruleRef.current!),
+      };
+    };
+    const leave = () => {
+      landing = isReduced || !ctx || !painter ? null : measureLanding(ctx);
+      if (!landing) return go("fade");
+      entrance = enterHome();
+      entrance.seek(t);
+      go("home");
+    };
+    const finish = () => {
+      entrance?.finish();
+      entrance = null;
+      go("done");
+    };
 
-  useEffect(() => {
-    if (phase !== "split" && phase !== "fade") return;
-    const ms = phase === "split" ? SPLASH_TIMING.splitExitMs : SPLASH_TIMING.fadeExitMs;
-    const t = window.setTimeout(() => setPhase("done"), ms);
-    return () => window.clearTimeout(t);
-  }, [phase]);
+    const advance = (now: number) => {
+      const gap = Math.max(0, now - lastAt);
+      const step = stepFor(gap, lastGap);
+      lastAt = now;
+      lastGap = gap;
+
+      if (current === "playing" || current === "reveal") {
+        // 主界面没画好就停在静止的构图上等
+        t = Math.min(leaveMs, t + step * rate);
+        if (current === "playing" && (isSkipped || t >= lastMs)) {
+          go("reveal");
+        } else if (current === "reveal") {
+          waited += gap;
+          calm = gap > SPLASH_TIMING.stallMs ? 0 : calm + gap;
+          const isReady = calm >= SPLASH_TIMING.revealCalmMs && !isHomePending();
+          if (t >= leaveMs && (isReady || waited >= SPLASH_TIMING.revealLimitMs)) leave();
+        }
+        paint();
+      } else if (current === "home") {
+        t += step * rate;
+        if (t >= SPLASH_TIMING.endMs) return finish();
+        entrance?.seek(t);
+        paint();
+      } else {
+        faded += step;
+        if (faded >= SPLASH_TIMING.fadeMs) return finish();
+        rootRef.current!.style.opacity = String(1 - faded / SPLASH_TIMING.fadeMs);
+      }
+    };
+    // 开屏盖着整个播放器：画到一半出错就直接让开，不能挡在上面
+    const tick = (now: number) => {
+      try {
+        advance(now);
+      } catch (error) {
+        console.error("[splash] 开屏出错，直接进入首页", error);
+        finish();
+      }
+      if (current !== "done") frame = window.requestAnimationFrame(tick);
+    };
+
+    measureStage();
+    // 字标要用到，先取；没取到之前会用备用字体
+    void document.fonts?.load?.("400 20px Outfit", "CANTO").catch(() => undefined);
+
+    const stopWarmup = watchFrames({
+      stallMs: SPLASH_TIMING.stallMs,
+      calmMs: SPLASH_TIMING.warmupCalmMs,
+      limitMs: SPLASH_TIMING.warmupLimitMs,
+      onSettled: () => {
+        rootRef.current?.setAttribute("data-armed", "true");
+        lastAt = performance.now();
+        frame = window.requestAnimationFrame(tick);
+      },
+    });
+
+    skipRef.current = () => {
+      if (isSkipped || current === "fade") return;
+      isSkipped = true;
+      rate = Math.max(1, (SPLASH_TIMING.endMs - t) / SPLASH_TIMING.skipMs);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isSkipKey(event)) skipRef.current();
+    };
+    const onResize = () => {
+      // 已经在往首页落，落点变了就直接到首页
+      if (current === "home") {
+        window.cancelAnimationFrame(frame);
+        finish();
+      } else if (current !== "done") {
+        measureStage();
+        paint();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", onResize);
+    return () => {
+      stopWarmup();
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("resize", onResize);
+      entrance?.finish();
+    };
+  }, []);
 
   if (phase === "done") return null;
 
@@ -92,50 +206,12 @@ export function CantoSplashScreen() {
       data-testid="canto-splash-screen"
       data-phase={phase}
       role="presentation"
-      className={cx(
-        styles.root,
-        phase === "fade" && styles.fading,
-        phase === "split" && styles.splitting
-      )}
-      style={SPLASH_ROOT_VARS}
-      onClick={exit}
+      className={styles.root}
+      onClick={skip}
     >
-      {phase === "split" ? (
-        <>
-          <div
-            data-testid="canto-splash-half"
-            data-half="top"
-            className={cx(styles.half, styles.halfTop)}
-          >
-            <div className={cx(styles.halfClip, styles.halfClipTop)}>
-              <SplashArtwork live={false} idPrefix={`${idPrefix}-top`} />
-            </div>
-            <span
-              data-testid="canto-splash-seam"
-              data-seam="top"
-              className={cx(styles.seam, styles.seamTop)}
-              aria-hidden="true"
-            />
-          </div>
-          <div
-            data-testid="canto-splash-half"
-            data-half="bottom"
-            className={cx(styles.half, styles.halfBottom)}
-          >
-            <div className={cx(styles.halfClip, styles.halfClipBottom)}>
-              <SplashArtwork live={false} idPrefix={`${idPrefix}-bottom`} />
-            </div>
-            <span
-              data-testid="canto-splash-seam"
-              data-seam="bottom"
-              className={cx(styles.seam, styles.seamBottom)}
-              aria-hidden="true"
-            />
-          </div>
-        </>
-      ) : (
-        <SplashArtwork live idPrefix={idPrefix} />
-      )}
+      <div ref={discRef} className={styles.disc} />
+      <div ref={ruleRef} data-testid="canto-splash-rule" className={styles.rule} />
+      <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
     </div>
   );
 }

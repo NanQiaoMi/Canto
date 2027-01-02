@@ -2,35 +2,28 @@
 
 import { useEffect } from "react";
 import { useUiShellStore } from "@/store/uiShellStore";
-import { useDynamicTheme } from "@/hooks/useDynamicTheme";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
+import { useListKeys } from "@/hooks/useListKeys";
 import { useRestoreAfterHydration } from "@/hooks/useRestoreAfterHydration";
 import { useAmbientMotionGate } from "@/hooks/useAmbientMotionGate";
+import { useRestoreLocalSongDetails } from "@/hooks/useRestoreLocalSongDetails";
 
 import dynamic from "next/dynamic";
 
 // Core Layout Modules (Static for fast initial paint)
 import { HomeView } from "@/components/layout/HomeView";
+import { PlayBar } from "@/components/paper/PlayBar";
+import { TopBar } from "@/components/paper/TopBar";
 import { Apple3DQueueDrawer } from "@/components/player/Apple3DQueueDrawer";
 import { PanelOrchestrator } from "@/components/layout/PanelOrchestrator";
 import { LibraryLoadErrorBanner } from "@/components/library/LibraryLoadErrorBanner";
+import { StageSlot } from "@/components/visualization/StageSlot";
 import { VisualTokens } from "@/components/layout/VisualTokens";
 import { PanelErrorBoundary } from "@/components/shared/PanelErrorBoundary";
 
-// Heavy Views & Dynamic Ambient (Lazy Loaded)
-const AmbientFluidMeshBackground = dynamic(
-  () =>
-    import("@/components/layout/AmbientFluidMeshBackground").then(
-      (m) => m.AmbientFluidMeshBackground
-    ),
-  { ssr: false }
-);
+// Heavy Views (Lazy Loaded)
 const PlayerView = dynamic(
   () => import("@/components/layout/PlayerView").then((m) => m.PlayerView),
-  { ssr: false }
-);
-const VisualizationView = dynamic(
-  () => import("@/components/visualization/VisualizationView").then((m) => m.VisualizationView),
   { ssr: false }
 );
 
@@ -39,20 +32,14 @@ const DesktopLyrics = dynamic(
   () => import("@/components/features-v7/DesktopLyrics").then((m) => m.DesktopLyrics),
   { ssr: false }
 );
-const GlassRadarWidget = dynamic(
-  () => import("@/components/widgets/GlassRadarWidget").then((m) => m.GlassRadarWidget),
-  { ssr: false }
-);
 const MusicLibrarySyncProvider = dynamic(
   () =>
     import("@/components/library/MusicLibrarySyncProvider").then((m) => m.MusicLibrarySyncProvider),
   { ssr: false }
 );
-const MusicBackstory = dynamic(
-  () => import("@/components/widgets/MusicBackstory").then((m) => m.MusicBackstory),
-  { ssr: false }
-);
 
+import { useRouteArrival } from "@/hooks/useRouteTravel";
+import { useShownView, useViewTravel } from "@/hooks/useShownView";
 import { bootstrapApp } from "@/lib/bootstrap";
 import { hydrateStores } from "@/lib/bootstrapStores";
 import { getHydrationStatus } from "@/lib/hydrationStatus";
@@ -69,13 +56,16 @@ import { getHydrationStatus } from "@/lib/hydrationStatus";
  * - HomeView / PlayerView: Decoupled UI modules for different application states.
  */
 export default function Home() {
-  const currentView = useUiShellStore((state) => state.currentView);
+  useViewTravel();
+  useRouteArrival("/");
+  const { view, lyrics } = useShownView();
   const isTransitioning = useUiShellStore((state) => state.isTransitioning);
 
   // Initialize Global Services & Hooks
-  useDynamicTheme();
   useKeyboardShortcuts();
+  useListKeys();
   useAmbientMotionGate();
+  useRestoreLocalSongDetails();
 
   // S6-2c: 只启动一次显式 hydrate。恢复/初始化由 useRestoreAfterHydration 在
   // status 变为 ready 后触发；idle/hydrating 保持默认 UI，error 时跳过恢复但页面
@@ -95,33 +85,27 @@ export default function Home() {
   });
 
   return (
-    <main className="relative w-full h-full overflow-hidden bg-black fixed inset-0">
+    <main
+      data-scene={lyrics ? "lyrics" : view}
+      className="relative w-full h-full overflow-hidden bg-paper fixed inset-0"
+    >
       {/* Design System Tokens：主题色变量已迁到 globals.css（首帧默认）+ useThemeVars
           （运行期唯一写入方），这里不再内联覆盖（S6-7）。 */}
       <VisualTokens />
 
-      {/* ─── Global Dynamic Adaptive Ambient Background ───────────── */}
-      <PanelErrorBoundary panelName="Ambient Background">
-        <AmbientFluidMeshBackground />
-      </PanelErrorBoundary>
-
       {/* ─── Primary View Content ─────────────────────────────────── */}
       <HomeView />
       <PlayerView />
+      {(view === "home" || view === "player") && <TopBar page={view} />}
+      {view === "player" && <PlayBar />}
 
       {/* ─── Global Visualization & HUD ───────────────────────────── */}
-      {/* 常驻挂载，由 VisualizationView 内部用透明度 / 可见性切换。
+      {/* 第一次用到时才下载；之后常驻挂载，由 VisualizationView 内部用透明度 / 可见性切换。
           条件挂载会让每次切入都整块重建画布、粒子与特效初始化，切换时必然卡一下。 */}
       <PanelErrorBoundary panelName="3D Visualization Engine">
-        <VisualizationView />
+        <StageSlot />
       </PanelErrorBoundary>
       <DesktopLyrics />
-      {currentView === "player" && (
-        <PanelErrorBoundary panelName="Player HUD Overlay">
-          <GlassRadarWidget />
-          <MusicBackstory />
-        </PanelErrorBoundary>
-      )}
       <MusicLibrarySyncProvider />
       <Apple3DQueueDrawer />
 

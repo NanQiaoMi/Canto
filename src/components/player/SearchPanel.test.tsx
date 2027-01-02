@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSearchStore } from "@/store/searchStore";
 
 const mocks = vi.hoisted(() => ({
+  history: [],
   playSong: vi.fn(),
   playQueue: vi.fn(),
   addToQueue: vi.fn(),
@@ -152,20 +153,9 @@ function removeSpeechRecognition() {
   delete speechWindow.webkitSpeechRecognition;
 }
 
-function _getVoiceButton(container: HTMLElement) {
-  const input = container.querySelector(
-    'input[placeholder="搜索歌曲、歌手、专辑..."]'
-  ) as HTMLInputElement | null;
-  expect(input).not.toBeNull();
-  const button =
-    input?.parentElement?.querySelector('button[title*="语音"]') ??
-    input?.parentElement?.nextElementSibling;
-  return button as HTMLButtonElement;
-}
-
 const SEARCH_VIEWPORT_HEIGHT = 480;
-// Must match SEARCH_RESULT_ROW_HEIGHT in SearchPanel.tsx (48px row + 4px gap).
-const SEARCH_ROW_HEIGHT = 52;
+// Must match SEARCH_RESULT_ROW_HEIGHT in SearchPanel.tsx .
+const SEARCH_ROW_HEIGHT = 70;
 
 const makeResults = (count: number) =>
   Array.from({ length: count }, (_, index) => ({
@@ -192,6 +182,9 @@ describe("SearchPanel", () => {
     mocks.playlistSongs = [];
     vi.spyOn(window, "alert").mockImplementation(() => undefined);
     useSearchStore.setState(useSearchStore.getInitialState(), true);
+    // The panel searches again 300 ms after opening. On a slow machine that real search would
+    // replace the seeded results with matches from the empty test library (and go online).
+    useSearchStore.setState({ search: vi.fn() });
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -229,7 +222,7 @@ describe("SearchPanel", () => {
     expect(useSearchStore.getState().isVoiceSearch).toBe(false);
   });
 
-  it("renders compact Dynamic Island search pill when open and closes on Escape key", async () => {
+  it("opens as a sheet and closes on Escape", async () => {
     const { SearchPanel } = await import("./SearchPanel");
     const onClose = vi.fn();
 
@@ -247,7 +240,7 @@ describe("SearchPanel", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("auto-closes immediately on mouse leave when query is empty", async () => {
+  it("stays open when the mouse leaves and closes when the page behind is clicked", async () => {
     const { SearchPanel } = await import("./SearchPanel");
     const onClose = vi.fn();
 
@@ -255,34 +248,18 @@ describe("SearchPanel", () => {
       root.render(<SearchPanel isOpen={true} onClose={onClose} />);
     });
 
-    const drawer = container.querySelector('[data-testid="top-search-drawer"]');
-    expect(drawer).not.toBeNull();
-
+    const sheet = container.querySelector('[data-testid="top-search-drawer"]');
     await act(async () => {
-      drawer?.dispatchEvent(new MouseEvent("mouseleave", { bubbles: true }));
+      sheet?.dispatchEvent(new MouseEvent("mouseleave", { bubbles: true }));
     });
-
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not auto-close on mouse leave when query is non-empty", async () => {
-    const { SearchPanel } = await import("./SearchPanel");
-    const onClose = vi.fn();
-
-    useSearchStore.setState({ query: "Jay Chou" });
-
-    await act(async () => {
-      root.render(<SearchPanel isOpen={true} onClose={onClose} />);
-    });
-
-    const drawer = container.querySelector('[data-testid="top-search-drawer"]');
-    expect(drawer).not.toBeNull();
-
-    await act(async () => {
-      drawer?.dispatchEvent(new MouseEvent("mouseleave", { bubbles: true }));
-    });
-
     expect(onClose).not.toHaveBeenCalled();
+
+    await act(async () => {
+      container
+        .querySelector<HTMLElement>('[aria-hidden="true"]')
+        ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("renders result covers through CoverImage with lazy async loading", async () => {
@@ -312,7 +289,7 @@ describe("SearchPanel", () => {
     expect(cover?.getAttribute("src")).toBe("https://example.com/qingtian.jpg");
     expect(cover?.getAttribute("loading")).toBe("lazy");
     expect(cover?.getAttribute("decoding")).toBe("async");
-    expect(cover?.getAttribute("sizes")).toBe("36px");
+    expect(cover?.getAttribute("sizes")).toBe("112px");
   });
 
   it("renders a bounded DOM window for 500 search results", async () => {
@@ -324,8 +301,8 @@ describe("SearchPanel", () => {
     });
 
     const rows = container.querySelectorAll("[data-search-index]");
-    // 480px / 52px = 10 viewport rows + 5 overscan; the other ~485 rows stay unmounted.
-    expect(rows).toHaveLength(15);
+    // 最像的一首 + 480px / 70px = 7 行 + 5 行预留，其余不挂载
+    expect(rows).toHaveLength(13);
     expect(rows.length).toBeLessThan(100);
     expect(container.textContent).toContain("Track 0");
     expect(container.textContent).not.toContain("Track 400");
@@ -347,11 +324,11 @@ describe("SearchPanel", () => {
     });
 
     expect(container.textContent).toContain("Track 499");
-    expect(container.textContent).not.toContain("Track 0");
 
-    const indices = Array.from(container.querySelectorAll("[data-search-index]")).map((el) =>
-      Number(el.getAttribute("data-search-index"))
-    );
+    // 最像的那首一直固定在上面，这里只看列表
+    const indices = Array.from(
+      container.querySelectorAll("[data-virtual-list] [data-search-index]")
+    ).map((el) => Number(el.getAttribute("data-search-index")));
     expect(indices).toContain(499);
     expect(Math.min(...indices)).toBeGreaterThan(480);
     expect(indices.length).toBeLessThan(100);

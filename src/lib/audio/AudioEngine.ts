@@ -4,6 +4,7 @@
  * This class exists outside the React lifecycle to prevent audio glitches during re-renders.
  */
 import { FFT_SIZE, analyserHub } from "./AnalyserHub";
+import { EQ_FREQUENCIES, EQ_Q, fromStoredBands, peakBoostDb, solveFilterGains } from "./eqResponse";
 import { recordNodesCreated, recordNodesReleased } from "./audioGraphStats";
 
 type AudioContextConstructor = new () => AudioContext;
@@ -19,6 +20,11 @@ export class AudioEngine {
   private masterGain: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
   private sourceNodes: Map<HTMLAudioElement, MediaElementAudioSourceNode> = new Map();
+  /** 每个播放器的声音接到了哪里 */
+  private targets = new Map<HTMLAudioElement, AudioNode>();
+  /** 「每首歌差不多响」：要乘多少，和管这件事的节点。没用过就没有节点，线路和原来一样 */
+  private levels = new WeakMap<HTMLAudioElement, number>();
+  private levelNodes = new Map<HTMLAudioElement, GainNode>();
   private eqNodes: BiquadFilterNode[] = [];
   private isInitialized = false;
   private isEQEnabled = false;
@@ -29,10 +35,11 @@ export class AudioEngine {
   // setVolume 可能先于 AudioContext 创建（hook 挂载时），先记住，建图时落到 masterGain。
   private userVolume = 1;
 
-  private static EQ_FREQUENCIES = [
-    20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600,
-    2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000,
-  ];
+  // 调过的音色。可能先于 AudioContext 到来，先记住，建图时落到滤波器。
+  private eqGains: number[] = EQ_FREQUENCIES.map(() => 0);
+  /** 滤波器后面先降一点，提得多也不会超出满格 */
+  private eqHeadroom: GainNode | null = null;
+  private isComparing = false;
 
   private constructor() {
     // Private constructor for singleton. AudioContext is created lazily after a playback path asks for it.
@@ -74,14 +81,17 @@ export class AudioEngine {
       for (let i = 0; i < this.eqNodes.length - 1; i++) {
         this.eqNodes[i].connect(this.eqNodes[i + 1]);
       }
-      this.eqNodes[this.eqNodes.length - 1].connect(this.masterGain);
+      if (this.eqHeadroom) {
+        this.eqNodes[this.eqNodes.length - 1].connect(this.eqHeadroom);
+        this.eqHeadroom.connect(this.masterGain);
+      }
     }
 
     this.masterGain.connect(this.analyser);
     this.connectFallbackOutput();
 
-    // S2-3: 固定图节点只创建一次（masterGain + analyser + 30 段 EQ）。
-    recordNodesCreated("graph", this.eqNodes.length + 2);
+    // S2-3: 固定图节点只创建一次（masterGain + analyser + 10 段 EQ + 防爆音）。
+    recordNodesCreated("graph", this.eqNodes.length + 3);
 
     // Notify lazy-attach subscribers exactly once per context creation. Listener
     // failures must not break audio initialization.
@@ -122,20 +132,17 @@ export class AudioEngine {
   private initEQNodes(): void {
     if (!this.context) return;
 
-    this.eqNodes = [];
-    for (let i = 0; i < AudioEngine.EQ_FREQUENCIES.length; i++) {
-      const filter = this.context.createBiquadFilter();
-      filter.type =
-        i === 0
-          ? "lowshelf"
-          : i === AudioEngine.EQ_FREQUENCIES.length - 1
-            ? "highshelf"
-            : "peaking";
-      filter.frequency.value = AudioEngine.EQ_FREQUENCIES[i];
-      filter.Q.value = 1;
+    const context = this.context;
+    this.eqNodes = EQ_FREQUENCIES.map((frequency) => {
+      const filter = context.createBiquadFilter();
+      filter.type = "peaking";
+      filter.frequency.value = Math.min(frequency, context.sampleRate / 2);
+      filter.Q.value = EQ_Q;
       filter.gain.value = 0;
-      this.eqNodes.push(filter);
-    }
+      return filter;
+    });
+    this.eqHeadroom = context.createGain();
+    this.applyEQ();
   }
 
   /**
@@ -153,17 +160,47 @@ export class AudioEngine {
       return;
     }
     this.isEQEnabled = enabled;
-    for (const sourceNode of this.sourceNodes.values()) {
-      try {
-        sourceNode.disconnect();
-      } catch {
-        // Ignore disconnect errors if node is not connected
-      }
+    for (const audioElement of this.sourceNodes.keys()) {
       const target = this.getEQChainEntry();
-      if (target) {
-        sourceNode.connect(target);
-      }
+      if (target) this.connectDeck(audioElement, target);
     }
+  }
+
+  /** 把一个播放器的声音改接到别处；调过音量的，从管音量的那个节点接出去 */
+  public connectDeck(audioElement: HTMLAudioElement, target: AudioNode): void {
+    const source = this.createMediaSource(audioElement);
+    if (!source) return;
+    const output = this.levelNodes.get(audioElement) ?? source;
+    if (this.targets.has(audioElement)) output.disconnect();
+    output.connect(target);
+    this.targets.set(audioElement, target);
+    this.setLevel(audioElement, this.levels.get(audioElement) ?? 1);
+  }
+
+  /**
+   * 单独给一个播放器调音量（0–1），和用户的音量互不影响。
+   * seconds 为 0 是换歌时直接摆好；正放着的时候给几秒，慢慢挪过去。
+   */
+  public setLevel(audioElement: HTMLAudioElement, level: number, seconds = 0): void {
+    this.levels.set(audioElement, level);
+    let node = this.levelNodes.get(audioElement);
+    const source = this.sourceNodes.get(audioElement);
+    const target = this.targets.get(audioElement);
+    if (!this.context || !source || !target) return;
+    if (!node) {
+      if (level === 1) return;
+      node = this.context.createGain();
+      this.levelNodes.set(audioElement, node);
+      recordNodesCreated("graph");
+      node.connect(target);
+      source.disconnect();
+      source.connect(node);
+    }
+    const now = this.context.currentTime;
+    const from = node.gain.value;
+    node.gain.cancelScheduledValues(now);
+    node.gain.setValueAtTime(seconds > 0 ? from : level, now);
+    if (seconds > 0) node.gain.linearRampToValueAtTime(level, now + seconds);
   }
 
   /**
@@ -180,9 +217,7 @@ export class AudioEngine {
         this.sourceNodes.set(audioElement, sourceNode);
         recordNodesCreated("media-source");
         const entry = this.getEQChainEntry();
-        if (entry) {
-          sourceNode.connect(entry);
-        }
+        if (entry) this.connectDeck(audioElement, entry);
       } catch (e) {
         console.warn("AudioEngine: Source node creation failed", e);
       }
@@ -227,6 +262,12 @@ export class AudioEngine {
       // 已断开时忽略。
     }
     this.sourceNodes.delete(audioElement);
+    this.targets.delete(audioElement);
+    if (this.levelNodes.get(audioElement)) {
+      this.levelNodes.get(audioElement)!.disconnect();
+      this.levelNodes.delete(audioElement);
+      recordNodesReleased("graph");
+    }
     recordNodesReleased("media-source");
     return true;
   }
@@ -236,7 +277,9 @@ export class AudioEngine {
     return (
       (this.masterGain ? 1 : 0) +
       (this.analyser ? 1 : 0) +
+      (this.eqHeadroom ? 1 : 0) +
       this.eqNodes.length +
+      this.levelNodes.size +
       this.sourceNodes.size
     );
   }
@@ -294,14 +337,28 @@ export class AudioEngine {
     this.outputOwnedByEffects = owned;
   }
 
+  /** 收下 30 格的存档；每个滑杆只管它标的那个频率 */
   public updateEQ(bands: number[]): void {
-    if (!this.eqNodes.length || !this.context) return;
+    this.eqGains = fromStoredBands(bands);
+    this.applyEQ();
+  }
 
+  /** 听原声：滤波器先归零，整体响度不变，比的只是音色 */
+  public setEQComparing(isComparing: boolean): void {
+    if (this.isComparing === isComparing) return;
+    this.isComparing = isComparing;
+    this.applyEQ();
+  }
+
+  private applyEQ(): void {
+    if (!this.context || !this.eqHeadroom) return;
+    const { currentTime, sampleRate } = this.context;
+    const gains = solveFilterGains(this.eqGains, sampleRate);
     this.eqNodes.forEach((filter, i) => {
-      if (bands[i] !== undefined) {
-        filter.gain.setTargetAtTime(bands[i], this.context?.currentTime || 0, 0.01);
-      }
+      filter.gain.setTargetAtTime(this.isComparing ? 0 : gains[i], currentTime, 0.02);
     });
+    const headroom = 10 ** (-peakBoostDb(gains, sampleRate) / 20);
+    this.eqHeadroom.gain.setTargetAtTime(headroom, currentTime, 0.02);
   }
 
   public setVolume(volume: number): void {

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { migrateLyricSettings } from "@/lib/lyrics/migrateLyricSettings";
 
 export type LyricAlignment = "left" | "center" | "right";
 export type LyricFontFamily = "sans-serif" | "serif" | "cursive";
@@ -43,7 +44,6 @@ export interface LyricSettings {
   textStroke: boolean;
   textStrokeColor: string;
   textStrokeWidth: number;
-
   // 方法
   setShowTranslation: (show: boolean) => void;
   setShowTransliteration: (show: boolean) => void;
@@ -75,10 +75,10 @@ const defaultSettings = {
   showTransliteration: false,
   fontSize: 16,
   lineHeight: 1.5,
-  fontFamily: "sans-serif" as LyricFontFamily,
+  fontFamily: "serif" as LyricFontFamily,
   fontWeight: 700,
   opacity: 1.0,
-  alignment: "center" as LyricAlignment,
+  alignment: "left" as LyricAlignment,
   animationType: "fade" as LyricAnimationType,
   animationSpeed: 1.0,
   animationIntensity: 1.0,
@@ -96,7 +96,7 @@ const defaultSettings = {
 export const lyricPresets: LyricPreset[] = [
   {
     name: "默认",
-    description: "经典白色歌词样式",
+    description: "跟随页面的墨色",
     settings: {
       currentLineColor: "#ffffff",
       inactiveLineColor: "rgba(255,255,255,0.7)",
@@ -170,7 +170,6 @@ export const useLyricSettingsStore = create<LyricSettings>()(
   persist(
     (set, _get) => ({
       ...defaultSettings,
-
       setShowTranslation: (show) => set({ showTranslation: show }),
       setShowTransliteration: (show) => set({ showTransliteration: show }),
       setFontSize: (size) => set({ fontSize: Math.max(12, Math.min(24, size)) }),
@@ -193,12 +192,13 @@ export const useLyricSettingsStore = create<LyricSettings>()(
       setTextStrokeColor: (color) => set({ textStrokeColor: color }),
       setTextStrokeWidth: (width) => set({ textStrokeWidth: Math.max(0, Math.min(5, width)) }),
       applyPreset: (preset) => set({ ...defaultSettings, ...preset.settings }),
-
       resetSettings: () => set(defaultSettings),
     }),
     {
       skipHydration: true,
       name: "lyric-settings-storage",
+      version: 1,
+      migrate: (persisted) => migrateLyricSettings(persisted) as LyricSettings,
     }
   )
 );

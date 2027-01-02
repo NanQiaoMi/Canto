@@ -163,16 +163,16 @@ function cloneStatsEnvelope(value: unknown): StatsEnvelope {
   return JSON.parse(JSON.stringify(value)) as StatsEnvelope;
 }
 
-/** 配额降级候选：全量 -> 30 天 -> 裁剪 Top -> 仅索引。 */
-export function buildStatsCandidates(value: unknown): PersistCandidate[] {
-  const candidates: PersistCandidate[] = [{ value: JSON.stringify(cloneStatsEnvelope(value)) }];
+/** 配额降级候选：全量 -> 30 天 -> 裁剪 Top -> 仅索引。记一次播放会存好几遍，所以用到哪份才准备哪份。 */
+export function* buildStatsCandidates(value: unknown): Generator<PersistCandidate> {
+  yield { value: JSON.stringify(value) };
 
   const last30 = cloneStatsEnvelope(value);
   if (last30.state?.listeningStats?.dailyPlayData) {
     last30.state.listeningStats.dailyPlayData =
       last30.state.listeningStats.dailyPlayData.slice(-30);
   }
-  candidates.push({ value: JSON.stringify(last30), degradedTo: "history-trimmed" });
+  yield { value: JSON.stringify(last30), degradedTo: "history-trimmed" };
 
   const pruned = cloneStatsEnvelope(value);
   if (pruned.state?.listeningStats) {
@@ -185,7 +185,7 @@ export function buildStatsCandidates(value: unknown): PersistCandidate[] {
       ? stats.genreDistribution.slice(0, 10)
       : [];
   }
-  candidates.push({ value: JSON.stringify(pruned), degradedTo: "pruned" });
+  yield { value: JSON.stringify(pruned), degradedTo: "pruned" };
 
   const minimal = cloneStatsEnvelope(value);
   if (minimal.state?.listeningStats) {
@@ -196,7 +196,5 @@ export function buildStatsCandidates(value: unknown): PersistCandidate[] {
     stats.topAlbums = Array.isArray(stats.topAlbums) ? stats.topAlbums.slice(0, 5) : [];
     stats.genreDistribution = [];
   }
-  candidates.push({ value: JSON.stringify(minimal), degradedTo: "index-only" });
-
-  return candidates;
+  yield { value: JSON.stringify(minimal), degradedTo: "index-only" };
 }

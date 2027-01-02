@@ -138,7 +138,7 @@ export const createDownloadPipeline: OfflineDownloadSliceCreator<DownloadPipelin
       }
 
       if (!targetUrl) {
-        throw new Error("未能获取到有效音源直链，请检查平台登录或开启扩展源");
+        throw new Error("没找到能下载的来源，登录平台或换个音源再试");
       }
 
       // 尝试直连拉取音频流，失败时降级走音频代理
@@ -161,7 +161,7 @@ export const createDownloadPipeline: OfflineDownloadSliceCreator<DownloadPipelin
       }
 
       if (!audioResponse.ok) {
-        throw new Error(`音频流下载失败 HTTP ${audioResponse.status}`);
+        throw new Error(`对方不给下载（${audioResponse.status}），过一会儿再试`);
       }
 
       const contentLengthHeader = audioResponse.headers.get("content-length");

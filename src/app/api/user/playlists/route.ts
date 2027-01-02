@@ -29,12 +29,16 @@ export async function GET(request: NextRequest) {
       "/api/user/playlist",
       {
         uid,
-        limit: 60,
+        limit: 300,
         offset: 0,
         includeVideo: false,
       },
       { cookie }
     );
+
+    if (playlistRes.status >= 500) {
+      return NextResponse.json({ message: "网易云没有回应", playlists: [] }, { status: 502 });
+    }
 
     const rawPlaylists = playlistRes.body?.playlist || [];
     const playlists = rawPlaylists.map((pl: any, idx: number) => ({

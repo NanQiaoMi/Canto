@@ -60,7 +60,7 @@ export const createSourceSlice: AudioSliceCreator<SourceSliceState> = (set, get)
 
     // 友好 Toast 提示
     try {
-      toast.warning(`「${song.title || "当前歌曲"}」音源加载失败，正在自动播放下一首...`);
+      toast.warning(`《${song.title || "这首歌"}》放不出来，换下一首`);
     } catch {
       // 在非 DOM 或测试环境下降级静默
     }

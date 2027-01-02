@@ -1,9 +1,11 @@
+import { follow } from "./pace";
 import { EffectContext } from "./types";
 
 export const drawSpatialMesh = ({
   ctx,
   width,
   height,
+  steps = 1,
   data,
   params,
   time,
@@ -18,8 +20,8 @@ export const drawSpatialMesh = ({
   // --- INTERACTION: Butter-Smooth Smoothing ---
   const rawBass = data && data[0] ? (data[0] + data[1] + data[2] + data[3]) / 4 / 255 : 0;
   const rawTreble = data && data[24] ? (data[24] + data[28] + data[32]) / 3 / 255 : 0;
-  refs.smoothBass.current = refs.smoothBass.current * 0.95 + rawBass * 0.05;
-  refs.smoothTreble.current = refs.smoothTreble.current * 0.96 + rawTreble * 0.04;
+  refs.smoothBass.current = follow(refs.smoothBass.current, rawBass, 0.05, steps);
+  refs.smoothTreble.current = follow(refs.smoothTreble.current, rawTreble, 0.04, steps);
   const bass = refs.smoothBass.current;
   const treble = refs.smoothTreble.current;
 

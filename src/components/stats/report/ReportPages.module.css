@@ -1,0 +1,302 @@
+/* 一页里的大小都按这页多宽算（cqw），所以屏幕上、手机上和存出去的图是同一个样子 */
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 7.5cqw 8cqw;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+.scrolls {
+  --rings-size: min(62cqw, 440px);
+  scrollbar-color: rgb(var(--c-ink) / 0.35) transparent;
+  scrollbar-width: thin;
+}
+.page > * {
+  flex: none;
+}
+.field {
+  --c-soft: var(--c-on-field);
+  --c-ink: var(--c-on-field);
+  color: rgb(var(--c-on-field));
+  background: rgb(var(--c-field));
+}
+.heading {
+  font-size: 7cqw;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.text {
+  margin-top: 1.6cqw;
+  font-size: max(14px, 3.3cqw);
+  line-height: 1.5;
+}
+.note {
+  margin-top: 3cqw;
+  color: rgb(var(--c-soft));
+  font-size: max(13px, 2.9cqw);
+  line-height: 1.5;
+}
+.acts {
+  display: flex;
+  gap: 24px;
+  margin-top: 3.4cqw;
+  font-size: max(15px, 3.1cqw);
+}
+
+/* 封面 */
+.cover {
+  position: relative;
+  padding: 7cqw;
+  overflow: hidden;
+}
+.coverTitle {
+  margin-left: -1.6cqw;
+  font-size: 30cqw;
+  font-weight: 900;
+  line-height: 0.96;
+  letter-spacing: -0.04em;
+}
+.coverNote {
+  margin-top: 4cqw;
+  font-size: max(14px, 3.3cqw);
+  line-height: 1.45;
+}
+.disc {
+  max-width: none;
+  border-radius: 50%;
+  aspect-ratio: 1;
+}
+.blank {
+  border: 2px solid;
+}
+.coverDisc {
+  position: absolute;
+  top: 64cqw;
+  left: 40cqw;
+  width: 98cqw;
+}
+
+/* 一共听了 */
+.huge {
+  margin: 1cqw 0 0 -0.04em;
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.lead {
+  margin-top: 4cqw;
+  font-size: max(17px, 4.6cqw);
+  font-weight: 700;
+  line-height: 1.4;
+}
+.strip {
+  display: flex;
+  flex: 1 0 24cqw;
+  gap: 1px;
+  align-items: flex-end;
+  max-height: 80cqw;
+  margin-top: 5cqw;
+  border-bottom: 1px solid rgb(var(--c-ink) / 0.32);
+}
+.strip i {
+  position: relative;
+  flex: 1;
+  /* 才几天的时候，不让最多的那天变成一大块 */
+  max-width: 5cqw;
+}
+.strip i::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: min(100%, 0.5cqw);
+  min-width: 1px;
+  background: rgb(var(--c-ink));
+  transform: translateX(-50%);
+}
+.strip i[data-most]::after {
+  background: rgb(var(--c-on-field));
+}
+.strip i[data-most] {
+  background: rgb(var(--c-field));
+  box-shadow: 0 0 0 0.6cqw rgb(var(--c-field));
+}
+
+/* 放得最多的一首 */
+.topDisc {
+  align-self: center;
+  width: 58cqw;
+  margin: 2.6cqw 0 1.8cqw;
+}
+.songName {
+  text-wrap: balance;
+  margin-left: -0.03em;
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+/* 曲目表 */
+.songs {
+  display: flex;
+  flex: 1 0 auto !important;
+  flex-direction: column;
+  margin-top: 3cqw;
+}
+.songs li {
+  position: relative;
+  flex: 1 0 max(28px, 8cqw);
+  max-height: 15cqw;
+  border-top: 1px solid rgb(var(--c-ink) / 0.16);
+}
+.songs i {
+  position: absolute;
+  inset: auto auto 0 0;
+  height: max(4px, 1.1cqw);
+  background: rgb(var(--c-field));
+}
+.songs li > :not(i) {
+  position: relative;
+  display: flex;
+  gap: 2.4cqw;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  font-size: max(14px, 3.2cqw);
+  text-align: left;
+}
+.songNumber {
+  flex: none;
+  min-width: 1.4em;
+  font-variant-numeric: tabular-nums;
+}
+.songText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.songPlays {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.songs button:hover b {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+/* 歌手 */
+.artists {
+  display: flex;
+  flex: 1 0 auto !important;
+  flex-direction: column;
+  justify-content: center;
+  margin-top: 2cqw;
+}
+.artists li {
+  margin-left: -0.03em;
+  overflow: hidden;
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 钟头、年轮 */
+.dial {
+  display: block;
+  width: 84cqw;
+  margin: auto;
+}
+
+/* 心情 */
+.moods {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.6cqw;
+  margin: auto 0;
+  padding-top: 3cqw;
+}
+.moods > div {
+  padding: 1.6cqw;
+  font-size: max(13px, 2.9cqw);
+  line-height: 1.35;
+  border: 1px solid rgb(var(--c-ink) / 0.32);
+}
+.moods > div[data-most] {
+  color: rgb(var(--c-on-field));
+  background: rgb(var(--c-field));
+}
+.moods svg {
+  display: block;
+  width: 100%;
+  height: 13.5cqw;
+  margin-bottom: 1.4cqw;
+}
+.moods path {
+  stroke: currentColor;
+  stroke-width: 1.4px;
+}
+.moods b {
+  display: block;
+  font-size: 1.15em;
+}
+
+.motto {
+  margin: 4cqw 0 2cqw;
+  font-size: max(20px, 5.4cqw);
+  font-weight: 900;
+  line-height: 1.3;
+}
+.rules {
+  margin-top: 5cqw;
+  font-size: max(15px, 3.7cqw);
+  line-height: 1.45;
+}
+.rules li {
+  padding: 2.6cqw 0;
+  border-top: 1px solid rgb(var(--c-on-field) / 0.32);
+}
+.sign {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: auto !important;
+  padding-top: 4cqw;
+  font-size: max(14px, 3.3cqw);
+}
+.sign b {
+  font-size: 9cqw;
+  font-weight: 900;
+}
+
+/* 存成长图：固定 1080 宽，一律用白天的纸 */
+.print {
+  --c-paper: 245 241 232;
+  --c-sheet: 255 253 248;
+  --c-ink: 25 23 21;
+  --c-soft: 92 86 78;
+  --c-on-field: 25 23 21;
+  position: fixed;
+  top: 0;
+  left: -20000px;
+  width: 1080px;
+  pointer-events: none;
+}
+.printPage {
+  width: 1080px;
+  background: rgb(var(--c-sheet));
+  container-type: inline-size;
+}
+.printPage .page {
+  height: auto;
+  min-height: 1350px;
+  overflow: hidden;
+}

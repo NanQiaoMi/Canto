@@ -36,6 +36,7 @@ const audioEngineMock = vi.hoisted(() => {
     engine: {
       getContext: () => context,
       createMediaSource: vi.fn(() => sourceNode),
+      connectDeck: vi.fn(),
       getEQChainEntry: vi.fn(() => ({})),
     },
   };

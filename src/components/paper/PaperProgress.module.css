@@ -1,0 +1,94 @@
+.bar {
+  position: relative;
+  height: var(--bar, 6px);
+}
+.track {
+  position: absolute;
+  inset: 0;
+  background: var(--bar-rest, rgb(var(--c-ink) / 0.16));
+}
+.fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--bar-fill, rgb(var(--c-spot)));
+}
+.bar[data-disabled] .track {
+  opacity: 0.5;
+}
+/* 正在循环的一段：两头各一根短线 */
+.piece {
+  position: absolute;
+  top: -6px;
+  bottom: 0;
+  border: solid rgb(var(--c-ink));
+  border-width: 0 2px;
+}
+.piece::before {
+  content: "";
+  position: absolute;
+  inset: 6px 0 0;
+  background: rgb(var(--c-ink) / 0.3);
+}
+/* 透明的原生滑块负责点按、拖动、键盘和读屏；上下多出的部分是手指的余量，
+   上面有空处的页面用 --reach 再加高，凑够 44 像素 */
+.input {
+  position: absolute;
+  inset: calc(var(--reach, 10px) * -1) 0 -10px;
+  width: 100%;
+  height: calc(100% + 10px + var(--reach, 10px));
+  margin: 0;
+  appearance: none;
+  opacity: 0;
+  cursor: pointer;
+  touch-action: none;
+}
+/* 滑块原本有十几像素宽，点到的时间会偏；收成一条线，指着哪里就是哪里 */
+.input::-webkit-slider-thumb {
+  appearance: none;
+  width: 1px;
+  height: 20px;
+}
+.input::-moz-range-thumb {
+  width: 1px;
+  height: 20px;
+  border: 0;
+}
+/* 指着的那一刻：一道竖线，上面一张墨色的小条 */
+.at {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: rgb(var(--c-ink));
+  pointer-events: none;
+}
+.peek {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  z-index: 1;
+  display: flex;
+  gap: 12px;
+  max-width: min(420px, 100%);
+  padding: 7px 12px;
+  color: rgb(var(--c-paper));
+  font-size: 15px;
+  line-height: 1.4;
+  white-space: nowrap;
+  background: rgb(var(--c-ink));
+  pointer-events: none;
+}
+.peek b {
+  font-variant-numeric: tabular-nums;
+}
+.peek span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.input:disabled {
+  cursor: default;
+}
+.bar:has(.input:focus-visible) {
+  outline: 3px solid rgb(var(--c-ink));
+  outline-offset: 3px;
+}

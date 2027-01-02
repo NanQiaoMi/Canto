@@ -1,0 +1,356 @@
+/* 曲库：左边分类，右边内容 */
+
+.hub {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 48px;
+  height: 100%;
+  min-width: 0;
+  padding: 20px 6vw 0;
+  background: rgb(var(--c-paper));
+  user-select: none;
+}
+.hub[data-panel] {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  padding-top: 32px;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-height: 0;
+  padding: 6px 4px 20px;
+  overflow-y: auto;
+}
+.entry {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+  font-size: 17px;
+  text-align: left;
+  white-space: nowrap;
+  color: rgb(var(--c-soft));
+}
+.entry:hover {
+  color: rgb(var(--c-ink));
+}
+.entry[aria-current] {
+  font-weight: 700;
+  color: rgb(var(--c-ink));
+}
+.entry > :first-child {
+  --line-at: -4px;
+  --line-color: rgb(var(--c-spot));
+}
+.entry[aria-current] > :first-child::after {
+  transform: none;
+}
+.count {
+  font-size: 14px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.import {
+  flex: none;
+  margin-top: 18px;
+  padding: 12px 16px;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: rgb(var(--c-paper));
+  background: rgb(var(--c-ink));
+}
+.import:hover {
+  background: rgb(var(--c-ink) / 0.85);
+}
+.usage {
+  margin-top: auto;
+  padding-top: 20px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: rgb(var(--c-soft));
+  font-variant-numeric: tabular-nums;
+}
+.main {
+  min-width: 0;
+  padding: 0 12px 32px 4px;
+  overflow: hidden auto;
+}
+.title {
+  margin: -6px 0 22px -0.05em;
+  font-size: clamp(84px, 8.6vw, 148px);
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.drop {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  font-size: 32px;
+  font-weight: 900;
+  color: #191715;
+  background: rgb(var(--c-field));
+  pointer-events: none;
+}
+
+/* 歌曲行 */
+.row {
+  --row-outline: 0px;
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1.5fr) minmax(0, 1fr) 48px auto;
+  gap: 18px;
+  align-items: center;
+  min-height: 77px;
+  padding: 8px 10px 8px 0;
+  border-top: 1px solid rgb(var(--c-ink) / 0.16);
+  font-size: 15px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 77px;
+}
+.row:hover {
+  background: rgb(var(--c-ink) / 0.06);
+}
+.row[aria-current] {
+  --row-line: #191715;
+  --row-outline: -3px;
+  color: rgb(var(--c-on-field));
+  background: rgb(var(--c-field));
+}
+/* 正在播的一行放大：色块往左右各探出一点 */
+.row[aria-current] {
+  grid-template-columns: 72px minmax(0, 1.5fr) minmax(0, 1fr) 48px auto;
+  min-height: 98px;
+  margin-inline: -4px;
+  padding-left: 13px;
+  border: 0;
+}
+.row[aria-current] .name {
+  font-size: 24px;
+  letter-spacing: -0.01em;
+}
+/* 正在播的唱片，从右边切进来 */
+.record {
+  display: none;
+}
+.soft {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: rgb(var(--c-soft));
+}
+.row[aria-current] .soft,
+.row[aria-current] .action {
+  color: inherit;
+}
+.name {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name > span {
+  --line-at: 0;
+  --line-height: 3px;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  padding-bottom: 3px;
+  text-overflow: ellipsis;
+}
+/* 歌名会截断，伪元素撑不出去，用内边距补到手指点得准 */
+@media (pointer: coarse) {
+  .name {
+    margin-block: -9px;
+    padding-block: 9px;
+  }
+}
+/* 挑歌时盖在封面上的方格；点整行都算 */
+.pick {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 2px solid rgb(var(--c-ink));
+}
+.row[data-picked] .pick {
+  color: rgb(var(--c-paper));
+  background: rgb(var(--c-ink));
+}
+.row[data-picked]:not([aria-current]) {
+  background: rgb(var(--c-ink) / 0.07);
+}
+.row:has(.pick) {
+  position: relative;
+}
+.picking {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+  padding: 10px 0;
+  background: rgb(var(--c-paper));
+}
+.picking > span {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.wholeRow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.time {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.action {
+  padding: 8px;
+  color: rgb(var(--c-soft));
+}
+.action:hover {
+  color: rgb(var(--c-ink));
+}
+.row[aria-current] :focus-visible {
+  outline-color: #191715;
+}
+
+@media (min-width: 1320px) and (min-height: 600px) {
+  .record {
+    --d: min(118vh, 66vw);
+    position: absolute;
+    top: calc(44vh - 76px - var(--d) / 2);
+    left: calc(100vw - var(--d) * 0.47);
+    display: block;
+    width: var(--d);
+    pointer-events: none;
+  }
+  .record > * {
+    width: 100%;
+    aspect-ratio: 1;
+  }
+  .besideRecord {
+    margin-right: calc(min(118vh, 66vw) * 0.47 - 6vw + 24px);
+  }
+  .besideRecord .album {
+    display: none;
+  }
+  .besideRecord .row {
+    grid-template-columns: 56px minmax(0, 1fr) 48px auto;
+  }
+  .besideRecord .row[aria-current] {
+    grid-template-columns: 72px minmax(0, 1fr) 48px auto;
+  }
+}
+@media (max-width: 1023px) {
+  .hub {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 10px;
+    padding-top: 8px;
+  }
+  .side {
+    flex-direction: row;
+    align-items: center;
+    gap: 22px;
+    padding: 4px 4px 8px;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+  .side::-webkit-scrollbar {
+    display: none;
+  }
+  .import {
+    order: -1;
+    margin: 0;
+    padding: 8px 14px;
+    font-size: 15px;
+  }
+  .usage {
+    display: none;
+  }
+  .title {
+    margin: 0 0 14px;
+    font-size: 52px;
+  }
+}
+.more {
+  display: none;
+}
+@media (max-width: 759px) {
+  /* 四个小图标挤在一起容易点错，手机上收进歌曲菜单 */
+  .actions {
+    display: none;
+  }
+  .more {
+    display: block;
+    padding: 12px 11px;
+  }
+  .hub {
+    padding-inline: 20px;
+  }
+  .side {
+    flex-wrap: wrap;
+    gap: 2px 12px;
+  }
+  .import {
+    padding: 8px 10px;
+    font-size: 14px;
+  }
+  .side .count {
+    display: none;
+  }
+  .main {
+    padding-inline: 4px;
+  }
+  .row {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    gap: 12px;
+    padding-right: 0;
+  }
+  .row[aria-current] {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+    min-height: 84px;
+    padding-left: 8px;
+  }
+  .row[aria-current] .name {
+    font-size: 19px;
+  }
+  .album,
+  .time {
+    display: none;
+  }
+}
+/* 歌单页的曲目区窄：专辑名让给歌名 */
+@media (min-width: 760px) {
+  @container (max-width: 620px) {
+    .album {
+      display: none;
+    }
+    .row {
+      grid-template-columns: 56px minmax(0, 1fr) 48px auto;
+      gap: 14px;
+    }
+    .row[aria-current] {
+      grid-template-columns: 72px minmax(0, 1fr) 48px auto;
+    }
+  }
+}

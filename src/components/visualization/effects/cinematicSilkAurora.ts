@@ -1,3 +1,4 @@
+import { ease } from "./pace";
 import { EffectContext } from "./types";
 
 interface BokehOrb {
@@ -184,7 +185,7 @@ function initFirefliesPool(width: number, height: number, count: number): Firefl
  * 极致性能优化：彻底拔除 CPU shadowBlur、EMA 亚像素高光平滑追踪、无多边形高斯光束、零 GC 顶点复用
  */
 export function drawCinematicSilkAurora(context: EffectContext): void {
-  const { ctx, width, height, data, time, theme, params } = context;
+  const { ctx, width, height, data, time, theme, params, steps = 1 } = context;
 
   if (!width || !height || width <= 0 || height <= 0) return;
 
@@ -215,13 +216,15 @@ export function drawCinematicSilkAurora(context: EffectContext): void {
   const rawTreble = trebleSum / ((trebleEnd - midEnd) * 255 || 1);
 
   if (context.refs.smoothBass) {
-    context.refs.smoothBass.current += (rawBass - context.refs.smoothBass.current) * 0.035;
+    context.refs.smoothBass.current +=
+      (rawBass - context.refs.smoothBass.current) * ease(0.035, steps);
   }
   if (context.refs.smoothMid) {
-    context.refs.smoothMid.current += (rawMid - context.refs.smoothMid.current) * 0.03;
+    context.refs.smoothMid.current += (rawMid - context.refs.smoothMid.current) * ease(0.03, steps);
   }
   if (context.refs.smoothTreble) {
-    context.refs.smoothTreble.current += (rawTreble - context.refs.smoothTreble.current) * 0.025;
+    context.refs.smoothTreble.current +=
+      (rawTreble - context.refs.smoothTreble.current) * ease(0.025, steps);
   }
 
   const bass = Number.isFinite(context.refs.smoothBass?.current)
@@ -312,10 +315,10 @@ export function drawCinematicSilkAurora(context: EffectContext): void {
     const orb = localBokehPool[i];
     if (!orb) continue;
 
-    orb.x += orb.vx * (1 + bass * 0.25);
-    orb.y += orb.vy * (1 + mid * 0.2);
-    orb.pulsePhase += 0.012 + treble * 0.018;
-    orb.shimmerPhase += 0.025 + treble * 0.045;
+    orb.x += orb.vx * (1 + bass * 0.25) * steps;
+    orb.y += orb.vy * (1 + mid * 0.2) * steps;
+    orb.pulsePhase += (0.012 + treble * 0.018) * steps;
+    orb.shimmerPhase += (0.025 + treble * 0.045) * steps;
 
     if (orb.y < -orb.radius * 2) {
       orb.y = height + orb.radius;
@@ -550,8 +553,8 @@ export function drawCinematicSilkAurora(context: EffectContext): void {
     smoothedPeakY = framePeakY;
     isPeakInitialized = true;
   } else {
-    smoothedPeakX += (framePeakX - smoothedPeakX) * 0.08;
-    smoothedPeakY += (framePeakY - smoothedPeakY) * 0.08;
+    smoothedPeakX += (framePeakX - smoothedPeakX) * ease(0.08, steps);
+    smoothedPeakY += (framePeakY - smoothedPeakY) * ease(0.08, steps);
   }
 
   // 智能局域高斯宽银幕镜头耀斑 (彻底消除全屏横贯硬切直线)
@@ -616,9 +619,9 @@ export function drawCinematicSilkAurora(context: EffectContext): void {
     f.prevX = f.x;
     f.prevY = f.y;
 
-    f.life += 1;
-    f.phase += f.spiralSpeed || 0.02;
-    f.y += (f.vy || -0.5) * (1 + bass * 0.4);
+    f.life += steps;
+    f.phase += (f.spiralSpeed || 0.02) * steps;
+    f.y += (f.vy || -0.5) * (1 + bass * 0.4) * steps;
     f.x = (f.baseX || width * 0.5) + Math.sin(f.phase) * (f.spiralRadius || 15) + camTiltX * 0.35;
 
     const maxLife = f.maxLife || 250;

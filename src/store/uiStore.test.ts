@@ -36,13 +36,13 @@ describe("uiStore", () => {
   it("toggles theme between dark and light", () => {
     const store = useUIStore.getState();
 
-    expect(store.themeMode).toBe("dark");
+    expect(store.themeMode).toBe("light");
 
     store.toggleTheme();
-    expect(useUIStore.getState().themeMode).toBe("light");
+    expect(useUIStore.getState().themeMode).toBe("dark");
 
     useUIStore.getState().toggleTheme();
-    expect(useUIStore.getState().themeMode).toBe("dark");
+    expect(useUIStore.getState().themeMode).toBe("light");
   });
 
   it("rejects duplicate shortcut assignments", () => {

@@ -29,19 +29,14 @@ const TARGETS: DiagnoseTarget[] = [
   },
 ];
 
+// 洛雪脚本在浏览器里运行，由页面自己逐个试连接，这里不替它报平安。
 export async function GET(_request: NextRequest) {
   const healthResults: Partial<Record<MusicSourceId, SourceHealthStatus>> = {
     local: {
       status: "normal",
       latencyMs: 1,
       lastChecked: Date.now(),
-      message: "本地存储 DSD/FLAC 母带直连正常",
-    },
-    lx_custom: {
-      status: "normal",
-      latencyMs: 15,
-      lastChecked: Date.now(),
-      message: "洛雪沙箱执行引擎就绪",
+      message: "曲库里的文件一直都能放",
     },
   };
 
@@ -62,14 +57,14 @@ export async function GET(_request: NextRequest) {
           status: latencyMs > 800 ? "degraded" : "normal",
           latencyMs,
           lastChecked: Date.now(),
-          message: `连接正常 (HTTP ${res.status})`,
+          message: "连得上",
         };
       } else {
         healthResults[id] = {
           status: "degraded",
           latencyMs,
           lastChecked: Date.now(),
-          message: `响应异常 (HTTP ${res.status})`,
+          message: `返回错误 ${res.status}`,
         };
       }
     } catch (err) {
@@ -77,10 +72,7 @@ export async function GET(_request: NextRequest) {
         status: "error",
         latencyMs: 4000,
         lastChecked: Date.now(),
-        message:
-          err instanceof Error && err.name === "TimeoutError"
-            ? "连接超时 (>4000ms)"
-            : "网络请求失败",
+        message: err instanceof Error && err.name === "TimeoutError" ? "4 秒没有回应" : "网络不通",
       };
     }
   });

@@ -90,6 +90,7 @@ describe("processing and professional stores", () => {
   it("tracks DSD conversion task state, bounds progress, and persists settings only", () => {
     const store = useDSDProcessingStore.getState();
 
+    expect(store.settings.targetSampleRate).toBe(176400);
     store.setEnabled(true);
     store.setSettings({ outputMode: "dop", dsdQuality: "ultra" });
     store.addTask("song-1", "DSD Song", "dsd64");
@@ -186,7 +187,8 @@ describe("processing and professional stores", () => {
       task?.tracks.map((track) => [track.trackNumber, track.duration, track.selected])
     ).toEqual([
       [1, 195, true],
-      [2, 180, false],
+      // 最后一轨的长度 CUE 里没有，0 表示到音频结尾
+      [2, 0, false],
     ]);
     expect(task?.tracks[0].progress).toBe(100);
     expect(store.getSelectedTracks(taskId)).toHaveLength(1);
