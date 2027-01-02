@@ -134,4 +134,42 @@ describe("歌手海报", () => {
     act(() => word("在网上找").click());
     expect(onSearch).toHaveBeenCalledWith("李宗盛");
   });
+
+  it("面板换了宽度，名字按新的宽度重新放大缩小", async () => {
+    const resized: (() => void)[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(onResize: () => void) {
+          resized.push(onResize);
+        }
+        observe() {}
+        disconnect() {}
+      }
+    );
+    let width = 600;
+    const sizeOf = (el: HTMLElement) => parseFloat(el.style.fontSize) || 0;
+    // jsdom 不排版：一个字宽高都等于字号
+    const spies = [
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => width),
+      vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (
+        this: HTMLElement
+      ) {
+        return sizeOf(this) * (this.textContent?.length ?? 0);
+      }),
+      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
+        this: HTMLElement
+      ) {
+        return sizeOf(this);
+      }),
+    ];
+    await open("周杰伦");
+    const name = $$("h2").find((item) => item.textContent === "周杰伦")!;
+    expect(sizeOf(name)).toBe(200);
+    width = 330;
+    act(() => resized.forEach((run) => run()));
+    expect(sizeOf(name)).toBe(110);
+    spies.forEach((spy) => spy.mockRestore());
+    vi.unstubAllGlobals();
+  });
 });

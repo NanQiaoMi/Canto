@@ -36,6 +36,8 @@ const PHONE_COLUMNS = 6;
 /** 名字最大和最高：两个字的名字也不会把封面挤出第一屏 */
 const NAME_MAX = 230;
 const NAME_ROOM = 240;
+/** 手机上五六个字的名字也排得下一行，不会只剩一个字掉到第二行 */
+const NAME_LINE_MIN = 56;
 
 const isRealCover = (cover: string | undefined) => hasCover(cover) && !isPlaceholderCover(cover);
 /** 没有封面时的陶土橙，和没有封面的唱片同一个颜色，看上去就是线直接刻在海报上 */
@@ -48,16 +50,23 @@ function Name({ text }: { text: string }) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const fit = () => fitTitle(el, { max: NAME_MAX, room: NAME_ROOM });
+    const fit = () => fitTitle(el, { max: NAME_MAX, room: NAME_ROOM, oneLineMin: NAME_LINE_MIN });
     fit();
     let alive = true;
     if (document.fonts?.status === "loading") {
       void document.fonts.ready.then(() => alive && fit());
     }
-    window.addEventListener("resize", fit);
+    // 盯着名字自己的宽：窗口刚变时面板还没换好版式，那一刻量的是旧宽度
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      fit();
+      width = el.clientWidth;
+    });
+    observer.observe(el);
     return () => {
       alive = false;
-      window.removeEventListener("resize", fit);
+      observer.disconnect();
     };
   }, [text]);
   return (

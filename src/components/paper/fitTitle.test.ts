@@ -64,4 +64,30 @@ describe("fitTitle", () => {
     fitTitle(short.el, { max: 62, room: 110 });
     expect(short.style).toMatchObject({ webkitLineClamp: "", overflow: "" });
   });
+
+  it("字变小后滚动条消失、地方变宽，也不会误当成放不下", () => {
+    const style = { fontSize: "", overflowWrap: "" };
+    const size = () => parseFloat(style.fontSize) || 200;
+    const el = {
+      style,
+      // 字大时右边有 10 像素的滚动条
+      get clientWidth() {
+        return size() > 130 ? 544 : 554;
+      },
+      get scrollWidth() {
+        return Math.max(this.clientWidth, 4 * size());
+      },
+      get offsetHeight() {
+        return size() * 1.02;
+      },
+    };
+    expect(fitTitle(el as unknown as HTMLElement, { max: 230, room: 240 })).toBe(136);
+  });
+
+  it("可以改一行最小多大", () => {
+    const fit = (oneLineMin?: number) =>
+      fitTitle(fakeTitle(344, 5, 1).el, { max: 230, room: 240, oneLineMin });
+    expect(fit()).toBe(88);
+    expect(fit(56)).toBe(68);
+  });
 });

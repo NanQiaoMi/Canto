@@ -1,4 +1,4 @@
-/** 一行放得下、且不小于这个字号时只排一行；再长就缩小并折成最多三行 */
+/** 一行至少这么大；再长就缩小并折成最多三行 */
 const ONE_LINE_MIN = 88;
 const MIN_SIZE = 26;
 const LINE_HEIGHT = 1.02;
@@ -24,21 +24,26 @@ export interface TitleBox {
   max: number;
   /** 可用高度 */
   room: number;
+  /** 一行放得下、且不小于这个字号时只排一行 */
+  oneLineMin?: number;
 }
 
 /**
  * 歌名就是主视觉：取宽高都放得进去的最大字号，返回它。
  * 每试一个字号浏览器都要重新排版，所以折半找，不一档一档往下试。
  */
-export function fitTitle(el: HTMLElement, { max, room }: TitleBox): number {
-  const width = el.clientWidth;
+export function fitTitle(
+  el: HTMLElement,
+  { max, room, oneLineMin = ONE_LINE_MIN }: TitleBox
+): number {
   // 量的时候不许拆单词：长单词靠缩小字号放下，缩到最小还不行才拆
   el.style.overflowWrap = "normal";
   Object.assign(el.style, WHOLE);
   const fits = (size: number, lines: number) => {
     el.style.fontSize = `${size}px`;
     const height = Math.min(room, size * LINE_HEIGHT * lines + 4);
-    return el.scrollWidth <= width && el.offsetHeight <= height;
+    // 宽要现量：字变大变小，旁边的滚动条会跟着出现或消失，可用的宽也就变了
+    return el.scrollWidth <= el.clientWidth && el.offsetHeight <= height;
   };
   /** 从 top 起每档小 2px，在大于 floor 的档位里找最大的一档 */
   const largest = (top: number, floor: number, lines: number): number | null => {
@@ -57,8 +62,8 @@ export function fitTitle(el: HTMLElement, { max, room }: TitleBox): number {
   };
 
   const top = Math.max(MIN_SIZE, Math.floor(max));
-  const small = top > ONE_LINE_MIN ? ONE_LINE_MIN - (top % 2) : top;
-  const size = largest(top, ONE_LINE_MIN, 1) ?? largest(small, MIN_SIZE, MAX_LINES);
+  const small = top > oneLineMin ? oneLineMin - (top % 2) : top;
+  const size = largest(top, oneLineMin, 1) ?? largest(small, MIN_SIZE, MAX_LINES);
   el.style.fontSize = `${size ?? MIN_SIZE}px`;
   if (size === null) {
     el.style.overflowWrap = "anywhere";
