@@ -35,7 +35,6 @@ export type PanelName =
   | "lyricsImport"
   | "share"
   | "lyricsSearch"
-  | "lyricsCoverEditor"
   | "smartPlaylist"
   | "backupRestore"
   | "formatConverter"
@@ -72,7 +71,6 @@ export const PANEL_NAMES: readonly PanelName[] = [
   "lyricsImport",
   "share",
   "lyricsSearch",
-  "lyricsCoverEditor",
   "smartPlaylist",
   "backupRestore",
   "formatConverter",

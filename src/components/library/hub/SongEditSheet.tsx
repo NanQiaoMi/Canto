@@ -1,16 +1,20 @@
 "use client";
 
 import React, { useId, useRef, useState } from "react";
+import { saveBlob } from "@/components/audio/AudioTool";
 import { SideSheet, SongRow, Word, formatArtist, sheetStyles } from "@/components/paper/SideSheet";
 import { CoverImage } from "@/components/shared/ui/CoverImage";
 import { hasCover } from "@/hooks/useMissingCovers";
 import { useGradualCount } from "@/hooks/useGradualCount";
 import { useSlow } from "@/hooks/useSlow";
 import { keepCover, readCoverFile } from "@/lib/image/coverFile";
+import { fileNameFor } from "@/lib/library/playlistExport";
 import { isValidLRCFormat } from "@/services/lyricsService";
 import { getStoredMusic } from "@/services/localMusicStorage";
 import { multiSourceResolver } from "@/services/MultiSourceResolver";
 import { editSongs, type SongEdit } from "@/store/actions/songEditActions";
+import { generateLRC } from "@/store/lyricsCover/helpers";
+import { useLyricsCoverStore } from "@/store/lyricsCoverStore";
 import type { Song } from "@/types/song";
 import { readAudioDuration } from "@/utils/audioDuration";
 import { createPlaceholderCover, isPlaceholderCover } from "@/utils/placeholderCover";
@@ -138,6 +142,23 @@ function EditFrame({
   );
 }
 
+/**
+ * 收掉的「歌词和封面」面板把东西存在另一处，播放时没用上。
+ * 这首在那里存过、自己又还缺着的，拿出来问要不要用。
+ */
+function useLeftOver(song: Song): { lyrics?: string; cover?: string } {
+  const lyric = useLyricsCoverStore((state) =>
+    state.lyrics.find(({ songId }) => songId === song.id)
+  );
+  const cover = useLyricsCoverStore((state) =>
+    state.covers.find(({ songId }) => songId === song.id)
+  );
+  return {
+    lyrics: lyric?.lines.length && !song.lyrics ? generateLRC(lyric).trim() : undefined,
+    cover: isRealCover(song.cover) ? undefined : cover?.imageData,
+  };
+}
+
 /** 框里的歌手也写成「、」；没动过就不写回去，文件里的原样还在 */
 const artistNow = (song: Song) => known(formatArtist(song.artist));
 
@@ -159,6 +180,10 @@ function OneSong({ song, isOpen, onClose }: EditProps & { song: Song }) {
   const isSlow = useSlow(busy !== null);
   const imageRef = useRef<HTMLInputElement>(null);
   const lyricsRef = useRef<HTMLInputElement>(null);
+
+  const leftOver = useLeftOver(song);
+  const canUseLyrics = leftOver.lyrics && !lyrics.trim();
+  const canUseCover = leftOver.cover && !isRealCover(cover);
 
   const isStored = song.audioUrl?.startsWith("stored://");
   const isDirty =
@@ -327,6 +352,22 @@ function OneSong({ song, isOpen, onClose }: EditProps & { song: Song }) {
           </Word>
         </p>
       )}
+      {(canUseLyrics || canUseCover) && (
+        <p className={`${sheetStyles.notice} mt-4`}>
+          以前给这首存过
+          {[canUseLyrics && "歌词", canUseCover && "封面"].filter(Boolean).join("和")}
+          ，一直没用上。
+          <Word
+            onClick={() => {
+              if (canUseLyrics) setLyrics(leftOver.lyrics!);
+              // 那边存的是原图，缩到曲库用的大小
+              if (canUseCover) void keepCover(leftOver.cover!).then(setCover);
+            }}
+          >
+            现在用上
+          </Word>
+        </p>
+      )}
       <div className={styles.lyricsHead}>
         <h3>歌词</h3>
         <span className="text-soft">{lines > 0 ? `${lines} 行` : "还没有"}</span>
@@ -342,6 +383,18 @@ function OneSong({ song, isOpen, onClose }: EditProps & { song: Song }) {
           }}
         />
         <Word onClick={() => lyricsRef.current?.click()}>选歌词文件</Word>
+        {lines > 0 && (
+          <Word
+            onClick={() =>
+              saveBlob(
+                new Blob([lyrics], { type: "text/plain;charset=utf-8" }),
+                `${fileNameFor(title, "歌词")}.lrc`
+              )
+            }
+          >
+            存成歌词文件
+          </Word>
+        )}
       </div>
       <textarea
         aria-label="歌词"

@@ -27,8 +27,6 @@ const FACTORIES = {
   lyricsSearch: () => import("@/components/lyrics/LyricsSearchPanel"),
   lyricsImport: () =>
     import("@/components/lyrics/LyricsImportPanel").then((m) => ({ default: m.LyricsImportPanel })),
-  lyricsCoverEditor: () =>
-    import("@/components/lyrics/LyricsCoverEditor").then((m) => ({ default: m.LyricsCoverEditor })),
   eq: () =>
     import("@/components/audio/AudioEqualizer").then((m) => ({ default: m.AudioEqualizer })),
   soundLooks: () =>
@@ -110,7 +108,6 @@ export const KEEPALIVE_CONFIG = {
   lyricSettings: "lru",
   lyricsSearch: "lru",
   lyricsImport: "lru",
-  lyricsCoverEditor: "lru",
   eq: "always",
   soundLooks: "lru",
   listeningHistory: "lru",
@@ -283,12 +280,6 @@ export function PanelOrchestrator() {
           isOpen={panels.lyricsImport}
           onClose={() => closePanel("lyricsImport")}
           component={PANEL_COMPONENTS.lyricsImport}
-        />
-        <LazyPanel
-          name="lyricsCoverEditor"
-          isOpen={panels.lyricsCoverEditor}
-          onClose={() => closePanel("lyricsCoverEditor")}
-          component={PANEL_COMPONENTS.lyricsCoverEditor}
         />
 
         {/* Audio and visual settings */}

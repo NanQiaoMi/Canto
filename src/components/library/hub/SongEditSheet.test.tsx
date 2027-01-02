@@ -1,11 +1,14 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useLyricsCoverStore } from "@/store/lyricsCoverStore";
 import type { Song } from "@/types/song";
 import { SongEditSheet } from "./SongEditSheet";
 
 const editSongs = vi.hoisted(() => vi.fn((songs: unknown[]) => songs.length));
 vi.mock("@/store/actions/songEditActions", () => ({ editSongs }));
+const saveBlob = vi.hoisted(() => vi.fn());
+vi.mock("@/components/audio/AudioTool", () => ({ saveBlob }));
 
 const song: Song = {
   id: "secret-id",
@@ -69,6 +72,35 @@ describe("SongEditSheet", () => {
     expect(document.body.textContent).toContain("歌名要填");
     expect(document.body.textContent).toContain("每行前面要有时间");
     expect(field("歌名").getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("有歌词才能存成文件，存的是框里现在的内容，文件名去掉系统不认的字符", async () => {
+    await open([{ ...song, title: "晴天?" }]);
+    expect(button("存成歌词文件")).toBeUndefined();
+    await type(document.querySelector("textarea")!, "[00:01.00]故事的小黄花");
+    await click("存成歌词文件");
+    const [blob, name] = saveBlob.mock.calls[0] as [Blob, string];
+    expect(name).toBe("晴天_.lrc");
+    expect(blob.size).toBe(new TextEncoder().encode("[00:01.00]故事的小黄花").length);
+  });
+
+  it("收掉的面板里存过的歌词和封面，问了才用，保存才算数", async () => {
+    const old = useLyricsCoverStore.getState();
+    old.importLRC(song.id, "[00:01.00]以前存的一句");
+    old.importCoverImage(song.id, "data:image/png;base64,AAAA", "png");
+    await open([song]);
+    expect(document.body.textContent).toContain("以前给这首存过歌词和封面");
+    expect(document.querySelector("textarea")!.value).toBe("");
+    await click("现在用上");
+    expect(document.querySelector("textarea")!.value).toBe("[00:01.00]以前存的一句");
+    expect(document.body.textContent).not.toContain("以前给这首存过");
+    await click("保存");
+    const edit = (editSongs.mock.calls[0] as unknown as [Song[], () => object])[1]();
+    expect(edit).toMatchObject({
+      lyrics: "[00:01.00]以前存的一句",
+      cover: "data:image/png;base64,AAAA",
+    });
+    old.clearAll();
   });
 
   it("改了没存就关，先问一句", async () => {

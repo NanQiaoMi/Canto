@@ -8,8 +8,8 @@ describe("PanelOrchestrator keepAlive config", () => {
   it("covers every panel registered in panelStore and every factory exactly once", () => {
     expect(Object.keys(KEEPALIVE_CONFIG).sort()).toEqual([...PANEL_NAMES].sort());
     expect(Object.keys(KEEPALIVE_CONFIG).sort()).toEqual(Object.keys(FACTORIES).sort());
-    expect(Object.keys(FACTORIES)).toHaveLength(35);
-    expect(configEntries).toHaveLength(35);
+    expect(Object.keys(FACTORIES)).toHaveLength(34);
+    expect(configEntries).toHaveLength(34);
   });
 
   it("keeps the two expensive panels on the always tier", () => {
@@ -37,7 +37,7 @@ describe("PanelOrchestrator keepAlive config", () => {
   it("uses the lru tier for the remaining panels", () => {
     const lru = configEntries.filter(([, tier]) => tier === "lru").map(([name]) => name);
 
-    expect(lru).toHaveLength(26);
+    expect(lru).toHaveLength(25);
     expect(lru).not.toContain("shelf3D");
     expect(lru).not.toContain("dataManager");
   });

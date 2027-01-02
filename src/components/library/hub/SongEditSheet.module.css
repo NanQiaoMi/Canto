@@ -108,8 +108,8 @@
   font-size: 26px;
   font-weight: 900;
 }
-.lyricsHead > :last-child {
-  margin-left: auto;
+.lyricsHead > span {
+  margin-right: auto;
 }
 .lyrics {
   flex: 1 0 200px;

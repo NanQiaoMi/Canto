@@ -21,6 +21,8 @@ export const LEGACY_PANEL_ALIASES = {
   visualSettings: "extensions",
   // 2027-01-02：颜色只跟封面走，「播放器配色」收掉
   playerSkins: "settings",
+  // 2027-01-02：「歌词和封面」并进曲库里的「改信息」
+  lyricsCoverEditor: "dataManager",
 } as const satisfies Record<string, PanelName>;
 
 export type LegacyPanelName = keyof typeof LEGACY_PANEL_ALIASES;

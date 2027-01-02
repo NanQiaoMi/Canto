@@ -94,7 +94,7 @@ describe("panelStore (S6-6b)", () => {
   it("registers every panel exactly once with a closed default", () => {
     const defaults = createDefaultPanels();
 
-    expect(PANEL_NAMES).toHaveLength(35);
+    expect(PANEL_NAMES).toHaveLength(34);
     expect(new Set(PANEL_NAMES).size).toBe(PANEL_NAMES.length);
     expect(Object.keys(defaults).sort()).toEqual([...PANEL_NAMES].sort());
     expect(Object.values(defaults).every((isOpen) => !isOpen)).toBe(true);
@@ -108,6 +108,7 @@ describe("panelStore (S6-6b)", () => {
     expect(resolvePanelName("smartRandom")).toBe("smartMixSession");
     expect(resolvePanelName("libraryManager")).toBe("dataManager");
     expect(resolvePanelName("cloudMusic")).toBe("dataManager");
+    expect(resolvePanelName("lyricsCoverEditor")).toBe("dataManager");
     expect(resolvePanelName("queue")).toBe("queue");
     for (const [legacy, target] of Object.entries(LEGACY_PANEL_ALIASES)) {
       expect(PANEL_NAMES).not.toContain(legacy);

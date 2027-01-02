@@ -33,10 +33,10 @@ export function toCSV(songs: Song[]): string {
   return `\uFEFF${["序号,歌曲名,歌手,专辑,时长(秒),音源平台", ...rows].join("\n")}\n`;
 }
 
-/** 去掉 Windows 文件名不认的字符，什么都不剩就叫「歌单」 */
-function fileName(title: string): string {
+/** 去掉 Windows 文件名不认的字符，什么都不剩就用 fallback */
+export function fileNameFor(title: string, fallback = "歌单"): string {
   const invalid = /[\\/:*?"<>|\p{Cc}]/gu;
-  if (!title.replace(invalid, "").replace(/[\s.]/g, "")) return "歌单";
+  if (!title.replace(invalid, "").replace(/[\s.]/g, "")) return fallback;
   return title.replace(invalid, "_").replace(/[\s.]+$/, "");
 }
 
@@ -50,7 +50,7 @@ export function downloadPlaylist(title: string, songs: Song[], format: PlaylistF
   const url = URL.createObjectURL(new Blob([build(songs)], { type }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${fileName(title)}.${format}`;
+  link.download = `${fileNameFor(title)}.${format}`;
   document.body.appendChild(link);
   link.click();
   link.remove();
