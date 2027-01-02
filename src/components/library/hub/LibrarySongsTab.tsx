@@ -119,13 +119,13 @@ export const LibrarySongsTab: React.FC<LibrarySongsTabProps> = ({
   const downloadPicked = () => {
     const missing = pickedSongs.filter((song) => !isLocalSong(song) && !isSongOffline(song.id));
     if (missing.length === 0) {
-      setFeedback("选的歌都已经在这台电脑上了");
+      setFeedback("选的歌都已经在这台设备上了");
       return;
     }
     void addBatchDownloads(missing);
     const there = pickedSongs.length - missing.length;
     setFeedback(
-      `开始下载 ${missing.length} 首${there > 0 ? `，另外 ${there} 首本来就在电脑上` : ""}，进度在「存储」里看`
+      `开始下载 ${missing.length} 首${there > 0 ? `，另外 ${there} 首本来就在设备上` : ""}，进度在「存储」里看`
     );
     stopPicking();
   };

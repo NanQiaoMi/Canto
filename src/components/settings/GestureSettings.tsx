@@ -247,7 +247,7 @@ export const GestureSettings: React.FC<GestureSettingsProps> = ({ isOpen, onClos
           onChange={setEnabled}
         />
         <p className="pb-3 text-soft">
-          画面只在这台电脑上识别，不会录制、保存或上传。第一次打开可能要从网上下载识别模型。
+          画面只在这台设备上识别，不会录制、保存或上传。第一次打开可能要从网上下载识别模型。
         </p>
         {error && (
           <p role="alert" className={`${sheetStyles.notice} text-danger`}>

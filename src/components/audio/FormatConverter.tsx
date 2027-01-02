@@ -208,7 +208,7 @@ const FormatConverter: React.FC<FormatConverterProps> = ({ isOpen, onClose }) =>
 
   return (
     <SideSheet isOpen={isOpen} onClose={onClose} title="格式转换" width={720}>
-      <p className={sheetStyles.sub}>在这台电脑上转换，不会上传。转好的是新文件，原来的歌不变。</p>
+      <p className={sheetStyles.sub}>在这台设备上转换，不会上传。转好的是新文件，原来的歌不变。</p>
 
       <ToolStage
         covers={covers}

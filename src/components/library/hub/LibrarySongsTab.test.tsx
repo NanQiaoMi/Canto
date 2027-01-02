@@ -196,7 +196,7 @@ describe("LibrarySongsTab", () => {
     expect(container.querySelectorAll("[data-library-song-id]")).toHaveLength(2);
   });
 
-  it("选几首：按顺序接着放、一起拿掉还能撤销，下载时跳过本来就在电脑上的", async () => {
+  it("选几首：按顺序接着放、一起拿掉还能撤销，下载时跳过本来就在设备上的", async () => {
     useQueueStore.setState({ queue: [], currentIndex: 0 });
     await act(async () =>
       root.render(
@@ -219,7 +219,7 @@ describe("LibrarySongsTab", () => {
     await click("全选");
     await click("下载");
     expect(addBatchDownloads.mock.calls[0][0].map(({ id }: Song) => id)).toEqual(["net-2"]);
-    expect(container.textContent).toContain("另外 1 首本来就在电脑上");
+    expect(container.textContent).toContain("另外 1 首本来就在设备上");
 
     await click("选几首");
     await click("全选");

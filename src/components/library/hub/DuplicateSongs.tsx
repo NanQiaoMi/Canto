@@ -97,7 +97,7 @@ export function DuplicateSongs() {
               solid
               label={`拿掉多出来的 ${swaps.size} 份`}
               disabled={swaps.size === 0}
-              question={`会从曲库拿掉 ${swaps.size} 份${bytes > 0 ? `，腾出 ${formatStorageBytes(bytes)}` : ""}。歌单和喜欢的歌里用到的，换成留下的那份。电脑上的原文件不动。${hidden > 0 ? `下面还有 ${hidden} 首没展开看。` : ""}`}
+              question={`会从曲库拿掉 ${swaps.size} 份${bytes > 0 ? `，腾出 ${formatStorageBytes(bytes)}` : ""}。歌单和喜欢的歌里用到的，换成留下的那份。原来的文件不动。${hidden > 0 ? `下面还有 ${hidden} 首没展开看。` : ""}`}
               yes={`拿掉 ${swaps.size} 份`}
               onYes={() => {
                 if (changeLibrary(swaps, `拿掉了 ${swaps.size} 份重复的`)) void refresh();

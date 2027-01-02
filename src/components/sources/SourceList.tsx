@@ -217,7 +217,7 @@ function ScriptEntry({ script }: { script: LXCustomScript }) {
             </Word>
             <AskFirst
               label="删除"
-              question={`「${script.name}」会从这台电脑上删掉，要再用得重新添加。`}
+              question={`「${script.name}」会从这台设备上删掉，要再用得重新添加。`}
               yes="删除这个脚本"
               onYes={() => removeLXScript(script.id)}
             />

@@ -245,7 +245,7 @@ export function OfflineDownloadsTab() {
             <EmptyNote
               art="record"
               title="还没下载过歌"
-              hint="在「云端」「网上搜歌」或歌单里，点一首歌的「更多」，选「下载到本机」。没有网也能放。"
+              hint="在「云端」「全网搜歌」或歌单里，点一首歌的「更多」，选「下载到本机」。没有网也能放。"
             />
           )
         ) : (

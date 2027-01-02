@@ -63,7 +63,7 @@ export function BackupTab() {
         <div className={sheetStyles.text}>
           <b className={sheetStyles.name}>复制出来</b>
           <span role="status" className={sheetStyles.note}>
-            {copied ?? "开关、接口地址和脚本的名单；换电脑时贴回来就行"}
+            {copied ?? "开关、接口地址和脚本的名单；换设备时贴回来就行"}
           </span>
         </div>
         <Word onClick={() => void copy()}>复制设置</Word>

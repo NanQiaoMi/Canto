@@ -16,7 +16,11 @@
   overflow-wrap: anywhere;
 }
 .side {
-  opacity: 0.7;
+  opacity: 0.8;
+}
+/* 封面色上的小字没有变淡的余地 */
+.preview .side {
+  opacity: 1;
 }
 .choices {
   display: flex;

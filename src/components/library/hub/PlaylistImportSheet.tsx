@@ -109,7 +109,7 @@ export function PlaylistImportSheet({
       footer={
         <>
           <span role="status" className="flex-1 basis-40 text-soft">
-            {busy ?? (chosen.length > 0 ? `选了 ${chosen.length} 张` : "导入后存在这台电脑上")}
+            {busy ?? (chosen.length > 0 ? `选了 ${chosen.length} 张` : "导入后存在这台设备上")}
           </span>
           <button
             type="button"

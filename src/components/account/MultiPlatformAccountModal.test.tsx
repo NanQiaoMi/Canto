@@ -148,7 +148,7 @@ describe("MultiPlatformAccountModal", () => {
     expect(html).toContain("我的歌单");
     expect(html).toContain("我喜欢的音乐");
     expect(html).toContain("剪辑用");
-    expect(html).toContain("登录信息只存在这台电脑上");
+    expect(html).toContain("登录信息只存在这台设备上");
     expect(html).toContain("关闭");
     await close();
   });

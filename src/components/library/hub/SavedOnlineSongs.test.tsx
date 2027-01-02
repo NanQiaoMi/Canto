@@ -46,18 +46,18 @@ it("只列网上的歌；全部存下后说清几首成了几首没成；清空�
     expect(useToastStore.getState().toasts.at(-1)?.message).toContain("存下了 1 首，1 首没存成")
   );
   await act(async () => undefined);
-  expect(button("从电脑上删掉")).toBeDefined();
+  expect(button("从设备上删掉")).toBeDefined();
   // 收进曲库的歌刷新后没有地址，存过的照样列着、删得掉
   await act(async () =>
     usePlaylistStore.setState(({ songs }) => ({
       songs: songs.map((item) => (item.id === "网一" ? { ...item, audioUrl: undefined } : item)),
     }))
   );
-  expect(button("从电脑上删掉")).toBeDefined();
+  expect(button("从设备上删掉")).toBeDefined();
   await act(async () => button("清空存下的")!.click());
-  expect(button("从电脑上删掉")).toBeDefined();
+  expect(button("从设备上删掉")).toBeDefined();
   await act(async () => button("删掉 1 首")!.click());
-  await vi.waitFor(() => expect(button("从电脑上删掉")).toBeUndefined());
+  await vi.waitFor(() => expect(button("从设备上删掉")).toBeUndefined());
   act(() => root.unmount());
   container.remove();
   vi.unstubAllGlobals();

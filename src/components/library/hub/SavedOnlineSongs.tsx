@@ -15,7 +15,7 @@ import { formatStorageBytes, useStorageAnalyticsStore } from "@/store/useStorage
 import type { Song } from "@/types/song";
 import styles from "./Storage.module.css";
 
-/** 曲库里网上的歌存到这台电脑：一首一首存，或者一次全存 */
+/** 曲库里网上的歌存到这台设备：一首一首存，或者一次全存 */
 export function SavedOnlineSongs() {
   const songs = usePlaylistStore(selectSongs);
   const measure = useStorageAnalyticsStore((state) => state.refreshAnalytics);
@@ -58,7 +58,7 @@ export function SavedOnlineSongs() {
   const remove = async (song: Song) => {
     if (await removeCachedSong(song.id)) {
       void measure();
-      showToast(`《${song.title}》从这台电脑上删掉了，曲库里还在`, "success");
+      showToast(`《${song.title}》从这台设备上删掉了，曲库里还在`, "success");
     } else showToast("没删掉，再试一次", "error");
   };
   const clear = async () => {
@@ -73,8 +73,8 @@ export function SavedOnlineSongs() {
       <h2 className={styles.head}>曲库里网上的歌</h2>
       <p className={styles.soft}>
         {listed.length > 0
-          ? `${listed.length} 首，存到这台电脑的有 ${totalCached} 首${totalCached > 0 ? `，占 ${formatStorageBytes(totalSize)}` : ""}。存下以后没有网也能放。`
-          : later === 0 && "现在一首也没有，曲库里的歌都是导入的，本来就在这台电脑上。"}
+          ? `${listed.length} 首，存到这台设备的有 ${totalCached} 首${totalCached > 0 ? `，占 ${formatStorageBytes(totalSize)}` : ""}。存下以后没有网也能放。`
+          : later === 0 && "现在一首也没有，曲库里的歌都是导入的，本来就在这台设备上。"}
         {laterNote}
       </p>
       {listed.length > 0 && (
@@ -90,7 +90,7 @@ export function SavedOnlineSongs() {
             {totalCached > 0 && !progress && (
               <AskFirst
                 label="清空存下的"
-                question={`从这台电脑删掉 ${totalCached} 首，腾出 ${formatStorageBytes(totalSize)}。曲库里还在，导入的歌不动，有网时照样能放。`}
+                question={`从这台设备删掉 ${totalCached} 首，腾出 ${formatStorageBytes(totalSize)}。曲库里还在，导入的歌不动，有网时照样能放。`}
                 yes={`删掉 ${totalCached} 首`}
                 onYes={() => void clear()}
               />
@@ -116,17 +116,17 @@ export function SavedOnlineSongs() {
                     <b title={song.title}>{song.title}</b>
                     <p>
                       {formatArtist(song.artist)}
-                      {isSaved && "，存在这台电脑上"}
+                      {isSaved && "，存在这台设备上"}
                     </p>
                   </div>
                   <span className={styles.words}>
                     {isSaved ? (
                       <Word
-                        aria-label={`从电脑上删掉《${song.title}》`}
+                        aria-label={`从设备上删掉《${song.title}》`}
                         disabled={progress !== null}
                         onClick={() => void remove(song)}
                       >
-                        从电脑上删掉
+                        从设备上删掉
                       </Word>
                     ) : (
                       <Word

@@ -18,7 +18,7 @@
   --c-on-spot: var(--c-field);
   --bar-rest: rgb(25 23 21 / 0.22);
   --bar-fill: #191715;
-  --rest: 0.62;
+  --rest: 0.7;
   --lyric-keep: 22%;
   color: #191715;
 }

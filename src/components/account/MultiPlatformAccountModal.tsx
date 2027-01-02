@@ -291,7 +291,7 @@ export const MultiPlatformAccountModal: React.FC<MultiPlatformAccountModalProps>
           </Word>
         )
       }
-      footer={<span className="text-soft">登录信息只存在这台电脑上</span>}
+      footer={<span className="text-soft">登录信息只存在这台设备上</span>}
     >
       <div className={`${sheetStyles.body} custom-scrollbar pb-4`}>
         {!place ? (

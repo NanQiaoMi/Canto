@@ -117,7 +117,7 @@ export const LocalMusicManager = React.memo(function LocalMusicManager({
               <h2>导入过 {count} 首</h2>
               <AskFirst
                 label="都拿掉"
-                question={`会从曲库拿掉导入的 ${count} 首，歌单和喜欢的歌里的也一起拿掉。电脑上的原文件不动，想要时再导入。`}
+                question={`会从曲库拿掉导入的 ${count} 首，歌单和喜欢的歌里的也一起拿掉。原来的文件不动，想要时再导入。`}
                 yes={`拿掉 ${count} 首`}
                 onYes={() => removeSongsFromLibrary(localSongs)}
               />
