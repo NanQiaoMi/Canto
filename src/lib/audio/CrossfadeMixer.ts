@@ -43,14 +43,7 @@ export class CrossfadeMixer {
       gainNode = context.createGain();
       gainNode.gain.value = 1;
 
-      const engine = AudioEngine.getInstance();
-      if (engine.createMediaSource(audio)) {
-        engine.connectDeck(audio, gainNode);
-        const entry = engine.getEQChainEntry();
-        if (entry) {
-          gainNode.connect(entry);
-        }
-      }
+      AudioEngine.getInstance().insertFader(audio, gainNode);
       this.gainNodes.set(audio, gainNode);
       recordNodesCreated("crossfade-gain");
     }
@@ -60,15 +53,9 @@ export class CrossfadeMixer {
   /** S2-3: deck 被永久丢弃时释放它的增益节点（播放路径只复用，不释放）。 */
   public releaseElement(audio: HTMLAudioElement): void {
     this.cancelPendingTimers();
-    const gainNode = this.gainNodes.get(audio);
-    if (!gainNode) return;
+    if (!this.gainNodes.delete(audio)) return;
 
-    try {
-      gainNode.disconnect();
-    } catch {
-      // 已断开时忽略。
-    }
-    this.gainNodes.delete(audio);
+    AudioEngine.getInstance().removeFader(audio);
     recordNodesReleased("crossfade-gain");
   }
 

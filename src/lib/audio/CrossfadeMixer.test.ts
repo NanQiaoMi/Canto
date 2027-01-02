@@ -36,7 +36,8 @@ const audioEngineMock = vi.hoisted(() => {
     engine: {
       getContext: () => context,
       createMediaSource: vi.fn(() => sourceNode),
-      connectDeck: vi.fn(),
+      insertFader: vi.fn(),
+      removeFader: vi.fn(),
       getEQChainEntry: vi.fn(() => ({})),
     },
   };
@@ -221,10 +222,11 @@ describe("CrossfadeMixer request ownership", () => {
     expect(audioEngineMock.gainNodes).toHaveLength(1);
 
     mixer.releaseElement(audio);
-    expect(first?.disconnect).toHaveBeenCalled();
+    expect(audioEngineMock.engine.removeFader).toHaveBeenCalledWith(audio);
     expect(mixer.getNodeCount()).toBe(0);
 
     mixer.releaseElement(audio);
+    expect(audioEngineMock.engine.removeFader).toHaveBeenCalledOnce();
     expect(mixer.getNodeCount()).toBe(0);
   });
 

@@ -25,6 +25,8 @@ export class AudioEngine {
   /** 「每首歌差不多响」：要乘多少，和管这件事的节点。没用过就没有节点，线路和原来一样 */
   private levels = new WeakMap<HTMLAudioElement, number>();
   private levelNodes = new Map<HTMLAudioElement, GainNode>();
+  /** 管淡入淡出的节点，排在最后、均衡器前面。没淡过就没有 */
+  private faders = new Map<HTMLAudioElement, GainNode>();
   private eqNodes: BiquadFilterNode[] = [];
   private isInitialized = false;
   private isEQEnabled = false;
@@ -160,14 +162,41 @@ export class AudioEngine {
       return;
     }
     this.isEQEnabled = enabled;
+    const entry = this.getEQChainEntry();
+    if (!entry) return;
     for (const audioElement of this.sourceNodes.keys()) {
-      const target = this.getEQChainEntry();
-      if (target) this.connectDeck(audioElement, target);
+      const fader = this.faders.get(audioElement);
+      if (fader) {
+        // 只换它后面的线：绕过它，两首歌衔接时就都是满音量
+        fader.disconnect();
+        fader.connect(entry);
+      } else {
+        this.connectDeck(audioElement, entry);
+      }
     }
   }
 
+  /** 给一个播放器接上管淡入淡出的节点；之后开关均衡器，它也一直在线路里 */
+  public insertFader(audioElement: HTMLAudioElement, fader: GainNode): void {
+    const entry = this.getEQChainEntry();
+    if (!entry || !this.createMediaSource(audioElement)) return;
+    this.faders.set(audioElement, fader);
+    fader.connect(entry);
+    this.connectDeck(audioElement, fader);
+  }
+
+  /** 拆掉淡入淡出的节点，声音直接接回均衡器 */
+  public removeFader(audioElement: HTMLAudioElement): void {
+    const fader = this.faders.get(audioElement);
+    if (!fader) return;
+    fader.disconnect();
+    this.faders.delete(audioElement);
+    const entry = this.getEQChainEntry();
+    if (entry) this.connectDeck(audioElement, entry);
+  }
+
   /** 把一个播放器的声音改接到别处；调过音量的，从管音量的那个节点接出去 */
-  public connectDeck(audioElement: HTMLAudioElement, target: AudioNode): void {
+  private connectDeck(audioElement: HTMLAudioElement, target: AudioNode): void {
     const source = this.createMediaSource(audioElement);
     if (!source) return;
     const output = this.levelNodes.get(audioElement) ?? source;
@@ -263,6 +292,8 @@ export class AudioEngine {
     }
     this.sourceNodes.delete(audioElement);
     this.targets.delete(audioElement);
+    this.faders.get(audioElement)?.disconnect();
+    this.faders.delete(audioElement);
     if (this.levelNodes.get(audioElement)) {
       this.levelNodes.get(audioElement)!.disconnect();
       this.levelNodes.delete(audioElement);

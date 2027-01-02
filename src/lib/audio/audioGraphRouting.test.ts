@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AudioEngine } from "./AudioEngine";
 import { AudioEffectsManager } from "./AudioEffectsManager";
+import { CrossfadeMixer } from "./CrossfadeMixer";
 
 const mocks = vi.hoisted(() => ({ context: null as unknown as AudioContext }));
 
@@ -131,6 +132,7 @@ function destinationInbound(context: FakeAudioContext): number {
 
 function resetEngine(): void {
   Reflect.set(AudioEngine, "instance", undefined);
+  Reflect.set(CrossfadeMixer, "instance", undefined);
   FakeAudioContext.last = null;
 }
 
@@ -252,6 +254,47 @@ describe("S2-1 audio graph routing", () => {
 
     expect(destinationInbound(context)).toBe(1);
     expect(context.edges).toContainEqual({ from: analyser, to: context.destination });
+  });
+
+  it("淡入淡出过的歌开关均衡器，声音仍只走一路，并且一直经过管淡入淡出的节点", async () => {
+    const { engine, context, audio } = await buildGraph();
+    const source = engine.createMediaSource(audio) as unknown as FakeNode;
+    /** 从播放器一路走到均衡器的入口，中间经过谁；每一步都只许有一条线 */
+    const route = () => {
+      const entry = engine.getEQChainEntry() as unknown as FakeNode;
+      const passed: FakeNode[] = [];
+      let node = source;
+      while (node !== entry) {
+        const next = context.edges.filter((edge) => edge.from === node);
+        expect(next).toHaveLength(1);
+        node = next[0].to;
+        if (node !== entry) passed.push(node);
+      }
+      return passed;
+    };
+
+    const mixer = CrossfadeMixer.getInstance();
+    const fader = mixer.prepareElement(audio) as unknown as FakeNode;
+    fader.gain.value = 0.3;
+    for (const isOn of [true, false, true]) {
+      engine.setEQEnabled(isOn);
+      expect(route()).toEqual([fader]);
+      expect(fader.gain.value).toBe(0.3);
+    }
+
+    // 「每首歌差不多响」的节点也在时，两个都经过
+    engine.setLevel(audio, 0.5);
+    engine.setEQEnabled(false);
+    const passed = route();
+    expect(passed).toHaveLength(2);
+    expect(passed[0].gain.value).toBe(0.5);
+    expect(passed[1]).toBe(fader);
+
+    // 拆掉以后直接接回均衡器，之后开关也不会再接到旧节点上
+    mixer.releaseElement(audio);
+    engine.setEQEnabled(true);
+    expect(route()).toEqual([passed[0]]);
+    expect(context.edges.filter((edge) => edge.from === fader)).toHaveLength(0);
   });
 
   it("keeps one destination input when a second connect arrives while attached", async () => {
