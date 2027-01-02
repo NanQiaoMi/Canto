@@ -53,6 +53,7 @@ import { playbackClock } from "@/lib/audio/PlaybackClock";
 import { getPlaybackClockSnapshot } from "@/lib/playback/playbackClock";
 import { shouldAcceptPlaybackMediaEvent } from "@/lib/audio/playbackMediaEventGuard";
 import { keepInLoop } from "@/store/actions/loopActions";
+import { levelDeck } from "@/store/actions/loudnessActions";
 import { getPlayerPlaybackRate } from "@/store/actions/playbackActions";
 import { showToast } from "@/store/actions/uiActions";
 import { getPlaybackRuntimeSnapshot } from "@/store/actions/playbackRuntimeActions";
@@ -162,6 +163,7 @@ function bindActivePlaybackDeck(
 ): void {
   if (!isCurrentPlaybackRequest(requestId, songId ?? undefined)) return;
   const sourceIdentity = getMediaSourceIdentity(source);
+  levelDeck(audio, songId);
   audioRequestIds.set(audio, requestId);
   bindPlaybackDeck(requestId, songId, getAudioDeckId(audio), sourceIdentity);
   playbackClock.attach(audio, requestId, songId, getAudioDeckId(audio), sourceIdentity);

@@ -16,6 +16,7 @@ vi.mock("@/lib/audio/AudioEngine", () => {
     getContext: () => null,
     resume: vi.fn(async () => {}),
     setVolume: vi.fn(),
+    setLevel: vi.fn(),
     setEQEnabled: vi.fn(),
     updateEQ: vi.fn(),
   };

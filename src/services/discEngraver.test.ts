@@ -3,7 +3,7 @@ import type { EngraveRequest } from "@/lib/disc/engrave.worker";
 import { createPlaceholderCover } from "@/utils/placeholderCover";
 
 const storage = vi.hoisted(() => ({
-  getStoredMusic: vi.fn(async () => null as { fileData: ArrayBuffer } | null),
+  getStoredMusic: vi.fn(async () => null as { fileData: ArrayBuffer; duration?: number } | null),
   getOfflineAudio: vi.fn(async () => null),
 }));
 vi.mock("@/services/localMusicStorage", () => storage);
@@ -99,6 +99,49 @@ describe("discEngraver", () => {
     await engraveDisc({ id: "a" }, size);
     expect(posted[1].loudness).toBeInstanceOf(Uint8Array);
     expect(peekGroove("a")).toMatchObject({ duration: 3 / 8000 });
+  });
+
+  it("听的时候顺便量一次有多响，两个声道都给，量过的不再量", async () => {
+    const stored = { fileData: new ArrayBuffer(8), duration: 200 };
+    storage.getStoredMusic.mockResolvedValueOnce(stored);
+    const rates: number[] = [];
+    vi.stubGlobal(
+      "OfflineAudioContext",
+      class {
+        constructor(_channels: number, _length: number, rate: number) {
+          rates.push(rate);
+        }
+        decodeAudioData = async () => ({
+          numberOfChannels: 2,
+          sampleRate: 8000,
+          getChannelData: () => new Float32Array([0, 1, 0.5]),
+        });
+      }
+    );
+    const sent: { channels?: Float32Array[] }[] = [];
+    vi.stubGlobal(
+      "Worker",
+      class {
+        onmessage: ((event: { data: unknown }) => void) | null = null;
+        postMessage(request: { id: number; channels?: Float32Array[] }) {
+          sent.push(request);
+          queueMicrotask(() => this.onmessage?.({ data: { id: request.id, heard: -9.04 } }));
+        }
+      }
+    );
+    const { listenForDisc } = await load();
+    const { loudnessOfSong } = await import("@/lib/audio/loudnessBook");
+    await listenForDisc("weighed");
+    expect(sent[0].channels).toHaveLength(2);
+    expect(loudnessOfSong("weighed")).toBe(-9);
+    vi.resetModules();
+    storage.getStoredMusic.mockResolvedValueOnce(stored);
+    await (await load()).listenForDisc("weighed");
+    expect(sent).toHaveLength(1);
+    storage.getStoredMusic.mockResolvedValueOnce({ ...stored, duration: 3600 });
+    await (await load()).listenForDisc("an hour");
+    // 头一回量得细一点；量过的、特别长的照旧省内存
+    expect(rates).toEqual([16_000, 8000, 8000]);
   });
 
   it("does not invent sound for songs without local audio", async () => {

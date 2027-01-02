@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import { coverDarkness, engrave } from "./engrave";
+import { measureLoudness } from "@/lib/audio/loudness";
 import { patternDarkness } from "./pattern";
 import { cropForSpines, engraveSpines } from "./spineArt";
 
@@ -25,9 +26,17 @@ export interface SpineArtRequest {
   gap: number;
 }
 
+/** 量一首歌有多响：和刻线用同一份解出来的声音 */
+export interface LoudnessRequest {
+  id: number;
+  channels: Float32Array<ArrayBuffer>[];
+  rate: number;
+}
+
 export type EngraveResponse =
   | { id: number; bitmap: ImageBitmap }
   | { id: number; dark: Blob; light: Blob }
+  | { id: number; heard: number | null }
   | { id: number; error: string };
 
 /** 唱片上的墨色不分昼夜（#191715） */
@@ -53,9 +62,15 @@ async function cutSpines({ id, pixels, side, width, height, gap }: SpineArtReque
   self.postMessage({ id, dark, light } satisfies EngraveResponse);
 }
 
-self.onmessage = async ({ data }: MessageEvent<EngraveRequest | SpineArtRequest>) => {
+self.onmessage = async ({
+  data,
+}: MessageEvent<EngraveRequest | SpineArtRequest | LoudnessRequest>) => {
   const { id } = data;
   try {
+    if ("channels" in data) {
+      const heard = measureLoudness(data.channels, data.rate);
+      return self.postMessage({ id, heard } satisfies EngraveResponse);
+    }
     if ("side" in data) return await cutSpines(data);
     const { size, gap, pixels, name, loudness } = data;
     const darkness = pixels ? coverDarkness(pixels) : name ? patternDarkness(name) : null;

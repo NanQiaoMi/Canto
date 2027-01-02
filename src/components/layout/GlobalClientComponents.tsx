@@ -6,6 +6,7 @@ import { useMediaSession } from "@/hooks/useMediaSession";
 import { useCoverInk } from "@/hooks/useCoverInk";
 import { useDynamicTheme } from "@/hooks/useDynamicTheme";
 import { useElectron } from "@/hooks/useElectron";
+import { useEvenLoudness } from "@/hooks/useEvenLoudness";
 import { useTabSong } from "@/hooks/useTabSong";
 import { usePauseWhenAway } from "@/hooks/usePauseWhenAway";
 import { useStorageDoor } from "@/hooks/useStorageDoor";
@@ -49,6 +50,7 @@ export function GlobalClientComponents() {
     };
   }, []);
   useAudioPlayer();
+  useEvenLoudness();
   useMediaSession();
   useTabSong();
   useElectron();

@@ -46,11 +46,27 @@ class FakeAudioContext {
     };
   }
 
-  createGain() {
-    return {
-      ...connectable(),
-      gain: { value: 1, setTargetAtTime: vi.fn() },
+  gains: ReturnType<FakeAudioContext["makeGain"]>[] = [];
+
+  makeGain() {
+    const gain = {
+      value: 1,
+      setTargetAtTime: vi.fn(),
+      cancelScheduledValues: vi.fn(),
+      setValueAtTime: vi.fn((value: number) => {
+        gain.value = value;
+      }),
+      linearRampToValueAtTime: vi.fn((value: number) => {
+        gain.value = value;
+      }),
     };
+    return { ...connectable(), gain };
+  }
+
+  createGain() {
+    const node = this.makeGain();
+    this.gains.push(node);
+    return node;
   }
 
   createMediaElementSource() {
@@ -334,5 +350,44 @@ describe("AudioEngine", () => {
 
     engine.ensureContext();
     expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("没打开「每首歌差不多响」时不加节点；打开后夹在中间，改接均衡器也还在", () => {
+    const engine = AudioEngine.getInstance();
+    const audio = {} as HTMLAudioElement;
+    engine.init(audio);
+    const context = engine.getContext() as unknown as FakeAudioContext;
+    const source = engine.createMediaSource(audio) as unknown as ConnectableNode;
+    const before = context.gains.length;
+    engine.setLevel(audio, 1);
+    expect(context.gains).toHaveLength(before);
+    expect(source.disconnect).not.toHaveBeenCalled();
+
+    engine.setLevel(audio, 0.5);
+    const level = context.gains.at(-1)!;
+    expect(context.gains).toHaveLength(before + 1);
+    expect(level.gain.value).toBe(0.5);
+    expect(source.connect).toHaveBeenLastCalledWith(level);
+    expect(level.connect).toHaveBeenLastCalledWith(engine.getMasterGain());
+
+    engine.setEQEnabled(true);
+    expect(level.connect).toHaveBeenLastCalledWith(engine.getEQChainEntry());
+    expect(source.connect).toHaveBeenLastCalledWith(level);
+
+    engine.setLevel(audio, 1, 2);
+    expect(level.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(1, 2);
+    expect(context.gains).toHaveLength(before + 1);
+    expect(engine.releaseElement(audio)).toBe(true);
+    expect(level.disconnect).toHaveBeenCalled();
+  });
+
+  it("声音线路还没建好就定了音量，建好时照着来", () => {
+    const engine = AudioEngine.getInstance();
+    const audio = {} as HTMLAudioElement;
+    engine.setLevel(audio, 0.3);
+    expect(FakeAudioContext.created).toBe(0);
+    engine.init(audio);
+    const context = engine.getContext() as unknown as FakeAudioContext;
+    expect(context.gains.at(-1)!.gain.value).toBe(0.3);
   });
 });

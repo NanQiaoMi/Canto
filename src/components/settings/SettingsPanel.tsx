@@ -5,9 +5,13 @@ import { EmptyNote } from "@/components/paper/EmptyArt";
 import { BarSlider, SideSheet, SwitchRow, Word, sheetStyles } from "@/components/paper/SideSheet";
 import { useDayNight } from "@/hooks/useDayNight";
 import { useIsTouch } from "@/hooks/useIsTouch";
+import { levelFor } from "@/lib/audio/loudness";
+import { latestLoudness, loudnessOfSong } from "@/lib/audio/loudnessBook";
+import { peekGroove } from "@/services/discEngraver";
 import { pauseWhenAway, setPauseWhenAway } from "@/lib/playback/pauseWhenAway";
 import { visualPack } from "@/lib/visualization/visualPack";
 import { showToast } from "@/store/actions/uiActions";
+import { useAudioStore } from "@/store/audioStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { usePanelStore, type PanelName } from "@/store/panelStore";
 import { useRecommendationStore } from "@/store/recommendationStore";
@@ -21,6 +25,7 @@ interface SettingsPanelProps {
 }
 
 const PAUSE_NOTE = "切到别的标签页或最小化就停下，回来接着放";
+const EVEN_NOTE = "太响的歌调轻，轻的不动。整体会小声一点，把音量开大就好";
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
 interface Setting {
@@ -29,6 +34,31 @@ interface Setting {
   label: string;
   note?: string;
   render: () => React.ReactNode;
+}
+
+/** 正在放的这首调了多少，照实说 */
+function EvenLoudnessRow() {
+  const isOn = useAudioStore((state) => state.loudnessNormalization);
+  const setOn = useAudioStore((state) => state.setLoudnessNormalization);
+  const song = usePlayerStore((state) => state.currentSong);
+  latestLoudness.use();
+  const loudness = song && loudnessOfSong(song.id);
+  const cut = Math.round(-20 * Math.log10(levelFor(loudness)));
+  let now = "";
+  if (isOn && song) {
+    if (loudness !== null) now = cut > 0 ? `这首调轻了 ${cut} 分贝` : "这首本来就不太响，没有动";
+    else if (peekGroove(song.id) === "unreadable") now = "这首的声音读不出来，没有动";
+    else if (song.source === "local") now = "这首还没量好";
+    else now = "这首没有存在本机，量不出来，没有动";
+  }
+  return (
+    <SwitchRow
+      label="每首歌差不多响"
+      note={now ? `${EVEN_NOTE}。${now}` : `${EVEN_NOTE}。只管存在本机的歌`}
+      checked={isOn}
+      onChange={setOn}
+    />
+  );
 }
 
 function LinkRow({ label, note, onOpen }: { label: string; note: string; onOpen: () => void }) {
@@ -112,6 +142,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose, o
           label: "静音",
           keywords: "音量 volume mute",
           render: () => <SwitchRow label="静音" checked={isMuted} onChange={toggleMute} />,
+        },
+        {
+          label: "每首歌差不多响",
+          note: EVEN_NOTE,
+          keywords: "响度 音量 均衡 统一 忽大忽小 loudness normalization replaygain",
+          render: () => <EvenLoudnessRow />,
         },
         {
           label: "播放速度",

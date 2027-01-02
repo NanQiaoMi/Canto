@@ -20,6 +20,11 @@ export class AudioEngine {
   private masterGain: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
   private sourceNodes: Map<HTMLAudioElement, MediaElementAudioSourceNode> = new Map();
+  /** 每个播放器的声音接到了哪里 */
+  private targets = new Map<HTMLAudioElement, AudioNode>();
+  /** 「每首歌差不多响」：要乘多少，和管这件事的节点。没用过就没有节点，线路和原来一样 */
+  private levels = new WeakMap<HTMLAudioElement, number>();
+  private levelNodes = new Map<HTMLAudioElement, GainNode>();
   private eqNodes: BiquadFilterNode[] = [];
   private isInitialized = false;
   private isEQEnabled = false;
@@ -155,17 +160,47 @@ export class AudioEngine {
       return;
     }
     this.isEQEnabled = enabled;
-    for (const sourceNode of this.sourceNodes.values()) {
-      try {
-        sourceNode.disconnect();
-      } catch {
-        // Ignore disconnect errors if node is not connected
-      }
+    for (const audioElement of this.sourceNodes.keys()) {
       const target = this.getEQChainEntry();
-      if (target) {
-        sourceNode.connect(target);
-      }
+      if (target) this.connectDeck(audioElement, target);
     }
+  }
+
+  /** 把一个播放器的声音改接到别处；调过音量的，从管音量的那个节点接出去 */
+  public connectDeck(audioElement: HTMLAudioElement, target: AudioNode): void {
+    const source = this.createMediaSource(audioElement);
+    if (!source) return;
+    const output = this.levelNodes.get(audioElement) ?? source;
+    if (this.targets.has(audioElement)) output.disconnect();
+    output.connect(target);
+    this.targets.set(audioElement, target);
+    this.setLevel(audioElement, this.levels.get(audioElement) ?? 1);
+  }
+
+  /**
+   * 单独给一个播放器调音量（0–1），和用户的音量互不影响。
+   * seconds 为 0 是换歌时直接摆好；正放着的时候给几秒，慢慢挪过去。
+   */
+  public setLevel(audioElement: HTMLAudioElement, level: number, seconds = 0): void {
+    this.levels.set(audioElement, level);
+    let node = this.levelNodes.get(audioElement);
+    const source = this.sourceNodes.get(audioElement);
+    const target = this.targets.get(audioElement);
+    if (!this.context || !source || !target) return;
+    if (!node) {
+      if (level === 1) return;
+      node = this.context.createGain();
+      this.levelNodes.set(audioElement, node);
+      recordNodesCreated("graph");
+      node.connect(target);
+      source.disconnect();
+      source.connect(node);
+    }
+    const now = this.context.currentTime;
+    const from = node.gain.value;
+    node.gain.cancelScheduledValues(now);
+    node.gain.setValueAtTime(seconds > 0 ? from : level, now);
+    if (seconds > 0) node.gain.linearRampToValueAtTime(level, now + seconds);
   }
 
   /**
@@ -182,9 +217,7 @@ export class AudioEngine {
         this.sourceNodes.set(audioElement, sourceNode);
         recordNodesCreated("media-source");
         const entry = this.getEQChainEntry();
-        if (entry) {
-          sourceNode.connect(entry);
-        }
+        if (entry) this.connectDeck(audioElement, entry);
       } catch (e) {
         console.warn("AudioEngine: Source node creation failed", e);
       }
@@ -229,6 +262,12 @@ export class AudioEngine {
       // 已断开时忽略。
     }
     this.sourceNodes.delete(audioElement);
+    this.targets.delete(audioElement);
+    if (this.levelNodes.get(audioElement)) {
+      this.levelNodes.get(audioElement)!.disconnect();
+      this.levelNodes.delete(audioElement);
+      recordNodesReleased("graph");
+    }
     recordNodesReleased("media-source");
     return true;
   }
@@ -240,6 +279,7 @@ export class AudioEngine {
       (this.analyser ? 1 : 0) +
       (this.eqHeadroom ? 1 : 0) +
       this.eqNodes.length +
+      this.levelNodes.size +
       this.sourceNodes.size
     );
   }

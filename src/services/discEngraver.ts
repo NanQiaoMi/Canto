@@ -2,7 +2,13 @@ import { relayedCover } from "@/lib/media/coverRelay";
 import { currentCover } from "@/lib/media/demoCovers";
 import { createAudioWorker } from "@/lib/audio/workerCapabilities";
 import { COVER_SAMPLES, loudnessOf } from "@/lib/disc/engrave";
-import type { EngraveRequest, EngraveResponse, SpineArtRequest } from "@/lib/disc/engrave.worker";
+import { loudnessOfSong, rememberLoudness } from "@/lib/audio/loudnessBook";
+import type {
+  EngraveRequest,
+  EngraveResponse,
+  LoudnessRequest,
+  SpineArtRequest,
+} from "@/lib/disc/engrave.worker";
 import { grooveOf, type Groove } from "@/lib/disc/groove";
 import { discName } from "@/lib/disc/pattern";
 import { inkPalette, readCoverInk, type Rgb } from "@/lib/theme/coverInk";
@@ -35,6 +41,10 @@ const MAX_CACHED_PIXELS = 16_000_000;
 const MAX_LOUDNESS = 40;
 /** 只要包络，不要音质：低采样率解码，内存省五倍 */
 const DECODE_RATE = 8000;
+/** 头一回还要量有多响：8000 会漏掉高音，最多量轻 1.3 分贝，16000 差不到 0.5 */
+const WEIGH_RATE = 16_000;
+/** 比这更长的录音（秒）不换高的，免得占太多内存 */
+const LONGEST_TO_WEIGH_FINELY = 20 * 60;
 /** 再大的文件解码一次要占太多内存，就刻平滑的线 */
 const MAX_AUDIO_BYTES = 160 * 1024 * 1024;
 /** 新页面先画出来再读封面：几张一起解码会把换页那一帧拖长 */
@@ -162,11 +172,15 @@ export async function readCover(saved: string | undefined): Promise<Uint8Clamped
   return samplePixels(image, image.naturalWidth, image.naturalHeight);
 }
 
-function ask(target: Worker, request: Omit<EngraveRequest, "id"> | Omit<SpineArtRequest, "id">) {
+function ask(
+  target: Worker,
+  request: Omit<EngraveRequest, "id"> | Omit<SpineArtRequest, "id"> | Omit<LoudnessRequest, "id">,
+  handOver: Transferable[] = []
+) {
   return new Promise<EngraveResponse | null>((resolve) => {
     const id = nextId++;
     waiting.set(id, resolve);
-    target.postMessage({ id, ...request });
+    target.postMessage({ id, ...request }, handOver);
   });
 }
 
@@ -231,6 +245,20 @@ export function engraveDisc(song: DiscSong, size: DiscSize): Promise<EngravedDis
   return job;
 }
 
+/** 顺便量一次有多响，存下来；量过的不再量 */
+async function weigh(songId: string, audio: AudioBuffer): Promise<void> {
+  const target = loudnessOfSong(songId) === null ? getWorker() : null;
+  const count = Math.min(2, audio.numberOfChannels);
+  if (!target || !(count > 0)) return;
+  const channels = Array.from({ length: count }, (_, i) => audio.getChannelData(i).slice());
+  const reply = await ask(
+    target,
+    { channels, rate: audio.sampleRate },
+    channels.map(({ buffer }) => buffer)
+  );
+  if (reply && "heard" in reply && reply.heard !== null) rememberLoudness(songId, reply.heard);
+}
+
 let listening: Promise<unknown> = Promise.resolve();
 
 /**
@@ -246,17 +274,19 @@ export function listenForDisc(songId: string): Promise<boolean> {
     let found: Uint8Array | null = null;
     let groove: GrooveResult = "missing";
     try {
-      const data =
-        (await getStoredMusic(songId))?.fileData ?? (await getOfflineAudio(songId))?.fileData;
+      const stored = (await getStoredMusic(songId)) ?? (await getOfflineAudio(songId));
+      const data = stored?.fileData;
       if (data) groove = "unreadable";
       if (data && data.byteLength <= MAX_AUDIO_BYTES) {
+        const isFine =
+          loudnessOfSong(songId) === null && stored.duration <= LONGEST_TO_WEIGH_FINELY;
+        const rate = isFine ? WEIGH_RATE : DECODE_RATE;
         // 解码会拿走这块内存，所以给它一份副本
-        const audio = await new OfflineAudioContext(1, 1, DECODE_RATE).decodeAudioData(
-          data.slice(0)
-        );
+        const audio = await new OfflineAudioContext(1, 1, rate).decodeAudioData(data.slice(0));
         const samples = audio.getChannelData(0);
         found = loudnessOf(samples);
-        if (samples.length > 0) groove = grooveOf(samples, DECODE_RATE);
+        if (samples.length > 0) groove = grooveOf(samples, rate);
+        await weigh(songId, audio);
       }
     } catch {
       // 浏览器解不开的格式（如 DSD）：保持平滑的线

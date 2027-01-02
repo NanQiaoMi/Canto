@@ -3,10 +3,13 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { rememberLoudness } from "@/lib/audio/loudnessBook";
 import { findSetting, revealSetting } from "@/lib/settings/revealSetting";
 import { visualPack } from "@/lib/visualization/visualPack";
 import { wantedTab } from "@/store/actions/settingActions";
 import { usePanelStore } from "@/store/panelStore";
+import { usePlayerStore } from "@/store/playerStore";
+import type { Song } from "@/types/song";
 import { SETTING_PLACES } from "./settingsIndex";
 import { SettingsPanel } from "./SettingsPanel";
 
@@ -44,6 +47,22 @@ describe("设置搜索", () => {
   afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
+  });
+
+  it("每首歌差不多响：默认关着，打开后照实说这首调了多少", async () => {
+    const row = () => container.querySelector('[role="switch"][aria-label="每首歌差不多响"]')!;
+    const text = () => row().parentElement!.textContent;
+    rememberLoudness("loud", -8);
+    usePlayerStore.setState({ currentSong: { id: "loud", source: "local" } as Song });
+    expect(row().getAttribute("aria-checked")).toBe("false");
+    await act(async () => (row() as HTMLButtonElement).click());
+    expect(text()).toContain("这首调轻了 6 分贝");
+    await act(async () =>
+      usePlayerStore.setState({ currentSong: { id: "online", source: "netease" } as Song })
+    );
+    expect(text()).toContain("没有存在本机");
+    await act(async () => (row() as HTMLButtonElement).click());
+    usePlayerStore.setState({ currentSong: null });
   });
 
   it("索引里的名字和界面上写的一字不差", () => {
