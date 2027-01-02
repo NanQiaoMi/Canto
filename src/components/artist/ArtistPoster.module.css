@@ -26,6 +26,8 @@
 .page {
   --bar: 60px;
   --side: 40px;
+  /* 右边的纸边和滚动条，各约 10 像素 */
+  --edge: 20px;
   flex: none;
   padding-bottom: 32px;
 }
@@ -39,6 +41,8 @@
   padding: 6px var(--side) 22px;
 }
 .name {
+  /* 总给滚动条留出位置：字一折行就冒出滚动条，宽度跟着变窄的话，会一直折着回不来 */
+  width: calc(min(var(--sheet-width), 100vw) - 2 * var(--side) - var(--edge) + 4px);
   margin-left: -4px;
   font-weight: 900;
   line-height: 1.02;
@@ -153,6 +157,7 @@
   .page {
     --bar: 52px;
     --side: 20px;
+    --edge: 10px;
   }
   .head {
     padding-block: 2px 16px;
