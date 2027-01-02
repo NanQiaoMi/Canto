@@ -1,52 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { renderToStaticMarkup } from "react-dom/server";
 import type { Song } from "@/types/song";
-
-describe("GlassInput", () => {
-  it("exports a component", async () => {
-    const mod = await import("./GlassInput");
-    expect(mod.GlassInput).toBeDefined();
-  });
-});
-
-describe("GlassSelect", () => {
-  it("exports a component", async () => {
-    const mod = await import("./GlassSelect");
-    expect(mod.GlassSelect).toBeDefined();
-  });
-});
-
-describe("GlassToggle", () => {
-  it("exports a component", async () => {
-    const mod = await import("./GlassToggle");
-    expect(mod.GlassToggle).toBeDefined();
-  });
-});
-
-describe("EmptyState", () => {
-  it("exports a component", async () => {
-    const mod = await import("./EmptyState");
-    expect(mod.EmptyState).toBeDefined();
-  });
-
-  it("renders empty state action when provided", async () => {
-    const { EmptyState } = await import("./EmptyState");
-    const html = renderToStaticMarkup(
-      <EmptyState title="No songs" actionLabel="Import" onAction={() => undefined} />
-    );
-
-    expect(html).toContain("No songs");
-    expect(html).toContain("<button");
-    expect(html).toContain("Import");
-  });
-});
-
-describe("LoadingSkeleton", () => {
-  it("exports a component", async () => {
-    const mod = await import("./LoadingSkeleton");
-    expect(mod.LoadingSkeleton).toBeDefined();
-  });
-});
 
 describe("VirtualList", () => {
   it("exports a component", async () => {

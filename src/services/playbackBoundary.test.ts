@@ -98,13 +98,6 @@ describe("S6-9b service playback boundary", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("stops purged playback through PlaybackPorts", () => {
-    const source = fs.readFileSync(path.join(SERVICES, "songPurgeService.ts"), "utf8");
-    expect(source).not.toContain("useAudioStore");
-    expect(source).toContain("PlaybackPorts");
-    expect(source).toContain("clearCurrentSong()");
-  });
-
   it("routes aiAgentTools playback tools through commands/ports", () => {
     const source = fs.readFileSync(path.join(SERVICES, "aiAgentTools.ts"), "utf8");
     expect(source).not.toContain("useAudioStore");

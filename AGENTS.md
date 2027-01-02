@@ -31,7 +31,7 @@
 - **V7 可视化系统（当前挂载）**: 14 个 Canvas 2D 效果；V8 组件树已归档到 `archive/visualization-v8/`（D1 2026-10-29：保留归档与 legacy key，不接线；4 个 dead code 文件 / 571 行已删）
 - **情绪矩阵 AI**: 2D 坐标情感分析 + AI 歌词笔记
 - **纸与专色 UI**: 纸面底色 + 随封面变化的专色，见 `docs/nbl/DESIGN.md`
-- **63 个 Zustand Store**（需架构解耦优化；实际数量以 scripts/perf/report-store-stats.mjs 输出为准）
+- **61 个 Zustand Store**（需架构解耦优化；实际数量以 scripts/perf/report-store-stats.mjs 输出为准）
 
 ### 技术栈
 

@@ -230,8 +230,8 @@ Canto 将单例 Web Audio DSP 音频管线直接接入实时 WebGL / Canvas 着�
 │  ┌───────────────────┐  ┌───────────────────┐  ┌────────────────────────┐  │
 │  │ Custom Hooks      │  │ Domain Services   │  │ Dedicated Web Workers  │  │
 │  │ • useAudioPlayer  │  │ • MultiResolver   │  │ • conversion.worker.ts │  │
-│  │ • useLyric        │  │ • BeatMapAnalyzer │  │ • dsd.worker.ts        │  │
-│  │ • useGesture      │  │ • WorkerPool      │  │ • waveform.worker.ts   │  │
+│  │ • useLyric        │  │ • BeatMapAnalyzer │  │ • lxScript.worker.ts   │  │
+│  │ • useGesture      │  │ • LyricsService   │  │                        │  │
 │  └───────────────────┘  └───────────────────┘  └────────────────────────┘  │
 ├────────────────────────────────────────────────────────────────────────────┤
 │                       Core Audio Engine (Singleton)                        │

@@ -4,19 +4,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Song } from "@/types/song";
 import type { EmotionPoint } from "@/types/emotion";
-import {
-  AudioQualityDisplay,
-  HiResBadge,
-  HiResMiniBadge,
-  QualityIndicator,
-} from "@/components/audio/HiResBadge";
 import EmotionVisualizer from "@/components/emotion/EmotionVisualizer";
 import { QueuePanel } from "@/components/player/QueuePanel";
 import { SourceManagementModal } from "@/components/sources/SourceManagementModal";
 import { VisualizationSettingsPanel } from "@/components/visualization/VisualizationSettingsPanel";
 import { useAudioStore } from "@/store/audioStore";
 import { useEmotionStore } from "@/store/emotionStore";
-import { useHiResStore } from "@/store/hiresStore";
 import { useQueueStore } from "@/store/queueStore";
 import { useSourceConfigStore } from "@/store/sourceConfigStore";
 import { useUIStore } from "@/store/uiStore";
@@ -122,7 +115,6 @@ const initialUIState = useUIStore.getInitialState();
 const initialAudioState = useAudioStore.getInitialState();
 const initialQueueState = useQueueStore.getInitialState();
 const initialOfflineState = useOfflineDownloadStore.getInitialState();
-const initialHiResState = useHiResStore.getInitialState();
 const initialEmotionState = useEmotionStore.getInitialState();
 const initialSourceConfigState = useSourceConfigStore.getInitialState();
 const initialVisualizationState = useVisualizationStore.getInitialState();
@@ -144,16 +136,6 @@ const point: EmotionPoint = {
   y: -0.2,
   isTagged: true,
 };
-const quality = {
-  format: "FLAC",
-  sampleRate: 96000,
-  bitDepth: 24,
-  channels: 2,
-  bitrate: 4608,
-  quality: "Hi-Res" as const,
-  isLossless: true,
-  isHighRes: true,
-};
 
 interface SubscriptionCase {
   name: string;
@@ -163,19 +145,6 @@ interface SubscriptionCase {
 }
 
 const subscriptionCases: SubscriptionCase[] = [
-  {
-    name: "HiResBadge",
-    make: () => (
-      <>
-        <HiResBadge />
-        <AudioQualityDisplay />
-        <HiResMiniBadge song={song} />
-        <QualityIndicator sampleRate={96000} bitDepth={24} channels={2} format="FLAC" />
-      </>
-    ),
-    unrelated: () => useHiResStore.setState({ autoDetect: true }),
-    related: () => useHiResStore.setState({ currentQuality: { ...quality, bitDepth: 32 } }),
-  },
   {
     name: "EmotionVisualizer",
     make: () => (
@@ -248,7 +217,6 @@ describe("S3-10 narrow store subscriptions", () => {
     useAudioStore.setState(initialAudioState, true);
     useQueueStore.setState(initialQueueState, true);
     useOfflineDownloadStore.setState(initialOfflineState, true);
-    useHiResStore.setState(initialHiResState, true);
     useEmotionStore.setState(initialEmotionState, true);
     useSourceConfigStore.setState(initialSourceConfigState, true);
     useVisualizationStore.setState(initialVisualizationState, true);
@@ -259,11 +227,6 @@ describe("S3-10 narrow store subscriptions", () => {
     useSourceConfigStore.setState({
       isManagementModalOpen: false,
       syncBuiltinDesktopSources: vi.fn().mockResolvedValue(undefined),
-    });
-    useHiResStore.setState({
-      currentQuality: quality,
-      showQualityBadge: true,
-      showDetailedInfo: true,
     });
     useQueueStore.setState({ queue: [song], currentIndex: 0 });
     useAudioStore.setState({ currentSong: song, isPlaying: true });

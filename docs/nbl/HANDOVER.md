@@ -215,7 +215,7 @@ UI 播放按钮 → useAudioPlayer.playSong()
 
 - 当前挂载：`src/components/visualization/VisualizationView.tsx`（747 行，14 个 effect，Canvas 2D）。
 - 未接线：`src/components/visualization-v8/**`（38 非测试文件 / 11,355 行）仅自身测试引用；`visualizationV8Store` 仍被导航岛/AI 工具写入（空操作），`performanceV8Store` 被 V7 3 个文件使用。处置方案见 `docs/nbl/adr/0001-v8-visualization.md`（推荐"移植契约→重定向→删除"）。
-- 唱片架：`src/components/library/shelf/`（书脊架子，CSS 3D）。以前的 Three.js 场景 `src/components/library/Shelf3DView.tsx` 已停用，保留未删。
+- 唱片架：`src/components/library/shelf/`（书脊架子，CSS 3D）。以前的 Three.js 场景 `src/components/library/Shelf3DView.tsx` 已于 2027-01-02 删除，要看旧代码从 Git 找。
 - 性能注意：43 处 rAF / 20 文件、13 处 setInterval；常驻视图（Home/Player/Visualization）都有整店订阅，优化计划 S3/S5。
 
 ### 5.4 状态管理

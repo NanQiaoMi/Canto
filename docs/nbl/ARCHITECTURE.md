@@ -26,7 +26,7 @@
 │  src/store/coordinator: 4 files / 0 imports (dead shim)          │
 │  target: domain use-cases + typed events (see execution S6)       │
 ├──────────────────────────────────────────────────────────────────┤
-│                    State Layer (Zustand 63 stores)                │
+│                    State Layer (Zustand 61 stores)                │
 │  Core Audio: audioStore | playerStore | queueStore | eqStore     │
 │  AI/Emotion: emotionStore | aiStore | recommendationStore        │
 │  UI: uiStore | visualSettingsStore | performanceV8Store         │
@@ -46,7 +46,6 @@
 │                      Audio Engine (Singleton)                     │
 │  AudioEngine(EQ/master/analyser) → AudioEffectsManager(17 effects)│
 │  → CrossfadeMixer → AnalyserNode → Visualization (V7)             │
-│  DSPProcessor / AudioGraphManager: dead (未接主链, ~750 行)        │
 ├──────────────────────────────────────────────────────────────────┤
 │                    Infrastructure Layer                            │
 │  Next.js App Router (server build default) | Electron | IndexedDB │
@@ -75,25 +74,21 @@ src/
 │   ├── lyrics/                # 歌词系统：FullscreenLyrics, LyricSettingsPanel, 搜索/导入/封面编辑
 │   ├── library/               # 音乐库管理：UnifiedDataManagerHub, SmartPlaylistPanel, BackupRestorePanel, shelf/ 唱片架, 等
 │   ├── settings/              # 设置面板：SettingsPanel, AISettingsPanel, KeyboardShortcutsHelp
-│   ├── features-v7/           # 特性开关面板：ABLoop, AudioEffects, HealthCheck, Recording, ProfessionalTools
+│   ├── features-v7/           # 工具面板：Recording, ProfessionalTools
 │   ├── interaction/           # 手势/语音/视觉：GestureController, FingerprintScanner, SpeechSynthesis
-│   ├── audio/                 # 音频控制组件：Equalizer, CrossfadeMixer, SpectrumAnalyzer, TrackCutter
+│   ├── audio/                 # 音频控制组件：Equalizer, CrossfadeMixer, TrackCutter
 │   ├── widgets/               # 小部件：听歌报告(DNAJournal), SleepTimer, 智能混音(SmartMixSessionPanel), GlassRadar
 │   ├── shared/                # 共享组件
-│   │   ├── Glass/             # 只有 VirtualList, EmptyState, LoadingSkeleton 在用；Glass* 已停用
-│   │   ├── GlassButton.tsx     # 已停用
-│   │   ├── GlassSlider.tsx     # 已停用
-│   │   ├── GlobalPlayerBar.tsx # 已停用，播放条在 paper/PlayBar
+│   │   ├── Glass/             # 只剩 VirtualList（长列表）
 │   │   └── LazyPanel.tsx
 │   ├── social/                # 分享面板
 │   └── stats/                 # 年轮、听歌报告小册子（report/，数由 lib/stats/report.ts 算）
 │
-├── store/                     # 63 个 Zustand Store（见下节）
+├── store/                     # 61 个 Zustand Store（见下节）
 ├── lib/
-│   ├── audio/                 # 音频引擎（AudioEngine/EffectsManager/CrossfadeMixer/PlaybackClock；DSP/GraphManager 未接线）
+│   ├── audio/                 # 音频引擎（AudioEngine/EffectsManager/CrossfadeMixer/PlaybackClock）
 │   ├── visualization/         # 可视化类型定义
-│   ├── bootstrap.ts           # 应用启动编排
-│   └── tokens.ts              # 设计系统 Tokens
+│   └── bootstrap.ts           # 应用启动编排
 │
 ├── hooks/                     # 19 个生产 Hooks（useAudioPlayer 1,823 行）
 ├── services/                  # 18 个生产服务文件（resolver/缓存/元数据/歌词/worker pool 等）
@@ -121,15 +116,12 @@ src/
 
 ### 关键组件交互
 
-| 组件                     | 职责                                                                                       | 依赖                    |
-| ------------------------ | ------------------------------------------------------------------------------------------ | ----------------------- |
-| `AudioEngine`            | AudioContext 单例，管理主音频图                                                            | 无                      |
-| `DSPProcessor`           | 模块化 DSP 链（**未接线，dead code ~452 行**）                                             | —                       |
-| `AudioEffectsManager`    | 17 种创意效果，动态重连音频图                                                              | AudioEngine             |
-| `CrossfadeMixer`         | 情感感知交叉淡入淡出                                                                       | AudioEngine             |
-| `AudioGraphManager`      | 编程式节点图（**未接线，dead code ~300 行**）                                              | —                       |
-| `useAudioPlayer`         | React hook 封装，事件监听                                                                  | audioStore, AudioEngine |
-| `AudioVisualizerManager` | Analyser→可视化转发（S6-12a 已改为依赖 `lib/audio/audioEngineAccess`，不再反向依赖 hooks） | AudioEngine             |
+| 组件                  | 职责                            | 依赖                    |
+| --------------------- | ------------------------------- | ----------------------- |
+| `AudioEngine`         | AudioContext 单例，管理主音频图 | 无                      |
+| `AudioEffectsManager` | 17 种创意效果，动态重连音频图   | AudioEngine             |
+| `CrossfadeMixer`      | 情感感知交叉淡入淡出            | AudioEngine             |
+| `useAudioPlayer`      | React hook 封装，事件监听       | audioStore, AudioEngine |
 
 ---
 
@@ -153,7 +145,7 @@ src/
 
 ### 4.1 Store 分类
 
-当前实际 **63 个 store**（43 处 persist）。数量、persist key 与依赖边以 `scripts/perf/report-store-stats.mjs` 输出为准；分类与目标所有权见总计划 §4.2。
+当前实际 **61 个 store**（44 处 persist）。数量、persist key 与依赖边以 `scripts/perf/report-store-stats.mjs` 输出为准；分类与目标所有权见总计划 §4.2。
 
 代表域：核心播放（playerStore/queueStore/audioStore/playbackRuntimeStore）、音频设置与效果、AI/情感、可视化、UI 壳、库/播放列表、数据与备份、账号/音源、统计/健康/预设等。迁移目标：playerStore（播放意图单一 owner）、queueStore（队列单一 owner）、playbackRuntimeStore（生命周期权威）、audioSettingsStore（原 audioStore 收缩）、uiShell/panel/toast/theme 拆分（S6）。
 

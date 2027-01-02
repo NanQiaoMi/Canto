@@ -258,7 +258,7 @@ const SWITCH_DELAY_MS = 50;
 - [ ] 测试编写并运行通过
 - [ ] 遵循导入顺序规范
 - [ ] 使用 `@/` 路径别名
-- [ ] 颜色来自 `tokens.ts`
+- [ ] 颜色只用 `docs/nbl/DESIGN.md` 里的名字
 - [ ] 面板使用 Glass 组件
 - [ ] Store 使用精细化 Selector
 - [ ] 无 `console.log` 遗留

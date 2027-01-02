@@ -47,24 +47,6 @@
       "reason": "store 外合并 setState 的微批：同一 tick 的多次写入合并到一帧，避免重复通知。"
     },
     {
-      "file": "src/components/player/floating/useFloatingDragPhysics.ts",
-      "line": 407,
-      "category": "other",
-      "reason": "拖拽惯性弹簧的单帧步进；S5-3 计划明确按总计划白名单保留，只登记不迁移。"
-    },
-    {
-      "file": "src/components/player/floating/useFloatingDragPhysics.ts",
-      "line": 410,
-      "category": "other",
-      "reason": "同上：步进函数在惯性动画进行中续排下一帧（惯性链，非渲染循环）。"
-    },
-    {
-      "file": "src/components/features-v7/AudioEffectsPanel.tsx",
-      "line": 78,
-      "category": "audio-panel-pending",
-      "reason": "TODO(S5-3b): 拖动强度按 rAF 合并写入音频，仍是原生 rAF；待 S5-3b 迁移。E5-1 显式记 pending。"
-    },
-    {
       "file": "src/components/layout/splash/CantoSplashScreen.tsx",
       "line": 154,
       "category": "other",

@@ -230,8 +230,8 @@ All **14 live audio-reactive engines** computed directly from real-time 2048-sam
 │  ┌───────────────────┐  ┌───────────────────┐  ┌────────────────────────┐  │
 │  │ Custom Hooks      │  │ Domain Services   │  │ Dedicated Web Workers  │  │
 │  │ • useAudioPlayer  │  │ • MultiResolver   │  │ • conversion.worker.ts │  │
-│  │ • useLyric        │  │ • BeatMapAnalyzer │  │ • dsd.worker.ts        │  │
-│  │ • useGesture      │  │ • WorkerPool      │  │ • waveform.worker.ts   │  │
+│  │ • useLyric        │  │ • BeatMapAnalyzer │  │ • lxScript.worker.ts   │  │
+│  │ • useGesture      │  │ • LyricsService   │  │                        │  │
 │  └───────────────────┘  └───────────────────┘  └────────────────────────┘  │
 ├────────────────────────────────────────────────────────────────────────────┤
 │                       Core Audio Engine (Singleton)                        │
